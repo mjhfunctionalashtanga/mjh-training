@@ -157,9 +157,12 @@ public class AnimationPacksPlugin: CAPPlugin, CAPBridgedPlugin {
             Task {
                 let manager = AssetPackManager.shared
                 out["readable"] = AnimationPacksPlugin.readable(id, probe)
+                // localStatus(ofAssetPackWithID:) exists only in the iOS 26.4 SDK (Xcode 26.4, Swift 6.3); older Xcodes skip it.
+                #if compiler(>=6.3)
                 if #available(iOS 26.4, *) {
                     out["status"] = AnimationPacksPlugin.describe(await manager.localStatus(ofAssetPackWithID: id))
                 }
+                #endif
                 do {
                     let data = try manager.contents(at: FilePath("\(id)/\(probe).webp"), searchingInAssetPackWithID: id, options: .mappedIfSafe)
                     out["probeBytes"] = data.count
