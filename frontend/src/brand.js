@@ -8,5 +8,5 @@ export const UPSTREAM_NAME = 'openGym'
 
 // Michael's orange (michaeljoelhall.com accent #e47b02), a preset swatch beside openGym's own and
 // the one a new profile starts on. `ink` is the text on a filled button: his darkest text colour,
-// 5.4:1 on the orange. The light-theme text shade lives in index.css (--acc-ink, 4.9:1 on the page).
+// 5.0:1 on the orange. The light-theme text shade lives in index.css (--acc-ink, 4.9:1 on the page).
 export const BRAND_ACCENT = { key: 'mjh', hex: '#e47b02', ink: '#1f2933', name: 'MJH orange' }

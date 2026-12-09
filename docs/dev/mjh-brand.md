@@ -46,10 +46,16 @@ them, keep upstream's change and put the MJH line back.
 
 ## The colour
 
-`#e47b02` is drawn as is in both themes, with `#1f2933` text on filled buttons (5.4:1 at rest,
-3.4:1 pressed). As words in the light theme it reads only 2.6:1 on the page, so light-theme text
+`#e47b02` is drawn as is in both themes, with `#1f2933` text on filled buttons (5.0:1 at rest,
+3.2:1 pressed). As words in the light theme it reads only 2.6:1 on the page, so light-theme text
 in the accent uses `#a85200` (4.9:1 on the page, 5.4:1 on white), the ink upstream's Orange preset
 already uses. In the dark theme the orange is the text colour as well (5.8:1 on a card).
+
+The light-theme fill stays the true brand orange, 2.6:1 on the page and 2.9:1 on white. That is
+under the 3:1 the app asks of a user's own colour for icons and switches (upstream's Orange preset
+is lower still, 1.8:1). If it ever needs to clear 3:1, the app's own rule
+(`readableIn('#e47b02', 'light')` in `lib/accent.js`) gives `#d07002`: 3.1:1 on the page and 6.0:1
+with black text. Set it as a light `--acc` in the `mjh` block of `index.css`.
 
 ## The icons
 
