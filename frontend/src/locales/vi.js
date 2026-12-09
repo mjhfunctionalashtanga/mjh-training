@@ -6125,4 +6125,5 @@ export default {
   "kg per cable": "kg mỗi cáp",
   "{0} kg total": "Tổng {0} kg",
   "{0} s up · {1} s down": "{0} giây lên · {1} giây xuống",
+  "My coach may log my workouts": "Huấn luyện viên của tôi được ghi buổi tập của tôi",
 };

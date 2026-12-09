@@ -12,17 +12,17 @@ import { MOBILE, shareExport } from '../lib/mobile.js'
 import { CATEGORY_IDS, TRAINER_DEFAULTS, leadScopes, sharesNothing } from '../lib/sharing-scopes.js'
 import {
   getSharing, checkCode, connectTrainer, declineCode, updateGrant, disconnectGrant, leaveGym, sharingLog, sharingExport,
-  categoryLabel, levelLabel, levelsFor, summarize, consentWords, logLine, sharingError,
+  categoryLabel, levelLabel, levelsFor, isSwitch, summarize, consentWords, logLine, sharingError,
 } from '../lib/sharing-api.js'
 import { confirmSheet } from '../sheets.jsx'
-import { Section, Row, SelectRow, Button, TextField } from '../components/ui.jsx'
+import { Section, Row, SelectRow, Switch, Button, TextField } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 import { getInbox, answerItem, markSeen, undoChange, previewGrant, changeLines, trainerError } from '../lib/trainer-api.js'
 import { noticeText } from '../lib/trainer-notice-text.js'
 import TrainerMember from '../components/TrainerMember.jsx'
 
-const ICON = { metrics: 'gauge', workouts: 'dumbbell', plans: 'calendar', bodyweight: 'scale', measurements: 'ruler', photos: 'image', notes: 'pencil', nutrition: 'heart', dayform: 'moon', heartrate: 'watch' }
-const TINT = { metrics: 'var(--blue)', workouts: 'var(--green)', plans: 'var(--orange)', bodyweight: 'var(--teal)', measurements: 'var(--indigo)', photos: 'var(--pink)', notes: 'var(--yellow)', nutrition: 'var(--red)', dayform: 'var(--purple)', heartrate: 'var(--mint)' }
+const ICON = { metrics: 'gauge', workouts: 'dumbbell', plans: 'calendar', bodyweight: 'scale', measurements: 'ruler', photos: 'image', notes: 'pencil', nutrition: 'heart', dayform: 'moon', heartrate: 'watch', workoutlog: 'dumbbell' }
+const TINT = { metrics: 'var(--blue)', workouts: 'var(--green)', plans: 'var(--orange)', bodyweight: 'var(--teal)', measurements: 'var(--indigo)', photos: 'var(--pink)', notes: 'var(--yellow)', nutrition: 'var(--red)', dayform: 'var(--purple)', heartrate: 'var(--mint)', workoutlog: 'var(--green)' }
 
 // One row per category. `cap` keeps the gym lead row at See; `ceiling` keeps it under the trainer's.
 // Also the Training Pass consent screen's (views/TycPage.jsx).
@@ -30,6 +30,14 @@ export function ScopeRows({ scopes, onChange, cap = 'apply', ceiling = undefined
   return CATEGORY_IDS.map(cat => {
     let opts = levelsFor(cat, cap)
     if (ceiling) opts = opts.filter(lv => lv === 'off' || ceiling[cat] !== 'off')
+    // A switch (workoutlog, "My coach may log my workouts"): on or off, and no row at all where it
+    // can never be on (the gym lead's).
+    if (isSwitch(cat)) {
+      if (opts.length < 2) return null
+      return <Row key={cat} icon={ICON[cat]} iconTint={TINT[cat]} title={categoryLabel(cat)}>
+        <Switch checked={scopes[cat] === 'apply'} onChange={on => onChange({ ...scopes, [cat]: on ? 'apply' : 'off' })} />
+      </Row>
+    }
     if (opts.length < 2) return <Row key={cat} icon={ICON[cat]} iconTint={TINT[cat]} title={categoryLabel(cat)} value={levelLabel('off')} />
     return <SelectRow key={cat} icon={ICON[cat]} iconTint={TINT[cat]} title={categoryLabel(cat)} value={scopes[cat] || 'off'}
       options={opts.map(lv => ({ value: lv, label: levelLabel(lv) }))} onChange={v => onChange({ ...scopes, [cat]: v })} />
@@ -44,6 +52,7 @@ function shareLine(scopes) {
   const sug = summarize(scopes, 'suggest'), app = summarize(scopes, 'apply')
   if (sug) parts.push(t('May suggest: {0}', sug))
   if (app) parts.push(t('May change: {0}', app))
+  if (scopes?.workoutlog === 'apply') parts.push(categoryLabel('workoutlog'))
   return parts.length ? parts.join('. ') : t('Sees nothing right now')
 }
 

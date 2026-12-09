@@ -6125,4 +6125,5 @@ export default {
   "kg per cable": "kg na lanko",
   "{0} kg total": "Celkem {0} kg",
   "{0} s up · {1} s down": "{0} s nahoru · {1} s dolů",
+  "My coach may log my workouts": "Můj trenér smí zapisovat moje tréninky",
 }

@@ -38,9 +38,10 @@ includes the ones before it.
 | Nutrition (see [Nutrition](#nutrition)) | `nutrition` | See |
 | Daily check-in, shown as "Daily log" (sleep, energy, soreness, stress, went lighter; last 90 days) | `dayform` | See |
 | Heart rate (each workout's session average and peak, and per set on the workouts when those are shared) | `heartrate` | See |
+| My coach may log my workouts (MJH Training fork: a switch, off or on, for the coach's TV; see [dev/coach-tv.md](dev/coach-tv.md)) | `workoutlog` | Change directly |
 
 The consent screen starts at: key numbers, workouts and body weight on See, plans on Suggest, the
-rest off. The catalog lives in `api/trainers/scopes.js`, with a hand copy in
+rest off (`workoutlog` too: it is never implied by `workouts`, and a gym lead never gets it). The catalog lives in `api/trainers/scopes.js`, with a hand copy in
 `frontend/src/lib/sharing-scopes.js` (parity test).
 
 ## Connecting

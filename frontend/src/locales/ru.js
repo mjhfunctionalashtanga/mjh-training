@@ -6163,4 +6163,5 @@ export default {
   "kg per cable": "кг на трос",
   "{0} kg total": "Всего {0} кг",
   "{0} s up · {1} s down": "{0} с вверх · {1} с вниз",
+  "My coach may log my workouts": "Мой тренер может записывать мои тренировки",
 }

@@ -6179,4 +6179,5 @@ export default {
   "kg per cable": "kg pro Kabel",
   "{0} kg total": "{0} kg gesamt",
   "{0} s up · {1} s down": "{0} s hoch · {1} s runter",
+  "My coach may log my workouts": "Mein Trainer darf meine Trainings eintragen",
 }

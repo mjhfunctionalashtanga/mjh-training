@@ -3,7 +3,7 @@
 // ever reach this (config.trainers), so nothing here runs for guests or phones on their own.
 import { api } from './api.js'
 import { t } from './i18n.js'
-import { CATEGORIES, LEVELS, rank } from './sharing-scopes.js'
+import { CATEGORIES, rank, levelsOf } from './sharing-scopes.js'
 
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) })
 
@@ -28,18 +28,22 @@ export const categoryLabel = id => ({
   // S.dayForm, the four-tap check-in before a workout. "Daily log" here, so it is not mistaken for
   // a class check-in or a body-measurement check-in.
   dayform: t('Daily log'), heartrate: t('Heart rate'),
+  // The coach's switch to log finished workouts into this history (the coach's TV, MJH Training fork).
+  workoutlog: t('My coach may log my workouts'),
 }[id] || id)
+/** A category that is a switch (scopes.js `levels`: off or apply) rather than a level to pick. */
+export const isSwitch = catId => !!CATEGORIES.find(c => c.id === catId)?.levels
 export const levelLabel = lv => ({ off: t('Off'), view: t('See'), suggest: t('Suggest'), apply: t('Change directly') }[lv] || lv)
 
 /** The levels one category can be set to, never past `cap` (the gym lead row: view). */
 export function levelsFor(catId, cap = 'apply') {
-  const max = CATEGORIES.find(c => c.id === catId)?.max || 'view'
-  return LEVELS.filter(lv => rank(lv) <= Math.min(rank(max), rank(cap)))
+  return CATEGORIES.some(c => c.id === catId) ? levelsOf(catId, cap) : levelsOf('metrics', cap)
 }
 
-/** "Workouts, Body weight": the categories at exactly `level` or (with `atLeast`) above it. */
+/** "Workouts, Body weight": the categories at exactly `level` or (with `atLeast`) above it. A
+ *  switch (workoutlog) is not something seen or changed, so it is left to its own line. */
 export function summarize(scopes, level, atLeast = false) {
-  return CATEGORIES.filter(c => atLeast ? rank(scopes?.[c.id]) >= rank(level) : scopes?.[c.id] === level).map(c => categoryLabel(c.id)).join(', ')
+  return CATEGORIES.filter(c => !c.levels && (atLeast ? rank(scopes?.[c.id]) >= rank(level) : scopes?.[c.id] === level)).map(c => categoryLabel(c.id)).join(', ')
 }
 
 // The canonical consent text of api/consent.js as a t() key, so it can be shown translated. When

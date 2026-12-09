@@ -6238,4 +6238,5 @@ export default {
   "kg per cable": "প্রতি কেবলে kg",
   "{0} kg total": "মোট {0} kg",
   "{0} s up · {1} s down": "{0} s উপরে · {1} s নিচে",
+  "My coach may log my workouts": "আমার ট্রেনার আমার ওয়ার্কআউট লগ করতে পারেন",
 }

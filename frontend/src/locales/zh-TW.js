@@ -6152,4 +6152,5 @@ export default {
   "kg per cable": "每條纜繩 kg",
   "{0} kg total": "共 {0} kg",
   "{0} s up · {1} s down": "上 {0} 秒 · 下 {1} 秒",
+  "My coach may log my workouts": "我的教練可以記錄我的訓練",
 }

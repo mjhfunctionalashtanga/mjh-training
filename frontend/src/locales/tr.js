@@ -6159,4 +6159,5 @@ export default {
   "kg per cable": "kablo başına kg",
   "{0} kg total": "Toplam {0} kg",
   "{0} s up · {1} s down": "{0} sn yukarı · {1} sn aşağı",
+  "My coach may log my workouts": "Antrenörüm antrenmanlarımı kaydedebilir",
 }

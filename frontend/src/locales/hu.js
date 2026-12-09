@@ -6162,4 +6162,5 @@ export default {
   "kg per cable": "kg kábelenként",
   "{0} kg total": "Összesen {0} kg",
   "{0} s up · {1} s down": "{0} mp fel · {1} mp le",
+  "My coach may log my workouts": "Az edzőm rögzítheti az edzéseimet",
 }

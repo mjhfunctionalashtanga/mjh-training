@@ -6155,4 +6155,5 @@ export default {
   "kg per cable": "kg vienam lynui",
   "{0} kg total": "Iš viso {0} kg",
   "{0} s up · {1} s down": "{0} s aukštyn · {1} s žemyn",
+  "My coach may log my workouts": "Mano treneris gali įrašyti mano treniruotes",
 }

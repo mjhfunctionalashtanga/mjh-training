@@ -6124,4 +6124,5 @@ export default {
   "kg per cable": "kg per kabel",
   "{0} kg total": "Total {0} kg",
   "{0} s up · {1} s down": "{0} dtk naik · {1} dtk turun",
+  "My coach may log my workouts": "Pelatih saya boleh mencatat sesi latihan saya",
 };

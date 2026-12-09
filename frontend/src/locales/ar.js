@@ -6214,4 +6214,5 @@ export default {
   "kg per cable": "كغ لكل كابل",
   "{0} kg total": "{0} كغ إجمالًا",
   "{0} s up · {1} s down": "{0} ث صعودًا · {1} ث نزولًا",
+  "My coach may log my workouts": "يمكن لمدربي تسجيل تماريني",
 }

@@ -6170,4 +6170,5 @@ export default {
   "kg per cable": "kg ต่อสาย",
   "{0} kg total": "รวม {0} kg",
   "{0} s up · {1} s down": "ขึ้น {0} วิ · ลง {1} วิ",
+  "My coach may log my workouts": "เทรนเนอร์ของฉันบันทึกการออกกำลังกายของฉันได้",
 }

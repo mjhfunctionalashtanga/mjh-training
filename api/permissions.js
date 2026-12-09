@@ -24,7 +24,7 @@
  *   library:publish          any account not banned from sharing; into a studio only its people
  *   library:edit             the item's owner
  *   library:moderate         an admin; a studio item also that studio's leads */
-import { CATEGORY_IDS, rank } from './trainers/scopes.js';
+import { CATEGORY_IDS, rank, snapLevel } from './trainers/scopes.js';
 
 const NO = (reason, status = 403) => ({ ok: false, level: 'off', reason, status });
 const YES = (level = 'apply', via = null) => ({ ok: true, level, reason: null, status: 200, via });
@@ -59,7 +59,8 @@ export function createPermissions({ org, userById, isAdmin, isOwner = () => fals
       }
       if (!holds) continue;
       // The lead row is never more than view, whatever ended up stored.
-      const r = Math.min(rank(g.scopes?.[category]), g.kind === 'lead' ? 1 : 3);
+      // A switch (scopes.js `levels`, workoutlog) is off or apply: a view it was capped to is off.
+      const r = rank(snapLevel(category, LEVEL_NAMES[Math.min(rank(g.scopes?.[category]), g.kind === 'lead' ? 1 : 3)]));
       if (r > best) { best = r; via = g.id; }
     }
     return { best, via };

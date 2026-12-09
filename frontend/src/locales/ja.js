@@ -6091,4 +6091,5 @@ export default {
   "kg per cable": "ケーブル1本あたりのkg",
   "{0} kg total": "合計{0} kg",
   "{0} s up · {1} s down": "上げ{0}秒 · 下げ{1}秒",
+  "My coach may log my workouts": "トレーナーが私のトレーニングを記録できる",
 }

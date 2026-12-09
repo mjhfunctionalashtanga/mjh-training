@@ -4,6 +4,7 @@
 import pt from './pt.js'
 
 export const PT_BR_OVERRIDES = {
+  "My coach may log my workouts": "Meu treinador pode registrar meus treinos",
   "Daily log": "Registro diário",
   "Nothing in the daily log in the last 90 days.": "Nada no registro diário nos últimos 90 dias.",
   "No heart rate on these workouts yet.": "Ainda sem frequência cardíaca nestes treinos.",
