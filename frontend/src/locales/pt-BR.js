@@ -4504,6 +4504,9 @@ export const PT_BR_OVERRIDES = {
   "Write to the studio. Replies come here.": "Escreva para o estúdio. As respostas chegam aqui.",
   "You can connect any time from here.": "Você pode se conectar quando quiser por aqui.",
   "Your Training Pass connects you with {0}. Pick what {0} sees, then tap Connect.": "Seu Training Pass conecta você a {0}. Escolha o que {0} vê e toque em Conectar.",
+  // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
+  "Show my training on my practice calendar at {0}": "Mostrar meu treino no meu calendário de prática no {0}",
+  "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Cada treino que você termina vai para lá com o dia, o nome, a duração e o foco. Nada é enviado enquanto isso estiver desligado.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

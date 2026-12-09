@@ -8,9 +8,10 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 /* Settings → The Yoga Club: the consent screen after a first sign-in (prefilled with the gym's
    defaults, the member's own changes are what is sent), a paused connection said plainly, and
    Disconnect theyoga.club behind a confirm. */
-const mocks = vi.hoisted(() => ({ status: null, toasts: [], navs: [], confirms: [] }))
+const mocks = vi.hoisted(() => ({ status: null, toasts: [], navs: [], confirms: [], S: { lang: 'en' }, updates: [] }))
 vi.mock('../store/useStore.js', () => {
-  const snap = () => ({ S: { lang: 'en' }, config: { tyc: { label: 'The Yoga Club', messages: true } } })
+  const snap = () => ({ S: mocks.S, config: { tyc: { label: 'The Yoga Club', messages: true } },
+    update: fn => { const S = { ...mocks.S }; fn(S); mocks.updates.push(S); mocks.S = S } })
   const useStore = selector => selector ? selector(snap()) : snap()
   useStore.getState = snap
   return { useStore }
@@ -52,7 +53,7 @@ async function mount(el) {
 }
 const button = (host, text) => [...host.querySelectorAll('button')].find(b => b.textContent.includes(text))
 
-beforeEach(() => { mocks.toasts.length = 0; mocks.navs.length = 0; mocks.confirms.length = 0; vi.clearAllMocks() })
+beforeEach(() => { mocks.toasts.length = 0; mocks.navs.length = 0; mocks.confirms.length = 0; mocks.updates.length = 0; mocks.S = { lang: 'en' }; vi.clearAllMocks() })
 afterEach(() => { act(() => { mounted.splice(0).forEach(({ root, host }) => { root.unmount(); host.remove() }) }) })
 
 describe('TycPage', () => {
@@ -97,5 +98,21 @@ describe('TycPage', () => {
     const page = await mount(<TycPage />)
     expect(button(page, 'Sign in with The Yoga Club')).toBeTruthy()
     expect(button(page, 'Messages')).toBeUndefined()
+  })
+
+  it('practice calendar: no switch unless the server offers it', async () => {
+    mocks.status = linked({})
+    const host = await mount(<TycPage />)
+    expect(host.textContent).not.toContain('practice calendar')
+  })
+
+  it('practice calendar: off by default, and the switch saves tycPractice in the profile', async () => {
+    mocks.status = linked({ practice: true })
+    const host = await mount(<TycPage />)
+    expect(host.textContent).toContain('Show my training on my practice calendar at The Yoga Club')
+    const sw = host.querySelector('button[role="switch"]')
+    expect(sw.getAttribute('aria-checked')).toBe('false')
+    await act(async () => { sw.click() })
+    expect(mocks.updates.at(-1).tycPractice).toBe(true)
   })
 })

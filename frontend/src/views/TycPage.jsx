@@ -3,6 +3,9 @@
 // "Disconnect theyoga.club". Only there when the server offers it (config.tyc) and signed in.
 // After a first sign-in with The Yoga Club the app lands here, so the consent screen is the first
 // thing a new member sees. The member picks what is shared; the server records the consent.
+// When the server offers it (TYC_PRACTICE, docs/dev/tyc-practice.md), the member's own switch for
+// the practice calendar: `tycPractice` in the profile, synced and stamped like any setting, off
+// unless they turn it on.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
@@ -11,7 +14,7 @@ import { t, baseLang } from '../lib/i18n.js'
 import { leadScopes, sharesNothing } from '../lib/sharing-scopes.js'
 import { consentWords } from '../lib/sharing-api.js'
 import { confirmSheet } from '../sheets.jsx'
-import { Section, Row, Button } from '../components/ui.jsx'
+import { Section, Row, Button, Switch } from '../components/ui.jsx'
 import { ScopeRows } from './MyTrainer.jsx'
 import { tycStatus, tycConnect, tycDecline, tycDisconnect, startTycSignIn, tycRequestError } from '../lib/tyc.ts'
 
@@ -61,6 +64,8 @@ export function TycConsent({ preview, lang, done }) {
 export default function TycPage() {
   const lang = useStore(s => s.S.lang) || baseLang(navigator.language || 'en')
   const label = useStore(s => s.config?.tyc?.label) || 'The Yoga Club'
+  const practice = useStore(s => s.S.tycPractice === true)
+  const update = useStore(s => s.update)
   const toast = useUI(s => s.toast)
   const nav = useNavigate()
   const [d, setD] = useState(null)
@@ -99,6 +104,11 @@ export default function TycPage() {
         subtitle={t('What is shared: Settings, Trainer & gym.')} accessory="chevron" onClick={() => nav('/settings/trainer')} />}
       {d.messages && <Row icon="chat" iconTint="var(--blue)" title={t('Messages')} subtitle={t('Write to the studio. Replies come here.')} accessory="chevron" onClick={() => nav('/settings/tyc-messages')} />}
     </Section>
+    {d.practice && <Section footer={t('Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.')}>
+      <Row icon="calendar" iconTint="var(--acc)" title={t('Show my training on my practice calendar at {0}', label)}>
+        <Switch aria-label={t('Show my training on my practice calendar at {0}', label)} checked={practice} onChange={v => update(s => { s.tycPractice = v })} />
+      </Row>
+    </Section>}
     {!d.reconnect && <Section footer={t('This server deletes the app password it keeps for you, and your connection with your trainer pauses. You can also revoke it on theyoga.club: Users, Profile, Application Passwords.')}>
       <Row icon="signOut" iconTint="var(--red)" title={t('Disconnect theyoga.club')} danger onClick={disconnect} />
     </Section>}

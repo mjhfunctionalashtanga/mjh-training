@@ -6089,4 +6089,7 @@ export default {
   "Write to the studio. Replies come here.": "寫給工作室。回覆會出現在這裡。",
   "You can connect any time from here.": "你可以隨時從這裡連線。",
   "Your Training Pass connects you with {0}. Pick what {0} sees, then tap Connect.": "你的 Training Pass 讓你與 {0} 連線。選擇 {0} 能看到的內容，然後點「連線」。",
+  // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
+  "Show my training on my practice calendar at {0}": "在 {0} 的練習日曆上顯示我的訓練",
+  "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "每次完成的訓練都會連同日期、名稱、時長和重點送到那裡。關閉時不會傳送任何內容。",
 }

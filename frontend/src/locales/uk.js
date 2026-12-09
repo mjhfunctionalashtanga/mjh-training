@@ -6093,4 +6093,7 @@ export default {
   "Write to the studio. Replies come here.": "Напишіть студії. Відповіді прийдуть сюди.",
   "You can connect any time from here.": "Підключитися можна звідси будь-коли.",
   "Your Training Pass connects you with {0}. Pick what {0} sees, then tap Connect.": "Ваш Training Pass з’єднує вас з {0}. Оберіть, що бачить {0}, і натисніть «Підключити».",
+  // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
+  "Show my training on my practice calendar at {0}": "Показувати мої тренування в моєму календарі практики в {0}",
+  "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Кожне завершене тренування надходить туди з днем, назвою, тривалістю та фокусом. Поки це вимкнено, нічого не надсилається.",
 }

@@ -6092,4 +6092,7 @@ export default {
   "Write to the studio. Replies come here.": "Rašykite studijai. Atsakymai ateis čia.",
   "You can connect any time from here.": "Prisijungti galite bet kada iš čia.",
   "Your Training Pass connects you with {0}. Pick what {0} sees, then tap Connect.": "Jūsų Training Pass sujungia jus su {0}. Pasirinkite, ką mato {0}, ir bakstelėkite Prisijungti.",
+  // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
+  "Show my training on my practice calendar at {0}": "Rodyti mano treniruotes mano praktikos kalendoriuje {0}",
+  "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Kiekviena baigta treniruotė ten nukeliauja su diena, pavadinimu, trukme ir dėmesio sritimi. Kol tai išjungta, niekas nesiunčiama.",
 }

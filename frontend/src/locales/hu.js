@@ -6099,4 +6099,7 @@ export default {
   "Write to the studio. Replies come here.": "Írj a stúdiónak. A válaszok ide érkeznek.",
   "You can connect any time from here.": "Innen bármikor csatlakozhatsz.",
   "Your Training Pass connects you with {0}. Pick what {0} sees, then tap Connect.": "A Training Passod összeköt ezzel: {0}. Válaszd ki, mit lát {0}, majd koppints a Csatlakozás gombra.",
+  // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
+  "Show my training on my practice calendar at {0}": "Mutasd az edzésemet a gyakorlási naptáramban itt: {0}",
+  "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Minden befejezett edzés odakerül a napjával, nevével, hosszával és fókuszával. Amíg ez ki van kapcsolva, semmi sem megy el.",
 }

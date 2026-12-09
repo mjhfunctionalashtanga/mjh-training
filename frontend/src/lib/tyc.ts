@@ -25,6 +25,9 @@ export interface TycStatus {
   checkedAt?: number | null
   reconnect?: boolean
   messages?: boolean
+  /** The server sends finished workouts to the practice calendar (TYC_PRACTICE); the member's
+   *  own switch is `tycPractice` in their profile, off unless they turn it on. */
+  practice?: boolean
   revokeUrl?: string
   connection?: { id: string, status: string, paused: string | null, trainer: { id: string, name: string } } | null
   connect?: TycConnectPreview | null

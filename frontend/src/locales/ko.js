@@ -6096,4 +6096,7 @@ export default {
   "Write to the studio. Replies come here.": "스튜디오에 메시지를 보내세요. 답장은 여기로 옵니다.",
   "You can connect any time from here.": "언제든지 여기서 연결할 수 있습니다.",
   "Your Training Pass connects you with {0}. Pick what {0} sees, then tap Connect.": "Training Pass가 {0}와 연결해 줍니다. {0}가 볼 항목을 고른 뒤 연결을 누르세요.",
+  // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
+  "Show my training on my practice calendar at {0}": "{0}의 내 수련 캘린더에 운동 표시",
+  "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "마친 운동은 날짜, 이름, 시간, 포커스와 함께 그곳으로 보내집니다. 꺼져 있는 동안에는 아무것도 보내지 않습니다.",
 }

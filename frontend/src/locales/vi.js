@@ -6062,4 +6062,7 @@ export default {
   "Write to the studio. Replies come here.": "Viết cho studio. Phản hồi sẽ đến đây.",
   "You can connect any time from here.": "Bạn có thể kết nối từ đây bất cứ lúc nào.",
   "Your Training Pass connects you with {0}. Pick what {0} sees, then tap Connect.": "Training Pass kết nối bạn với {0}. Chọn những gì {0} thấy, rồi chạm Kết nối.",
+  // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
+  "Show my training on my practice calendar at {0}": "Hiển thị buổi tập của tôi trên lịch luyện tập của tôi tại {0}",
+  "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Mỗi buổi tập bạn hoàn thành sẽ được gửi đến đó kèm ngày, tên, thời lượng và trọng tâm. Không gì được gửi khi mục này tắt.",
 };

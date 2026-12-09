@@ -6028,4 +6028,7 @@ export default {
   "Write to the studio. Replies come here.": "スタジオに書きましょう。返信はここに届きます。",
   "You can connect any time from here.": "ここからいつでも接続できます。",
   "Your Training Pass connects you with {0}. Pick what {0} sees, then tap Connect.": "Training Pass で {0} とつながります。{0} に見せる内容を選んで「接続」をタップしてください。",
+  // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
+  "Show my training on my practice calendar at {0}": "{0} の練習カレンダーにトレーニングを表示",
+  "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "終えたワークアウトは、日付・名前・時間・フォーカスと一緒にそこへ送られます。オフの間は何も送られません。",
 }

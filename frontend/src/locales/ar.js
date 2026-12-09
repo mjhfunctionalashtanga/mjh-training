@@ -6151,4 +6151,7 @@ export default {
   "Write to the studio. Replies come here.": "اكتب إلى الاستوديو. تصل الردود هنا.",
   "You can connect any time from here.": "يمكنك الاتصال من هنا في أي وقت.",
   "Your Training Pass connects you with {0}. Pick what {0} sees, then tap Connect.": "يربطك Training Pass بـ {0}. اختر ما يراه {0} ثم اضغط اتصال.",
+  // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
+  "Show my training on my practice calendar at {0}": "اعرض تدريبي في تقويم ممارستي في {0}",
+  "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "كل تمرين تنهيه يُرسل إلى هناك مع يومه واسمه ومدته وتركيزه. لا يُرسل شيء ما دام هذا الخيار متوقفًا.",
 }
