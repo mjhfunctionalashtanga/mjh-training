@@ -24,7 +24,10 @@ COPY frontend/ ./
 # image built between two releases calls itself the same thing, and "which build are you running?"
 # cannot be answered from the phone. Unset, the app reports package.json's version as before.
 ARG APP_BUILD=""
-RUN APP_BUILD="$APP_BUILD" npm run build
+# MJH fork: 1 builds the hidden admin-only Vitruvian read-only test screen into the bundle
+# (docs/dev/vitruvian.md); the runtime admin check is what keeps it from everyone else.
+ARG VITE_VITRUVIAN=""
+RUN APP_BUILD="$APP_BUILD" VITE_VITRUVIAN="$VITE_VITRUVIAN" npm run build
 
 # nginx/nginx-unprivileged, not nginxinc/: upstream moved its Docker Hub repository in October 2026
 # (nginxinc/docker-nginx-unprivileged#428) and stopped pushing to the old name at 1.31.7, so
