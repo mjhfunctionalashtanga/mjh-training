@@ -1,0 +1,265 @@
+/* The practice-calendar sender (docs/dev/tyc-practice.md): a workout a linked member finishes,
+ * edits or deletes, on any device, goes to theyoga.club, which puts it on their practice calendar
+ * and forwards it to ashtanga.tech.
+ *
+ *   POST   {site}/wp-json/yogaclub/v1/practice/external
+ *   DELETE {site}/wp-json/yogaclub/v1/practice/external?external_id=…&email=…&ts=…
+ *   X-YC-Source: mjh-training
+ *   X-YC-Signature: hex HMAC-SHA256(secret,
+ *     "POST|/yogaclub/v1/practice/external|<lowercased email>|<ts>|<sha256 hex of the raw body>")
+ *     "DELETE|/yogaclub/v1/practice/external|<lowercased email>|<ts>|<external_id>")
+ *   ts in seconds, checked there within ±300 s, so every attempt is signed afresh.
+ *
+ * Off unless TYC_PRACTICE=on, TYC_PRACTICE_SECRET is set, and TYC sign-in is on. Each member
+ * opts in on Settings, The Yoga Club (`tycPractice: true` in their profile, stamped and synced like
+ * any setting); off, nothing of theirs is sent.
+ *
+ * Detected where the integrations' webhook is: after every stored write of a profile (PUT
+ * /api/data, a scoped token's write, a trainer's write), from the document before and after it.
+ * A job is only { uid, workout id }: what is sent is read from the profile at the moment of
+ * sending, so a retry hours later carries the newest edit, a fresh ts, and nothing signed or
+ * secret is ever written to disk. `sent` remembers what theyoga.club last accepted for each
+ * workout (a hash of the entry), so the same workout pushed by two devices is sent once, an edit
+ * is sent again, and a deletion is sent only for a workout that was sent.
+ *
+ * DATA_DIR/tyc/practice/outbox.json, 0600, temp-then-rename. The secret lives in this closure
+ * only: never in a file, a log line, the audit log or an answer. */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { atomicWrite } from '../durable.js';
+import { backoffDelay } from '../integrations/outbox.js';
+import { workoutTime, RECENT_MS } from '../integrations/events.js';
+import { practiceShape } from './practice-shape.js';
+
+export const SOURCE = 'mjh-training';
+export const ROUTE = '/yogaclub/v1/practice/external';
+export const MAX_ATTEMPTS = 8;
+export const RETRY_AFTER_CAP_MS = 6 * 3600_000;
+export const MAX_JOBS = 5000;
+export const MAX_PER_USER = 200;
+export const MAX_SENT_PER_USER = 5000;
+const TIMEOUT_MS = 10_000;
+// A workout finished a little before the switch went on (the stamp is the device's) still counts.
+const OPT_IN_GRACE_MS = 60_000;
+
+const on = v => /^(1|true|yes|on)$/i.test(String(v || ''));
+const sha256 = s => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
+const hmac = (secret, s) => crypto.createHmac('sha256', secret).update(s, 'utf8').digest('hex');
+
+/** The settings, without the secret: { enabled, problems, url, tickMs }. `tyc` is tycConfig's. */
+export function practiceConfig(env, tyc) {
+  const problems = [];
+  if (!on(env.TYC_PRACTICE)) return { enabled: false, problems };
+  if (!tyc?.enabled) problems.push('TYC_SIGNIN must be on and configured (the member is matched by their linked theyoga.club e-mail)');
+  // Never the value itself into a message.
+  if (String(env.TYC_PRACTICE_SECRET || '').length < 32) problems.push('TYC_PRACTICE_SECRET is not set (32 characters or more)');
+  return {
+    enabled: problems.length === 0, problems,
+    url: tyc?.site ? tyc.site + '/wp-json' + ROUTE : null,
+    tickMs: Math.max(50, +(env.TYC_PRACTICE_TICK_MS || 5000) || 5000),
+  };
+}
+
+/** The two signatures, as the contract writes them. */
+export const signPost = (secret, email, ts, rawBody) => hmac(secret, `POST|${ROUTE}|${String(email).toLowerCase()}|${ts}|${sha256(rawBody)}`);
+export const signDelete = (secret, email, ts, externalId) => hmac(secret, `DELETE|${ROUTE}|${String(email).toLowerCase()}|${ts}|${externalId}`);
+export const externalId = wid => 'mjh:' + String(wid).slice(0, 80);
+
+const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : []);
+const okId = v => v != null && String(v).length > 0 && String(v).length <= 80;
+
+/**
+ * d: { cfg, secret, dataDir, vocab, exercise(id) -> { n, bp },
+ *      member(uid) -> { email } | null   (linked to the configured site, app password kept, not disabled),
+ *      readState(uid) -> the stored profile document | null,
+ *      fetch, now, random }
+ */
+export function createPractice(d) {
+  const { cfg, vocab } = d;
+  const secret = String(d.secret || '');
+  const f = d.fetch || globalThis.fetch;
+  const now = d.now || Date.now;
+  const random = d.random || Math.random;
+  const dir = path.join(d.dataDir, 'tyc', 'practice');
+  const file = path.join(dir, 'outbox.json');
+
+  let st = { v: 1, jobs: {}, sent: {} };
+  try {
+    const x = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (x && typeof x === 'object') {
+      st.jobs = x.jobs && typeof x.jobs === 'object' && !Array.isArray(x.jobs) ? x.jobs : {};
+      st.sent = x.sent && typeof x.sent === 'object' && !Array.isArray(x.sent) ? x.sent : {};
+    }
+  } catch (e) { if (e.code !== 'ENOENT') console.error('tyc practice: outbox unreadable, starting empty'); }
+
+  let dirty = false;
+  function persist() {
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      atomicWrite(file, JSON.stringify(st), 0o600);
+      dirty = false;
+    } catch (e) { console.error('tyc practice: could not save the outbox', e?.code || 'error'); }
+  }
+  const keyOf = (uid, wid) => `${uid}|${wid}`;
+  const shapeOf = (w, S) => practiceShape(w, S, { vocab, exercise: d.exercise });
+  const hashOf = shape => sha256(JSON.stringify(shape));
+  const drop = (code) => console.warn('tyc practice: dropped,', code);
+
+  let timer = null, kick = null, running = false;
+  const soon = () => {
+    if (!timer || kick) return;
+    kick = setTimeout(() => { kick = null; run(); }, 20);
+    kick.unref?.();
+  };
+
+  function queue(uid, wid) {
+    const k = keyOf(uid, wid);
+    if (st.jobs[k]) { st.jobs[k].nextAt = Math.min(st.jobs[k].nextAt, now()); return true; }   // the newest copy goes when it goes
+    const all = Object.values(st.jobs);
+    if (all.length >= MAX_JOBS || all.filter(j => j.uid === uid).length >= MAX_PER_USER) { drop('outbox-full'); return false; }
+    st.jobs[k] = { uid, wid: String(wid), attempts: 0, nextAt: now(), since: now() };
+    return true;
+  }
+
+  /** After a stored write of `uid`'s profile: what changed for the calendar. Returns how many
+   *  workouts were queued. Never throws for a document it does not like. */
+  function onStateWrite(uid, prev, next) {
+    if (!next || next.tycPractice !== true) return 0;
+    if (!d.member(uid)) return 0;
+    const optInAt = Number(next.edited?.tycPractice) || 0;
+    const before = new Set(list(prev?.workouts).map(w => String(w.id)));
+    const sent = st.sent[uid] || {};
+    const seen = new Set();
+    let n = 0;
+    for (const w of list(next.workouts)) {
+      if (!okId(w.id)) continue;
+      const wid = String(w.id);
+      seen.add(wid);
+      if (sent[wid]) {
+        if (st.jobs[keyOf(uid, wid)]) continue;                    // read again when it is sent
+        if (hashOf(shapeOf(w, next)) !== sent[wid] && queue(uid, wid)) n++;
+        continue;
+      }
+      if (before.has(wid)) continue;                                // an old one, never sent: not news
+      const at = workoutTime(w);
+      if (!at || now() - at > RECENT_MS || at - now() > 86400_000) continue;
+      if (optInAt && at < optInAt - OPT_IN_GRACE_MS) continue;     // finished before the switch went on
+      if (queue(uid, wid)) n++;
+    }
+    for (const wid of Object.keys(sent)) if (!seen.has(wid) && !st.jobs[keyOf(uid, wid)] && queue(uid, wid)) n++;
+    if (n) { persist(); soon(); }
+    return n;
+  }
+
+  /** One request to theyoga.club. → { status, data } or { status: 0 } for a network error. */
+  async function call(method, url, headers, body) {
+    let r;
+    try {
+      r = await f(url, { method, headers, body, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch { return { status: 0, data: null, retryAfter: 0 }; }
+    let data = null;
+    try { data = await r.json(); } catch { data = null; }
+    const ra = Number(r.headers?.get?.('retry-after'));
+    return { status: r.status, data, retryAfter: Number.isFinite(ra) && ra > 0 ? ra * 1000 : 0 };
+  }
+
+  /** What one answer means: 'ok' | 'ignored' | 'not-found' | 'retry' | 'refused'. */
+  function verdict(res) {
+    if (res.status === 200 && res.data?.ignored === true) return 'ignored';
+    if (res.status >= 200 && res.status < 300 && res.data?.ok !== false) return 'ok';
+    if (res.status === 404 && res.data?.found === false) return 'not-found';
+    // A changed or missing secret on either side (401) is an operator's fix: kept trying, capped.
+    if (res.status === 0 || res.status === 401 || res.status === 408 || res.status === 429 || res.status >= 500) return 'retry';
+    return 'refused';
+  }
+
+  async function deliver(job) {
+    const who = d.member(job.uid);
+    const email = who && typeof who.email === 'string' ? who.email.trim().toLowerCase() : '';
+    if (!email) return { done: true, code: 'unlinked' };
+    const S = d.readState(job.uid);
+    if (!S || S.tycPractice !== true) return { done: true, code: 'opted-out' };
+    const sent = st.sent[job.uid] || {};
+    const remember = h => { (st.sent[job.uid] ||= {})[job.wid] = h; capSent(job.uid); };
+    const forget = () => { if (st.sent[job.uid]) { delete st.sent[job.uid][job.wid]; if (!Object.keys(st.sent[job.uid]).length) delete st.sent[job.uid]; } };
+    const w = list(S.workouts).find(x => String(x.id) === job.wid);
+    const ts = Math.floor(now() / 1000);
+    const xid = externalId(job.wid);
+    const base = { 'X-YC-Source': SOURCE, Accept: 'application/json' };
+    if (w) {
+      const shape = shapeOf(w, S);
+      const h = hashOf(shape);
+      if (sent[job.wid] === h) return { done: true };
+      if (!shape.local_date) return { done: true, code: 'no-date' };
+      const raw = JSON.stringify({ email, ts, source: SOURCE, external_id: xid, ...shape });
+      const res = await call('POST', cfg.url, { ...base, 'Content-Type': 'application/json', 'X-YC-Signature': signPost(secret, email, ts, raw) }, raw);
+      const v = verdict(res);
+      if (v === 'ok' || v === 'ignored') { remember(h); return { done: true }; }
+      if (v === 'not-found') return { done: true, code: 'not-found' };
+      if (v === 'retry') return { retry: true, after: res.retryAfter, code: 'status-' + res.status };
+      return { done: true, code: 'refused-' + res.status };
+    }
+    if (!sent[job.wid]) return { done: true };                     // never reached the calendar
+    const u = new URL(cfg.url);
+    u.searchParams.set('external_id', xid);
+    u.searchParams.set('email', email);
+    u.searchParams.set('ts', String(ts));
+    const res = await call('DELETE', u.toString(), { ...base, 'X-YC-Signature': signDelete(secret, email, ts, xid) });
+    const v = verdict(res);
+    if (v === 'ok' || v === 'ignored' || v === 'not-found') { forget(); return { done: true }; }
+    if (v === 'retry') return { retry: true, after: res.retryAfter, code: 'status-' + res.status };
+    return { done: true, code: 'refused-' + res.status };
+  }
+
+  function capSent(uid) {
+    const m = st.sent[uid];
+    const ks = Object.keys(m);
+    if (ks.length > MAX_SENT_PER_USER) for (const k of ks.slice(0, ks.length - MAX_SENT_PER_USER)) delete m[k];
+  }
+
+  /** Sends what is due, one at a time. Resolves when the pass is over. */
+  async function run() {
+    if (running) return;
+    running = true;
+    try {
+      for (;;) {
+        const due = Object.entries(st.jobs).filter(([, j]) => j.nextAt <= now()).sort((a, b) => a[1].nextAt - b[1].nextAt)[0];
+        if (!due) break;
+        const [k, j] = due;
+        let out;
+        try { out = await deliver(j); }
+        catch (e) { out = { retry: true, code: 'error' }; console.error('tyc practice: delivery failed', e?.name || 'error'); }
+        if (st.jobs[k] !== j) { dirty = true; continue; }          // replaced meanwhile
+        if (out.retry) {
+          j.attempts += 1;
+          if (j.attempts >= MAX_ATTEMPTS) { delete st.jobs[k]; drop(`gave up after ${j.attempts} tries (${out.code})`); }
+          else j.nextAt = now() + Math.max(backoffDelay(j.attempts, random), Math.min(RETRY_AFTER_CAP_MS, out.after || 0));
+        } else {
+          delete st.jobs[k];
+          if (out.code) drop(out.code);
+        }
+        persist();
+      }
+    } finally {
+      running = false;
+      if (dirty) persist();
+    }
+  }
+
+  return {
+    onStateWrite,
+    run,
+    start() { if (!timer) { timer = setInterval(run, cfg.tickMs || 5000); timer.unref?.(); } soon(); },
+    stop() { clearInterval(timer); clearTimeout(kick); timer = null; kick = null; },
+    /** Account deleted: nothing of theirs is kept or sent. */
+    dropUser(uid) {
+      let changed = false;
+      for (const [k, j] of Object.entries(st.jobs)) if (j.uid === uid) { delete st.jobs[k]; changed = true; }
+      if (st.sent[uid]) { delete st.sent[uid]; changed = true; }
+      if (changed) persist();
+    },
+    // For the tests.
+    snapshot: () => structuredClone(st),
+  };
+}

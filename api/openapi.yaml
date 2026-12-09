@@ -888,6 +888,8 @@ paths:
         `connection` (the trainer grant with `paused`, `pass-ended` while the pass is not
         confirmed) and, while there is none and the pass holds, `connect`: what the consent
         screen shows (trainer, gym, lead mode, the gym's defaults and the consent text).
+        `practice: true` when the server sends finished workouts to the practice calendar at The
+        Yoga Club (TYC_PRACTICE); the member's own switch is `tycPractice` in their profile.
       responses:
         '200':
           description: The link.

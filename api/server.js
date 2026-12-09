@@ -70,6 +70,9 @@ import { createWp } from './tyc/wp.js';
 import { createTycStore } from './tyc/store.js';
 import { tycRoutes } from './tyc/routes.js';
 import { tycHeld } from './tyc/accounts.js';
+import { practiceConfig, createPractice } from './tyc/practice.js';
+import { prepareVocab } from './tyc/practice-shape.js';
+import { LIB_BY_ID as PRACTICE_LIB } from './coach/core/library.js';
 
 const PORT = +(process.env.PORT || 3000);
 const DATA = process.env.DATA_DIR || '/data';
@@ -128,6 +131,14 @@ let oidcApi = null;   // the routes and helpers, made once everything they need 
 const TYC = tycConfig(process.env, { origin: ORIGIN.replace(/\/+$/, '') + String(process.env.BASE_PATH || '').replace(/\/+$/, ''), trainers: TRAINERS });
 for (const p of TYC.problems) console.warn('TYC sign-in is off:', p);
 let tycApi = null;
+// The practice calendar at The Yoga Club (docs/dev/tyc-practice.md): TYC_PRACTICE=on plus
+// TYC_PRACTICE_SECRET, on top of TYC sign-in. The secret is taken out of the environment here, so
+// nothing this process starts later inherits it, and lives only in the sender's closure.
+const TYC_PRACTICE = practiceConfig(process.env, TYC);
+for (const p of TYC_PRACTICE.problems) console.warn('TYC practice calendar is off:', p);
+const TYC_PRACTICE_SECRET = TYC_PRACTICE.enabled ? String(process.env.TYC_PRACTICE_SECRET) : '';
+delete process.env.TYC_PRACTICE_SECRET;
+let tycPractice = null;
 // The language the sign-in screen, and every profile that never picked one, starts in (#303) —
 // for an instance whose people share a language. Only a tag's shape is checked here; the app
 // matches it against the languages it has and ignores one it does not know. Unset, it is left
@@ -534,6 +545,7 @@ function writeStateAs(uid, fn, { skipIf = null } = {}) {
   stateCache.delete(uid);
   if (MEDIA_ON) { try { MEDIA.noteState(uid, next); } catch (e) { console.error('media noteState', e); } }
   try { integrations.onStateWrite(uid, cur, next); } catch (e) { console.error('integrations onStateWrite', e); }
+  try { tycPractice?.onStateWrite(uid, cur, next); } catch (e) { console.error('tyc practice onStateWrite', e?.message); }
   return result;
 }
 // The write every route that replaces a profile's document ends in: PUT /api/data, and a scoped
@@ -596,6 +608,9 @@ function commitState(uid, cur, state, { overRead = false, stamped = false } = {}
   // A finished workout, a record or a weigh-in the profile's integrations asked to hear about:
   // queued for delivery (integrations/outbox.js), never sent from inside this request.
   try { integrations.onStateWrite(uid, cur, state, { active: running }); } catch (e) { console.error('integrations onStateWrite', e); }
+  // A finished, edited or deleted workout of a member who put their training on their practice
+  // calendar at The Yoga Club: queued the same way (tyc/practice.js).
+  try { tycPractice?.onStateWrite(uid, cur, state); } catch (e) { console.error('tyc practice onStateWrite', e?.message); }
   return { status: 200, body: { ok: true, ts: state._ts || null, rev: curRev + 1, wid: state._wid } };
 }
 // Missed-workout nudge (nudge.js): opt-in on top of the reminder, so it needs everything the
@@ -1638,6 +1653,7 @@ function removeAccount(u) {
   try { integrations.removeUser(u.id); } catch (e) { console.error('integrations: could not remove', u.id, e.message); }
   // Their kept theyoga.club app password (tyc/store.js). Revoking it at WordPress is theirs to do.
   if (u.tyc) { tycStore?.remove(u.id); tycApi?.forget(u.id); }
+  try { tycPractice?.dropUser(u.id); } catch (e) { console.error('tyc practice: could not remove', e?.message); }
   // Their grants, consents, roles and sharing log; as a trainer their name leaves members' logs.
   try {
     const members = org.removeUser(u.id);
@@ -2444,12 +2460,28 @@ if (TYC.enabled) {
     sessionCookie, makeSession, nameTaken, normalizeEmail, cookieValues,
     messageWindow: TYC_SENDS, systemReq: { headers: {}, socket: {} },
     throttle: req => { const a = limitAddress(req); return TYC_BURST.take(a) || ADDR_FAILS.retryAfter('tyc|' + a); },
-    strike: req => strikeAddress(req, 'tyc')
+    strike: req => strikeAddress(req, 'tyc'),
+    practice: TYC_PRACTICE.enabled
   });
   if (!org.gym(TYC.gymId)) console.warn(`TYC sign-in: TYC_GYM_ID ${TYC.gymId} is not a gym on this server yet (Admin, Gyms)`);
   // The Training Pass ends: checked again at least once a day (TYC_RECHECK_HOURS) for everyone linked.
   const tycSweep = setInterval(() => { tycApi.sweep().catch(e => console.error('tyc sweep', e?.message)); }, TYC.sweepMs);
   tycSweep.unref?.();
+}
+if (TYC_PRACTICE.enabled) {
+  const vocab = prepareVocab(JSON.parse(fs.readFileSync(new URL('./tyc/fa-vocab.json', import.meta.url), 'utf8')));
+  tycPractice = createPractice({
+    cfg: TYC_PRACTICE, secret: TYC_PRACTICE_SECRET, dataDir: DATA, vocab,
+    exercise: id => PRACTICE_LIB.get(id) || null,
+    // Linked to this site, the app password still kept (Disconnect stops it), not disabled.
+    member: uid => {
+      const u = db.users.find(x => x.id === uid);
+      return u && !u.disabled && u.tyc && u.tyc.site === TYC.site && u.tyc.email && tycStore.has(uid) ? { email: u.tyc.email } : null;
+    },
+    readState: uid => { const S = readStateStrict(uid); return S && S !== UNREADABLE ? S : null; }
+  });
+  tycPractice.start();
+  console.log('TYC practice calendar: on');
 }
 // OIDC_ONLY: the provider is the way in. Passkeys and passwords still sign in an admin, so an
 // outage at the provider never locks the operator out of their own server.

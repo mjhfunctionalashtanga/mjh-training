@@ -3,12 +3,24 @@
    Pass route /tyc/v1/me/training-pass (not built on the real site yet: this is its contract), and
    core's introspect/delete for revoking. Never the real site.
 
+   Also the practice-calendar intake (docs/dev/tyc-practice.md, not built on the real site yet:
+   this is its contract): POST and DELETE /wp-json/yogaclub/v1/practice/external, the signature
+   checked exactly as specified with `practiceSecret`, ts within ±300 s. Every accepted request is
+   in `practice` ({ method, body, query, headers }); `practiceReply(req)` may answer instead
+   ({ status, body, headers }), for the 404 / ignored / 503 cases. `entries` holds the calendar by
+   external_id.
+
    People are { login, password, id, name, email, pass }. `approve` decides what the authorize
    screen does next: true (approve as `as`), false (decline). */
 import http from 'node:http';
 import crypto from 'node:crypto';
 
-export async function startMockTyc({ people = [] } = {}) {
+const PRACTICE_ROUTE = '/yogaclub/v1/practice/external';
+const sha256 = s => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
+const hmacHex = (k, s) => crypto.createHmac('sha256', k).update(s, 'utf8').digest('hex');
+const sameHex = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+export async function startMockTyc({ people = [], practiceSecret = null, now = () => Date.now() } = {}) {
   const m = {
     people: people.map(p => ({ ...p })),
     approve: true,
@@ -17,7 +29,12 @@ export async function startMockTyc({ people = [] } = {}) {
     threads: new Map(),       // wp id → rows
     revoked: new Set(),       // revoked passwords
     down: false,              // answer 503 to every REST call
-    issued: []                // passwords handed out by the authorize screen
+    issued: [],               // passwords handed out by the authorize screen
+    practice: [],             // accepted practice requests
+    practiceRejected: [],     // { code } for every refused one
+    practiceReply: null,      // (req) => ({ status, body }) | null
+    entries: new Map(),       // external_id → body
+    known: new Set(people.map(p => String(p.email).toLowerCase()))
   };
   const who = req => {
     const h = req.headers.authorization || '';
@@ -29,7 +46,7 @@ export async function startMockTyc({ people = [] } = {}) {
     // Each approval mints a new application password; any of them works until revoked.
     return (p.passwords || []).includes(password) ? { p, password } : null;
   };
-  const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+  const send = (res, code, obj, headers = {}) => { res.writeHead(code, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(obj)); };
   const srv = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     m.seen.push({ method: req.method, path: u.pathname, auth: req.headers.authorization || null });
@@ -55,6 +72,30 @@ export async function startMockTyc({ people = [] } = {}) {
       res.writeHead(302, { Location: back.toString() }); return res.end();
     }
     if (m.down) return send(res, 503, { code: 'down' });
+    if (u.pathname === '/wp-json' + PRACTICE_ROUTE) {
+      const refuse = code => { m.practiceRejected.push({ code }); return send(res, 401, { code }); };
+      if (req.headers['x-yc-source'] !== 'mjh-training') return refuse('source');
+      const sig = req.headers['x-yc-signature'];
+      let email, ts, xid, want, parsed = null;
+      if (req.method === 'POST') {
+        try { parsed = JSON.parse(body); } catch { return send(res, 400, { code: 'bad_json' }); }
+        email = String(parsed.email || '').toLowerCase(); ts = parsed.ts; xid = parsed.external_id;
+        want = hmacHex(practiceSecret, `POST|${PRACTICE_ROUTE}|${email}|${ts}|${sha256(body)}`);
+      } else if (req.method === 'DELETE') {
+        email = String(u.searchParams.get('email') || '').toLowerCase(); ts = Number(u.searchParams.get('ts')); xid = u.searchParams.get('external_id');
+        want = hmacHex(practiceSecret, `DELETE|${PRACTICE_ROUTE}|${email}|${u.searchParams.get('ts')}|${xid}`);
+      } else return send(res, 405, { code: 'method' });
+      if (!practiceSecret || !sameHex(sig, want)) return refuse('signature');
+      if (!Number.isInteger(ts) || Math.abs(Math.floor(now() / 1000) - ts) > 300) return refuse('ts');
+      const rec = { method: req.method, body: parsed, query: Object.fromEntries(u.searchParams), headers: req.headers, raw: body };
+      const custom = m.practiceReply?.(rec);
+      if (custom) { m.practice.push({ ...rec, answered: custom.status }); return send(res, custom.status, custom.body, custom.headers); }
+      m.practice.push(rec);
+      if (!m.known.has(email)) return send(res, 404, { found: false });
+      if (req.method === 'DELETE') { m.entries.delete(xid); return send(res, 200, { ok: true }); }
+      m.entries.set(xid, parsed);
+      return send(res, 200, { ok: true, entry_id: 'e' + m.entries.size });
+    }
     const me = who(req);
     if (u.pathname === '/wp-json/yogaclub/v1/app/session') {
       if (!me) return send(res, 401, { code: 'rest_not_logged_in' });

@@ -216,6 +216,8 @@ export function tycRoutes(d) {
       linked: true, label: cfg.label, pass: t.pass === true, checkedAt: t.checkedAt || null,
       reconnect: !!t.reconnect || !creds, messages: cfg.messages && creds,
       revokeUrl: cfg.site + '/wp-admin/profile.php#application-passwords-section',
+      // The practice calendar is offered (TYC_PRACTICE): the switch itself is in the profile.
+      ...(d.practice ? { practice: true } : {}),
       connection: g ? { id: g.id, status: g.status, paused: d.pausedWhy(g), trainer: { id: cfg.trainerUid, name: tr?.name || '' } } : null,
       connect: null
     };
