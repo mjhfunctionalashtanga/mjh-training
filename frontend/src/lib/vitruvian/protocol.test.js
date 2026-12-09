@@ -162,3 +162,61 @@ describe('telemetry', () => {
     expect(parseReps(new Uint8Array(5))).toBeNull()
   })
 })
+
+// ---------------------------------------------------------------------------------------------
+// The frames the trainer screen sends, per mode, byte for byte against workoutmachineappfree, the
+// reference Michael has run on his own machine (Vee_0000BC2C_1A519140, Chrome on Mac, 12-09).
+// The hex below is what its own builders return, run unmodified in Node:
+//   program: protocol.js:49-119 buildProgramParams, profiles modes.js:86-169 getModeProfile, with
+//     the params app.js:1245-1258 startProgram hands it (reps + 3 at 0x04, protocol.js:65;
+//     effectiveKg = perCableKg + 10, app.js:1242; progression 0);
+//   echo: protocol.js:122-168 buildEchoControl, levels modes.js:52-84 getEchoParams, warm-up 3
+//     (app.js:1350); both written by device.js:318 / 340 (writeWithResponse).
+// Where the case also exists in Cable's TrainerProtocolTest.kt it is the same hex (line given):
+// both references agree on every frame the trainer sends.
+const JS_PROGRAM = [
+  // [mode, reps, kg per cable, hex, Cable TrainerProtocolTest.kt line or null]
+  ['oldSchool', 10, 20, '040000000d0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa00500000001400000040404b00580200004842ecfa50fb0000c842fcfe92ff00000000000000000000f0410000a04100000000', 18],
+  ['oldSchool', 8, 5, '040000000b0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa00500000001400000040404b00580200004842ecfa50fb0000c842fcfe92ff0000000000000000000070410000a04000000000', null],
+  ['oldSchool', 5, 2.5, '04000000080303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa00500000001400000040404b00580200004842ecfa50fb0000c842fcfe92ff0000000000000000000048410000204000000000', null],
+  ['oldSchool', 12, 15, '040000000f0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa00500000001400000040404b00580200004842ecfa50fb0000c842fcfe92ff00000000000000000000c8410000704100000000', null],
+  ['pump', 10, 20, '040000000d0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa0050003200c20100002041f40158020000484244fddafd0000803f9cffceff0000803f000000000000f0410000a04100000000', 22],
+  ['pump', 8, 5, '040000000b0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa0050003200c20100002041f40158020000484244fddafd0000803f9cffceff0000803f00000000000070410000a04000000000', null],
+  ['tut', 10, 20, '040000000d0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa005000fa005e010000e040c2015802000048427cfc44fd00008c429cffceff00006041000000000000f0410000a04100000000', 26],
+  ['tut', 8, 5, '040000000b0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa005000fa005e010000e040c2015802000048427cfc44fd00008c429cffceff0000604100000000000070410000a04000000000', null],
+  ['eccentricOnly', 10, 20, '040000000d0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa00500032002602000048428a02ee02000020417cfc44fd00008c429cffceff0000a041000000000000f0410000a04100000000', 34],
+  ['eccentricOnly', 8, 5, '040000000b0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa00500032002602000048428a02ee02000020417cfc44fd00008c429cffceff0000a04100000000000070410000a04000000000', null],
+]
+const JS_ECHO = [
+  // [level, reps, eccentric %, hex, Cable TrainerProtocolTest.kt line or null]
+  ['hard', 10, 75, '4e000000030a00004b003200cdcccc3d0000803f00004842000000000000c8c2', 46],
+  ['hard', 8, 100, '4e0000000308000064003200cdcccc3d0000803f00004842000000000000c8c2', null],
+  ['harder', 10, 75, '4e000000030a00004b003200cdcccc3d0000a03f00002042000000000000c8c2', 49],
+  ['hardest', 5, 50, '4e0000000305000032003200cdcccc3d4260d53f0000f041000000000000c8c2', null],
+  ['epic', 10, 75, '4e000000030a00004b003200cdcccc3ddf4f554000007041000000000000c8c2', 55],
+]
+
+describe('the trainer frames match workoutmachineappfree byte for byte (warm-up 3, progression 0)', () => {
+  for (const mode of ['oldSchool', 'pump', 'tut', 'eccentricOnly']) {
+    it(`${mode}: protocol.js:49-119 + modes.js getModeProfile`, () => {
+      const cases = JS_PROGRAM.filter(c => c[0] === mode)
+      expect(cases.length).toBeGreaterThan(0)
+      for (const [, reps, kg, hex, cableLine] of cases) {
+        expect(toHex(programFrame({ mode, reps, warmupReps: 3, kgPerCable: kg, progressionKg: 0 })), `${mode} ${reps} x ${kg}`).toBe(hex)
+        if (cableLine) expect(PROGRAM_GOLDENS.find(g => g[0] === mode && g[1] === reps && g[3] === kg && !g[2] && g[4] === 0)?.[5], `Cable TrainerProtocolTest.kt:${cableLine}`).toBe(hex)
+      }
+    })
+  }
+
+  it('echo, every level: protocol.js:122-168 + modes.js:52-84', () => {
+    for (const [level, reps, ecc, hex, cableLine] of JS_ECHO) {
+      expect(toHex(echoFrame({ level, warmupReps: 3, reps, eccentricPct: ecc })), `${level} ${reps} ${ecc}%`).toBe(hex)
+      if (cableLine) expect(ECHO_GOLDENS.find(g => g[0] === level && g[2] === reps && !g[3] && g[4] === ecc)?.[5], `Cable TrainerProtocolTest.kt:${cableLine}`).toBe(hex)
+    }
+  })
+
+  it('stop and connect: device.js:270-279 sends 0A 00 00 00 (protocol.js:4-6); connect adds the init preset (protocol.js:9-46)', () => {
+    expect(toHex(releaseFrame())).toBe('0a000000')
+    expect(toHex(initPresetFrame())).toBe('110000000000000000000000cdcccc3eff004cff238cff8c8cff004cff238cff8c8c')
+  })
+})

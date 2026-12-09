@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 const SRC = fileURLToPath(new URL('../..', import.meta.url))
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 /** Files outside lib/vitruvian allowed to import it (each must gate on vitruvianEnabled()). */
-const ALLOWED = ['views/VitruvianTest.jsx']
+const ALLOWED = ['views/VitruvianTest.jsx', 'lib/plan-share.js'] // plan-share: settings-shape.ts only (pure data)
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {

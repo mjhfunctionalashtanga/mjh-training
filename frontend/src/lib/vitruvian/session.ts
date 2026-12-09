@@ -1,35 +1,39 @@
 // One phone driving one Vitruvian machine, with the safety rules enforced in code:
 //
-// - Nothing is sent without an explicit confirmation, except the release (stop) command.
-//   prepareSet() checks the plan and builds the exact frame into a single-use Confirmation
-//   ("Name · weight · mode · reps · machine. Go?"); confirm() is the coach's "Go" tap; startSet()
-//   sends only that stored frame. The confirmation expires, and stop, disconnect, backgrounding
-//   or a newer prepareSet() void it.
+// - Nothing that loads the cables is sent without an explicit confirmation. prepareSet() checks
+//   the plan and builds the exact frame into a single-use Confirmation ("Name · weight · mode ·
+//   reps · machine. Go?"); confirm() is the coach's "Go" (on the trainer screen: the end of the
+//   3-2-1 countdown); startSet() sends only that stored frame. The confirmation expires, and stop,
+//   disconnect, backgrounding or a newer prepareSet() void it.
 // - stop() is always available: no confirmation, no state precondition, never throws, and does
-//   not wait behind a start in progress. If the release cannot be delivered it says so loudly
-//   (an alarm) instead of resolving quietly.
-// - Every way a set ends goes through stop(): target reps reached, stall, deload flag, set too
-//   long, telemetry gone quiet, app backgrounded or locked, a write that failed mid-start.
-// - Hard caps on weight and on the step up between a lifter's sets (safety.ts).
+//   not wait behind a start in progress (it uses the transport's priority lane, writeUrgent, when
+//   there is one). If the release cannot be delivered it says so loudly (an alarm).
+// - Every way a set ends goes through stop(): target reps reached, stall, a status warning bit,
+//   set too long, telemetry gone quiet, app backgrounded or locked, a write that failed mid-start.
+// - Hard caps on weight, on the first set, on the step up between a lifter's sets and on a weight
+//   change during a set (safety.ts).
 // - A disconnect cannot release anything (the link is gone). It raises an alarm; what the
 //   machine does with the load then is UNVERIFIED (docs/dev/vitruvian.md).
 //
-// The set flow follows Cable's web app (WebTrainerGateway.kt lift(), MIT): reset, 50 ms, the mode
-// frame; poll the sample one read at a time; always reset at the end.
-// UNVERIFIED: whether the reset before each set is needed (Cable's Android app skips it), and
-// whether the 500 ms keep-alive / 2 s heartbeat Cable's Android app sends is needed. Neither is
-// required for safety here: the reset is a release, and a missing keep-alive would drop the link,
-// which raises the disconnect alarm.
+// The sequences follow workoutmachineappfree, the reference Michael has run on his own machine
+// (device.js, app.js): on connect `0A 00 00 00`, 50 ms, the 34-byte init preset (sendInit,
+// device.js:252-267); a set starts with its mode frame alone (startProgram / startEcho,
+// device.js:282-345); it stops with `0A 00 00 00` (sendStopCommand, device.js:270-279). Every
+// write is with response (device.js:221-234). Cable's web app differs: it sends the reset 50 ms
+// before every mode frame (WebTrainerGateway.kt:506-512); `resetBeforeStart` gives that, off by
+// default. The one Cable-only behaviour used is the weight change during the warm-up, which
+// workoutmachineappfree does not have: reset, 50 ms, the new frame (WebTrainerGateway.kt:519).
 import { assertVitruvianEnabled } from './flag.ts'
-import { parseReps, parseSample, releaseFrame, resetFrame, toHex, type Mode, type Reps, type Sample } from './protocol.ts'
-import { StallDetector, checkPlan, confirmationSummary, resolveLimits, type SafetyLimits, type SetPlan } from './safety.ts'
+import { initPresetFrame, parseReps, parseSample, releaseFrame, resetFrame, toHex, type Mode, type Reps, type Sample } from './protocol.ts'
+import { StallDetector, checkLiveStep, checkPlan, confirmationSummary, resolveLimits, type SafetyLimits, type SetPlan } from './safety.ts'
+import { PositionRepCounter, type RepTempo } from './reps.ts'
 import type { VitruvianTransport } from './transport.ts'
 
 export type SessionState = 'disconnected' | 'idle' | 'starting' | 'running' | 'faulted'
 
 export type StopReason =
-  | 'user' | 'complete' | 'stall' | 'deload' | 'set-timeout' | 'telemetry-timeout'
-  | 'backgrounded' | 'start-failed' | 'disconnect'
+  | 'user' | 'complete' | 'stall' | 'deload' | 'status' | 'set-timeout' | 'telemetry-timeout'
+  | 'backgrounded' | 'start-failed' | 'disconnect' | 'gate-lost'
 
 /** What the coach confirms. Frozen; only the object prepareSet() returned is accepted. */
 export interface Confirmation {
@@ -51,7 +55,7 @@ export interface Confirmation {
 
 export interface CommandLogEntry {
   at: number
-  kind: 'reset' | 'program' | 'release'
+  kind: 'init' | 'preset' | 'reset' | 'program' | 'release'
   hex: string
   lifterId: string | null
   kgPerCable: number | null
@@ -61,8 +65,10 @@ export interface CommandLogEntry {
 
 export interface Alarm {
   at: number
-  kind: 'release-not-delivered' | 'link-lost' | 'link-lost-during-set'
+  kind: 'release-not-delivered' | 'link-lost' | 'link-lost-during-set' | 'telemetry-lost' | 'status-bit'
   message: string
+  /** status-bit only: the names of the bits that were set. */
+  bits?: string[]
 }
 
 export interface StopResult {
@@ -74,22 +80,60 @@ export interface StopResult {
   reason: StopReason
 }
 
+/** Live numbers for the screen, sent with every sample during a set. */
+export interface LiveStats {
+  /** Each handle's place in its travel so far, 0..1 (null before it moved enough). Never a length. */
+  rangeA: number | null
+  rangeB: number | null
+  /** The last rep's tempo, or null before the first. */
+  tempo: RepTempo | null
+  /** Highest load field seen on either cable during this set (parseSample: u16 / 100). */
+  peakKg: number
+  /** The kg per cable now on the machine (null for Echo). */
+  kgPerCable: number | null
+}
+
+/** How a set ended, for the screen and the workout log. */
+export interface SetResult {
+  reason: StopReason
+  delivered: boolean
+  lifterId: string
+  mode: Mode
+  /** The last kg per cable sent (after any change during the set); null for Echo. */
+  kgPerCable: number | null
+  warmup: number
+  working: number
+  target: number
+  startedAt: number
+  endedAt: number
+  peakKg: number
+  /** Where the counts came from: the machine's notifications or the positions. */
+  repSource: 'machine' | 'position'
+  /** Echo only: the level and eccentric percent it ran. */
+  echoLevel?: string
+  eccentricPct?: number
+}
+
 export interface SessionEvents {
   state: (s: SessionState) => void
   alarm: (a: Alarm) => void
   command: (c: CommandLogEntry) => void
-  reps: (r: { warmup: number, working: number, target: number }) => void
+  reps: (r: { warmup: number, working: number, target: number, source: 'machine' | 'position' }) => void
   sample: (s: Sample) => void
+  live: (l: LiveStats) => void
   stopped: (r: StopResult) => void
+  finished: (r: SetResult) => void
 }
 
 export interface SessionOptions {
   limits?: Partial<SafetyLimits>
   /** Defaults to Date.now. */
   now?: () => number
-  /** Gap between the reset and the mode frame (Cable-W: 50 ms). */
+  /** Send the reset 50 ms before each mode frame, as Cable's web app does. Off: workoutmachineappfree. */
+  resetBeforeStart?: boolean
+  /** Gap between the reset and the mode frame, and inside the init sequence (both references: 50 ms). */
   resetGapMs?: number
-  /** Gap between sample reads (Cable-W: 100 ms; Cable-A reads back to back). */
+  /** Gap between sample reads, when the session polls (Cable-W and workoutmachineappfree: 100 ms). */
   pollMs?: number
   /** How long stop() waits for the release write before calling it not delivered. */
   releaseTimeoutMs?: number
@@ -104,24 +148,38 @@ interface Pending {
 
 interface RunningSet {
   lifterId: string
+  plan: SetPlan
+  mode: Mode
+  kgPerCable: number | null
+  /** The most this set may carry: the first-set cap on a lifter's first set, else the session cap. */
+  capKg: number
   target: number
   warmupTarget: number
   warmup: number
   working: number
   lastReps: Reps | null
+  machineReps: boolean
+  counter: PositionRepCounter
+  peakKg: number
   startedAt: number
   lastTelemetryAt: number
   stall: StallDetector
+  /** Set while a weight change is being sent, so a second one waits its turn. */
+  changing: boolean
 }
 
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 
 let nextId = 1
 
+/** Status bits that end a set (STATUS in protocol.ts; Cable-A VitruvianBleManager.kt:1490-1518). */
+const STOP_BITS: ReadonlyArray<[keyof Sample, string]> = [['deloadOccurred', 'DELOAD'], ['deloadWarn', 'WARN'], ['spotterActive', 'SPOTTER']]
+
 export class VitruvianSession {
   readonly limits: Readonly<SafetyLimits>
   private readonly t: VitruvianTransport
   private readonly now: () => number
+  private readonly resetBeforeStart: boolean
   private readonly resetGapMs: number
   private readonly pollMs: number
   private readonly releaseTimeoutMs: number
@@ -134,8 +192,9 @@ export class VitruvianSession {
   private lastKgByLifter = new Map<string, number>()
   private watchdog: ReturnType<typeof setInterval> | null = null
   private unsubs: Array<() => void> = []
+  private pushesSamples: boolean
   private listeners: { [K in keyof SessionEvents]: Set<SessionEvents[K]> } = {
-    state: new Set(), alarm: new Set(), command: new Set(), reps: new Set(), sample: new Set(), stopped: new Set(),
+    state: new Set(), alarm: new Set(), command: new Set(), reps: new Set(), sample: new Set(), live: new Set(), stopped: new Set(), finished: new Set(),
   }
   /** Every command written or attempted, for incident review. */
   readonly log: CommandLogEntry[] = []
@@ -146,6 +205,7 @@ export class VitruvianSession {
     this.t = transport
     this.limits = resolveLimits(opts.limits)
     this.now = opts.now ?? Date.now
+    this.resetBeforeStart = opts.resetBeforeStart === true
     this.resetGapMs = opts.resetGapMs ?? 50
     this.pollMs = opts.pollMs ?? 100
     this.releaseTimeoutMs = opts.releaseTimeoutMs ?? 1500
@@ -153,10 +213,19 @@ export class VitruvianSession {
       transport.onDisconnect(() => this.handleDisconnect()),
       transport.onReps(b => this.handleReps(b)),
     )
+    // A transport that polls on its own (the Web Bluetooth control link) pushes every sample.
+    this.pushesSamples = typeof transport.onSample === 'function'
+    if (transport.onSample) this.unsubs.push(transport.onSample(b => this.handleSample(b)))
     if (transport.connected) this._state = 'idle'
   }
 
   get state(): SessionState { return this._state }
+
+  /** The kg per cable on the machine now, or null when no weighted set runs. */
+  get loadedKg(): number | null { return this.set?.kgPerCable ?? null }
+
+  /** Whether the running set is still in its warm-up (when a weight change may be sent). */
+  get inWarmup(): boolean { return !!this.set && this.set.warmup < this.set.warmupTarget }
 
   on<K extends keyof SessionEvents>(event: K, cb: SessionEvents[K]): () => void {
     this.listeners[event].add(cb)
@@ -175,20 +244,46 @@ export class VitruvianSession {
     this.emit('state', s)
   }
 
-  private alarm(kind: Alarm['kind'], message: string): void {
-    this.emit('alarm', { at: this.now(), kind, message })
+  private alarm(kind: Alarm['kind'], message: string, bits?: string[]): void {
+    this.emit('alarm', { at: this.now(), kind, message, ...(bits ? { bits } : {}) })
   }
 
-  /** Connects the link. Sends nothing. */
+  /** Connects the link. Sends nothing (initialize() is the reference's connect sequence). */
   async connect(): Promise<void> {
     await this.t.connect()
     if (this.t.connected && this._state === 'disconnected') this.setState('idle')
+  }
+
+  /**
+   * workoutmachineappfree's connect sequence (device.js sendInit:252-267, called by app.js
+   * connect:1164): `0A 00 00 00`, 50 ms, the 34-byte init preset (which is the LED colour frame,
+   * pink at 0.4: it loads nothing). Only while idle. Rejects when a write fails.
+   */
+  async initialize(): Promise<void> {
+    if (!this.t.connected || this._state !== 'idle') throw new Error(`initialize: machine not ready (${this._state})`)
+    const gen = this.stopGen
+    await this.sendPlain('init', resetFrame())
+    await sleep(this.resetGapMs)
+    if (gen !== this.stopGen || this._state !== 'idle') return
+    await this.sendPlain('preset', initPresetFrame())
   }
 
   /** Disconnects after releasing (best effort). */
   async disconnect(): Promise<void> {
     if (this.t.connected) await this.stop('user')
     await this.t.disconnect()
+  }
+
+  /**
+   * Leaving: the page hidden or closed, the screen gone, the admin check lost. Sends the release
+   * first when the link is up (bounded by the release timeout), THEN disconnects, so the stop is
+   * not lost to the disconnect. Never throws. A later connect starts idle: no set ever resumes.
+   */
+  async shutdown(reason: StopReason): Promise<StopResult | null> {
+    let r: StopResult | null = null
+    try { if (this.t.connected) r = await this.stop(reason) } catch { /* stop never throws */ }
+    try { await this.t.disconnect() } catch { /* already gone */ }
+    return r
   }
 
   /** Stop listening to the transport. Releases first if anything may be running. */
@@ -203,7 +298,8 @@ export class VitruvianSession {
 
   /**
    * Checks the plan against the limits and returns the confirmation to show. Sends nothing.
-   * Throws RangeError listing every reason when the plan is refused. Voids any earlier one.
+   * Throws RangeError listing every reason when the plan is refused (over a cap included: it is
+   * refused here, before any frame is encoded). Voids any earlier one.
    */
   prepareSet(plan: SetPlan): Confirmation {
     this.current = null
@@ -226,7 +322,7 @@ export class VitruvianSession {
       expiresAt: at + this.limits.confirmTtlMs,
     })
     // The plan is copied so changing the caller's object afterwards changes nothing.
-    this.pending.set(c, { frame: check.frame, confirmed: false, plan: { ...plan }, kgPerCable: check.kgPerCable })
+    this.pending.set(c, { frame: check.frame, confirmed: false, plan: { ...plan, warmupReps: check.warmupReps }, kgPerCable: check.kgPerCable })
     this.current = c
     return c
   }
@@ -248,9 +344,10 @@ export class VitruvianSession {
   // The set
 
   /**
-   * Starts the confirmed set: reset, a short gap, then the confirmed frame, byte for byte.
-   * Throws (sending nothing) unless the link is up, no set runs, and `c` is the current,
-   * confirmed, unexpired confirmation. Single use. If a write fails it stops and rethrows.
+   * Starts the confirmed set: the confirmed frame, byte for byte (after a reset and a short gap
+   * when `resetBeforeStart`). Throws (sending nothing) unless the link is up, no set runs, and `c`
+   * is the current, confirmed, unexpired confirmation. Single use. If a write fails it stops and
+   * rethrows.
    */
   async startSet(c: Confirmation): Promise<void> {
     const p = this.pending.get(c)
@@ -261,15 +358,18 @@ export class VitruvianSession {
     // Single use from here on, whatever happens next.
     this.current = null
     this.pending.delete(c)
+    const firstSet = !this.lastKgByLifter.has(c.lifterId)
 
     const gen = this.stopGen
     this.setState('starting')
     try {
-      await this.send('reset', resetFrame(), c)
-      if (gen !== this.stopGen) return
-      await sleep(this.resetGapMs)
-      if (gen !== this.stopGen) return
-      await this.send('program', p.frame, c)
+      if (this.resetBeforeStart) {
+        await this.send('reset', resetFrame(), c.lifterId, null)
+        if (gen !== this.stopGen) return
+        await sleep(this.resetGapMs)
+        if (gen !== this.stopGen) return
+      }
+      await this.send('program', p.frame, c.lifterId, c.kgPerCable)
       if (gen !== this.stopGen) {
         // A stop landed while the frame was in flight; its release may have gone out first.
         // Release again so the last word the machine heard is "let go".
@@ -283,22 +383,69 @@ export class VitruvianSession {
     if (p.kgPerCable !== null) this.lastKgByLifter.set(c.lifterId, p.kgPerCable)
     const at = this.now()
     this.set = {
-      lifterId: c.lifterId, target: c.reps, warmupTarget: c.warmupReps, warmup: 0, working: 0,
-      lastReps: null, startedAt: at, lastTelemetryAt: at, stall: new StallDetector(),
+      lifterId: c.lifterId, plan: p.plan, mode: c.mode, kgPerCable: p.kgPerCable,
+      capKg: firstSet ? this.limits.firstSetMaxKg : this.limits.maxKgPerCable,
+      target: c.reps, warmupTarget: c.warmupReps, warmup: 0, working: 0,
+      lastReps: null, machineReps: false, counter: new PositionRepCounter(), peakKg: 0,
+      startedAt: at, lastTelemetryAt: at, stall: new StallDetector(), changing: false,
     }
     this.setState('running')
     this.startWatchdog()
-    void this.pollLoop(gen)
+    if (!this.pushesSamples) void this.pollLoop(gen)
+  }
+
+  /**
+   * Changes the weight of the running set, the way Cable's web app does (WebTrainerGateway.kt:519,
+   * workoutmachineappfree has no such thing): only during the warm-up, by sending the reset, 50 ms,
+   * and the same set's frame at the new weight; the warm-up and the counts start over. Refused
+   * (RangeError, nothing sent) after the warm-up, for Echo, over the set's cap, or more than
+   * `maxLiveStepKg` up in one step. A stop during the change wins.
+   */
+  async changeWeight(kgPerCable: number): Promise<void> {
+    const s = this.set
+    if (!s || this._state !== 'running') throw new RangeError('changeWeight: no set is running')
+    if (s.kgPerCable === null) throw new RangeError('changeWeight: Echo carries no weight')
+    if (s.warmup >= s.warmupTarget) throw new RangeError('changeWeight: only during the warm-up')
+    if (s.changing) throw new RangeError('changeWeight: a change is already being sent')
+    const errors = checkLiveStep(s.kgPerCable, kgPerCable, s.capKg, this.limits)
+    if (errors.length) throw new RangeError(`weight change refused: ${errors.join('; ')}`)
+    const check = checkPlan({ ...s.plan, kgPerCable }, { ...this.limits, maxStepUpKg: this.limits.maxLiveStepKg }, s.kgPerCable)
+    if (!check.ok) throw new RangeError(`weight change refused: ${check.errors.join('; ')}`)
+    const gen = this.stopGen
+    s.changing = true
+    try {
+      await this.send('reset', resetFrame(), s.lifterId, null)
+      if (gen !== this.stopGen) return
+      await sleep(this.resetGapMs)
+      if (gen !== this.stopGen) return
+      await this.send('program', check.frame, s.lifterId, kgPerCable)
+      if (gen !== this.stopGen) { await this.stop('user'); return }
+    } catch (e) {
+      if (gen === this.stopGen) await this.stop('start-failed')
+      throw e
+    } finally {
+      s.changing = false
+    }
+    s.kgPerCable = kgPerCable
+    s.plan = { ...s.plan, kgPerCable }
+    this.lastKgByLifter.set(s.lifterId, kgPerCable)
+    s.warmup = 0; s.working = 0; s.lastReps = null; s.machineReps = false
+    s.counter = new PositionRepCounter(); s.stall.reset()
+    s.lastTelemetryAt = this.now()
+    this.emit('reps', { warmup: 0, working: 0, target: s.target, source: 'position' })
   }
 
   /**
    * STOP. Always available, never throws, needs no confirmation. Voids any confirmation, ends any
-   * set, and writes the release command. Resolves with whether the release reached the machine;
-   * when it did not, an alarm is raised and the state is 'faulted' (or 'disconnected').
+   * set, and writes the release command, through the transport's priority lane when it has one
+   * (so it does not wait behind a write or a read in flight). Resolves with whether the release
+   * reached the machine; when it did not, an alarm is raised and the state is 'faulted' (or
+   * 'disconnected').
    */
   async stop(reason: StopReason = 'user'): Promise<StopResult> {
     this.stopGen++
     this.current = null
+    const ended = this.set
     this.set = null
     this.stopWatchdog()
     if (!this.t.connected) {
@@ -306,6 +453,7 @@ export class VitruvianSession {
       this.alarm('release-not-delivered', 'The phone is not connected, so the release command could not be sent. Check the machine by hand.')
       const r = { delivered: false, reason }
       this.emit('stopped', r)
+      if (ended) this.finish(ended, r)
       return r
     }
     let delivered = false
@@ -315,7 +463,8 @@ export class VitruvianSession {
       let timer: ReturnType<typeof setTimeout> | undefined
       const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('release timed out')), this.releaseTimeoutMs) })
       try {
-        await Promise.race([this.t.write(frame), timeout])
+        const write = this.t.writeUrgent ? this.t.writeUrgent(frame) : this.t.write(frame)
+        await Promise.race([write, timeout])
       } finally {
         clearTimeout(timer)
       }
@@ -332,7 +481,17 @@ export class VitruvianSession {
     }
     const r = { delivered, reason }
     this.emit('stopped', r)
+    if (ended) this.finish(ended, r)
     return r
+  }
+
+  private finish(s: RunningSet, r: StopResult): void {
+    this.emit('finished', {
+      reason: r.reason, delivered: r.delivered, lifterId: s.lifterId, mode: s.mode, kgPerCable: s.kgPerCable,
+      warmup: s.warmup, working: s.working, target: s.target, startedAt: s.startedAt, endedAt: this.now(),
+      peakKg: s.peakKg, repSource: s.machineReps ? 'machine' : 'position',
+      ...(s.mode === 'echo' ? { echoLevel: s.plan.echoLevel, eccentricPct: s.plan.eccentricPct } : {}),
+    })
   }
 
   // -------------------------------------------------------------------------------------------
@@ -341,9 +500,8 @@ export class VitruvianSession {
   /**
    * Call when the app goes to the background, the screen locks or the page is hidden. A WebView
    * stalls there (polling and the watchdog stop running), so the set is stopped now, while JS
-   * still runs. See bindPageLifecycle for the web events; on the phones also call this from
-   * Capacitor's App 'pause' event (TODO when the transport is wired; @capacitor/app is already a
-   * dependency).
+   * still runs. The trainer screen uses bindControlLifecycle (stop whenever the link is up, then
+   * disconnect) instead.
    */
   appBackgrounded(): Promise<StopResult> | null {
     this.current = null
@@ -353,6 +511,7 @@ export class VitruvianSession {
 
   private handleDisconnect(): void {
     const wasActive = this._state === 'running' || this._state === 'starting'
+    const ended = this.set
     this.stopGen++
     this.current = null
     this.set = null
@@ -360,7 +519,9 @@ export class VitruvianSession {
     this.setState('disconnected')
     if (wasActive) {
       this.alarm('link-lost-during-set', 'The connection dropped during a set. The release could not be sent. Check the machine by hand before anyone lifts.')
-      this.emit('stopped', { delivered: false, reason: 'disconnect' })
+      const r = { delivered: false, reason: 'disconnect' as const }
+      this.emit('stopped', r)
+      if (ended) this.finish(ended, r)
     } else {
       this.alarm('link-lost', 'The connection to the machine dropped.')
     }
@@ -376,6 +537,8 @@ export class VitruvianSession {
     const r = parseReps(bytes)
     if (!r) return
     s.lastTelemetryAt = this.now()
+    // The machine counts: from now on its numbers win over the positions.
+    if (!s.machineReps) { s.machineReps = true; s.lastReps = s.lastReps ?? null }
     if (r.isLegacy) {
       // Legacy firmware: count top-counter steps, warm-ups first (Cable-W lift()).
       const ups = Math.max(0, r.up - (s.lastReps?.up ?? r.up))
@@ -385,11 +548,11 @@ export class VitruvianSession {
       s.working = r.setCount
     }
     s.lastReps = r
-    this.emit('reps', { warmup: s.warmup, working: s.working, target: s.target })
+    this.emit('reps', { warmup: s.warmup, working: s.working, target: s.target, source: 'machine' })
     if (s.working >= s.target) void this.stop('complete')
   }
 
-  /** One sample reading (the poll loop feeds this; exposed for transports and tests). */
+  /** One sample reading (the poll loop or the transport feeds this; exposed for tests). */
   handleSample(bytes: Uint8Array): void {
     const s = this.set
     if (!s || this._state !== 'running') return
@@ -398,8 +561,23 @@ export class VitruvianSession {
     const at = this.now()
     s.lastTelemetryAt = at
     this.emit('sample', sample)
-    // UNVERIFIED meaning (Cable-A only). Cable-A sends a stop on it; so do we.
-    if (sample.deloadOccurred) { void this.stop('deload'); return }
+    // Any warning bit ends the set. Meanings UNVERIFIED (Cable-A only reads them).
+    const bits = STOP_BITS.filter(([k]) => sample[k]).map(([, name]) => name)
+    if (bits.length) {
+      this.alarm('status-bit', `The machine raised ${bits.join(' + ')}. The set was stopped.`, bits)
+      void this.stop(sample.deloadOccurred ? 'deload' : 'status')
+      return
+    }
+    s.peakKg = Math.max(s.peakKg, sample.loadA, sample.loadB)
+    const u = s.counter.update(sample.positionA, sample.positionB, at)
+    const f = s.counter.fractions(sample.positionA, sample.positionB)
+    this.emit('live', { rangeA: f.a, rangeB: f.b, tempo: s.counter.lastTempo, peakKg: s.peakKg, kgPerCable: s.kgPerCable })
+    if (u.rep && !s.machineReps) {
+      if (s.warmup < s.warmupTarget) s.warmup++
+      else s.working++
+      this.emit('reps', { warmup: s.warmup, working: s.working, target: s.target, source: 'position' })
+      if (s.working >= s.target) { void this.stop('complete'); return }
+    }
     if (s.warmup >= s.warmupTarget) {
       s.stall.update(Math.max(sample.positionA, sample.positionB), at)
       if (s.stall.shouldStop) void this.stop('stall')
@@ -407,8 +585,9 @@ export class VitruvianSession {
   }
 
   /**
-   * One read at a time while this set runs. Every stop bumps stopGen, so a loop from an earlier
-   * set retires on its own (even one stuck in a read that never settles) and never blocks the next.
+   * One read at a time while this set runs, for a transport that does not poll on its own. Every
+   * stop bumps stopGen, so a loop from an earlier set retires on its own (even one stuck in a read
+   * that never settles) and never blocks the next.
    */
   private async pollLoop(gen: number): Promise<void> {
     while (gen === this.stopGen && this._state === 'running' && this.t.connected) {
@@ -437,13 +616,29 @@ export class VitruvianSession {
     if (!s || this._state !== 'running') return
     const at = this.now()
     if (at - s.startedAt > this.limits.maxSetMs) void this.stop('set-timeout')
-    else if (at - s.lastTelemetryAt > this.limits.telemetryTimeoutMs) void this.stop('telemetry-timeout')
+    else if (at - s.lastTelemetryAt > this.limits.telemetryTimeoutMs) {
+      this.alarm('telemetry-lost', `No reading from the machine for ${Math.round((at - s.lastTelemetryAt) / 100) / 10} s while loaded. Stop sent.`)
+      void this.stop('telemetry-timeout')
+    }
   }
 
   // -------------------------------------------------------------------------------------------
 
-  private async send(kind: 'reset' | 'program', frame: Uint8Array, c: Confirmation): Promise<void> {
-    const entry: CommandLogEntry = { at: this.now(), kind, hex: toHex(frame), lifterId: c.lifterId, kgPerCable: kind === 'program' ? c.kgPerCable : null, delivered: false }
+  private async send(kind: 'reset' | 'program', frame: Uint8Array, lifterId: string, kgPerCable: number | null): Promise<void> {
+    const entry: CommandLogEntry = { at: this.now(), kind, hex: toHex(frame), lifterId, kgPerCable: kind === 'program' ? kgPerCable : null, delivered: false }
+    try {
+      await this.t.write(frame.slice())
+      entry.delivered = true
+    } catch (e) {
+      entry.error = e instanceof Error ? e.message : String(e)
+      throw e
+    } finally {
+      this.record(entry)
+    }
+  }
+
+  private async sendPlain(kind: 'init' | 'preset', frame: Uint8Array): Promise<void> {
+    const entry: CommandLogEntry = { at: this.now(), kind, hex: toHex(frame), lifterId: null, kgPerCable: null, delivered: false }
     try {
       await this.t.write(frame.slice())
       entry.delivered = true
@@ -481,5 +676,29 @@ export function bindPageLifecycle(session: VitruvianSession, doc: Document = doc
     doc.removeEventListener('visibilitychange', onVis)
     doc.removeEventListener('freeze', onHide)
     win.removeEventListener('pagehide', onHide)
+  }
+}
+
+/**
+ * The trainer screen's rule: the page hidden (tab switch, screen lock, app switch), frozen or
+ * closed sends the stop whenever the link is up, loaded or not, THEN disconnects
+ * (session.shutdown), and calls `onGone` so the screen drops back to "not connected". A reconnect
+ * starts idle; nothing resumes. Returns the unbind function.
+ */
+export function bindControlLifecycle(session: VitruvianSession, onGone: () => void = () => {}, doc: Document = document, win: Window = window): () => void {
+  let busy = false
+  const leave = (): void => {
+    if (busy) return
+    busy = true
+    void session.shutdown('backgrounded').finally(() => { busy = false; try { onGone() } catch { /* the screen's own trouble */ } })
+  }
+  const onVis = (): void => { if (doc.visibilityState === 'hidden') leave() }
+  doc.addEventListener('visibilitychange', onVis)
+  doc.addEventListener('freeze', leave)
+  win.addEventListener('pagehide', leave)
+  return () => {
+    doc.removeEventListener('visibilitychange', onVis)
+    doc.removeEventListener('freeze', leave)
+    win.removeEventListener('pagehide', leave)
   }
 }

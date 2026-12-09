@@ -8,6 +8,8 @@ describe('limits', () => {
   it('defaults are conservative and under the ceilings', () => {
     const l = resolveLimits()
     expect(l).toEqual(DEFAULT_LIMITS)
+    // The trainer brief: 15 kg per cable, 1.5 s without telemetry, +2.5 kg per step during a set.
+    expect([l.maxKgPerCable, l.telemetryTimeoutMs, l.maxLiveStepKg]).toEqual([15, 1500, 2.5])
     expect(l.maxKgPerCable).toBeLessThanOrEqual(100)
     expect(Object.isFrozen(l)).toBe(true)
   })
@@ -24,7 +26,8 @@ describe('limits', () => {
 })
 
 describe('checkPlan', () => {
-  const L = resolveLimits()
+  // The older, wider limits these cases were written against; the defaults are checked below.
+  const L = resolveLimits({ maxKgPerCable: 40, firstSetMaxKg: 20 })
 
   it('builds exactly the frame the protocol would', () => {
     const r = checkPlan(plan(), L, null)

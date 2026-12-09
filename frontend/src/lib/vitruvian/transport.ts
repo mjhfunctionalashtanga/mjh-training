@@ -23,6 +23,13 @@ export interface VitruvianTransport {
   onReps(cb: (bytes: Uint8Array) => void): () => void
   /** Called once each time the link drops, whoever dropped it. Returns an unsubscribe function. */
   onDisconnect(cb: () => void): () => void
+  /**
+   * Optional priority lane for STOP: writes the release now, ahead of anything queued and without
+   * waiting for a write or read in flight. The session uses it when present.
+   */
+  writeUrgent?(frame: Uint8Array): Promise<void>
+  /** Optional: a transport that polls the sample itself pushes every reading here. */
+  onSample?(cb: (bytes: Uint8Array) => void): () => void
 }
 
 /** One write the fake saw. */
