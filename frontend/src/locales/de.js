@@ -6138,4 +6138,5 @@ export default {
   "Log copied": "Protokoll kopiert",
   "Could not copy. Select the text below and copy it by hand.": "Kopieren ging nicht. Markiere den Text unten und kopiere ihn von Hand.",
   "Download log": "Protokoll herunterladen",
+  "My coach may log my workouts": "Mein Trainer darf meine Trainings eintragen",
 }

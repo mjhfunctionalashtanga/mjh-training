@@ -221,6 +221,22 @@ test('a stored lead grant with write levels is still read as view', () => {
   assert.equal(w.can(w.u('lead'), 'view', { memberId: 'lea' }, 'plans').ok, true);
 });
 
+test('workoutlog: its own switch, never implied by workouts, never for a lead, off or apply only', () => {
+  const w = world();
+  const { grant, lead } = w.link('lea', 'marco', w.fit.id, ALL);       // workouts at apply, workoutlog not given
+  const m = w.u('marco');
+  assert.equal(w.can(m, 'apply', { memberId: 'lea' }, 'workouts').ok, true);
+  assert.equal(w.can(m, 'apply', { memberId: 'lea' }, 'workoutlog').ok, false);
+  const g = () => w.org.get().grants.find(x => x.id === grant.id);
+  g().scopes.workoutlog = 'suggest';                                       // a hand-edited org.json: no such level
+  assert.equal(w.can(m, 'view', { memberId: 'lea' }, 'workoutlog').ok, false);
+  g().scopes.workoutlog = 'apply';
+  assert.equal(w.can(m, 'apply', { memberId: 'lea' }, 'workoutlog').ok, true);
+  w.org.get().grants.find(x => x.id === lead.id).scopes.workoutlog = 'apply';
+  assert.equal(w.can(w.u('lead'), 'view', { memberId: 'lea' }, 'workoutlog').ok, false);
+  assert.equal(w.can(w.u('lead'), 'apply', { memberId: 'lea' }, 'workoutlog').ok, false);
+});
+
 test('library: instance items for everyone, studio items for that studio, moderation for admins and leads', () => {
   const w = world();
   w.link('lea', 'marco', w.fit.id, ALL);              // Lea is now a FitBox member

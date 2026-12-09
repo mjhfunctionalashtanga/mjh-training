@@ -8,6 +8,8 @@
  *             POST /api/trainer/assign       one of the trainer's routines to one or many members
  *             POST /api/trainer/comment      a note on a workout, into the member's inbox
  *             POST /api/trainer/leave-gym    stop working at a gym (members get the private offer)
+ *             GET  /api/trainer/tv/members   the coach's TV picker: first names, routines, last 10 workouts
+ *             POST /api/trainer/member/workouts  log one finished workout (the member's workoutlog switch)
  *   lead      GET  /api/gym                  the gym: its trainers, its members, who shares what
  *             POST /api/gym/code             a join code for the gym (GY-…)
  *             POST /api/gym/staff            add or remove a trainer of the gym
@@ -23,8 +25,9 @@
 import { OrgError } from './org-store.js';
 import { CATEGORY_IDS, cleanScopes, rank } from './scopes.js';
 import { summarize, project, customNames, progressPhotos } from './projections.js';
-import { cleanOps, applyOps, applyRestores, fingerprintOf, OpError, OP_CATEGORY, customCopy, routineCopy } from './ops.js';
+import { cleanOps, applyOps, applyRestores, fingerprintOf, OpError, OP_CATEGORY, customCopy, routineCopy, cleanLog } from './ops.js';
 import { originFor } from '../origin.js';
+import { tvMember } from './tv.js';
 
 const DAY = 86400000;
 const isISO = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z'));
@@ -169,7 +172,8 @@ export function dashboardRoutes({ json, readBody, userById, audit, org, perms, l
         && ((g.kind === 'trainer' && g.granteeId === user.id) || (g.kind === 'lead' && org.staffOf(g.granteeId, user.id, 'lead'))))
         .map(g => ({ id: g.id, kind: g.kind, gym: g.gymId ? { id: g.gymId, name: org.gym(g.gymId)?.name || '' } : null, since: g.created, paused: pausedWhy(g) }));
       // Each category shown once in the member's log for today, by whoever's grant let it through.
-      const shown = proj.shared.filter(c => c !== 'nutrition' || nut);
+      // workoutlog is a permission to write, not something to look at: never a line of its own.
+      const shown = proj.shared.filter(c => (c !== 'nutrition' || nut) && c !== 'workoutlog');
       for (const c of shown) lookedAt(member.id, actorOf(user, acc.via[c]), [c]);
       const may = Object.fromEntries(CATEGORY_IDS.map(c => [c, acc.levels[c]]));
       json(res, 200, { member: person(member.id), today, levels: may, grants, ...proj, comments, suggestions, changes,
@@ -298,6 +302,57 @@ export function dashboardRoutes({ json, readBody, userById, audit, org, perms, l
       const n = helpers.trainerLeaves(gid, user.id);
       audit(req, 'trainer.leave-gym', { user, msg: org.gym(gid)?.name || gid });
       json(res, 200, { ok: true, members: n });
+    }),
+
+    /* ---------- the coach's TV (MJH Training fork, docs/dev/coach-tv.md) ---------- */
+    // The picker: every member connected to this trainer, by first name, with their routines where
+    // plans are at See or more and their last 10 workouts (a line each) where workouts are. Only this
+    // trainer's own grants, none of a gym lead's, and none while paused. Each look is in the log.
+    'GET /api/trainer/tv/members': guard('trainer.list', async (req, res, user) => {
+      const today = todayOf(req);
+      const by = { kind: 'trainer', id: user.id, name: user.name };
+      const members = [];
+      for (const g of org.get().grants.filter(x => x.kind === 'trainer' && x.granteeId === user.id && x.status === 'active')) {
+        const m = userById(g.memberId);
+        if (!m || m.disabled || pausedWhy(g)) continue;
+        const levels = {};
+        for (const c of ['plans', 'workouts', 'workoutlog']) { const r = perms.can(user, 'view', { memberId: m.id }, c); levels[c] = r.ok && r.via === g.id ? r.level : 'off'; }
+        // Read for the unit too (kg or lb, what a logged weight is in); tvMember lets nothing else through unshared.
+        const S = state.read(m.id);
+        const row = tvMember(S, m, levels, { today });
+        lookedAt(m.id, by, ['plans', 'workouts'].filter(c => row[c === 'plans' ? 'routines' : 'workouts']));
+        members.push(row);
+      }
+      members.sort((a, b) => a.firstName.localeCompare(b.firstName));
+      json(res, 200, { today, members });
+    }),
+
+    // One finished workout into the member's history, written the way a trainer's change is
+    // (applyFor: the sync stamps, one revision further, the member's Undo and log). Only with the
+    // member's workoutlog switch on for this trainer; idempotent by the workout's own id.
+    'POST /api/trainer/member/workouts': guard('trainer.ops', async (req, res, user) => {
+      const body = await readBody(req);
+      const member = userById(idOf(body.memberId));
+      if (!member || member.disabled) return json(res, 404, { error: 'no such member', code: 'not-found' });
+      const may = perms.can(user, 'apply', { memberId: member.id }, 'workoutlog');
+      if (!may.ok) {
+        // Connected, sharing something, but not this: 403. A stranger, or a connection that ended: refuse().
+        if (access(user, member.id).any) return json(res, 403, { error: 'they have not let you log their workouts', code: 'level' });
+        return refuse(res, user, member.id);
+      }
+      let workout;
+      try { workout = cleanLog(body.workout); } catch (e) { if (opFail(res, e)) return; throw e; }
+      const by = label(user);
+      try {
+        const { undo } = applyFor(member, [{ op: 'workout.log', workout }], by, { grantId: may.via });
+        audit(req, 'trainer.log-workout', { user, target: { id: member.id, name: '' }, msg: workout.id });
+        notify.push(member.id, 'change', [user.name]);
+        json(res, 200, { ok: true, id: workout.id, duplicate: false, rev: state.read(member.id)?._rev ?? null, undoId: undo.id });
+      } catch (e) {
+        if (e instanceof OpError && e.code === 'duplicate') return json(res, 200, { ok: true, id: workout.id, duplicate: true, rev: state.read(member.id)?._rev ?? null });
+        if (opFail(res, e)) return;
+        throw e;
+      }
     }),
 
     /* ---------- the gym lead ---------- */

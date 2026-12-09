@@ -5803,6 +5803,138 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/trainer/tv/members:
+    get:
+      tags: [trainers]
+      operationId: trainerTvMembers
+      summary: 'The trainer: the coach TV''s member picker'
+      description: >-
+        Every member connected to this trainer (their own trainer grants, not a gym lead's, none while paused), sorted by first name. Each member has only `id`, `firstName`, `unit` (the profile's kg or lb), `levels` (`plans`, `workouts`, `workoutlog`), `canLog` (the member's "My coach may log my workouts" switch), and, where shared at See or more, `routines` (id, name, emoji, and each slot's plan: sets, reps, seconds, weight, rest, superset, `vitruvian`), `week` and `todayRoutineId` (plans), and `workouts`, the last 10 as one line each (day, name, times, minutes, sets, volume, per exercise its sets and top weight). `exNames` names every exercise mentioned. Never measurements, photos, notes, body weight, heart rate or e-mail. Each category shown is one line per day in the member's sharing log. MJH Training fork, see docs/dev/coach-tv.md. Budget `trainer.list`.
+      parameters:
+        - { name: today, in: query, required: false, schema: { type: string, format: date }, description: 'The client''s own date (within a day of the server''s), for `todayRoutineId`.' }
+      responses:
+        '200':
+          description: The members.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  today: { type: string, format: date }
+                  members: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: '`trainers-off`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Over the account budget (`rate-limited`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/trainer/member/workouts:
+    post:
+      tags: [trainers]
+      operationId: trainerLogWorkout
+      summary: 'The trainer: log one finished workout into a member''s history'
+      description: >-
+        Appends one finished workout to the member's document on the server, through the same steps as a trainer's change (the sync stamps of PUT /api/data, one revision further, labelled `_by`, undoable by the member for 30 days, in their sharing log, a push). Their devices merge it on their next check like a write from a second device. Only while the member's `workoutlog` switch ("My coach may log my workouts") is on for this trainer; `workouts` at Change directly does not imply it. Idempotent by `workout.id`: the same id again answers 200 with `duplicate: true` and writes nothing; an id the member removed since answers 409 `deleted`. Sets may carry `src` (e.g. `vitruvian`), and the workout, an entry or a set a `vitruvian` settings object, stored as sent (at most 4096 bytes and 4 levels deep each; the whole workout at most 64 KiB). Weights are in the member's profile unit. Audit event `trainer.log-workout` (member id and workout id only). MJH Training fork, see docs/dev/coach-tv.md. Budget `trainer.ops`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memberId, workout]
+              properties:
+                memberId: { type: string }
+                workout:
+                  type: object
+                  required: [id, d, entries]
+                  properties:
+                    id: { type: string, pattern: '^[A-Za-z0-9_.:-]{1,80}$' }
+                    d: { type: string, format: date }
+                    start: { type: integer, description: 'ms since 1970' }
+                    end: { type: integer }
+                    name: { type: string, maxLength: 80 }
+                    note: { type: string, maxLength: 1000 }
+                    routineIds: { type: array, items: { type: string }, maxItems: 4 }
+                    vitruvian: { type: object }
+                    entries:
+                      type: array
+                      minItems: 1
+                      maxItems: 40
+                      items:
+                        type: object
+                        required: [id, sets]
+                        properties:
+                          id: { type: string }
+                          note: { type: string, maxLength: 500 }
+                          vitruvian: { type: object }
+                          sets:
+                            type: array
+                            minItems: 1
+                            maxItems: 50
+                            items:
+                              type: object
+                              properties:
+                                w: { type: number, minimum: 0, maximum: 2000 }
+                                r: { type: integer, minimum: 0, maximum: 1000 }
+                                sec: { type: integer, minimum: 0, maximum: 21600 }
+                                done: { type: boolean }
+                                phase: { type: string }
+                                rir: { type: number }
+                                rpe: { type: number }
+                                failure: { type: boolean }
+                                src: { type: string, maxLength: 24 }
+                                vitruvian: { type: object }
+      responses:
+        '200':
+          description: 'Logged, or already logged (`duplicate: true`).'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  id: { type: string }
+                  duplicate: { type: boolean }
+                  rev: { type: integer }
+                  undoId: { type: string }
+        '400':
+          description: A workout that does not fit (`bad-op`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: 'Connected but the switch is off (`level`), or the connection ended (`not-shared`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: 'No such member, or never connected to this trainer (`not-found`), or `trainers-off`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: 'The member removed that workout since (`deleted`), or has not synced yet (`not-synced`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413':
+          description: 'Too big (`too-big`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Over the account budget (`rate-limited`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/gym:
     get:
       tags: [trainers]

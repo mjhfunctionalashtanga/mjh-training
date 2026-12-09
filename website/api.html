@@ -337,7 +337,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.6</span>
-    <span>187 endpoints</span>
+    <span>189 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -5666,6 +5666,172 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow rrow">
     <span class="r-code s4">404</span>
     <span class="p-desc">Not found, or <code>trainers-off</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over the account budget (<code>rate-limited</code>).</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerTvMembers">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/trainer/tv/members</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">The trainer: the coach TV's member picker</span>
+  </summary>
+  <div class="ep-body">
+<p>Every member connected to this trainer (their own trainer grants, not a gym lead's, none while paused), sorted by first name. Each member has only <code>id</code>, <code>firstName</code>, <code>unit</code> (the profile's kg or lb), <code>levels</code> (<code>plans</code>, <code>workouts</code>, <code>workoutlog</code>), <code>canLog</code> (the member's &quot;My coach may log my workouts&quot; switch), and, where shared at See or more, <code>routines</code> (id, name, emoji, and each slot's plan: sets, reps, seconds, weight, rest, superset, <code>vitruvian</code>), <code>week</code> and <code>todayRoutineId</code> (plans), and <code>workouts</code>, the last 10 as one line each (day, name, times, minutes, sets, volume, per exercise its sets and top weight). <code>exNames</code> names every exercise mentioned. Never measurements, photos, notes, body weight, heart rate or e-mail. Each category shown is one line per day in the member's sharing log. MJH Training fork, see docs/dev/coach-tv.md. Budget <code>trainer.list</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Query parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">today</span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc">The client's own date (within a day of the server's), for <code>todayRoutineId</code>.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The members.<span class="r-sig">{ today: string <span class="p-hint">(date)</span>, members: object[] }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc"><code>trainers-off</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over the account budget (<code>rate-limited</code>).</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-trainerLogWorkout">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/trainer/member/workouts</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">The trainer: log one finished workout into a member's history</span>
+  </summary>
+  <div class="ep-body">
+<p>Appends one finished workout to the member's document on the server, through the same steps as a trainer's change (the sync stamps of PUT /api/data, one revision further, labelled <code>_by</code>, undoable by the member for 30 days, in their sharing log, a push). Their devices merge it on their next check like a write from a second device. Only while the member's <code>workoutlog</code> switch (&quot;My coach may log my workouts&quot;) is on for this trainer; <code>workouts</code> at Change directly does not imply it. Idempotent by <code>workout.id</code>: the same id again answers 200 with <code>duplicate: true</code> and writes nothing; an id the member removed since answers 409 <code>deleted</code>. Sets may carry <code>src</code> (e.g. <code>vitruvian</code>), and the workout, an entry or a set a <code>vitruvian</code> settings object, stored as sent (at most 4096 bytes and 4 levels deep each; the whole workout at most 64 KiB). Weights are in the member's profile unit. Audit event <code>trainer.log-workout</code> (member id and workout id only). MJH Training fork, see docs/dev/coach-tv.md. Budget <code>trainer.ops</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">memberId<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.id<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.d<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.start</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">ms since 1970</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.end</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.name</span>
+    <span class="p-type">string <span class="p-hint">(&le; 80 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.note</span>
+    <span class="p-type">string <span class="p-hint">(&le; 1000 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.routineIds</span>
+    <span class="p-type">string[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.vitruvian</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.entries<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.entries[].id<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.entries[].note</span>
+    <span class="p-type">string <span class="p-hint">(&le; 500 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.entries[].vitruvian</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout.entries[].sets<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object[]</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Logged, or already logged (<code>duplicate: true</code>).<span class="r-sig">{ ok: boolean, id: string, duplicate: boolean, rev: integer, undoId: string }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">A workout that does not fit (<code>bad-op</code>).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">Connected but the switch is off (<code>level</code>), or the connection ended (<code>not-shared</code>).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such member, or never connected to this trainer (<code>not-found</code>), or <code>trainers-off</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">The member removed that workout since (<code>deleted</code>), or has not synced yet (<code>not-synced</code>).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">413</span>
+    <span class="p-desc">Too big (<code>too-big</code>).</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">429</span>

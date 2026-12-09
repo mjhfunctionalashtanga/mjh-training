@@ -6118,4 +6118,5 @@ export default {
   "Log copied": "Journal copié",
   "Could not copy. Select the text below and copy it by hand.": "Copie impossible. Sélectionne le texte ci-dessous et copie-le à la main.",
   "Download log": "Télécharger le journal",
+  "My coach may log my workouts": "Mon coach peut enregistrer mes séances",
 }

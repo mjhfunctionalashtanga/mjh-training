@@ -6118,4 +6118,5 @@ export default {
   "Log copied": "로그를 복사했습니다",
   "Could not copy. Select the text below and copy it by hand.": "복사하지 못했습니다. 아래 텍스트를 선택해 직접 복사하세요.",
   "Download log": "로그 다운로드",
+  "My coach may log my workouts": "트레이너가 내 운동을 기록할 수 있음",
 }

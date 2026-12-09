@@ -31,8 +31,11 @@ export const OP_CATEGORY = {
   // Only the server makes these two, as part of assigning a routine (never from a request body):
   // the trainer's custom exercises the routine needs, and the routine put on a weekday.
   'custom.put': 'plans', 'week.add': 'plans',
+  // Only POST /api/trainer/member/workouts makes this one (the coach's TV, docs/dev/coach-tv.md):
+  // a finished workout with the id the coach's device gave it, under its own switch, workoutlog.
+  'workout.log': 'workoutlog',
 };
-const INTERNAL = new Set(['custom.put', 'week.add']);
+const INTERNAL = new Set(['custom.put', 'week.add', 'workout.log']);
 export const MAX_OPS = 20;
 
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -79,6 +82,71 @@ function cleanWorkout(w) {
   const start = finite(w.start, 1, 9e15) ? Math.floor(+w.start) : Date.parse(w.d + 'T12:00:00Z');
   const end = finite(w.end, start, 9e15) ? Math.floor(+w.end) : start;
   return { d: w.d, name: text(w.name, 80) || 'Workout', start, end, entries, prs: [], routineIds: [], routineId: null };
+}
+
+/* ---------- a finished workout the coach logs (workout.log) ---------- */
+// The bounds of one: the app's own (frontend lib/log-workout.js LOG_LIMITS) and, for the machine's
+// settings that ride along verbatim, a size and a nesting depth.
+export const LOG_BOUNDS = { maxExercises: 40, maxSets: 50, maxKg: 2000, maxReps: 1000, maxSec: 6 * 3600, maxBytes: 64 * 1024, maxVitruvianBytes: 4096, maxVitruvianDepth: 4 };
+const LOG_ID = /^[A-Za-z0-9_.:-]{1,80}$/;
+const SRC = /^[a-z0-9_-]{1,24}$/i;
+const PHASE = /^[a-z]{1,16}$/;
+const depthOf = (v, d = 0) => (v && typeof v === 'object' ? 1 + Math.max(0, ...Object.values(v).map(x => depthOf(x, d + 1))) : 0);
+/** A `vitruvian` settings object, kept exactly as sent (it is parsed JSON already), or an OpError. */
+function machineSettings(v, where) {
+  if (v === undefined || v === null) return undefined;
+  if (!isMap(v)) throw bad(`${where}.vitruvian must be an object`);
+  if (depthOf(v) > LOG_BOUNDS.maxVitruvianDepth) throw new OpError(413, 'too-big', `${where}.vitruvian is nested too deep`);
+  if (Buffer.byteLength(JSON.stringify(v)) > LOG_BOUNDS.maxVitruvianBytes) throw new OpError(413, 'too-big', `${where}.vitruvian is over ${LOG_BOUNDS.maxVitruvianBytes} bytes`);
+  return clone(v);
+}
+const opt = (k, v) => (v === undefined ? {} : { [k]: v });
+function logSet(s, where) {
+  if (!isMap(s)) throw bad(`${where} must be an object`);
+  const out = {};
+  if (s.w != null) { if (!finite(s.w, 0, LOG_BOUNDS.maxKg)) throw bad(`${where}.w is 0 to ${LOG_BOUNDS.maxKg}`); out.w = Math.round(+s.w * 1000) / 1000; }
+  if (s.r != null) { if (!finite(s.r, 0, LOG_BOUNDS.maxReps)) throw bad(`${where}.r is 0 to ${LOG_BOUNDS.maxReps}`); out.r = Math.round(+s.r); }
+  if (s.sec != null) { if (!finite(s.sec, 0, LOG_BOUNDS.maxSec)) throw bad(`${where}.sec is 0 to ${LOG_BOUNDS.maxSec}`); out.sec = Math.round(+s.sec); }
+  if (out.r == null && out.sec == null) throw bad(`${where} needs reps (r) or seconds (sec)`);
+  out.done = s.done !== false;
+  if (s.phase != null) { if (typeof s.phase !== 'string' || !PHASE.test(s.phase)) throw bad(`${where}.phase is a short word`); out.phase = s.phase; }
+  if (s.rir != null) { if (!finite(s.rir, 0, 10)) throw bad(`${where}.rir is 0 to 10`); out.rir = +s.rir; }
+  if (s.rpe != null) { if (!finite(s.rpe, 1, 10)) throw bad(`${where}.rpe is 1 to 10`); out.rpe = +s.rpe; }
+  if (s.rir != null && s.rpe != null) throw bad(`${where}: give rir or rpe, not both`);
+  if (s.failure === true) out.failure = true;
+  if (s.src != null) { if (typeof s.src !== 'string' || !SRC.test(s.src)) throw bad(`${where}.src is a short word`); out.src = s.src; }
+  return { ...out, ...opt('vitruvian', machineSettings(s.vitruvian, where)) };
+}
+/**
+ * The workout a coach's device logs (POST /api/trainer/member/workouts), in the shape the app
+ * stores (frontend lib/finish-workout.js buildCompletedWorkout): { id, d, start, end, name,
+ * routineIds, routineId, entries: [{ id, sets: [{ w, r | sec, done, phase?, rir? | rpe?, failure?,
+ * src? }], topW, note? }], prs: [], note? }, plus the machine's `vitruvian` settings on the
+ * workout, an entry or a set, kept verbatim. Weights are in the member's profile unit. The id is
+ * the caller's own: a retry with the same one is the same workout.
+ */
+export function cleanLog(w) {
+  if (!isMap(w)) throw bad('workout must be an object');
+  if (Buffer.byteLength(JSON.stringify(w)) > LOG_BOUNDS.maxBytes) throw new OpError(413, 'too-big', `a workout is at most ${LOG_BOUNDS.maxBytes} bytes`);
+  if (typeof w.id !== 'string' || !LOG_ID.test(w.id)) throw bad('workout.id is 1 to 80 of A-Z a-z 0-9 _ . : -');
+  if (!isISO(w.d)) throw bad('workout.d is the day, YYYY-MM-DD');
+  if (!Array.isArray(w.entries) || !w.entries.length || w.entries.length > LOG_BOUNDS.maxExercises) throw bad(`a workout has 1 to ${LOG_BOUNDS.maxExercises} exercises`);
+  const entries = w.entries.map((e, i) => {
+    const at = `entries[${i}]`;
+    if (!isMap(e) || !idOk(e.id)) throw bad(`${at}.id is the exercise id`);
+    if (!Array.isArray(e.sets) || !e.sets.length || e.sets.length > LOG_BOUNDS.maxSets) throw bad(`${at} has 1 to ${LOG_BOUNDS.maxSets} sets`);
+    const sets = e.sets.map((s, j) => logSet(s, `${at}.sets[${j}]`));
+    const work = sets.filter(s => s.done && s.phase !== 'warmup' && s.w > 0).map(s => s.w);
+    const note = text(e.note, 500);
+    return { id: e.id, sets, topW: work.length ? Math.max(...work) : null, ...(note ? { note } : {}), ...opt('vitruvian', machineSettings(e.vitruvian, at)) };
+  });
+  const start = finite(w.start, 1, 9e15) ? Math.floor(+w.start) : Date.parse(w.d + 'T12:00:00Z');
+  const end = finite(w.end, start, 9e15) ? Math.floor(+w.end) : start;
+  const routineIds = (Array.isArray(w.routineIds) ? w.routineIds : w.routineId != null ? [w.routineId] : []).slice(0, 4);
+  if (!routineIds.every(idOk)) throw bad('routineIds are routine ids');
+  const note = text(w.note, 1000);
+  return { id: w.id, d: w.d, start, end, name: text(w.name, 80) || 'Workout', routineIds, routineId: routineIds[0] ?? null, entries, prs: [],
+    ...(note ? { note } : {}), ...opt('vitruvian', machineSettings(w.vitruvian, 'workout')) };
 }
 
 // A trainer may only say a routine came from a trainer (applyOps makes it this trainer).
@@ -306,6 +374,26 @@ export function applyOps(S, ops, { by, t, rand = crypto.randomBytes } = {}) {
         rec.inverse.push({ list: 'workouts', key: id, value: null });
         putEntry(S, 'workouts', id, w, t);
         rec.summary = { kind: o.op, d: w.d, name: w.name };
+        rec.touched.push({ list: 'workouts', key: id });
+        break;
+      }
+      case 'workout.log': {
+        // Idempotent by the caller's id: one already there is this workout, logged before (a
+        // retry); one the member removed since (or undid) stays removed. Thrown before anything
+        // is written, so the document is left alone.
+        const id = o.workout.id;
+        if (findIn(S, 'workouts', id) >= 0) throw new OpError(200, 'duplicate', 'that workout is logged already');
+        if (isMap(S.deleted) && isMap(S.deleted.workouts) && S.deleted.workouts[id] != null) throw new OpError(409, 'deleted', 'that workout was logged and then removed');
+        const w = { ...o.workout, ...(label ? { _by: label } : {}) };
+        rec.inverse.push({ list: 'workouts', key: id, value: null });
+        putEntry(S, 'workouts', id, w, t);
+        // In day order, as the app files a workout (backfill.js insertChronological).
+        const list_ = S.workouts, at = list_.findIndex(x => x?.id === id);
+        const [x] = list_.splice(at, 1);
+        const after = list_.findIndex(y => y && (y.d > x.d || (y.d === x.d && (Number(y.start) || 0) > x.start)));
+        list_.splice(after < 0 ? list_.length : after, 0, x);
+        // Rendered like any trainer's added workout ("Workout logged: …") in the member's Undo list.
+        rec.summary = { kind: 'workout.add', d: w.d, name: w.name, id };
         rec.touched.push({ list: 'workouts', key: id });
         break;
       }

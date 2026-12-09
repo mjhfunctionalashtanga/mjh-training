@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { levelsFor, categoryLabel, summarize, logLine, sharingError, consentWords, TRAINER_CONSENT, sharingOn } from './sharing-api.js'
+import { levelsFor, isSwitch, categoryLabel, summarize, logLine, sharingError, consentWords, TRAINER_CONSENT, sharingOn } from './sharing-api.js'
 import { CONSENT_TEXTS } from '../../../api/consent.js'
 
 describe('sharing helpers', () => {
@@ -14,6 +14,16 @@ describe('sharing helpers', () => {
     expect(categoryLabel('dayform')).toBe('Daily log')
     expect(categoryLabel('heartrate')).toBe('Heart rate')
     expect(logLine({ ev: 'access', actor: { kind: 'trainer', name: 'Marco' }, cat: 'dayform' })).toBe('Marco looked at Daily log')
+  })
+  it('the coach log switch is off or on, never in a lead row, never in the "Sees" or "May change" lists', () => {
+    expect(levelsFor('workoutlog')).toEqual(['off', 'apply'])
+    expect(levelsFor('workoutlog', 'view')).toEqual(['off'])
+    expect(isSwitch('workoutlog')).toBe(true)
+    expect(isSwitch('workouts')).toBe(false)
+    expect(categoryLabel('workoutlog')).toBe('My coach may log my workouts')
+    const s = { workouts: 'apply', workoutlog: 'apply' }
+    expect(summarize(s, 'view', true)).toBe('Workouts')
+    expect(summarize(s, 'apply')).toBe('Workouts')
   })
   it('summarizes what one side sees and may do', () => {
     const s = { metrics: 'view', workouts: 'view', plans: 'suggest', bodyweight: 'apply' }

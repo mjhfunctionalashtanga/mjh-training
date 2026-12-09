@@ -6121,4 +6121,5 @@ export default {
   "Log copied": "Napló másolva",
   "Could not copy. Select the text below and copy it by hand.": "Nem sikerült másolni. Jelöld ki a lenti szöveget, és másold kézzel.",
   "Download log": "Napló letöltése",
+  "My coach may log my workouts": "Az edzőm rögzítheti az edzéseimet",
 }

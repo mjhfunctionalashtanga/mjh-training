@@ -6122,4 +6122,5 @@ export default {
   "Log copied": "Журнал скопирован",
   "Could not copy. Select the text below and copy it by hand.": "Не удалось скопировать. Выделите текст ниже и скопируйте вручную.",
   "Download log": "Скачать журнал",
+  "My coach may log my workouts": "Мой тренер может записывать мои тренировки",
 }

@@ -6165,4 +6165,5 @@ export default {
   "Log copied": "Logg kopierad",
   "Could not copy. Select the text below and copy it by hand.": "Kunde inte kopiera. Markera texten nedan och kopiera den för hand.",
   "Download log": "Ladda ner logg",
+  "My coach may log my workouts": "Min tränare får logga mina pass",
 }

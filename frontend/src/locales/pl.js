@@ -6118,4 +6118,5 @@ export default {
   "Log copied": "Dziennik skopiowany",
   "Could not copy. Select the text below and copy it by hand.": "Nie udało się skopiować. Zaznacz tekst poniżej i skopiuj go ręcznie.",
   "Download log": "Pobierz dziennik",
+  "My coach may log my workouts": "Mój trener może zapisywać moje treningi",
 }

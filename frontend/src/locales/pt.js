@@ -6118,4 +6118,5 @@ export default {
   "Log copied": "Registo copiado",
   "Could not copy. Select the text below and copy it by hand.": "Não foi possível copiar. Seleciona o texto abaixo e copia-o à mão.",
   "Download log": "Transferir registo",
+  "My coach may log my workouts": "O meu treinador pode registar os meus treinos",
 }

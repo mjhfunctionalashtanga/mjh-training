@@ -6084,4 +6084,5 @@ export default {
   "Log copied": "Đã sao chép nhật ký",
   "Could not copy. Select the text below and copy it by hand.": "Không sao chép được. Hãy chọn văn bản bên dưới và sao chép thủ công.",
   "Download log": "Tải nhật ký",
+  "My coach may log my workouts": "Huấn luyện viên của tôi được ghi buổi tập của tôi",
 };

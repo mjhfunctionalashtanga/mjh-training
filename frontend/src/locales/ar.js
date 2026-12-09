@@ -6173,4 +6173,5 @@ export default {
   "Log copied": "تم نسخ السجل",
   "Could not copy. Select the text below and copy it by hand.": "تعذر النسخ. حدد النص أدناه وانسخه يدويًا.",
   "Download log": "تنزيل السجل",
+  "My coach may log my workouts": "يمكن لمدربي تسجيل تماريني",
 }

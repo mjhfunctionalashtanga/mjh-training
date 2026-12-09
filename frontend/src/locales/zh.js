@@ -6118,4 +6118,5 @@ export default {
   "Log copied": "日志已复制",
   "Could not copy. Select the text below and copy it by hand.": "无法复制。请选中下面的文字并手动复制。",
   "Download log": "下载日志",
+  "My coach may log my workouts": "我的教练可以记录我的训练",
 }

@@ -6084,4 +6084,5 @@ export default {
   "Log copied": "گزارش کپی شد",
   "Could not copy. Select the text below and copy it by hand.": "کپی نشد. متن زیر را انتخاب و دستی کپی کنید.",
   "Download log": "دانلود گزارش",
+  "My coach may log my workouts": "مربی‌ام می‌تواند تمریناتم را ثبت کند",
 }

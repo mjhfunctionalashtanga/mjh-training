@@ -6111,4 +6111,5 @@ export default {
   "Log copied": "記錄已複製",
   "Could not copy. Select the text below and copy it by hand.": "無法複製。請選取下方文字並手動複製。",
   "Download log": "下載記錄",
+  "My coach may log my workouts": "我的教練可以記錄我的訓練",
 }

@@ -6084,4 +6084,5 @@ export default {
   "Log copied": "Záznam zkopírován",
   "Could not copy. Select the text below and copy it by hand.": "Kopírování se nepovedlo. Označte text níže a zkopírujte ho ručně.",
   "Download log": "Stáhnout záznam",
+  "My coach may log my workouts": "Můj trenér smí zapisovat moje tréninky",
 }

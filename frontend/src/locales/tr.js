@@ -6118,4 +6118,5 @@ export default {
   "Log copied": "Günlük kopyalandı",
   "Could not copy. Select the text below and copy it by hand.": "Kopyalanamadı. Aşağıdaki metni seç ve elle kopyala.",
   "Download log": "Günlüğü indir",
+  "My coach may log my workouts": "Antrenörüm antrenmanlarımı kaydedebilir",
 }

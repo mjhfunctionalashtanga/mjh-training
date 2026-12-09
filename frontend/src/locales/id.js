@@ -6083,4 +6083,5 @@ export default {
   "Log copied": "Log disalin",
   "Could not copy. Select the text below and copy it by hand.": "Tidak bisa menyalin. Pilih teks di bawah dan salin secara manual.",
   "Download log": "Unduh log",
+  "My coach may log my workouts": "Pelatih saya boleh mencatat sesi latihan saya",
 };

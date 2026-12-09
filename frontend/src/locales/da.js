@@ -6058,4 +6058,5 @@ export default {
   "Log copied": "Log kopieret",
   "Could not copy. Select the text below and copy it by hand.": "Kunne ikke kopiere. Markér teksten nedenfor og kopiér den manuelt.",
   "Download log": "Hent log",
+  "My coach may log my workouts": "Min træner må logge mine pas",
 }

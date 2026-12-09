@@ -6050,4 +6050,5 @@ export default {
   "Log copied": "ログをコピーしました",
   "Could not copy. Select the text below and copy it by hand.": "コピーできませんでした。下のテキストを選択して手動でコピーしてください。",
   "Download log": "ログをダウンロード",
+  "My coach may log my workouts": "トレーナーが私のトレーニングを記録できる",
 }

@@ -6197,4 +6197,5 @@ export default {
   "Log copied": "লগ কপি হয়েছে",
   "Could not copy. Select the text below and copy it by hand.": "কপি করা যায়নি। নিচের লেখাটি বেছে নিয়ে হাতে কপি করুন।",
   "Download log": "লগ ডাউনলোড করুন",
+  "My coach may log my workouts": "আমার ট্রেনার আমার ওয়ার্কআউট লগ করতে পারেন",
 }

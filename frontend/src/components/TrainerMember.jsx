@@ -264,7 +264,8 @@ export default function TrainerMember({ d, onBack, onComment, onEdit, onLog, onA
   ].filter(Boolean), [shared, preview])
   const [tab, setTab] = useState('overview')
   useEffect(() => { if (!tabs.some(x => x.value === tab)) setTab('overview') }, [tabs])
-  const notShared = CATEGORY_IDS.filter(c => !shared.has(c))
+  // The coach's log switch (workoutlog) is a permission, not something to look at: not listed here.
+  const notShared = CATEGORY_IDS.filter(c => !shared.has(c) && c !== 'workoutlog')
   const levels = d.levels || {}
   const gym = (d.grants || []).find(g => g.gym)?.gym
   return <div className="tr-detail">

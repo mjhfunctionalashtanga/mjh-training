@@ -6114,4 +6114,5 @@ export default {
   "Log copied": "Žurnalas nukopijuotas",
   "Could not copy. Select the text below and copy it by hand.": "Nepavyko nukopijuoti. Pažymėkite tekstą žemiau ir nukopijuokite ranka.",
   "Download log": "Atsisiųsti žurnalą",
+  "My coach may log my workouts": "Mano treneris gali įrašyti mano treniruotes",
 }
