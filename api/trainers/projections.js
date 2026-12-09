@@ -307,7 +307,7 @@ export function project(S, levels, { today, before = null, limit = 20, nutrition
     const days = {};
     const map = S.dayForm && typeof S.dayForm === 'object' && !Array.isArray(S.dayForm) ? S.dayForm : {};
     for (const [d, v] of Object.entries(map)) {
-      if (!isISO(d) || d < addDays(today, -90) || d > today || !v || typeof v !== 'object') continue;
+      if (!isISO(d) || d < addDays(today, -90) || !v || typeof v !== 'object') continue;
       const day = {};
       for (const k of ['sleep', 'energy', 'sore', 'stress']) if (Number.isInteger(v[k]) && v[k] >= 1 && v[k] <= 5) day[k] = v[k];
       if (!Object.keys(day).length) continue;
