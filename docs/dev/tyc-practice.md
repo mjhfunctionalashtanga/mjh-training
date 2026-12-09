@@ -30,7 +30,8 @@ and no request leaves the server (`api/test/server-tyc-practice.test.js`, "switc
    - **Deleted workout:** a DELETE is queued, but only for a workout that was sent.
    - **Same document pushed twice** (two devices, a retried sync): nothing is queued.
 3. **The outbox** is `DATA_DIR/tyc/practice/outbox.json` (0600, written temp-then-rename). It holds
-   one job per workout, `{ uid, workout id, attempts, nextAt }`, plus the per-member hashes. A job
+   one job per workout, `{ uid, workout id, attempts, nextAt }` (plus `sig`, the `bad_signature`
+   answers so far, and `failed` once it stopped for one), plus the per-member hashes. A job
    carries no body. At each attempt the sender reads the profile as it is now, builds the entry,
    signs it with a fresh `ts`, and sends it. A retry hours later therefore carries the latest edit
    and a valid timestamp, and no signature or secret is ever written to disk. If the workout is
@@ -115,7 +116,7 @@ Content-Type: application/json
   ujjayi, kumbhaka, nadi, kapalabhati, bhastrika, bhramari, ...) adds `breathing`; one named for
   meditation (meditation, dhyana, mindfulness, japa, trataka, yoga nidra, ...) adds `meditation`.
   `body` stays unless every exercise done is breath or meditation work. An Ashtanga practice gets
-  all three: a name with "Led <series>" (primary, intermediate, advanced, second, third),
+  all three: a name with "Led <series>" ("Led Half Primary" too; primary, intermediate, advanced, second, third),
   "Mysore", "Ashtanga" with practice, class or series ("Ashtanga primary series"), "Primary
   series", "Intermediate series", "Counted" with a series, class or Ashtanga, or "Short form" with
   Ashtanga, primary, practice, class or series. Bare "Ashtanga", "counted" or "short" is not

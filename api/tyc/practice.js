@@ -116,7 +116,7 @@ export function createPractice(d) {
   } catch (e) { if (e.code !== 'ENOENT') console.error('tyc practice: outbox unreadable, starting empty'); }
   // A start is a new secret, maybe: whatever failed on the old one goes again.
   const rearm = j => { delete j.failed; delete j.failedAt; j.sig = 0; j.nextAt = Math.min(j.nextAt, now()); };
-  for (const j of Object.values(st.jobs)) if (j && j.failed) rearm(j);
+  for (const j of Object.values(st.jobs)) if (j && (j.failed || j.sig)) rearm(j);
   const sigDelaysMs = Array.isArray(cfg.sigDelaysMs) && cfg.sigDelaysMs.length === SIG_RETRIES ? cfg.sigDelaysMs : SIG_DELAYS_MS;
   // The bad_signature hold: null, or { code, since, probe: the one job allowed to go (null once it
   // failed and everything waits), surfaced: told to the operator }.

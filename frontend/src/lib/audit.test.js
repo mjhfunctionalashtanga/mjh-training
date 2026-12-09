@@ -71,6 +71,8 @@ describe('auditLine', () => {
     expect(EVENTS).toEqual(expect.arrayContaining(['auth.login.ok', 'auth.pair.create', 'auth.pair.ok', 'auth.pair.fail', 'admin.audit.clear']))
     expect(REASONS).toEqual(expect.arrayContaining(['challenge-expired', 'code-invalid', 'user-unavailable']))
     expect(auditLine({ ev: 'auth.pair.fail', ok: false, msg: 'code-invalid' })).toEqual({ title: 'Pairing failed', sub: 'unknown caller · wrong or expired pairing code' })
+    // The server's own event: no caller to be unknown.
+    expect(auditLine({ ev: 'tyc.practice.paused', ok: false, msg: 'bad_signature' })).toEqual({ title: 'The Yoga Club practice calendar paused', sub: 'theyoga.club kept refusing the signature (check TYC_PRACTICE_SECRET)' })
     expect(auditLine({ ev: 'auth.pair.ok', ok: true, name: 'Verifier' })).toEqual({ title: 'Paired a phone', sub: 'Verifier' })
   })
 

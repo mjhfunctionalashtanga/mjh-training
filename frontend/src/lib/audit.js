@@ -193,12 +193,15 @@ export const AUDIT_DYNAMIC_SOURCES = { labels: Object.values(LABELS), reasons: O
 export const auditAct = act => adminT(ACTS[act] || (act ? String(act) : ''))
 
 // → { title, sub }. `sub` is the house "a · b · c" metadata line used by every list row.
+const SERVER_EVENTS = new Set(['tyc.practice.paused'])
+
 export function auditLine(e) {
   if (!e) return { title: '', sub: '' }
   const parts = []
   if (e.name) parts.push(e.name)
   else if (e.uid) parts.push(e.uid)
-  else if (!e.ok) parts.push(adminT('unknown caller'))
+  // The server's own events (no request behind them) have no caller to be unknown.
+  else if (!e.ok && !SERVER_EVENTS.has(e.ev)) parts.push(adminT('unknown caller'))
   if (e.tname) parts.push('→ ' + e.tname)
   if (e.act) parts.push(auditAct(e.act))
   // The reason codes and the invite codes share the msg field; only failures read as a reason.

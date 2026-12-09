@@ -74,11 +74,11 @@ const MEDITATION = /\b(meditat\w*|dhyana|mindfulness|japa|trataka|body scan|yoga
 // "counted" or "short" is not enough, and a name with "FRC" in it is a drill, never a practice.
 const SERIES = '(primary|intermediate|advanced|second|third)';
 const ASHTANGA = new RegExp([
-  `\\bled( ashtanga)? ${SERIES}\\b`,
+  `\\bled( (ashtanga|half|full))* ${SERIES}\\b`,
   '\\bmysore\\b',
   '\\bashtanga( [a-z0-9]+){0,2} (practice|class|series)\\b',
   '\\b(primary|intermediate) series\\b',
-  `\\bcounted( ashtanga)? (${SERIES.slice(1, -1)}|class|practice|series|ashtanga)\\b`,
+  `\\bcounted( (ashtanga|half|full|led))* (${SERIES.slice(1, -1)}|class|practice|series|ashtanga)\\b`,
   '\\bashtanga counted\\b',
   '\\bshort form( ashtanga)? (ashtanga|primary|practice|class|series)\\b',
   '\\bashtanga short form\\b',

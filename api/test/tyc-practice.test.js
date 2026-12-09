@@ -353,6 +353,18 @@ test('bad_signature: a restart lifts the pause and re-arms the failed job; any o
   assert.deepEqual(again.snapshot().jobs, {});
 });
 
+test('bad_signature: a restart part-way through the slow retries sends at once', async t => {
+  const h = await setup(t);
+  h.mock.practiceReply = () => ({ status: 401, body: { code: 'bad_signature' } });
+  await h.write(h.doc([]), h.doc([h.workout()]));
+  assert.equal(h.p.snapshot().jobs['u_ana|w1'].sig, 1);
+  h.mock.practiceReply = null;
+  const cfg = practiceConfig({ TYC_PRACTICE: 'on', TYC_PRACTICE_SECRET: SECRET }, { enabled: true, site: h.mock.site });
+  const again = createPractice({ cfg, secret: SECRET, dataDir: h.dataDir, vocab: VOCAB, member: () => ({ email: 'ana@example.com' }), readState: () => h.doc([h.workout()]), now: () => h.clock.now, random: () => 0.5 });
+  await again.run();
+  assert.equal(h.mock.entries.size, 1, 'not 10 minutes later');
+});
+
 test('bad_signature once, then accepted: the hold lifts and the others go', async t => {
   const h = await setup(t);
   let bad = 1;
