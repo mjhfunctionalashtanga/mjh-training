@@ -271,6 +271,7 @@ export class WebBluetoothReadOnlyTransport implements VitruvianTransport {
   private up = false
   private lastState: LinkState = 'idle'
   private pollGen = 0
+  private connGen = 0
   private queueTail: Promise<unknown> = Promise.resolve()
   private repSubs = new Set<(b: Uint8Array) => void>()
   private dropSubs = new Set<() => void>()
@@ -310,19 +311,26 @@ export class WebBluetoothReadOnlyTransport implements VitruvianTransport {
 
   async connect(): Promise<void> {
     if (this.up) return
+    const gen = ++this.connGen
+    // STOP pressed while connecting wins: every step after an await checks it is still wanted.
+    const still = (): void => { if (gen !== this.connGen) throw new Error('connect cancelled by disconnect') }
     this.emit({ kind: 'state', state: 'connecting' })
     try {
       const device = await this.bt.requestDevice({
         filters: [{ namePrefix: DEVICE_NAME_PREFIX }, { namePrefix: 'Vitruvian' }],
         optionalServices: [SERVICE_UUID],
       })
+      still()
       this.device = device
       this.emit({ kind: 'device', name: device.name || '', id: device.id || '' })
       if (!device.gatt) throw new Error('this device has no GATT server')
       device.addEventListener('gattserverdisconnected', this.onGone)
       this.server = await device.gatt.connect()
+      still()
       const service = await this.server.getPrimaryService(SERVICE_UUID)
+      still()
       const chars = await service.getCharacteristics()
+      still()
       let reps: BleCharacteristic | null = null
       for (const c of chars) {
         const uuid = c.uuid.toLowerCase()
@@ -339,7 +347,7 @@ export class WebBluetoothReadOnlyTransport implements VitruvianTransport {
       // must not cost the rest. Never the command characteristic.
       const notifying = chars.filter(c => (c.properties.notify || c.properties.indicate) && c !== this.command)
       notifying.sort((a, b) => (a === reps ? -1 : b === reps ? 1 : 0))
-      for (const c of notifying) await this.subscribe(c, c === reps)
+      for (const c of notifying) { await this.subscribe(c, c === reps); still() }
       this.emit({ kind: 'state', state: 'connected' })
       this.startPolling()
     } catch (e) {
@@ -448,6 +456,7 @@ export class WebBluetoothReadOnlyTransport implements VitruvianTransport {
   /** Stops polling, drops the listeners and closes the link. Never throws. */
   async disconnect(): Promise<void> {
     this.pollGen++
+    this.connGen++
     try { this.device?.gatt?.disconnect() } catch { /* already gone */ }
     this.lost('disconnected from this screen')
   }
@@ -459,6 +468,8 @@ export class WebBluetoothReadOnlyTransport implements VitruvianTransport {
     try { this.device?.removeEventListener('gattserverdisconnected', this.onGone) } catch { /* ignore */ }
     this.command = this.sample = this.property = null
     this.server = null
+    // An operation that never settled on the old link must not hold up the next one.
+    this.queueTail = Promise.resolve()
     const wasUp = this.up
     this.up = false
     this.emit({ kind: 'state', state: 'disconnected', detail })

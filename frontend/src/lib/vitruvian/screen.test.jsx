@@ -197,4 +197,28 @@ describe('the log', () => {
     expect(log.entries).toHaveLength(3)
     expect(log.dropped).toBe(1)
   })
+
+  it('folds still samples (only the tick counter moving), so ten minutes stays small enough to paste', () => {
+    const log = new ReadOnlyLog()
+    const sample = '90e991a6-c548-44ed-969b-eb541014eae3'
+    const property = '5fa538ec-d041-42f6-bbd6-c30d475387b7'
+    const at = (tick, pos) => {
+      const b = new Uint8Array(28); const v = new DataView(b.buffer)
+      v.setUint32(0, tick, true); v.setInt16(4, pos, true); v.setInt16(10, pos, true)
+      return b
+    }
+    // 10 minutes at 10 reads a second, a property read every 500 ms, handles still most of the
+    // time with a slow pull every 30 s.
+    for (let i = 0; i < 6000; i++) {
+      const moving = i % 300 < 20
+      log.add({ kind: 'read', uuid: sample, bytes: at(i * 10, moving ? (i % 300) * 25 : 0) })
+      if (i % 5 === 0) log.add({ kind: 'read', uuid: property, bytes: Uint8Array.of(1, 2, 3, 4) })
+    }
+    const json = log.toJSON()
+    expect(json.length).toBeLessThan(150000)
+    const still = JSON.parse(json).entries.filter(e => e.uuid === '90e991a6' && e.n > 100)
+    expect(still.length).toBeGreaterThan(0)
+    expect(still[0].lastHex).toMatch(/^[0-9a-f]{56}$/)
+    expect(still[0].lastHex.slice(8)).toBe(still[0].hex.slice(8))
+  })
 })

@@ -236,4 +236,40 @@ describe('disconnect', () => {
     expect(drops).toHaveBeenCalledTimes(1)
     expect(link.connected).toBe(false)
   })
+
+  it('connects again after a STOP: polling and rep notifications work on the new link', async () => {
+    const { fake, link, events } = await connected()
+    await link.disconnect()
+    await link.connect()
+    expect(link.connected).toBe(true)
+    expect(fake.bluetooth.requestDevice).toHaveBeenCalledTimes(2)
+    const before = fake.sample.readValue.mock.calls.length
+    await until(() => fake.sample.readValue.mock.calls.length >= before + 2)
+    const got = vi.fn()
+    link.onReps(got)
+    fake.reps.notify(new Uint8Array(24))
+    expect(got).toHaveBeenCalledTimes(1)
+    // One listener per characteristic: the old link's listener was dropped.
+    expect(fake.reps.listenerCount).toBe(1)
+    expect(events.filter(e => e.kind === 'state').map(e => e.state)).toEqual(['connecting', 'connected', 'disconnected', 'connecting', 'connected'])
+    await link.disconnect()
+    expect(fake.writes()).toEqual([])
+  })
+
+  it('STOP while the link is still connecting wins: it ends disconnected and never polls', async () => {
+    flagOn()
+    const fake = fakeBluetooth()
+    let open
+    fake.device.gatt.connect.mockImplementationOnce(() => new Promise(r => { open = () => r(fake.server) }))
+    const link = webBluetoothTransport({ bluetooth: fake.bluetooth, sampleIntervalMs: 5 })
+    const p = link.connect()
+    await until(() => !!open)
+    await link.disconnect()
+    open()
+    await expect(p).rejects.toThrow(/cancelled/)
+    expect(link.connected).toBe(false)
+    await new Promise(r => setTimeout(r, 20))
+    expect(fake.sample.readValue).not.toHaveBeenCalled()
+    expect(fake.writes()).toEqual([])
+  })
 })

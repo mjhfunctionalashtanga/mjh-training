@@ -110,9 +110,14 @@ export class ReadOnlyLog {
         const hex = toHex(e.bytes)
         const key = e.kind + e.uuid
         const prev = this.lastRead.get(key)
-        if (prev && prev.hex === hex && this.entries[this.entries.length - 1] === prev) {
+        // The sample starts with a tick counter (bytes 0-3) that changes on every read, so a sample
+        // is folded when everything after it is unchanged (handles still); `lastHex` keeps the last one.
+        const same = (a: string, b: string): boolean => (e.uuid === SAMPLE_CHAR_UUID && a.length > 8 ? a.length === b.length && a.slice(8) === b.slice(8) : a === b)
+        const tail = this.entries[this.entries.length - 1]
+        if (prev && tail && prev.hex !== undefined && same(prev.hex, hex) && (tail === prev || (tail.kind === 'read' && tail.uuid !== prev.uuid && this.entries[this.entries.length - 2] === prev))) {
           prev.n = (prev.n ?? 1) + 1
           prev.lastMs = ms
+          if (hex !== prev.hex) prev.lastHex = hex
           return
         }
         entry = { ...base, kind: e.kind, uuid: shortUuid(e.uuid), hex, len: e.bytes.byteLength }
@@ -147,6 +152,6 @@ export class ReadOnlyLog {
       ...meta,
       dropped: this.dropped,
       entries: this.entries,
-    }, null, 1)
+    })
   }
 }

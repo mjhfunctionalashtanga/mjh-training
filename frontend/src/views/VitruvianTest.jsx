@@ -63,7 +63,11 @@ function ReadOnlyScreen({ pass }) {
     logRef.current.add(e)
     const w = view.current
     switch (e.kind) {
-      case 'state': w.state = e.state; break
+      case 'state':
+        w.state = e.state
+        // A fresh connection starts a fresh picture (the log keeps everything).
+        if (e.state === 'connecting') Object.assign(w, { name: '', chars: [], sample: null, reps: null, property: null, others: {}, errors: [] })
+        break
       case 'device': w.name = e.name; break
       case 'char': w.chars = [...w.chars, e]; break
       case 'read':
