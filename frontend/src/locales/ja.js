@@ -6031,4 +6031,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "{0} の練習カレンダーにトレーニングを表示",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "終えたワークアウトは、日付・名前・時間・フォーカスと一緒にそこへ送られます。オフの間は何も送られません。",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · 読み取り専用テスト",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "読み取り専用: この画面は負荷やプログラムを一切送信しません。マシンで重量を選ばず、離れて立ってください。",
+  "A write was refused. This build is read-only.": "書き込みが拒否されました。このビルドは読み取り専用です。",
+  "Not connected": "未接続",
+  "Device": "デバイス",
+  "STOP / Disconnect": "停止 / 切断",
+  "Send release on stop (UNVERIFIED)": "停止時に解放を送信 (UNVERIFIED)",
+  "Cable sample": "ケーブルの計測値",
+  "Rep counters": "レップカウンター",
+  "Other notifications": "その他の通知",
+  "Characteristics": "キャラクタリスティック",
+  "Allow the init command (UNVERIFIED)": "初期化コマンドを許可 (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "データが届かない場合のみ。このマシンで未検証のリセットコマンド 0A 00 00 00 を送信します。",
+  "Send init": "初期化を送信",
+  "Copy log": "ログをコピー",
+  "Log copied": "ログをコピーしました",
+  "Could not copy. Select the text below and copy it by hand.": "コピーできませんでした。下のテキストを選択して手動でコピーしてください。",
+  "Download log": "ログをダウンロード",
 }

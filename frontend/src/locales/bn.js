@@ -6178,4 +6178,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "{0}-এ আমার প্র্যাকটিস ক্যালেন্ডারে আমার ট্রেনিং দেখাও",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "তুমি যে ওয়ার্কআউট শেষ করো তা দিন, নাম, সময় আর ফোকাস সহ সেখানে যায়। এটা বন্ধ থাকলে কিছুই পাঠানো হয় না।",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · শুধু-পড়ার পরীক্ষা",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "শুধু পড়া: এই স্ক্রিন কখনো কোনো ভার বা প্রোগ্রাম পাঠায় না। মেশিনে কোনো ওজন বেছে নেবেন না এবং দূরে দাঁড়ান।",
+  "A write was refused. This build is read-only.": "একটি লেখা প্রত্যাখ্যান করা হয়েছে। এই বিল্ড শুধু পড়ার জন্য।",
+  "Not connected": "সংযুক্ত নয়",
+  "Device": "ডিভাইস",
+  "STOP / Disconnect": "থামান / সংযোগ বিচ্ছিন্ন করুন",
+  "Send release on stop (UNVERIFIED)": "থামালে রিলিজ পাঠান (UNVERIFIED)",
+  "Cable sample": "কেবলের রিডিং",
+  "Rep counters": "রেপ কাউন্টার",
+  "Other notifications": "অন্যান্য বিজ্ঞপ্তি",
+  "Characteristics": "বৈশিষ্ট্যসমূহ",
+  "Allow the init command (UNVERIFIED)": "ইনিট কমান্ডের অনুমতি দিন (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "শুধু যদি কোনো ডেটা না আসে। এটি রিসেট কমান্ড 0A 00 00 00 পাঠায়, যা এই মেশিনে চেষ্টা করা হয়নি।",
+  "Send init": "ইনিট পাঠান",
+  "Copy log": "লগ কপি করুন",
+  "Log copied": "লগ কপি হয়েছে",
+  "Could not copy. Select the text below and copy it by hand.": "কপি করা যায়নি। নিচের লেখাটি বেছে নিয়ে হাতে কপি করুন।",
+  "Download log": "লগ ডাউনলোড করুন",
 }

@@ -6099,4 +6099,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Mostrar mi entrenamiento en mi calendario de práctica en {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Cada entrenamiento que terminas va allí con su día, nombre, duración y enfoque. No se envía nada mientras esto esté desactivado.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · prueba de solo lectura",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Solo lectura: esta pantalla nunca envía carga ni programa. No elijas peso en la máquina y mantente apartado.",
+  "A write was refused. This build is read-only.": "Se rechazó una escritura. Esta versión es de solo lectura.",
+  "Not connected": "No conectado",
+  "Device": "Dispositivo",
+  "STOP / Disconnect": "PARAR / Desconectar",
+  "Send release on stop (UNVERIFIED)": "Enviar liberación al parar (UNVERIFIED)",
+  "Cable sample": "Lectura de cables",
+  "Rep counters": "Contadores de repeticiones",
+  "Other notifications": "Otras notificaciones",
+  "Characteristics": "Características",
+  "Allow the init command (UNVERIFIED)": "Permitir el comando de inicio (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Solo si no llegan datos. Envía el comando de reinicio 0A 00 00 00, que aún no se ha probado en esta máquina.",
+  "Send init": "Enviar inicio",
+  "Copy log": "Copiar registro",
+  "Log copied": "Registro copiado",
+  "Could not copy. Select the text below and copy it by hand.": "No se pudo copiar. Selecciona el texto de abajo y cópialo a mano.",
+  "Download log": "Descargar registro",
 }

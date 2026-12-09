@@ -6092,4 +6092,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "在 {0} 的練習日曆上顯示我的訓練",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "每次完成的訓練都會連同日期、名稱、時長和重點送到那裡。關閉時不會傳送任何內容。",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · 唯讀測試",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "唯讀：此畫面從不傳送負載或程式。不要在器材上選擇任何重量，並站開一些。",
+  "A write was refused. This build is read-only.": "一次寫入遭拒。此版本為唯讀。",
+  "Not connected": "未連線",
+  "Device": "裝置",
+  "STOP / Disconnect": "停止 / 中斷連線",
+  "Send release on stop (UNVERIFIED)": "停止時傳送釋放 (UNVERIFIED)",
+  "Cable sample": "纜線讀數",
+  "Rep counters": "次數計數器",
+  "Other notifications": "其他通知",
+  "Characteristics": "特徵",
+  "Allow the init command (UNVERIFIED)": "允許初始化指令 (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "僅在沒有資料時使用。它會傳送重設指令 0A 00 00 00，此指令尚未在這台器材上試過。",
+  "Send init": "傳送初始化",
+  "Copy log": "複製記錄",
+  "Log copied": "記錄已複製",
+  "Could not copy. Select the text below and copy it by hand.": "無法複製。請選取下方文字並手動複製。",
+  "Download log": "下載記錄",
 }

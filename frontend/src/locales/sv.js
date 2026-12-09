@@ -6146,4 +6146,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Visa min träning i min övningskalender hos {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Varje pass du avslutar skickas dit med dag, namn, längd och fokus. Inget skickas medan det här är avstängt.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · skrivskyddat test",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Endast läsning: den här skärmen skickar aldrig någon belastning eller något program. Välj ingen vikt på maskinen och håll avstånd.",
+  "A write was refused. This build is read-only.": "En skrivning nekades. Den här versionen är skrivskyddad.",
+  "Not connected": "Inte ansluten",
+  "Device": "Enhet",
+  "STOP / Disconnect": "STOPP / Koppla från",
+  "Send release on stop (UNVERIFIED)": "Skicka frisläppning vid stopp (UNVERIFIED)",
+  "Cable sample": "Kabelmätning",
+  "Rep counters": "Repetitionsräknare",
+  "Other notifications": "Andra aviseringar",
+  "Characteristics": "Egenskaper",
+  "Allow the init command (UNVERIFIED)": "Tillåt init-kommandot (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Bara om ingen data kommer. Skickar återställningskommandot 0A 00 00 00, som inte har provats på den här maskinen.",
+  "Send init": "Skicka init",
+  "Copy log": "Kopiera logg",
+  "Log copied": "Logg kopierad",
+  "Could not copy. Select the text below and copy it by hand.": "Kunde inte kopiera. Markera texten nedan och kopiera den för hand.",
+  "Download log": "Ladda ner logg",
 }

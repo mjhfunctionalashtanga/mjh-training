@@ -6099,4 +6099,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Afficher mon entraînement dans mon calendrier de pratique chez {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Chaque séance que tu termines y est envoyée avec son jour, son nom, sa durée et son focus. Rien n’est envoyé tant que c’est désactivé.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · test en lecture seule",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Lecture seule : cet écran n’envoie jamais de charge ni de programme. Ne choisis aucun poids sur la machine et reste à distance.",
+  "A write was refused. This build is read-only.": "Une écriture a été refusée. Cette version est en lecture seule.",
+  "Not connected": "Non connecté",
+  "Device": "Appareil",
+  "STOP / Disconnect": "STOP / Déconnecter",
+  "Send release on stop (UNVERIFIED)": "Envoyer la libération à l’arrêt (UNVERIFIED)",
+  "Cable sample": "Mesure des câbles",
+  "Rep counters": "Compteurs de répétitions",
+  "Other notifications": "Autres notifications",
+  "Characteristics": "Caractéristiques",
+  "Allow the init command (UNVERIFIED)": "Autoriser la commande d’initialisation (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Seulement si aucune donnée n’arrive. Envoie la commande de réinitialisation 0A 00 00 00, jamais essayée sur cette machine.",
+  "Send init": "Envoyer l’initialisation",
+  "Copy log": "Copier le journal",
+  "Log copied": "Journal copié",
+  "Could not copy. Select the text below and copy it by hand.": "Copie impossible. Sélectionne le texte ci-dessous et copie-le à la main.",
+  "Download log": "Télécharger le journal",
 }

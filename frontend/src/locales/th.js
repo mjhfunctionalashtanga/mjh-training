@@ -6110,4 +6110,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "แสดงการฝึกของฉันในปฏิทินการฝึกของฉันที่ {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "ทุกเวิร์กเอาต์ที่คุณทำเสร็จจะถูกส่งไปที่นั่นพร้อมวัน ชื่อ ระยะเวลา และจุดเน้น จะไม่มีอะไรถูกส่งขณะที่ปิดอยู่",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · การทดสอบแบบอ่านอย่างเดียว",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "อ่านอย่างเดียว: หน้าจอนี้ไม่ส่งน้ำหนักหรือโปรแกรมใดๆ เลย อย่าเลือกน้ำหนักบนเครื่องและยืนห่างไว้",
+  "A write was refused. This build is read-only.": "การเขียนถูกปฏิเสธ บิลด์นี้อ่านอย่างเดียว",
+  "Not connected": "ไม่ได้เชื่อมต่อ",
+  "Device": "อุปกรณ์",
+  "STOP / Disconnect": "หยุด / ตัดการเชื่อมต่อ",
+  "Send release on stop (UNVERIFIED)": "ส่งคำสั่งปล่อยเมื่อหยุด (UNVERIFIED)",
+  "Cable sample": "ค่าที่อ่านจากสายเคเบิล",
+  "Rep counters": "ตัวนับครั้ง",
+  "Other notifications": "การแจ้งเตือนอื่นๆ",
+  "Characteristics": "คุณลักษณะ",
+  "Allow the init command (UNVERIFIED)": "อนุญาตคำสั่งเริ่มต้น (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "เฉพาะเมื่อไม่มีข้อมูลเข้ามา จะส่งคำสั่งรีเซ็ต 0A 00 00 00 ซึ่งยังไม่เคยลองกับเครื่องนี้",
+  "Send init": "ส่งคำสั่งเริ่มต้น",
+  "Copy log": "คัดลอกบันทึก",
+  "Log copied": "คัดลอกบันทึกแล้ว",
+  "Could not copy. Select the text below and copy it by hand.": "คัดลอกไม่ได้ เลือกข้อความด้านล่างแล้วคัดลอกเอง",
+  "Download log": "ดาวน์โหลดบันทึก",
 }

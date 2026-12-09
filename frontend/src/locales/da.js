@@ -6039,4 +6039,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Vis min træning i min praksiskalender hos {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Hver træning, du afslutter, sendes dertil med dag, navn, længde og fokus. Intet sendes, mens dette er slået fra.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · skrivebeskyttet test",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Kun læsning: denne skærm sender aldrig en belastning eller et program. Vælg ingen vægt på maskinen og hold afstand.",
+  "A write was refused. This build is read-only.": "En skrivning blev afvist. Denne version er skrivebeskyttet.",
+  "Not connected": "Ikke forbundet",
+  "Device": "Enhed",
+  "STOP / Disconnect": "STOP / Afbryd",
+  "Send release on stop (UNVERIFIED)": "Send frigivelse ved stop (UNVERIFIED)",
+  "Cable sample": "Kabelmåling",
+  "Rep counters": "Gentagelsestællere",
+  "Other notifications": "Andre notifikationer",
+  "Characteristics": "Karakteristikker",
+  "Allow the init command (UNVERIFIED)": "Tillad init-kommandoen (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Kun hvis der ikke kommer data. Sender nulstillingskommandoen 0A 00 00 00, som ikke er prøvet på denne maskine.",
+  "Send init": "Send init",
+  "Copy log": "Kopiér log",
+  "Log copied": "Log kopieret",
+  "Could not copy. Select the text below and copy it by hand.": "Kunne ikke kopiere. Markér teksten nedenfor og kopiér den manuelt.",
+  "Download log": "Hent log",
 }

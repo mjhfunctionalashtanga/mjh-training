@@ -6154,4 +6154,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "اعرض تدريبي في تقويم ممارستي في {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "كل تمرين تنهيه يُرسل إلى هناك مع يومه واسمه ومدته وتركيزه. لا يُرسل شيء ما دام هذا الخيار متوقفًا.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · اختبار للقراءة فقط",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "للقراءة فقط: هذه الشاشة لا ترسل أي حمل أو برنامج أبدًا. لا تختر أي وزن على الجهاز وابتعد عنه.",
+  "A write was refused. This build is read-only.": "تم رفض عملية كتابة. هذا الإصدار للقراءة فقط.",
+  "Not connected": "غير متصل",
+  "Device": "الجهاز",
+  "STOP / Disconnect": "إيقاف / قطع الاتصال",
+  "Send release on stop (UNVERIFIED)": "إرسال التحرير عند الإيقاف (UNVERIFIED)",
+  "Cable sample": "قراءة الكابلات",
+  "Rep counters": "عدادات التكرارات",
+  "Other notifications": "إشعارات أخرى",
+  "Characteristics": "الخصائص",
+  "Allow the init command (UNVERIFIED)": "السماح بأمر التهيئة (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "فقط إذا لم تصل أي بيانات. يرسل أمر إعادة الضبط 0A 00 00 00 الذي لم تتم تجربته على هذا الجهاز.",
+  "Send init": "إرسال التهيئة",
+  "Copy log": "نسخ السجل",
+  "Log copied": "تم نسخ السجل",
+  "Could not copy. Select the text below and copy it by hand.": "تعذر النسخ. حدد النص أدناه وانسخه يدويًا.",
+  "Download log": "تنزيل السجل",
 }

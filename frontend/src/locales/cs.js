@@ -6065,4 +6065,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Zobrazit můj trénink v mém kalendáři praxe v {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Každý dokončený trénink tam odejde s dnem, názvem, délkou a zaměřením. Dokud je tohle vypnuté, nic se neposílá.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · test jen pro čtení",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Jen čtení: tato obrazovka nikdy neposílá zátěž ani program. Na stroji nevolte žádnou váhu a stůjte stranou.",
+  "A write was refused. This build is read-only.": "Zápis byl odmítnut. Tato verze je jen pro čtení.",
+  "Not connected": "Nepřipojeno",
+  "Device": "Zařízení",
+  "STOP / Disconnect": "STOP / Odpojit",
+  "Send release on stop (UNVERIFIED)": "Při zastavení poslat uvolnění (UNVERIFIED)",
+  "Cable sample": "Údaje lan",
+  "Rep counters": "Počítadla opakování",
+  "Other notifications": "Další oznámení",
+  "Characteristics": "Charakteristiky",
+  "Allow the init command (UNVERIFIED)": "Povolit inicializační příkaz (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Jen pokud nepřicházejí data. Pošle příkaz reset 0A 00 00 00, který na tomto stroji ještě nebyl vyzkoušen.",
+  "Send init": "Poslat inicializaci",
+  "Copy log": "Kopírovat záznam",
+  "Log copied": "Záznam zkopírován",
+  "Could not copy. Select the text below and copy it by hand.": "Kopírování se nepovedlo. Označte text níže a zkopírujte ho ručně.",
+  "Download log": "Stáhnout záznam",
 }

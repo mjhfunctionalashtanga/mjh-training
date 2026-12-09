@@ -6099,4 +6099,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Pokazuj mój trening w moim kalendarzu praktyki w {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Każdy ukończony trening trafia tam z dniem, nazwą, długością i fokusem. Dopóki to jest wyłączone, nic nie jest wysyłane.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · test tylko do odczytu",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Tylko odczyt: ten ekran nigdy nie wysyła obciążenia ani programu. Nie wybieraj ciężaru na maszynie i stój z dala.",
+  "A write was refused. This build is read-only.": "Zapis został odrzucony. Ta wersja jest tylko do odczytu.",
+  "Not connected": "Nie połączono",
+  "Device": "Urządzenie",
+  "STOP / Disconnect": "STOP / Rozłącz",
+  "Send release on stop (UNVERIFIED)": "Wyślij zwolnienie przy zatrzymaniu (UNVERIFIED)",
+  "Cable sample": "Odczyt linek",
+  "Rep counters": "Liczniki powtórzeń",
+  "Other notifications": "Inne powiadomienia",
+  "Characteristics": "Charakterystyki",
+  "Allow the init command (UNVERIFIED)": "Zezwól na polecenie inicjalizacji (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Tylko jeśli nie przychodzą dane. Wysyła polecenie resetu 0A 00 00 00, którego nie sprawdzono na tej maszynie.",
+  "Send init": "Wyślij inicjalizację",
+  "Copy log": "Kopiuj dziennik",
+  "Log copied": "Dziennik skopiowany",
+  "Could not copy. Select the text below and copy it by hand.": "Nie udało się skopiować. Zaznacz tekst poniżej i skopiuj go ręcznie.",
+  "Download log": "Pobierz dziennik",
 }

@@ -6099,4 +6099,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Antrenmanımı {0} pratik takvimimde göster",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Bitirdiğin her antrenman günü, adı, süresi ve odağıyla oraya gider. Bu kapalıyken hiçbir şey gönderilmez.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · salt okunur test",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Salt okunur: bu ekran asla yük ya da program göndermez. Makinede ağırlık seçme ve uzak dur.",
+  "A write was refused. This build is read-only.": "Bir yazma reddedildi. Bu sürüm salt okunur.",
+  "Not connected": "Bağlı değil",
+  "Device": "Cihaz",
+  "STOP / Disconnect": "DUR / Bağlantıyı kes",
+  "Send release on stop (UNVERIFIED)": "Dururken serbest bırakma gönder (UNVERIFIED)",
+  "Cable sample": "Kablo ölçümü",
+  "Rep counters": "Tekrar sayaçları",
+  "Other notifications": "Diğer bildirimler",
+  "Characteristics": "Özellikler",
+  "Allow the init command (UNVERIFIED)": "Başlatma komutuna izin ver (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Yalnızca veri gelmezse. Bu makinede henüz denenmemiş 0A 00 00 00 sıfırlama komutunu gönderir.",
+  "Send init": "Başlatmayı gönder",
+  "Copy log": "Günlüğü kopyala",
+  "Log copied": "Günlük kopyalandı",
+  "Could not copy. Select the text below and copy it by hand.": "Kopyalanamadı. Aşağıdaki metni seç ve elle kopyala.",
+  "Download log": "Günlüğü indir",
 }

@@ -6103,4 +6103,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Показывать мои тренировки в моём календаре практики в {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Каждая завершённая тренировка уходит туда с днём, названием, длительностью и фокусом. Пока это выключено, ничего не отправляется.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · тест только для чтения",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Только чтение: этот экран никогда не отправляет нагрузку или программу. Не выбирайте вес на тренажёре и держитесь в стороне.",
+  "A write was refused. This build is read-only.": "Запись отклонена. Эта сборка только для чтения.",
+  "Not connected": "Не подключено",
+  "Device": "Устройство",
+  "STOP / Disconnect": "СТОП / Отключить",
+  "Send release on stop (UNVERIFIED)": "Отправлять сброс нагрузки при остановке (UNVERIFIED)",
+  "Cable sample": "Данные тросов",
+  "Rep counters": "Счётчики повторений",
+  "Other notifications": "Другие уведомления",
+  "Characteristics": "Характеристики",
+  "Allow the init command (UNVERIFIED)": "Разрешить команду инициализации (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Только если данные не приходят. Отправляет команду сброса 0A 00 00 00, которую на этом тренажёре ещё не проверяли.",
+  "Send init": "Отправить инициализацию",
+  "Copy log": "Копировать журнал",
+  "Log copied": "Журнал скопирован",
+  "Could not copy. Select the text below and copy it by hand.": "Не удалось скопировать. Выделите текст ниже и скопируйте вручную.",
+  "Download log": "Скачать журнал",
 }

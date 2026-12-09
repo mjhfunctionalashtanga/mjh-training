@@ -68,8 +68,9 @@ describe('feature flag', () => {
     expect(t.writes).toEqual([])
   })
 
-  it('real transports are stubs even with the flag on', () => {
-    expect(() => webBluetoothTransport()).toThrow(/not built yet/)
+  it('with the flag on, Web Bluetooth needs a browser that has it; Capacitor is still a stub', () => {
+    vi.stubEnv('VITE_VITRUVIAN', '1')
+    expect(() => webBluetoothTransport({ bluetooth: null })).toThrow(/not available/)
     expect(() => capacitorBleTransport()).toThrow(/not built yet/)
   })
 })

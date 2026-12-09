@@ -1,9 +1,11 @@
 # Vitruvian machine control (MJH Training fork)
 
 The first, safe layer of driving a Vitruvian Trainer cable machine from the app. It is **off** and
-cannot be reached: there is no screen for it, nothing in the app imports it, and it only switches on
-in a build made with `VITE_VITRUVIAN=1`. Even then, the real Bluetooth transports are stubs, so this
-layer cannot move a machine yet.
+cannot be reached except through one hidden, **read-only** test screen, and only in a build made with
+`VITE_VITRUVIAN=1`. That screen connects over Web Bluetooth and shows telemetry; it cannot send a
+load or a program: the transport refuses every frame but one harmless reset (see "Read-only session
+1" below). The Capacitor transport is still a stub, and no screen drives a set, so this layer cannot
+move a machine yet.
 
 The protocol is reverse-engineered and unofficial. Vitruvian does not document, endorse or support
 it, and a firmware update could change what these bytes mean without warning.
@@ -15,7 +17,8 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
 | File | What it does |
 |---|---|
 | `protocol.ts` | The command frames: the 96-byte program frame (Old School, Pump, TUT, TUT Beast, Eccentric Only), the 32-byte Echo frame, reset/release. Telemetry parsing: the sample (positions, loads, status bits) and the reps counters (24-byte and legacy). The builders refuse out-of-range values (RangeError) instead of encoding them. |
-| `transport.ts` | The transport interface the safety layer talks to, an in-memory `FakeTransport` for tests, and **stubs** for Web Bluetooth and a Capacitor BLE plugin (they throw "not built yet"). |
+| `transport.ts` | The transport interface the safety layer talks to, an in-memory `FakeTransport` for tests, the **read-only** Web Bluetooth transport (`WebBluetoothReadOnlyTransport`, below) and a **stub** for a Capacitor BLE plugin (throws "not built yet"). |
+| `readonly.ts` | The one door from the app: the gate (flag + Web Bluetooth + a fresh admin `/api/me`), the read-only link, the telemetry parsers and the session log. Exports no frame builder and no session. |
 | `safety.ts` | The limits, the plan check, the confirmation words, and the stall rule. |
 | `session.ts` | `VitruvianSession`: the state machine that applies the rules. |
 | `flag.ts` | The build flag. |
@@ -59,8 +62,51 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
 Settings → Modules switch: a module missing from a profile counts as on, and a person must never be
 able to turn this on from the app. With the flag off, `new VitruvianSession(...)`,
 `createVitruvianSession(...)` and both real transports throw `VitruvianDisabledError`.
-`gate.test.js` fails if any file outside `lib/vitruvian` imports it; a future screen that does must
-check `vitruvianEnabled()` and be added to its allow-list with its own flag-off test.
+`gate.test.js` fails if any file outside `lib/vitruvian` imports it, except the one allowed entry,
+`views/VitruvianTest.jsx`, which may import only `readonly.ts`; it also checks that `readonly.ts`
+exports no frame builder or session, and that `App.jsx` loads the screen lazily and only behind the
+flag. `screen.test.jsx` proves the screen renders nothing with the flag off, for a non-admin, when
+`/api/me` fails, and without Web Bluetooth.
+
+## The read-only test screen
+
+Address: `#/vitruvian-test` (hash routing), e.g. `https://<server>/#/vitruvian-test`. There is no menu
+entry. It shows only when **all** of these hold:
+
+1. the build was made with `VITE_VITRUVIAN=1` (otherwise Vite drops the screen from the bundle and
+   the route does not exist);
+2. the signed-in user is an admin: `App.jsx` registers the route only for a cached admin, and the
+   screen then asks `/api/me` again and renders nothing unless the **server** answers
+   `user.admin === true` (the cached user lives in localStorage and is not trusted). Any error, no
+   answer or any other value: nothing. The server image is built with the flag on, so this check is
+   what keeps clients out;
+3. the browser has Web Bluetooth (Chrome or Edge on Android or desktop, over https).
+
+No Bluetooth call is made before the Connect tap, and `openReadOnlyLink()` refuses to make a link
+without the pass object that only a successful gate returns.
+
+### What the read-only transport does
+
+- `requestDevice` with name prefixes `Vee` and `Vitruvian` (Cable's web app) and the service
+  `6e400001-…`; `gatt.connect()`; lists every characteristic in the service with its properties.
+- Subscribes to the reps characteristic (`8308f2a6-…`) first, then, each on its own, to every other
+  characteristic that notifies (as workoutmachineappfree does). Never the command characteristic.
+  Subscribing writes the notification descriptor (CCCD), which is Bluetooth's own switch, not a
+  command to the machine.
+- Polls the sample (`90e991a6-…`) one read at a time with 100 ms after each read, and the
+  property/diagnostic characteristic (`5fa538ec-…`) every 500 ms. Every GATT operation goes through
+  one queue.
+- **Writes: the allowlist is exactly one frame, `0A 00 00 00`** (`READONLY_WRITE_ALLOWLIST`, a frozen
+  constant, compared byte for byte on a copy of the frame). Everything else, the 96-byte program
+  frame, Echo, the LED "init preset", `50 00`, `03`/`05`, Cable's `00 00 00 00` heartbeat, is
+  refused before any Bluetooth call: it throws `WriteRefusedError`, logs to the console, and the
+  screen shows a red alarm. A `VitruvianSession` driven over this transport cannot start a set
+  (tested). The reset is sent **only** if Michael ticks "Send release on stop" (then STOP sends it
+  before disconnecting) or ticks "Allow the init command" and taps "Send init". Both boxes are off
+  by default. UNVERIFIED: Cable's web app gets telemetry with no write at all, so init should not be
+  needed; workoutmachineappfree sends this reset (plus the LED frame) on connect.
+- Disconnect stops the polling, drops the listeners and calls `gatt.disconnect()`; it never throws.
+  Leaving the screen or the page disconnects too, and sends nothing on the way out.
 
 ## What is a guess (UNVERIFIED)
 
@@ -84,9 +130,69 @@ is how a real machine responds. Each item is also marked UNVERIFIED in the code.
 | The mode-profile numbers | Copied as captured | Their meaning is undocumented in both references. |
 | Models and firmware | Not checked | Neither reference detects them. Cable says V-Form and Trainer+. |
 
+## Read-only session 1 (the tablet at the machine)
+
+Goal: first contact only. Connect, see the machine's name, watch the numbers while the handles are
+moved by hand with **no load**, and bring back the log. Nothing in this build can put a load on.
+
+**Before**
+- [ ] On the Android tablet, open Chrome (not the installed app) at `https://<server>/#/vitruvian-test`,
+      signed in as Michael (an admin). If the page goes to Home: not an admin, not a Vitruvian build,
+      or Chrome has no Bluetooth (turn Bluetooth and Location on).
+- [ ] Close Vitruvian's own app on every phone and tablet nearby (a machine takes one connection).
+- [ ] On the machine: **no weight selected, no program, no Just Lift**. Handles racked.
+- [ ] Stand clear of the cables' path. Leave both boxes ("Send release on stop", "Allow the init
+      command") **unticked**.
+
+**Connect**
+- [ ] Tap Connect, pick the `Vee…` machine. Write down the name shown under "Device".
+- [ ] Under "Characteristics", note the list (a photo is fine): UUIDs and their properties
+      (read/write/writeWithoutResponse/notify).
+- [ ] Without touching anything for 10 s: does "Cable sample" show bytes? Note the size (`28 B`?),
+      the status value (`0x0000`?) and whether DELOAD/WARN/SPOTTER show with the handles racked.
+
+**Move the handles (slowly, by hand, no load)**
+- [ ] Pull handle A out slowly to about half a metre and let it back slowly. Watch the A position and
+      load. Then the same with B. Which physical side is A?
+- [ ] At full retraction: do positions go below 0 (small negatives, e.g. `-1.2 mm`)?
+- [ ] Do a few slow "reps" with one handle: does anything appear under "Rep counters" (raw bytes,
+      size, `up`/`down`, `romCount`/`setCount`)? Note whether the counters move with no program loaded.
+- [ ] Watch "Other notifications": which UUIDs send anything, how often, how many bytes.
+
+**Disconnect mid-move**
+- [ ] With a handle pulled out, tap **STOP / Disconnect**. The screen says "Not connected". Note what
+      the machine does (nothing is expected: there is no load). Let the handle back slowly.
+- [ ] Connect again. Does it reconnect at once?
+
+**Only if no sample data ever arrived**
+- [ ] Tick "Allow the init command", tap "Send init" once (sends `0A 00 00 00`), wait 10 s. Did data
+      start? Note it. Then untick.
+- [ ] Optional, at the end: tick "Send release on stop", tap STOP once, note that nothing happened.
+
+**Afterwards**
+- [ ] Tap **Copy log** and paste it to us (if copying fails, use the text box that appears or
+      **Download log**). Add: the machine model and firmware (from Vitruvian's own app), the tablet
+      model, and anything the machine did (lights, sounds).
+
+**What this session can settle** (from the UNVERIFIED table above)
+
+| UNVERIFIED item | What session 1 shows |
+|---|---|
+| Status bits at rest | The status value with handles racked: is `0x8000` (deload) already set? |
+| Position sign | Negative positions at full retraction, or never |
+| Notification and sample sizes | `len` of every read and notify in the log (24-byte reps vs legacy, 28-byte sample) |
+| Init on connect | Whether samples arrive with no write at all (expected, as in Cable's web app) |
+| Rep counter behaviour | Whether the reps characteristic notifies with no program, and how `up`/`down`/`romCount`/`setCount` move |
+| Write with or without response | The command characteristic's properties in the characteristic list |
+| Keep-alive | Whether the link stays up for the whole session with no heartbeat writes |
+| Other characteristics | Which of the extra notify UUIDs send data, and how often |
+
+It cannot settle anything about loads, releases, modes or what the machine does with a load when
+the link drops: those wait for the light-load checklist below, with a build that can send a set.
+
 ## Light-load test checklist (before this is ever switched on)
 
-This can only be run once a real transport is built. Run it on **each** machine in the gym, on
+This can only be run once a transport that can send a set is built (the read-only one cannot). Run it on **each** machine in the gym, on
 **each** phone type (iPhone and Android), with a build that has `VITE_VITRUVIAN=1` installed only on
 Michael's own test device. Never on a client.
 

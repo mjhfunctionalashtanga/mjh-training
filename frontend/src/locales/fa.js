@@ -6065,4 +6065,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "تمرینم را در تقویم تمرین من در {0} نشان بده",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "هر تمرینی که تمام می‌کنی با روز، نام، مدت و تمرکزش به آنجا می‌رود. تا وقتی این خاموش است چیزی فرستاده نمی‌شود.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · آزمایش فقط‌خواندنی",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "فقط خواندن: این صفحه هرگز بار یا برنامه‌ای نمی‌فرستد. روی دستگاه هیچ وزنی انتخاب نکنید و فاصله بگیرید.",
+  "A write was refused. This build is read-only.": "یک نوشتن رد شد. این نسخه فقط‌خواندنی است.",
+  "Not connected": "وصل نیست",
+  "Device": "دستگاه",
+  "STOP / Disconnect": "توقف / قطع اتصال",
+  "Send release on stop (UNVERIFIED)": "فرستادن آزادسازی هنگام توقف (UNVERIFIED)",
+  "Cable sample": "داده‌های کابل",
+  "Rep counters": "شمارنده‌های تکرار",
+  "Other notifications": "اعلان‌های دیگر",
+  "Characteristics": "ویژگی‌ها",
+  "Allow the init command (UNVERIFIED)": "اجازه به فرمان راه‌اندازی (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "فقط اگر داده‌ای نمی‌رسد. فرمان بازنشانی 0A 00 00 00 را می‌فرستد که روی این دستگاه آزمایش نشده است.",
+  "Send init": "فرستادن راه‌اندازی",
+  "Copy log": "کپی گزارش",
+  "Log copied": "گزارش کپی شد",
+  "Could not copy. Select the text below and copy it by hand.": "کپی نشد. متن زیر را انتخاب و دستی کپی کنید.",
+  "Download log": "دانلود گزارش",
 }

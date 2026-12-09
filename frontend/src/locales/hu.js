@@ -6102,4 +6102,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Mutasd az edzésemet a gyakorlási naptáramban itt: {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Minden befejezett edzés odakerül a napjával, nevével, hosszával és fókuszával. Amíg ez ki van kapcsolva, semmi sem megy el.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · csak olvasási teszt",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Csak olvasás: ez a képernyő soha nem küld terhelést vagy programot. Ne válassz súlyt a gépen, és állj távolabb.",
+  "A write was refused. This build is read-only.": "Egy írás elutasítva. Ez a változat csak olvasható.",
+  "Not connected": "Nincs csatlakoztatva",
+  "Device": "Eszköz",
+  "STOP / Disconnect": "STOP / Leválasztás",
+  "Send release on stop (UNVERIFIED)": "Feloldás küldése leállításkor (UNVERIFIED)",
+  "Cable sample": "Kábeladatok",
+  "Rep counters": "Ismétlésszámlálók",
+  "Other notifications": "Egyéb értesítések",
+  "Characteristics": "Jellemzők",
+  "Allow the init command (UNVERIFIED)": "Az indító parancs engedélyezése (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Csak ha nem érkezik adat. Elküldi a 0A 00 00 00 visszaállító parancsot, amelyet ezen a gépen még nem próbáltak ki.",
+  "Send init": "Indítás küldése",
+  "Copy log": "Napló másolása",
+  "Log copied": "Napló másolva",
+  "Could not copy. Select the text below and copy it by hand.": "Nem sikerült másolni. Jelöld ki a lenti szöveget, és másold kézzel.",
+  "Download log": "Napló letöltése",
 }

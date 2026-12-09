@@ -6065,4 +6065,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Hiển thị buổi tập của tôi trên lịch luyện tập của tôi tại {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Mỗi buổi tập bạn hoàn thành sẽ được gửi đến đó kèm ngày, tên, thời lượng và trọng tâm. Không gì được gửi khi mục này tắt.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · thử nghiệm chỉ đọc",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Chỉ đọc: màn hình này không bao giờ gửi tải hay chương trình. Đừng chọn mức tạ nào trên máy và đứng tránh xa.",
+  "A write was refused. This build is read-only.": "Một lần ghi đã bị từ chối. Bản dựng này chỉ đọc.",
+  "Not connected": "Chưa kết nối",
+  "Device": "Thiết bị",
+  "STOP / Disconnect": "DỪNG / Ngắt kết nối",
+  "Send release on stop (UNVERIFIED)": "Gửi lệnh nhả khi dừng (UNVERIFIED)",
+  "Cable sample": "Số đo cáp",
+  "Rep counters": "Bộ đếm lần lặp",
+  "Other notifications": "Thông báo khác",
+  "Characteristics": "Đặc tính",
+  "Allow the init command (UNVERIFIED)": "Cho phép lệnh khởi tạo (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Chỉ khi không có dữ liệu. Gửi lệnh đặt lại 0A 00 00 00, chưa từng thử trên máy này.",
+  "Send init": "Gửi khởi tạo",
+  "Copy log": "Sao chép nhật ký",
+  "Log copied": "Đã sao chép nhật ký",
+  "Could not copy. Select the text below and copy it by hand.": "Không sao chép được. Hãy chọn văn bản bên dưới và sao chép thủ công.",
+  "Download log": "Tải nhật ký",
 };

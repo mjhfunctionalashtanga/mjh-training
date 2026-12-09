@@ -6064,4 +6064,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Tampilkan latihanku di kalender latihanku di {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Setiap latihan yang kamu selesaikan dikirim ke sana dengan hari, nama, durasi, dan fokusnya. Tidak ada yang dikirim selama ini mati.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · uji hanya-baca",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Hanya baca: layar ini tidak pernah mengirim beban atau program. Jangan pilih beban di mesin dan berdirilah menjauh.",
+  "A write was refused. This build is read-only.": "Sebuah penulisan ditolak. Versi ini hanya-baca.",
+  "Not connected": "Tidak terhubung",
+  "Device": "Perangkat",
+  "STOP / Disconnect": "BERHENTI / Putuskan",
+  "Send release on stop (UNVERIFIED)": "Kirim pelepasan saat berhenti (UNVERIFIED)",
+  "Cable sample": "Bacaan kabel",
+  "Rep counters": "Penghitung repetisi",
+  "Other notifications": "Notifikasi lain",
+  "Characteristics": "Karakteristik",
+  "Allow the init command (UNVERIFIED)": "Izinkan perintah init (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Hanya jika tidak ada data yang masuk. Mengirim perintah reset 0A 00 00 00, yang belum pernah dicoba di mesin ini.",
+  "Send init": "Kirim init",
+  "Copy log": "Salin log",
+  "Log copied": "Log disalin",
+  "Could not copy. Select the text below and copy it by hand.": "Tidak bisa menyalin. Pilih teks di bawah dan salin secara manual.",
+  "Download log": "Unduh log",
 };

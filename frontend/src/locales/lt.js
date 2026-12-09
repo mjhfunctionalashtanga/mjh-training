@@ -6095,4 +6095,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "Rodyti mano treniruotes mano praktikos kalendoriuje {0}",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "Kiekviena baigta treniruotė ten nukeliauja su diena, pavadinimu, trukme ir dėmesio sritimi. Kol tai išjungta, niekas nesiunčiama.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · tik skaitymo testas",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Tik skaitymas: šis ekranas niekada nesiunčia apkrovos ar programos. Treniruoklyje nepasirinkite jokio svorio ir stovėkite atokiau.",
+  "A write was refused. This build is read-only.": "Įrašymas atmestas. Ši versija skirta tik skaityti.",
+  "Not connected": "Neprisijungta",
+  "Device": "Įrenginys",
+  "STOP / Disconnect": "STOP / Atjungti",
+  "Send release on stop (UNVERIFIED)": "Sustabdžius siųsti atleidimą (UNVERIFIED)",
+  "Cable sample": "Lynų duomenys",
+  "Rep counters": "Pakartojimų skaitikliai",
+  "Other notifications": "Kiti pranešimai",
+  "Characteristics": "Charakteristikos",
+  "Allow the init command (UNVERIFIED)": "Leisti paleidimo komandą (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Tik jei negaunama duomenų. Siunčia atstatymo komandą 0A 00 00 00, kuri šiame treniruoklyje dar neišbandyta.",
+  "Send init": "Siųsti paleidimą",
+  "Copy log": "Kopijuoti žurnalą",
+  "Log copied": "Žurnalas nukopijuotas",
+  "Could not copy. Select the text below and copy it by hand.": "Nepavyko nukopijuoti. Pažymėkite tekstą žemiau ir nukopijuokite ranka.",
+  "Download log": "Atsisiųsti žurnalą",
 }

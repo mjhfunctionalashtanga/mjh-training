@@ -6099,4 +6099,23 @@ export default {
   // --- Practice calendar at The Yoga Club (MJH Training fork, docs/dev/tyc-practice.md) ---
   "Show my training on my practice calendar at {0}": "{0}의 내 수련 캘린더에 운동 표시",
   "Each workout you finish goes there with its day, name, length and focus. Nothing is sent while this is off.": "마친 운동은 날짜, 이름, 시간, 포커스와 함께 그곳으로 보내집니다. 꺼져 있는 동안에는 아무것도 보내지 않습니다.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · 읽기 전용 테스트",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "읽기 전용: 이 화면은 부하나 프로그램을 절대 보내지 않습니다. 기계에서 무게를 선택하지 말고 떨어져 서 있으세요.",
+  "A write was refused. This build is read-only.": "쓰기가 거부되었습니다. 이 빌드는 읽기 전용입니다.",
+  "Not connected": "연결되지 않음",
+  "Device": "기기",
+  "STOP / Disconnect": "정지 / 연결 끊기",
+  "Send release on stop (UNVERIFIED)": "정지 시 해제 보내기 (UNVERIFIED)",
+  "Cable sample": "케이블 측정값",
+  "Rep counters": "반복 카운터",
+  "Other notifications": "기타 알림",
+  "Characteristics": "특성",
+  "Allow the init command (UNVERIFIED)": "초기화 명령 허용 (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "데이터가 오지 않을 때만. 이 기계에서 시험해 보지 않은 재설정 명령 0A 00 00 00을 보냅니다.",
+  "Send init": "초기화 보내기",
+  "Copy log": "로그 복사",
+  "Log copied": "로그를 복사했습니다",
+  "Could not copy. Select the text below and copy it by hand.": "복사하지 못했습니다. 아래 텍스트를 선택해 직접 복사하세요.",
+  "Download log": "로그 다운로드",
 }

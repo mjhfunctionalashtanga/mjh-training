@@ -123,6 +123,12 @@ const SettingsRoute = lazyView(() => import('./views/Settings.jsx').then(m => ({
 // The app tour's overlay (components/Tour.jsx): fetched when it opens, never before.
 const loadTour = () => import('./components/Tour.jsx')
 const Tour = lazy(loadTour)
+// The hidden Vitruvian read-only test screen (docs/dev/vitruvian.md). Only a VITE_VITRUVIAN=1 build
+// has it at all (Vite drops this import otherwise), the route exists only for an admin in a browser
+// with Web Bluetooth, and the screen itself asks /api/me again and renders nothing unless the
+// server says admin. Loaded lazily, so nobody else ever runs its code.
+const VitruvianTest = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => import('./views/VitruvianTest.jsx')) : null
+const webBluetooth = () => typeof navigator !== 'undefined' && !!navigator.bluetooth
 let viewsPrefetched = false
 const prefetchViews = () => {
   if (viewsPrefetched) return
@@ -443,6 +449,7 @@ function Shell() {
           none yet): a reload on /admin waits for the answer instead of bouncing to Home. */}
       <Route path="/admin" element={user?.admin ? <Admin /> : ready ? <Navigate to="/home" replace /> : null} />
       {/* The dashboard decides for itself once the config is in, so a deep link survives the boot. */}
+      {VitruvianTest && user?.admin && webBluetooth() && <Route path="/vitruvian-test" element={<Suspense fallback={null}><VitruvianTest /></Suspense>} />}
       {user && <Route path="/trainer" element={<Trainer />} />}
       {user && <Route path="/trainer/m/:id" element={<Trainer />} />}
       <Route path="*" element={<Navigate to="/home" replace />} />
