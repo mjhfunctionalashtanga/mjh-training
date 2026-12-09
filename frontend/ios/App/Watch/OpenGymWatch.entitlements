@@ -8,7 +8,7 @@
 	<array/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.ch.opengym.app</string>
+		<string>$(MJH_APP_GROUP)</string>
 	</array>
 </dict>
 </plist>

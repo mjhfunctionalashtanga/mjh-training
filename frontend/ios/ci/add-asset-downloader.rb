@@ -13,7 +13,7 @@
 require 'xcodeproj'
 
 NAME = 'AnimationPacksDownloader'
-BUNDLE_ID = 'ch.opengym.app.AnimationPacksDownloader'
+BUNDLE_ID = '$(MJH_BUNDLE_ID).AnimationPacksDownloader' # MJH: App/MJH.xcconfig (upstream: ch.opengym.app...)
 
 dir = File.expand_path('../App', __dir__)
 proj = Xcodeproj::Project.open(File.join(dir, 'App.xcodeproj'))

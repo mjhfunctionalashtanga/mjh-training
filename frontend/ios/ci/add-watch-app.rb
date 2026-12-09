@@ -13,7 +13,7 @@
 require 'xcodeproj'
 
 NAME = 'OpenGymWatch'
-BUNDLE_ID = 'ch.opengym.app.watchkitapp'
+BUNDLE_ID = '$(MJH_BUNDLE_ID).watchkitapp' # MJH: App/MJH.xcconfig (upstream: ch.opengym.app...)
 DIR = 'Watch'
 
 dir = File.expand_path('../App', __dir__)

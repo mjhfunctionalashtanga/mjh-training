@@ -1,0 +1,17 @@
+// MJH Training (fork-only): the identifiers of the iPhone app in one place (docs/dev/mjh-ios.md).
+//
+// This is the base configuration of the PROJECT (not of a target), so every target inherits it:
+// the App target (whose own base is CocoaPods' Pods-App.*.xcconfig) and the widget, watch and
+// asset-pack targets that ios/ci/add-*.rb add to the project in CI.
+//
+// To change the bundle id: edit MJH_BUNDLE_ID below, nothing else. The extensions, the App Group,
+// the watch's companion key, the entitlements and the CI check all follow it.
+
+// The iPhone app's bundle id. Every other target's id starts with it.
+MJH_BUNDLE_ID = yoga.mjh.training
+
+// The App Group the app, its widgets, the watch app and the asset-pack downloader share.
+MJH_APP_GROUP = group.$(MJH_BUNDLE_ID)
+
+// Michael's Apple developer team.
+DEVELOPMENT_TEAM = 44L5J9BK78

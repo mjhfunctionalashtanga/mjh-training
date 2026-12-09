@@ -18,7 +18,8 @@ import WidgetKit
 
 /// The App Group the app, the widget extension and the asset pack downloader share.
 enum OpenGymGroup {
-    static let id = "group.ch.opengym.app"
+    // MJH: from the bundle's Info.plist (MJHAppGroup = MJH_APP_GROUP in MJH.xcconfig); upstream's literal as the fallback.
+    static let id = Bundle.main.object(forInfoDictionaryKey: "MJHAppGroup") as? String ?? "group.ch.opengym.app"
     static var defaults: UserDefaults { UserDefaults(suiteName: id) ?? .standard }
     static var container: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) }
 }

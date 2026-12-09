@@ -1,0 +1,188 @@
+# MJH Training (fork-only): the iPhone app as an UNSIGNED Release archive, for Michael to sign,
+# export and upload to TestFlight on his Mac (scripts/ios/mjh-export-upload.sh). Modelled on
+# ios.yml's device-archive job; docs/dev/mjh-ios.md explains every step and the identifiers.
+#
+# Run it by hand: Actions > "MJH iOS archive" > Run workflow, on the mjh branch, or
+#   gh workflow run mjh-ios.yml --ref mjh
+# The media inside are the repository's own 180 px ones, the only size allowed in CI (CLAUDE.md,
+# "Exercise media"). No signing, no secrets, no Apple account here.
+name: MJH iOS archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      watch:
+        description: 'Include the Apple Watch app and its complications (ios/ci/add-watch-app.rb)'
+        type: boolean
+        default: true
+      widgets:
+        description: 'Include the widgets and Live Activity extension (ios/ci/add-widgets.rb)'
+        type: boolean
+        default: true
+      # Off by default: MJH Training has no Apple-hosted animation packs, so with the extension the
+      # app would offer downloads that cannot succeed (docs/dev/mjh-ios.md, "Exercise media").
+      asset_downloader:
+        description: 'Include the animation-pack downloader extension (only once packs exist for this app)'
+        type: boolean
+        default: false
+      garmin:
+        description: "Include Garmin's Connect IQ SDK (ios/ci/add-garmin.rb)"
+        type: boolean
+        default: true
+      any_branch:
+        description: 'Allow a branch other than mjh (a test run; never upload its archive)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mjh-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  archive:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - name: Only the mjh branch
+        if: github.ref_name != 'mjh' && !inputs.any_branch
+        run: |
+          echo "::error::run this on the mjh branch (or tick any_branch for a test run)"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # The identifiers this run builds with, from the one file that sets them.
+      - name: Identifiers (frontend/ios/App/MJH.xcconfig)
+        id: ids
+        run: |
+          get() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*/\1/p" frontend/ios/App/MJH.xcconfig | head -1; }
+          BID=$(get MJH_BUNDLE_ID); GROUP=$(get MJH_APP_GROUP); GROUP=${GROUP//\$(MJH_BUNDLE_ID)/$BID}
+          test -n "$BID" && test -n "$GROUP"
+          echo "bundle=$BID" >> "$GITHUB_OUTPUT"; echo "group=$GROUP" >> "$GITHUB_OUTPUT"
+          echo "bundle id $BID, App Group $GROUP, team $(get DEVELOPMENT_TEAM)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: npm ci
+        working-directory: frontend
+      # The phone build (VITE_MOBILE, the repo's 180 px media, cap sync and pod install), copied into
+      # ios/App/App/public. pod install clones some pods from GitHub, so a dropped connection gets
+      # two more tries, as in ios.yml. APP_MEDIA_DIR / VITE_CLIP_EXT (the release machine's larger
+      # media) are never set on a runner; the 180 px check below proves it.
+      - name: Phone build (pod install retried)
+        working-directory: frontend
+        run: for i in 1 2 3; do npm run build:mobile && break; [ "$i" = 3 ] && exit 1; echo "::warning::build:mobile failed, retry $i"; sleep 30; done
+      - name: Animation-pack downloader extension
+        if: inputs.asset_downloader
+        run: ruby ios/ci/add-asset-downloader.rb
+        working-directory: frontend
+      # Without the downloader the app offers no packs anyway (AnimationPacksPlugin.supported needs
+      # the extension); the Background Assets keys go too, for this run's build only.
+      - name: No animation packs (this run only)
+        if: ${{ !inputs.asset_downloader }}
+        run: /usr/libexec/PlistBuddy -c "Delete :BAHasManagedAssetPacks" -c "Delete :BAUsesAppleHosting" ios/App/App/Info.plist
+        working-directory: frontend
+      - name: Apple Watch app
+        if: inputs.watch
+        run: ruby ios/ci/add-watch-app.rb
+        working-directory: frontend
+      - name: Widgets and Live Activity
+        if: inputs.widgets
+        run: ruby ios/ci/add-widgets.rb
+        working-directory: frontend
+      - name: Garmin Connect IQ SDK
+        if: inputs.garmin
+        run: ruby ios/ci/add-garmin.rb
+        working-directory: frontend
+      - name: Archive, unsigned
+        working-directory: frontend/ios/App
+        run: |
+          mkdir -p build
+          set -o pipefail
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive \
+            | tee build/archive.log | grep -E "error:|BUILD|ARCHIVE" || true
+          test -d build/App.xcarchive/Products/Applications/App.app || { echo "::error::no App.app in the archive (build/archive.log)"; exit 1; }
+      # The archive says what it should: the bundle ids from MJH.xcconfig on every bundle, the
+      # watch's companion, the App Group, the URL scheme, the name, and nothing of openGym's ids.
+      - name: Check the identifiers in the archive
+        working-directory: frontend/ios/App/build/App.xcarchive/Products/Applications
+        env:
+          BID: ${{ steps.ids.outputs.bundle }}
+          GROUP: ${{ steps.ids.outputs.group }}
+        run: |
+          pb() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist" 2>/dev/null || true; }
+          fail=0
+          bad() { echo "::error::$*"; fail=1; }
+          got=$(pb App.app CFBundleIdentifier)
+          [ "$got" = "$BID" ] || bad "App.app is $got, expected $BID"
+          [ "$(pb App.app CFBundleDisplayName)" = "MJH Training" ] || bad "App.app display name is $(pb App.app CFBundleDisplayName)"
+          [ "$(pb App.app MJHAppGroup)" = "$GROUP" ] || bad "App.app MJHAppGroup is $(pb App.app MJHAppGroup)"
+          [ "$(pb App.app BAAppGroupID)" = "$GROUP" ] || bad "App.app BAAppGroupID is $(pb App.app BAAppGroupID)"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes" App.app/Info.plist | grep -qx '[[:space:]]*mjhtraining' || bad "App.app does not register mjhtraining://"
+          # Everything embedded: its id under the app's, the version the app's.
+          ver=$(pb App.app CFBundleVersion)
+          while IFS= read -r b; do
+            id=$(pb "$b" CFBundleIdentifier)
+            case "$id" in "$BID".*) ;; *) bad "$b is $id, not under $BID" ;; esac
+            [ "$(pb "$b" CFBundleVersion)" = "$ver" ] || bad "$b has build $(pb "$b" CFBundleVersion), the app $ver"
+            echo "$b: $id"
+          done < <(find App.app -mindepth 1 \( -name '*.app' -o -name '*.appex' \) -type d)
+          if [ -d App.app/Watch/OpenGymWatch.app ]; then
+            [ "$(pb App.app/Watch/OpenGymWatch.app WKCompanionAppBundleIdentifier)" = "$BID" ] || bad "the watch app's companion is $(pb App.app/Watch/OpenGymWatch.app WKCompanionAppBundleIdentifier)"
+          fi
+          # openGym's bundle ids and App Group (the built plists are binary: read as XML). The BGTask
+          # id ch.opengym.app.nudge-check is left as upstream on purpose and not matched here.
+          while IFS= read -r f; do
+            if plutil -convert xml1 -o - "$f" | grep -E ">(group\.)?ch\.opengym\.app(\.(widgets|watchkitapp|AnimationPacksDownloader|garmin))*(\.widgets)?<"; then bad "$f still names openGym's ids"; fi
+          done < <(find App.app -name Info.plist)
+          {
+            echo "### Archive"
+            echo "- App.app: \`$got\` $(pb App.app CFBundleShortVersionString) ($ver), \"$(pb App.app CFBundleDisplayName)\""
+            find App.app -mindepth 1 \( -name '*.app' -o -name '*.appex' \) -type d | while read -r b; do echo "- $b: \`$(pb "$b" CFBundleIdentifier)\`"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $fail
+      # The licence: only the repository's 180 px media may be in a CI build. Every still and
+      # animation inside the app is measured (scripts/catalogue/check-media.mjs's readers).
+      - name: Check the exercise media (180 px only)
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs"; import path from "node:path"
+            const { webpSize, mp4Size } = await import(path.resolve("scripts/catalogue/check-media.mjs"))
+            const dir = "frontend/ios/App/build/App.xcarchive/Products/Applications/App.app/public/exercise-media"
+            let n = 0, bad = []
+            const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) {
+              const p = path.join(d, f.name)
+              if (f.isDirectory()) { walk(p); continue }
+              if (f.name === "NOTICE.md") continue
+              const b = fs.readFileSync(p), s = f.name.endsWith(".mp4") ? mp4Size(b) : f.name.endsWith(".webp") ? webpSize(b) : null
+              n++
+              if (!s || s.w > 180 || s.h > 180) bad.push(p + ": " + (s ? s.w + "x" + s.h : "unreadable"))
+            } }
+            if (fs.existsSync(dir)) walk(dir)
+            if (!n) { console.error("no exercise media in the app at " + dir); process.exit(1) }
+            if (bad.length) { console.error(bad.slice(0, 20).join("\n")); process.exit(1) }
+            console.log("exercise media in the app: " + n + " files, all within 180x180")'
+      - name: Zip the archive
+        working-directory: frontend/ios/App/build
+        run: |
+          echo "$GITHUB_SHA" > App.xcarchive/ci-commit.txt
+          ditto -c -k --keepParent App.xcarchive mjh-ios-archive.zip
+          ls -la mjh-ios-archive.zip
+          echo "- artifact: mjh-ios-archive.zip ($(du -h mjh-ios-archive.zip | cut -f1)), commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: mjh-ios-xcarchive
+          path: frontend/ios/App/build/mjh-ios-archive.zip
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: mjh-ios-archive-log
+          path: frontend/ios/App/build/archive.log
+          retention-days: 7

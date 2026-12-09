@@ -24,7 +24,7 @@ import ConnectIQ
 final class GarminLink: NSObject {
     static let shared = GarminLink()
     /// Garmin Connect Mobile comes back to the app with the picked watches through this scheme.
-    static let urlScheme = "opengym-ciq"
+    static let urlScheme = "mjhtraining-ciq" // MJH (upstream: opengym-ciq)
     /// The watch app's id (frontend/garmin/manifest.xml).
     static let appId = UUID(uuidString: "3c533c63-754d-4018-9c00-0ad529e400b9")!
     /// The app's id in the Connect IQ Store (apps.garmin.com/apps/<id>, submitted 2026-11-09; docs/GARMIN.md).

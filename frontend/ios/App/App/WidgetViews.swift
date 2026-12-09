@@ -535,15 +535,17 @@ enum GymWidgetKind: String, CaseIterable, Codable {
 
 /// The links a tap opens (lib/widget-links.js reads them; Android builds the same ones).
 enum GymLink {
-    static let home = URL(string: "opengym://home")!
-    static let stats = URL(string: "opengym://stats")!
-    static let weighIn = URL(string: "opengym://weigh-in")!
+    /// MJH: the app's own URL scheme (upstream "opengym"; Info.plist CFBundleURLSchemes, src/brand.js APP_SCHEME).
+    static let scheme = "mjhtraining"
+    static let home = URL(string: "\(scheme)://home")!
+    static let stats = URL(string: "\(scheme)://stats")!
+    static let weighIn = URL(string: "\(scheme)://weigh-in")!
     /// The workout already running (a start with no routines goes back to it).
-    static let workout = URL(string: "opengym://start")!
+    static let workout = URL(string: "\(scheme)://start")!
     static func start(_ ids: [String]?) -> URL {
         let ok = (ids ?? []).filter { $0.range(of: "^[A-Za-z0-9_.:-]{1,64}$", options: .regularExpression) != nil }.prefix(8)
         if ok.isEmpty { return home }
-        return URL(string: "opengym://start?r=" + ok.joined(separator: ",")) ?? home
+        return URL(string: "\(scheme)://start?r=" + ok.joined(separator: ",")) ?? home
     }
 }
 
@@ -1095,7 +1097,7 @@ struct LiveButtonsView: View {
                     .buttonStyle(.bordered).tint(accent).accessibilityLabel(label)
             }
         case "finish":
-            if let url = URL(string: "opengym://start?do=finish") {
+            if let url = URL(string: "\(GymLink.scheme)://start?do=finish") {
                 Link(destination: url) { Image(systemName: "flag.checkered") }
                     .buttonStyle(.bordered).tint(accent).accessibilityLabel(label)
             }

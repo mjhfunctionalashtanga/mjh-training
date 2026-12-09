@@ -14,7 +14,7 @@
 require 'xcodeproj'
 
 NAME = 'OpenGymWidgets'
-BUNDLE_ID = 'ch.opengym.app.widgets'
+BUNDLE_ID = '$(MJH_BUNDLE_ID).widgets' # MJH: App/MJH.xcconfig (upstream: ch.opengym.app...)
 SHARED = %w[WorkoutActivity.swift WidgetViews.swift].freeze
 
 dir = File.expand_path('../App', __dir__)

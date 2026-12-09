@@ -31,6 +31,9 @@ them, keep upstream's change and put the MJH line back.
 | `frontend/src/design-review.test.js` | adds `'mjh'` to the list of presets with a light-theme text ink | low |
 | `docs/dev/mjh-brand.md` | this file | none |
 
+The iPhone app (bundle ids, URL scheme, icon, default server `brand.js` `DEFAULT_SERVER`, the
+`APP_SCHEME` the widget links use) has its own list: [mjh-ios.md](mjh-ios.md).
+
 ## Left as openGym on purpose
 
 - Credits, About, the licence line, the NOTICE media attribution and links to the upstream repo.
@@ -39,7 +42,7 @@ them, keep upstream's change and put the MJH line back.
 - The boot screen in `index.html`: its barbell animation and its "openGym could not start" messages.
   Those messages sit in an inline script whose hash is pinned in the Content-Security-Policy
   (`src/lib/csp.test.js`, `web/`), so changing a word there would block the script in production.
-- The native iOS/Android shells, `website/`,
+- The Android shell, `website/`,
   the server, storage keys and internal identifiers.
 - `public/app-icons/` (the phone apps' alternative icons, drawn by `frontend/scripts/app-icons.mjs`).
   That script does not write `public/icon-*.png` or `badge-96.png`, so it never overwrites ours.
