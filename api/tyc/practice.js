@@ -34,7 +34,8 @@ import { practiceShape } from './practice-shape.js';
 
 export const SOURCE = 'mjh-training';
 export const ROUTE = '/yogaclub/v1/practice/external';
-export const MAX_ATTEMPTS = 8;
+// 30 s doubling to the 6 h ceiling: twelve tries reach about 14 hours after the first.
+export const MAX_ATTEMPTS = 12;
 export const RETRY_AFTER_CAP_MS = 6 * 3600_000;
 export const MAX_JOBS = 5000;
 export const MAX_PER_USER = 200;
@@ -68,6 +69,7 @@ export const externalId = wid => 'mjh:' + String(wid).slice(0, 80);
 
 const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : []);
 const okId = v => v != null && String(v).length > 0 && String(v).length <= 80;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * d: { cfg, secret, dataDir, vocab, exercise(id) -> { n, bp },
@@ -115,7 +117,9 @@ export function createPractice(d) {
 
   function queue(uid, wid) {
     const k = keyOf(uid, wid);
-    if (st.jobs[k]) { st.jobs[k].nextAt = Math.min(st.jobs[k].nextAt, now()); return true; }   // the newest copy goes when it goes
+    // Already waiting: it reads the profile when it goes, so it is due now. `stale` tells a request
+    // already on its way that it read an older copy and has to go again.
+    if (st.jobs[k]) { st.jobs[k].nextAt = Math.min(st.jobs[k].nextAt, now()); st.jobs[k].stale = true; return true; }
     const all = Object.values(st.jobs);
     if (all.length >= MAX_JOBS || all.filter(j => j.uid === uid).length >= MAX_PER_USER) { drop('outbox-full'); return false; }
     st.jobs[k] = { uid, wid: String(wid), attempts: 0, nextAt: now(), since: now() };
@@ -128,16 +132,21 @@ export function createPractice(d) {
     if (!next || next.tycPractice !== true) return 0;
     if (!d.member(uid)) return 0;
     const optInAt = Number(next.edited?.tycPractice) || 0;
-    const before = new Set(list(prev?.workouts).map(w => String(w.id)));
+    const before = new Map(list(prev?.workouts).map(w => [String(w.id), w]));
     const sent = st.sent[uid] || {};
+    const pending = wid => !!st.jobs[keyOf(uid, wid)];
     const seen = new Set();
     let n = 0;
     for (const w of list(next.workouts)) {
       if (!okId(w.id)) continue;
       const wid = String(w.id);
       seen.add(wid);
-      if (sent[wid]) {
-        if (st.jobs[keyOf(uid, wid)]) continue;                    // read again when it is sent
+      if (sent[wid] || pending(wid)) {
+        // Only an edit of the workout itself: a routine renamed or a trainer's change to the plan
+        // does not send the history that used it again.
+        const old = before.get(wid);
+        if (old && same(old, w)) continue;
+        if (pending(wid)) { queue(uid, wid); n++; continue; }
         if (hashOf(shapeOf(w, next)) !== sent[wid] && queue(uid, wid)) n++;
         continue;
       }
@@ -147,7 +156,9 @@ export function createPractice(d) {
       if (optInAt && at < optInAt - OPT_IN_GRACE_MS) continue;     // finished before the switch went on
       if (queue(uid, wid)) n++;
     }
-    for (const wid of Object.keys(sent)) if (!seen.has(wid) && !st.jobs[keyOf(uid, wid)] && queue(uid, wid)) n++;
+    // Gone from the profile: a DELETE for one that reached the calendar (or may be reaching it).
+    const gone = new Set([...Object.keys(sent), ...Object.values(st.jobs).filter(j => j.uid === uid).map(j => j.wid)]);
+    for (const wid of gone) if (!seen.has(wid) && queue(uid, wid)) n++;
     if (n) { persist(); soon(); }
     return n;
   }
@@ -164,10 +175,15 @@ export function createPractice(d) {
     return { status: r.status, data, retryAfter: Number.isFinite(ra) && ra > 0 ? ra * 1000 : 0 };
   }
 
-  /** What one answer means: 'ok' | 'ignored' | 'not-found' | 'retry' | 'refused'. */
-  function verdict(res) {
+  /** What one answer means: 'ok' | 'ignored' | 'not-found' | 'retry' | 'refused'. A POST is
+   *  accepted only with { ok: true } (a 200 page from a proxy is not); the DELETE's success body is
+   *  not specified, so any 2xx that does not say ok: false. */
+  function verdict(res, method) {
     if (res.status === 200 && res.data?.ignored === true) return 'ignored';
-    if (res.status >= 200 && res.status < 300 && res.data?.ok !== false) return 'ok';
+    if (res.status >= 200 && res.status < 300) {
+      if (method === 'POST' ? res.data?.ok === true : res.data?.ok !== false) return 'ok';
+      return 'retry';
+    }
     if (res.status === 404 && res.data?.found === false) return 'not-found';
     // A changed or missing secret on either side (401) is an operator's fix: kept trying, capped.
     if (res.status === 0 || res.status === 401 || res.status === 408 || res.status === 429 || res.status >= 500) return 'retry';
@@ -194,7 +210,7 @@ export function createPractice(d) {
       if (!shape.local_date) return { done: true, code: 'no-date' };
       const raw = JSON.stringify({ email, ts, source: SOURCE, external_id: xid, ...shape });
       const res = await call('POST', cfg.url, { ...base, 'Content-Type': 'application/json', 'X-YC-Signature': signPost(secret, email, ts, raw) }, raw);
-      const v = verdict(res);
+      const v = verdict(res, 'POST');
       if (v === 'ok' || v === 'ignored') { remember(h); return { done: true }; }
       if (v === 'not-found') return { done: true, code: 'not-found' };
       if (v === 'retry') return { retry: true, after: res.retryAfter, code: 'status-' + res.status };
@@ -206,7 +222,7 @@ export function createPractice(d) {
     u.searchParams.set('email', email);
     u.searchParams.set('ts', String(ts));
     const res = await call('DELETE', u.toString(), { ...base, 'X-YC-Signature': signDelete(secret, email, ts, xid) });
-    const v = verdict(res);
+    const v = verdict(res, 'DELETE');
     if (v === 'ok' || v === 'ignored' || v === 'not-found') { forget(); return { done: true }; }
     if (v === 'retry') return { retry: true, after: res.retryAfter, code: 'status-' + res.status };
     return { done: true, code: 'refused-' + res.status };
@@ -227,10 +243,14 @@ export function createPractice(d) {
         const due = Object.entries(st.jobs).filter(([, j]) => j.nextAt <= now()).sort((a, b) => a[1].nextAt - b[1].nextAt)[0];
         if (!due) break;
         const [k, j] = due;
+        delete j.stale;
         let out;
         try { out = await deliver(j); }
         catch (e) { out = { retry: true, code: 'error' }; console.error('tyc practice: delivery failed', e?.name || 'error'); }
-        if (st.jobs[k] !== j) { dirty = true; continue; }          // replaced meanwhile
+        if (st.jobs[k] !== j) { dirty = true; continue; }          // dropped meanwhile (account deleted)
+        // Edited or deleted while this request was on its way: it read an older copy, so it goes
+        // again now, from the profile as it is (no attempt spent).
+        if (j.stale) { delete j.stale; j.nextAt = now(); persist(); continue; }
         if (out.retry) {
           j.attempts += 1;
           if (j.attempts >= MAX_ATTEMPTS) { delete st.jobs[k]; drop(`gave up after ${j.attempts} tries (${out.code})`); }

@@ -24,27 +24,31 @@ and no request leaves the server (`api/test/server-tyc-practice.test.js`, "switc
    - **New workout:** queued when it is recent (7 days, the integrations' rule) and finished no
      earlier than a minute before the switch went on. Turning the switch on never backfills
      history.
-   - **Edited workout:** queued again when what it would send has changed. The sender keeps a hash
-     of what theyoga.club last accepted for each workout.
+   - **Edited workout:** queued again when the workout itself changed and what it would send changed
+     with it. The sender keeps a hash of what theyoga.club last accepted for each workout. Renaming
+     a routine, or a trainer changing the plan, does not resend the history that used it.
    - **Deleted workout:** a DELETE is queued, but only for a workout that was sent.
    - **Same document pushed twice** (two devices, a retried sync): nothing is queued.
 3. **The outbox** is `DATA_DIR/tyc/practice/outbox.json` (0600, written temp-then-rename). It holds
    one job per workout, `{ uid, workout id, attempts, nextAt }`, plus the per-member hashes. A job
    carries no body. At each attempt the sender reads the profile as it is now, builds the entry,
    signs it with a fresh `ts`, and sends it. A retry hours later therefore carries the latest edit
-   and a valid timestamp, and no signature or secret is ever written to disk.
+   and a valid timestamp, and no signature or secret is ever written to disk. If the workout is
+   edited or deleted while its request is on the way, the job goes again straight after, from the
+   profile as it is then.
 4. **Answers:**
 
    | Answer | What happens |
    |---|---|
-   | `200 {ok, entry_id}` | Done. The hash is kept. |
+   | `200 {ok:true, entry_id}` | Done. The hash is kept. A 2xx without `ok: true` (a proxy's page) is retried. |
    | `200 {ok:true, ignored:true}` | The student's own off switch on TYC. Done, never retried. |
    | `404 {found:false}` | No such student on TYC. Dropped; the log gets the code `not-found` and nothing else. |
-   | `5xx`, `429`, `408`, network error, `401` | Retried with backoff: 30 s doubling up to 6 h, with a quarter jitter (`integrations/outbox.js` `backoffDelay`). A longer `Retry-After` wins, capped at 6 h. After 8 tries the job is dropped and the log says `gave up after 8 tries (status-503)`. |
+   | `5xx`, `429`, `408`, network error, `401` | Retried with backoff: 30 s doubling up to 6 h, with a quarter jitter (`integrations/outbox.js` `backoffDelay`). A longer `Retry-After` wins, capped at 6 h. After 12 tries, about 14 hours after the first, the job is dropped and the log says `gave up after 12 tries (status-503)`. Nothing brings it back. |
    | any other 4xx | Dropped, with the code logged. |
 
    A 401 is retried, within the cap, because it means the secrets on the two sides do not match.
-   That is an operator's fix, and the entries are delivered once it is made.
+   That is an operator's fix. Workouts are delivered if it is made within about 14 hours of their
+   first try; older ones are dropped and stay off the calendar.
 5. **Stopping:** the member's switch off, "Disconnect theyoga.club" (which drops the kept app
    password), the profile being disabled, or the account being deleted. Each of these drops the
    waiting jobs at the next attempt; account deletion also clears the member's hashes at once.
@@ -150,9 +154,11 @@ secret.
 ## Go-live checklist
 
 1. Build the intake on theyoga.club (`yogaclub/v1/practice/external`, POST and DELETE) to the
-   contract above. Confirm three things with the TYC side, because the contract leaves them open:
-   how the DELETE carries `email` and `ts` (we send both in the query string), that `ts` is in
-   seconds, and that a 401 means a signature or secret mismatch.
+   contract above. Confirm four things with the TYC side, because the contract leaves them open:
+   how the DELETE carries `email` and `ts` (we send both in the query string, so the e-mail lands
+   in web server access logs on the way; a header or a body would avoid that), that `ts` is in
+   seconds, that a 401 means a signature or secret mismatch, and what a successful DELETE answers
+   (we accept any 2xx that does not say `ok: false`).
 2. Generate the secret and set it on both sides out of band (see "The secret"). Never put it
    through chat.
 3. Set `TYC_PRACTICE=on` and `TYC_PRACTICE_SECRET`, then restart. The log should say
@@ -164,6 +170,7 @@ secret.
 5. Check that `?movements=<slug>` links open the FA archive filtered to that movement (the pose
    links use the same `?pose=` the archive's own menu uses).
 6. Watch the server log for `tyc practice: dropped, ...` lines during the first days. Each one is a
-   code, never an e-mail.
+   code, never an e-mail. A secret mismatch shows as `status-401` retries; fix it within about 14
+   hours or those workouts are dropped.
 7. When the FA library changes (new poses or movements, or tags renamed), regenerate
    `api/tyc/fa-vocab.json` and check the slug table in the generator.

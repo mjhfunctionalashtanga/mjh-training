@@ -19,7 +19,7 @@ const VOCAB = prepareVocab(JSON.parse(fs.readFileSync(new URL('../tyc/fa-vocab.j
 const T0 = Date.parse('2026-12-09T18:00:00Z');
 
 /** One sender, one member (ana@example.com, uid u_ana), the clock at T0. */
-async function setup(t, { optIn = true, email = 'Ana@Example.com', known = true } = {}) {
+async function setup(t, { optIn = true, email = 'Ana@Example.com', known = true, beforeFetch = null } = {}) {
   const clock = { now: T0 };
   const mock = await startMockTyc({ people: known ? [{ login: 'ana', id: 101, email: 'ana@example.com' }] : [], practiceSecret: SECRET, now: () => clock.now });
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gym-tyc-practice-'));
@@ -36,6 +36,7 @@ async function setup(t, { optIn = true, email = 'Ana@Example.com', known = true 
     member: uid => (uid === 'u_ana' ? { email } : null),
     readState: uid => states.get(uid) || null,
     now: () => clock.now, random: () => 0.5,
+    fetch: async (url, init) => { if (beforeFetch) await beforeFetch(url, init); return fetch(url, init); },
   });
   const routines = [{ id: 'r-mari', name: 'Marichyasana D · FRC prep (short)', ex: [] }];
   const customEx = [{ id: 'fa-hip-ext', n: 'Hip Joint External Rotation PAILs & RAILs', bp: 'upper legs' }];
@@ -225,7 +226,7 @@ test('503 is retried with backoff until it goes; 429 waits its Retry-After; retr
   for (let i = 0; i < MAX_ATTEMPTS + 2; i++) { h3.clock.now += 7 * 3600_000; await h3.p.run(); }
   assert.equal(h3.mock.practice.length, MAX_ATTEMPTS, `${MAX_ATTEMPTS} tries, then it stops`);
   assert.deepEqual(h3.p.snapshot().jobs, {});
-  assert.ok(h3.logs.some(l => /gave up after 8 tries \(status-503\)/.test(l)));
+  assert.ok(h3.logs.some(l => l.includes(`gave up after ${MAX_ATTEMPTS} tries (status-503)`)));
 });
 
 test('a wrong secret on our side is refused by the mock (401) and retried, never accepted', async t => {
@@ -252,4 +253,41 @@ test('the outbox survives a restart: a job queued before it is sent after', asyn
   assert.equal(h.mock.entries.size, 1);
   again.dropUser('u_ana');
   assert.deepEqual(again.snapshot(), { v: 1, jobs: {}, sent: {} });
+});
+
+test('a routine renamed (or a trainer\'s change to the plan) does not send history again', async t => {
+  const h = await setup(t);
+  const w = h.workout();
+  await h.write(h.doc([]), h.doc([w]));
+  assert.equal(h.mock.practice.length, 1);
+  const renamed = h.doc([w], { routines: [{ id: 'r-mari', name: 'Mari D, renamed', ex: [] }] });
+  assert.equal(await h.write(h.doc([w]), renamed), 0);
+  assert.equal(h.mock.practice.length, 1);
+});
+
+test('an edit or a deletion made while that workout is on its way goes after it', async t => {
+  let during = null;
+  const h = await setup(t, { beforeFetch: async () => { if (during) { const f = during; during = null; await f(); } } });
+  const w = h.workout();
+  const edited = { ...w, name: 'Edited', entries: [...w.entries, { id: '0001', sets: [{ r: 20, done: true }] }] };
+  during = async () => { h.states.set('u_ana', h.doc([edited])); h.p.onStateWrite('u_ana', h.doc([w]), h.doc([edited])); };
+  await h.write(h.doc([]), h.doc([w]));
+  assert.equal(h.mock.practice.length, 2, 'the first copy, then the edit');
+  assert.equal(h.mock.practice[1].body.focus.muscles.includes('waist'), true);
+  assert.deepEqual(h.p.snapshot().jobs, {});
+
+  during = async () => { h.states.set('u_ana', h.doc([])); h.p.onStateWrite('u_ana', h.doc([edited]), h.doc([])); };
+  const again = { ...edited, end: edited.end + 10 * 60000 };   // ten minutes longer
+  await h.write(h.doc([edited]), h.doc([again]));
+  assert.deepEqual(h.mock.practice.slice(2).map(p => p.method), ['POST', 'DELETE'], 'the edit, then the deletion made meanwhile');
+  assert.equal(h.mock.entries.size, 0);
+  assert.deepEqual(h.p.snapshot().sent, {});
+});
+
+test('a 200 without ok:true (a proxy page) is not taken as sent', async t => {
+  const h = await setup(t);
+  h.mock.practiceReply = () => ({ status: 200, body: { hello: 'proxy' } });
+  await h.write(h.doc([]), h.doc([h.workout()]));
+  assert.equal(Object.values(h.p.snapshot().jobs)[0].attempts, 1, 'retried later');
+  assert.deepEqual(h.p.snapshot().sent, {});
 });
