@@ -1,0 +1,96 @@
+// Partner and group training on the Vitruvian trainer (docs/dev/vitruvian.md, "Partner and group
+// training"): picking who trains, the partner-session code, and the rotation board. Presentation
+// only. It imports nothing from lib/vitruvian and starts nothing: views/VitruvianTrainer.jsx owns
+// the machine and runs every set through its safety flow; the rotation itself is
+// lib/machine-rotation.ts.
+import { t } from '../lib/i18n.js'
+import { Button, Section, Segmented, Stepper } from './ui.jsx'
+import QrCanvas from './QrCanvas.jsx'
+import { MAX_PEOPLE } from '../lib/machine-rotation.ts'
+
+const statusText = s => (s === 'on' ? t('On the machine') : s === 'next' ? t('Up next') : s === 'stations' ? t('At the stations') : s === 'rest' ? t('Resting') : t('Done'))
+
+/**
+ * Who trains. `candidates`: [{ id, name, kind }] (Me, coached members, friends who joined, guests);
+ * `picked`: ids. Members appear only for an admin (`onLoadMembers` is null otherwise).
+ */
+export function TogetherSetup({
+  candidates, picked, onToggle, pattern, onPattern, setsEach, onSetsEach, circuits, circuitId, onCircuit,
+  onLoadMembers, membersLoaded, partner, onStartPartner, onEndPartner, onAddGuest, onStart, problem,
+}) {
+  const n = picked.length
+  const group = n >= 2
+  return <Section title={t('Train together')} footer={t('One machine, so sets take turns. Each person keeps their own weight, and the 5 kg first set applies to each person on each machine.')}>
+    <div className="vt-pad" data-together>
+      <div className="vt-chips">
+        {candidates.map(c => <button key={c.id} type="button" className={'vt-chip' + (picked.includes(c.id) ? ' on' : '')} aria-pressed={picked.includes(c.id)}
+          data-person={c.id} onClick={() => onToggle(c.id)} disabled={!picked.includes(c.id) && n >= MAX_PEOPLE}>{c.name}</button>)}
+      </div>
+      <div className="vt-row">
+        {onLoadMembers && !membersLoaded && <Button size="small" onClick={onLoadMembers} data-load-members>{t('Load my members')}</Button>}
+        {!partner && <Button size="small" onClick={onStartPartner} data-partner-start>{t('Start a partner session')}</Button>}
+        <Button size="small" onClick={onAddGuest} data-add-guest>{t('Add a guest')}</Button>
+      </div>
+      {partner && <div className="vt-partner" data-partner-code={partner.code}>
+        <QrCanvas value={partner.url} size={160} />
+        <div>
+          <div className="vt-code">{partner.code}</div>
+          <p className="sub">{t('Friends scan this on their own phone, or enter the code there. Their sets are saved to their own history until this session ends.')}</p>
+          <Button size="small" onClick={onEndPartner} data-partner-end>{t('End partner session')}</Button>
+        </div>
+      </div>}
+      {group && <Segmented options={[{ value: 'partner', label: t('Partner') }, { value: 'group', label: t('Group circuit') }]} value={pattern} onChange={onPattern} />}
+      {group && pattern === 'group' && (circuits.length
+        ? <Segmented options={circuits.map(c => ({ value: c.id, label: c.name }))} value={circuitId} onChange={onCircuit} />
+        : <p className="sub">{t('A group circuit takes its other stations from one of your circuit routines. Make one first.')}</p>)}
+      {n >= 1 && <Stepper label={group && pattern === 'group' ? t('Rounds') : t('Sets each')} value={setsEach} step={1} min={1} max={20} decimal={false} onChange={v => onSetsEach(Math.round(v))} />}
+      {problem && <p className="vt-problem" role="status">{problem}</p>}
+      <Button variant="primary" className="vt-start" onClick={onStart} disabled={n < 1} data-together-start>{t('Start training')}</Button>
+    </div>
+  </Section>
+}
+
+/** The rotation board: who is on, who is next, each person's sets and last reps; group stations to tick. */
+export function RotationBoard({ rows, stations, stationName, onMark, isMarked, onSkip, onEnd, canSkip, upNextText, onNowText, waitingText }) {
+  return <div className="vt-board" data-board>
+    {onNowText && <div className="vt-on" data-on-now>{onNowText}</div>}
+    {upNextText && <div className="vt-next" data-up-next>{upNextText}</div>}
+    {waitingText && <div className="vt-next" data-waiting>{waitingText}</div>}
+    <ul className="vt-rows">
+      {rows.map(r => <li key={r.id} className={'vt-brow ' + r.status} data-board-row={r.id} data-status={r.status}>
+        <span className="vt-bname">{r.name}</span>
+        <span className="vt-bstat">{statusText(r.status)}</span>
+        <span className="vt-bsets">{t('{0} of {1}', r.sets, r.of)}</span>
+        <span className="vt-blast">{r.lastReps != null ? t('Last: {0} reps', r.lastReps) : ''}</span>
+        {stations.length > 0 && r.status !== 'done' && <span className="vt-bstations">
+          {stations.map((s, i) => <button key={i} type="button" className={'vt-chip small' + (isMarked(r.id, i) ? ' on' : '')} aria-pressed={isMarked(r.id, i)}
+            data-station={`${r.id}:${i}`} onClick={() => onMark(r.id, i)}>{stationName(s)}</button>)}
+        </span>}
+      </li>)}
+    </ul>
+    <div className="vt-row">
+      <Button size="small" onClick={onSkip} disabled={!canSkip} data-skip>{t('Skip')}</Button>
+      <Button size="small" onClick={onEnd} data-end-session>{t('End session')}</Button>
+    </div>
+  </div>
+}
+
+export const TOGETHER_CSS = `
+.vt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.vt-chip { border: 1px solid var(--line, rgba(127,127,127,.4)); background: none; color: inherit; border-radius: 999px; padding: 10px 16px; font-size: 18px; font-weight: 600; min-height: 44px; }
+.vt-chip.small { padding: 6px 12px; font-size: 15px; min-height: 36px; }
+.vt-chip.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+.vt-chip:disabled { opacity: .4; }
+.vt-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.vt-partner { display: flex; gap: 14px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+.vt-code { font-size: 40px; font-weight: 800; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+.vt-board { border-radius: 20px; padding: 14px 16px; margin: 8px 0 14px; background: var(--card, rgba(127,127,127,.08)); }
+.vt-on { font-size: 34px; font-weight: 800; line-height: 1.15; }
+.vt-next { font-size: 22px; font-weight: 600; opacity: .8; margin-top: 4px; }
+.vt-rows { list-style: none; margin: 12px 0 4px; padding: 0; }
+.vt-brow { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line, rgba(127,127,127,.25)); font-size: 20px; }
+.vt-brow.on { color: var(--acc); font-weight: 800; }
+.vt-brow.done { opacity: .5; }
+.vt-bname { font-weight: 700; }
+.vt-bstations { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+`

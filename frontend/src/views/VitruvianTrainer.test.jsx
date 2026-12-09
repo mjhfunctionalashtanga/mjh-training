@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-// The admin Vitruvian trainer screen over the fake navigator.bluetooth: the gate, the countdown,
-// STOP (button, space, Escape), page hidden, a lost admin answer, and a finished set in the history.
+// The Vitruvian trainer screen over the fake navigator.bluetooth: the gate (admin or the flag, fresh
+// /api/me), the countdown, STOP (button, space, Escape), page hidden, a lost answer, a finished set in
+// the right history, saving to one routine slot, coach mode and training together.
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
@@ -158,27 +159,184 @@ describe('a set', () => {
   }, 20_000)
 })
 
-describe('settings on a routine slot', () => {
-  it('a slot with saved settings loads them; saving writes the shared shape and stamps the routine for sync', async () => {
-    useStore.getState().update(s => {
-      s.routines = [
-        { id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 3, reps: 10, vitruvian: { v: 1, mode: 'pump', kgPerCable: 4, reps: 6 } }] },
-        { id: 'r2', name: 'Other', ex: [{ id: '0861', sets: 3, reps: 10 }] },
-      ]
-    })
-    const ts0 = useStore.getState().S.routines.find(r => r.id === 'r2')._ts || 0
+describe('settings on a routine slot: only ever the one slot', () => {
+  // One account often holds several clients' routines that share an exercise (cable RDL in four of them).
+  const twoRoutines = () => useStore.getState().update(s => {
+    s.routines = [
+      { id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 3, reps: 10, vitruvian: { v: 1, mode: 'pump', kgPerCable: 4, reps: 6 } }] },
+      { id: 'r2', name: 'Other', ex: [{ id: '0861', sets: 3, reps: 10 }] },
+    ]
+  })
+  const rows = text => [...host.querySelectorAll('.lrow')].filter(r => r.textContent.includes(text))
+
+  it('a set started from a slot saves to that slot only, never to another routine with the same exercise', async () => {
+    twoRoutines()
+    const ts1 = useStore.getState().S.routines.find(r => r.id === 'r1')._ts || 0
     await mount()
-    const slot = [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Pull day'))
-    await act(async () => slot.click())
+    await act(async () => rows('Pull day')[0].click())
     expect($('[data-kg]').textContent).toBe('4')
     expect([...host.querySelectorAll('.seg button')].find(b => b.getAttribute('aria-pressed') === 'true').textContent).toBe('Pump')
     await tick(5)
-    const save = [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Save these settings'))
-    await act(async () => save.click())
-    const r2 = useStore.getState().S.routines.find(r => r.id === 'r2')
-    expect(r2.ex[0].vitruvian).toEqual({ v: 1, mode: 'pump', kgPerCable: 4, reps: 6 })
-    expect(r2._ts).toBeGreaterThan(ts0)
+    const saves = rows('Save these settings')
+    expect(saves).toHaveLength(1)
+    expect(saves[0].textContent).toContain('Pull day')
+    await act(async () => saves[0].click())
+    const [r1, r2] = ['r1', 'r2'].map(id => useStore.getState().S.routines.find(r => r.id === id))
+    expect(r1.ex[0].vitruvian).toEqual({ v: 1, mode: 'pump', kgPerCable: 4, reps: 6 })
+    expect(r1._ts).toBeGreaterThan(ts1)
+    expect(r2.ex[0].vitruvian).toBeUndefined()
   })
+
+  it('a set not started from a routine offers each routine to pick one, and writes only the picked one', async () => {
+    twoRoutines()
+    await mount()
+    const saves = rows('Save these settings')
+    expect(saves.map(r => r.textContent)).toEqual([expect.stringContaining('Pull day'), expect.stringContaining('Other')])
+    await act(async () => saves[1].click())
+    const [r1, r2] = ['r1', 'r2'].map(id => useStore.getState().S.routines.find(r => r.id === id))
+    expect(r2.ex[0].vitruvian).toEqual({ v: 1, mode: 'oldSchool', kgPerCable: 5, reps: 10 })
+    expect(r1.ex[0].vitruvian).toEqual({ v: 1, mode: 'pump', kgPerCable: 4, reps: 6 })
+  })
+})
+
+/** Runs one full set of the target reps on the fake machine (after Start and the countdown). */
+async function liftASet() {
+  await click('[data-start]')
+  await tick(3100)
+  const target = Number($('.vt-reps-of').textContent.replace(/\D/g, ''))
+  for (let r = 0; r < 3 + target; r++) {
+    for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+  }
+  return target
+}
+const MEMBER = { user: { id: 'u2', name: 'Andrea Person', vitruvian: true } }
+
+describe('who may use the trainer (the screen side of gate.test.js)', () => {
+  it('a member with "May use the Vitruvian" trains: no coach mode, no cap setting, 15 kg per cable at most', async () => {
+    api.mockResolvedValue(MEMBER)
+    useStore.setState({ user: MEMBER.user })
+    // this browser stored a 40 kg cap and knows this person on this machine
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 40, devices: { Vee_TEST1: { sets: 3, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu2': { sets: 3, lastAt: 1 } } }))
+    await connected()
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
+    expect($('[data-load-members]')).toBeNull()
+    expect(host.textContent).not.toContain('Admin limits')
+    expect(host.textContent).toContain('Limit: 15 kg per cable.')
+    expect($('[data-partner-start]')).not.toBeNull()
+    expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
+  })
+
+  it('without the flag nothing renders; a stale cached flag is not trusted', async () => {
+    useStore.setState({ user: { id: 'u2', name: 'Andrea', vitruvian: true } })
+    api.mockResolvedValue({ user: { id: 'u2', name: 'Andrea' } })
+    expect((await mount()).innerHTML).toBe('')
+    api.mockRejectedValue(new Error('offline'))
+    expect((await mount()).innerHTML).toBe('')
+    expect(fake.bluetooth.requestDevice).not.toHaveBeenCalled()
+  })
+
+  it('the flag removed while training: stop, disconnect, nothing left', async () => {
+    api.mockResolvedValue(MEMBER)
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
+    api.mockResolvedValue({ user: { id: 'u2', name: 'Andrea Person' } })
+    await tick(30_100)
+    expect(landed[landed.length - 1]).toBe(RESET)
+    expect(host.innerHTML).toBe('')
+  })
+
+  it('a member\'s first set on a machine is 5 kg per cable even where the machine has run before', async () => {
+    api.mockResolvedValue(MEMBER)
+    useStore.setState({ user: MEMBER.user })
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 9, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 9, lastAt: 1 } } }))
+    await connected()
+    expect(host.textContent).toContain('First set on this machine: 5 kg per cable at most.')
+    expect([...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+').disabled).toBe(true)
+  })
+})
+
+describe('coach mode (admins)', () => {
+  it('a member\'s set goes to their history; a 403 level keeps it in the coach\'s own and says so', async () => {
+    const posted = []
+    api.mockImplementation(async (path, opts) => {
+      if (path === '/api/me') return ADMIN
+      if (String(path).startsWith('/api/trainer/tv/members')) return { members: [{ id: 'm1', firstName: 'Andrea', unit: 'kg', canLog: false, routines: [], workouts: [], exNames: {} }] }
+      if (path === '/api/trainer/member/workouts') { posted.push(JSON.parse(opts.body)); throw Object.assign(new Error('no'), { status: 403, data: { code: 'level' } }) }
+      return {}
+    })
+    await connected()
+    await click('[data-load-members]')
+    await click('[data-person="m1"]')
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toContain('Andrea')
+    expect($('[data-kg]').textContent).toBe('5')
+    const target = await liftASet()
+    await tick(50)
+    expect(posted).toHaveLength(1)
+    expect(posted[0].memberId).toBe('m1')
+    expect(posted[0].workout.entries[0]).toMatchObject({ id: '0861' })
+    expect(posted[0].workout.entries[0].sets[0]).toMatchObject({ w: 10, r: target, src: 'vitruvian' })
+    expect($('[data-line="warn"]').textContent).toContain('Logging for Andrea is off')
+    expect(useStore.getState().S.workouts).toHaveLength(1)
+  }, 30_000)
+})
+
+describe('a partner session (anyone the gate lets in hosts)', () => {
+  it('a member hosts: the code shows, a friend who joined appears by first name, their set is saved through the session', async () => {
+    const posted = []
+    const PS = { id: 'ps_abcdefghijklmnop', code: 'K7M2QX', url: 'https://x.test/#/partner/K7M2QX', expires: 0, ended: false }
+    api.mockImplementation(async (path, opts) => {
+      if (path === '/api/me') return MEMBER
+      if (path === '/api/partner/sessions') return { ...PS, people: [] }
+      if (path === `/api/partner/sessions/${PS.id}`) return { ...PS, people: [{ id: 'f1', firstName: 'Sam', unit: 'kg' }] }
+      if (path === `/api/partner/sessions/${PS.id}/workouts`) { posted.push(JSON.parse(opts.body)); return { ok: true } }
+      return {}
+    })
+    useStore.setState({ user: MEMBER.user })
+    await connected()
+    await click('[data-partner-start]')
+    expect($('[data-partner-code]').getAttribute('data-partner-code')).toBe('K7M2QX')
+    await tick(4100)
+    expect($('[data-person="f1"]').textContent).toBe('Sam')
+    await click('[data-person="f1"]')
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toBe('On now: Sam')
+    const target = await liftASet()
+    await tick(50)
+    expect(posted).toHaveLength(1)
+    expect(posted[0].uid).toBe('f1')
+    expect(posted[0].workout.entries[0].sets[0]).toMatchObject({ w: 10, r: target })
+    expect($('[data-line="ok"]').textContent).toBe('Saved for Sam')
+    expect(useStore.getState().S.workouts).toHaveLength(0)
+    expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
+  }, 30_000)
+})
+
+describe('training together on one machine', () => {
+  it('two people take turns: up next, each set goes to its own place, a guest\'s is not saved', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+    await connected()
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+    expect($('[data-up-next]').textContent).toBe('Up next: Guest 1, 10 × 5 kg/cable, Old School')
+    expect(host.querySelectorAll('[data-board-row]')).toHaveLength(2)
+    await liftASet()
+    await tick(50)
+    expect(useStore.getState().S.workouts).toHaveLength(1)
+    expect($('[data-on-now]').textContent).toBe('On now: Guest 1')
+    // a guest is new to every machine: 5 kg at most
+    expect([...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+').disabled).toBe(true)
+    await liftASet()
+    await tick(50)
+    expect(host.textContent).toContain('Guest sets are not saved. Make an account to keep these.')
+    expect(useStore.getState().S.workouts).toHaveLength(1)
+    expect($('[data-board-row="u1"]').textContent).toContain('1 of 3')
+    // never a save onto the host's routines while others train
+    expect(host.textContent).not.toContain('Save these settings')
+  }, 40_000)
 })
 
 describe('leaving', () => {

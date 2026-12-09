@@ -128,9 +128,13 @@ const Tour = lazy(loadTour)
 // with Web Bluetooth, and the screen itself asks /api/me again and renders nothing unless the
 // server says admin. Loaded lazily, so nobody else ever runs its code.
 const VitruvianTest = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => import('./views/VitruvianTest.jsx')) : null
-// The admin Vitruvian trainer (docs/dev/vitruvian.md), gated the same way: flag, admin, Web Bluetooth, and
-// a fresh /api/me answer inside the screen. Reached from Settings, Account.
+// The Vitruvian trainer (docs/dev/vitruvian.md), gated the same way: flag, an admin or someone an admin
+// let use the Vitruvian, Web Bluetooth, and a fresh /api/me answer inside the screen. Reached from
+// Settings, Account.
 const VitruvianTrainer = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => import('./views/VitruvianTrainer.jsx')) : null
+// Joining a friend's partner session on the Vitruvian (#/partner/<code>, docs/dev/vitruvian.md): any
+// signed-in person, on their own phone. Only talks to the server; nothing here touches a machine.
+const PartnerJoin = lazy(() => import('./views/PartnerJoin.jsx'))
 const webBluetooth = () => typeof navigator !== 'undefined' && !!navigator.bluetooth
 let viewsPrefetched = false
 const prefetchViews = () => {
@@ -453,7 +457,8 @@ function Shell() {
       <Route path="/admin" element={user?.admin ? <Admin /> : ready ? <Navigate to="/home" replace /> : null} />
       {/* The dashboard decides for itself once the config is in, so a deep link survives the boot. */}
       {VitruvianTest && user?.admin && webBluetooth() && <Route path="/vitruvian-test" element={<Suspense fallback={null}><VitruvianTest /></Suspense>} />}
-      {VitruvianTrainer && user?.admin && webBluetooth() && <Route path="/vitruvian" element={<Suspense fallback={null}><VitruvianTrainer /></Suspense>} />}
+      {VitruvianTrainer && (user?.admin || user?.vitruvian) && webBluetooth() && <Route path="/vitruvian" element={<Suspense fallback={null}><VitruvianTrainer /></Suspense>} />}
+      {user && <Route path="/partner/:code" element={<Suspense fallback={null}><PartnerJoin /></Suspense>} />}
       {user && <Route path="/trainer" element={<Trainer />} />}
       {user && <Route path="/trainer/m/:id" element={<Trainer />} />}
       <Route path="*" element={<Navigate to="/home" replace />} />
