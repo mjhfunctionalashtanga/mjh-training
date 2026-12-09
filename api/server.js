@@ -1479,7 +1479,9 @@ function loginTarget(body) {
 }
 const acctKey = u => 'acct:' + u.id;
 const passkeyCount = u => db.creds.filter(c => c.userId === u.id).length;
-const publicUser = u => ({ id: u.id, name: u.name, admin: isAdmin(u), ...(isOwner(u) ? { owner: true } : {}), ...(oidcWayIn(u) ? { oidc: true } : {}), ...(tycApi && u.tyc ? { tyc: true } : {}) });
+// `vitruvian` (MJH Training fork, docs/dev/vitruvian.md): an admin let this person drive the
+// Vitruvian cable machine. Only when on, like `owner`; the app reads `user.vitruvian === true`.
+const publicUser = u => ({ id: u.id, name: u.name, admin: isAdmin(u), ...(isOwner(u) ? { owner: true } : {}), ...(oidcWayIn(u) ? { oidc: true } : {}), ...(tycApi && u.tyc ? { tyc: true } : {}), ...(u.vitruvian === true ? { vitruvian: true } : {}) });
 // A linked provider identity is a way in while the provider is configured (and the same issuer).
 const oidcWayIn = u => !!(OIDC.enabled && u?.oidc && String(u.oidc.iss || '').replace(/\/+$/, '') === OIDC.issuer);
 // The ways in besides passkeys, for "never remove the last one".
@@ -3513,6 +3515,7 @@ const routes = {
     const base = {
       user: {
         id: u.id, name: u.name, created: u.created || null, disabled: !!u.disabled, admin: isAdmin(u), owner: isOwner(u), invitedBy: u.invitedBy || null,
+        vitruvian: u.vitruvian === true,
         // Only on an instance with password sign-in: whether they have one, and until when an
         // unused reset code is good.
         ...(PASSWORD_LOGIN ? { password: hasPassword(u), email: u.email || null, resetUntil: u.pwReset?.exp > Date.now() ? u.pwReset.exp : null } : {}),
@@ -3622,6 +3625,22 @@ const routes = {
     saveDb();
     audit(req, body.admin ? 'admin.role.grant' : 'admin.role.revoke', { user: owner, target: u });
     json(res, 200, { ok: true, id: u.id, admin: isAdmin(u) });
+  },
+
+  // "May use the Vitruvian" (MJH Training fork, docs/dev/vitruvian.md): a per-person switch an admin
+  // sets. With it on, GET /api/me says `vitruvian: true` and the app's Vitruvian trainer opens for
+  // them (still only in a VITE_VITRUVIAN=1 build with Web Bluetooth, from a fresh /api/me). Admins
+  // reach the trainer anyway. Not a session change: it counts from the next /api/me.
+  'POST /api/admin/user/vitruvian': async (req, res) => {
+    const admin = requireAdmin(req, res); if (!admin) return;
+    const body = await readBody(req);
+    if (typeof body.vitruvian !== 'boolean') return json(res, 400, { error: 'vitruvian must be true or false' });
+    const u = db.users.find(x => x.id === body.id);
+    if (!u) return json(res, 404, { error: 'no such user' });
+    if (body.vitruvian) u.vitruvian = true; else delete u.vitruvian;
+    saveDb();
+    audit(req, body.vitruvian ? 'admin.vitruvian.grant' : 'admin.vitruvian.revoke', { user: admin, target: u });
+    json(res, 200, { ok: true, id: u.id, vitruvian: u.vitruvian === true });
   },
 
   // Hand the owner role to another admin. The old owner stays an admin.

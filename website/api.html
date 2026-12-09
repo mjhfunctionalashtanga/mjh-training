@@ -337,7 +337,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.6</span>
-    <span>189 endpoints</span>
+    <span>190 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -7112,6 +7112,55 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
+<details class="ep" id="op-adminUserVitruvian">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/admin/user/vitruvian</code><span class="ep-chip admin">admin</span></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Switch &quot;May use the Vitruvian&quot; for a user</span>
+  </summary>
+  <div class="ep-body">
+<p>MJH Training fork (docs/dev/vitruvian.md). Sets or clears the per-person <code>vitruvian</code> flag. With it on, <code>GET /api/me</code> answers <code>user.vitruvian: true</code> and the app's Vitruvian trainer opens for that person (only in a <code>VITE_VITRUVIAN=1</code> build, in a browser with Web Bluetooth, after a fresh <code>/api/me</code>). Admins reach the trainer without it. Audited as <code>admin.vitruvian.grant</code> or <code>admin.vitruvian.revoke</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Admin only: a signed-in session whose user is an admin (<code>ADMIN_UIDS</code> or <code>admin:true</code>), as the session cookie or a Bearer token.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The user id.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">vitruvian<em class="p-req" title="required">required</em></span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Flag updated.<span class="r-sig">{ ok: always true, id: string, vitruvian: boolean }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>vitruvian</code> is not a boolean.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">Signed in, but not an admin. The attempt is recorded in the audit log.<span class="r-sig"><code>{&quot;error&quot;:&quot;forbidden&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No user with that id.<span class="r-sig"><code>{&quot;error&quot;:&quot;no such user&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
 <details class="ep" id="op-adminOwnerTransfer">
   <summary>
     <span class="m post">POST</span>
@@ -8667,6 +8716,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-type">boolean</span>
     <span class="p-desc">Present (true) when the profile is linked to the configured identity provider.</span>
   </div>
+  <div class="prow">
+    <span class="p-name">vitruvian</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">Present (true) only when an admin switched on &quot;May use the Vitruvian&quot; for this profile (MJH Training fork, POST /api/admin/user/vitruvian).</span>
+  </div>
 </div>
   </div>
 </details>
@@ -9724,6 +9778,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-desc"></span>
   </div>
   <div class="prow">
+    <span class="p-name">user.vitruvian</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">&quot;May use the Vitruvian&quot; (MJH Training fork).</span>
+  </div>
+  <div class="prow">
     <span class="p-name">user.invitedBy</span>
     <span class="p-type">string | null</span>
     <span class="p-desc"></span>
@@ -9917,7 +9976,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">ev<em class="p-req" title="required">required</em></span>
     <span class="p-type">string</span>
-    <span class="p-desc">Event name. Currently one of: <code>auth.register.ok|fail|denied</code>, <code>auth.login.ok|fail</code>, <code>auth.logout</code>, <code>auth.logout.all</code>, <code>auth.account.delete</code>, <code>auth.pair.create|ok|fail</code>, <code>admin.denied</code>, <code>admin.user.disable|enable</code>, <code>admin.invite.create|revoke</code>, <code>admin.audit.clear</code>.</span>
+    <span class="p-desc">Event name. Currently one of: <code>auth.register.ok|fail|denied</code>, <code>auth.login.ok|fail</code>, <code>auth.logout</code>, <code>auth.logout.all</code>, <code>auth.account.delete</code>, <code>auth.pair.create|ok|fail</code>, <code>admin.denied</code>, <code>admin.user.disable|enable</code>, <code>admin.vitruvian.grant|revoke</code> (MJH Training fork), <code>admin.invite.create|revoke</code>, <code>admin.audit.clear</code>.</span>
   </div>
   <div class="prow">
     <span class="p-name">ok<em class="p-req" title="required">required</em></span>

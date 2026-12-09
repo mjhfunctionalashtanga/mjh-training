@@ -87,6 +87,9 @@ const LABELS = {
   'admin.role.grant': 'Made someone an admin',
   'admin.role.revoke': 'Removed someone as admin',
   'admin.owner.transfer': 'Handed the owner role on',
+  // MJH Training fork: "May use the Vitruvian" switched for a profile (docs/dev/vitruvian.md).
+  'admin.vitruvian.grant': 'Let someone use the Vitruvian',
+  'admin.vitruvian.revoke': 'Took the Vitruvian away from someone',
   'admin.invite.create': 'Created an invite code',
   // ADMIN_DATA_VIEW (1.4.5): an admin opened someone's workouts and weigh-ins, or the list with last-workout dates.
   'admin.data-view': 'Looked at training data',

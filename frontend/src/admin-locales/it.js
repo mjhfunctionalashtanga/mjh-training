@@ -268,4 +268,11 @@ export default {
   'The Yoga Club practice calendar paused': 'Calendario della pratica di The Yoga Club in pausa',
   'Resumed The Yoga Club practice calendar': 'Calendario della pratica di The Yoga Club ripreso',
   'theyoga.club kept refusing the signature (check TYC_PRACTICE_SECRET)': 'theyoga.club continua a rifiutare la firma (controlla TYC_PRACTICE_SECRET)',
+  // MJH Training fork: the Vitruvian switch (docs/dev/vitruvian.md).
+  'May use the Vitruvian': 'Può usare il Vitruvian',
+  'They can run sets on the Vitruvian cable machine from this app, with a {0} kg per cable cap and a 5 kg first set on each machine. Admins always can.': 'Può eseguire serie sulla macchina a cavi Vitruvian da questa app, con un limite di {0} kg per cavo e una prima serie da 5 kg su ogni macchina. Gli amministratori possono sempre.',
+  '{0} may use the Vitruvian': '{0} può usare il Vitruvian',
+  '{0} may no longer use the Vitruvian': '{0} non può più usare il Vitruvian',
+  'Let someone use the Vitruvian': 'Ha permesso a qualcuno di usare il Vitruvian',
+  'Took the Vitruvian away from someone': 'Ha tolto a qualcuno il Vitruvian',
 }
