@@ -6060,4 +6060,8 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Він твій. Вибери його в застосунку на телефоні: Налаштування, Вигляд і Головна, Значок застосунку.",
   "Yours. Settings, Look & Home, App icon.": "Він твій. Налаштування, Вигляд і Головна, Значок застосунку.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "У openGym з’явилася молодша сестра. Їжа, добавки й вага тіла, на твоєму власному сервері, як openGym, без реклами й без сторонніх очей. Вона в закритій беті, і ти тут серед перших.",
+  "Daily log": "Щоденник дня",
+  "Nothing in the daily log in the last 90 days.": "У щоденнику дня нічого за останні 90 днів.",
+  "No heart rate on these workouts yet.": "У цих тренувань поки немає пульсу.",
+  "Went lighter": "Легше",
 }

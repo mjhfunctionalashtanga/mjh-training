@@ -21,8 +21,8 @@ import { getInbox, answerItem, markSeen, undoChange, previewGrant, changeLines, 
 import { noticeText } from '../lib/trainer-notice-text.js'
 import TrainerMember from '../components/TrainerMember.jsx'
 
-const ICON = { metrics: 'gauge', workouts: 'dumbbell', plans: 'calendar', bodyweight: 'scale', measurements: 'ruler', photos: 'image', notes: 'pencil', nutrition: 'heart' }
-const TINT = { metrics: 'var(--blue)', workouts: 'var(--green)', plans: 'var(--orange)', bodyweight: 'var(--teal)', measurements: 'var(--indigo)', photos: 'var(--pink)', notes: 'var(--yellow)', nutrition: 'var(--red)' }
+const ICON = { metrics: 'gauge', workouts: 'dumbbell', plans: 'calendar', bodyweight: 'scale', measurements: 'ruler', photos: 'image', notes: 'pencil', nutrition: 'heart', dayform: 'moon', heartrate: 'watch' }
+const TINT = { metrics: 'var(--blue)', workouts: 'var(--green)', plans: 'var(--orange)', bodyweight: 'var(--teal)', measurements: 'var(--indigo)', photos: 'var(--pink)', notes: 'var(--yellow)', nutrition: 'var(--red)', dayform: 'var(--purple)', heartrate: 'var(--mint)' }
 
 // One row per category. `cap` keeps the gym lead row at See; `ceiling` keeps it under the trainer's.
 function ScopeRows({ scopes, onChange, cap = 'apply', ceiling }) {

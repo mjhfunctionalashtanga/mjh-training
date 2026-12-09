@@ -85,6 +85,15 @@ export function FlagPill({ f, exNames }) {
   return <span className={'tr-pill ' + x.tone}><Icon name={x.icon} />{x.text}</span>
 }
 
+// Heart rate over an exercise's work sets (the heartrate category): the mean of the sets' averages
+// and the highest peak, or null when the watch measured none of them.
+function entryHr(e) {
+  const hs = (e.sets || []).filter(s => s.phase !== 'warmup' && !s.warmup && s.hr?.avg > 0).map(s => s.hr)
+  if (!hs.length) return null
+  return { avg: Math.round(hs.reduce((a, h) => a + h.avg, 0) / hs.length), max: Math.max(...hs.map(h => h.max)) }
+}
+const hrText = h => isoRun(`♥ ${h.avg}/${h.max}`)
+
 function bestSet(e) {
   let best = null
   for (const s of e.sets || []) {
@@ -103,14 +112,14 @@ function WorkoutCard({ w, d, comments, onComment, onEdit }) {
     <button className="tr-wo-h" onClick={() => setOpen(!open)} aria-expanded={open}>
       <span className="tr-wo-d">{fmtDate(w.d)}</span>
       <span className="tr-wo-n">{w.name || t('Workout')}</span>
-      <span className="tr-wo-m">{[w.mins ? t('{0} min', w.mins) : null, w.volume ? `${fmtNum(w.volume)} ${d.unit}` : null, t('{0} sets', w.sets)].filter(Boolean).join(' · ')}</span>
+      <span className="tr-wo-m">{[w.mins ? t('{0} min', w.mins) : null, w.volume ? `${fmtNum(w.volume)} ${d.unit}` : null, t('{0} sets', w.sets), w.hr ? t('{0} bpm', `♥ ${w.hr.avg}`) : null].filter(Boolean).join(' · ')}</span>
       {w.prs?.length > 0 && <span className="tr-pill good"><Icon name="trophy" />{t('PRs: {0}', w.prs.length)}</span>}
       <Icon name={open ? 'chevronUp' : 'chevronDown'} className="tr-wo-c" />
     </button>
     {open && <div className="tr-wo-b">
-      {w.entries.map((e, i) => { const b = bestSet(e); return <div key={i} className="tr-line">
+      {w.entries.map((e, i) => { const b = bestSet(e), h = entryHr(e); return <div key={i} className="tr-line">
         <span className="tr-line-t">{exName(e.id, d.customEx)}{w.prs?.includes(String(e.id)) && <Icon name="trophy" className="tr-pr" />}</span>
-        <span className="tr-line-v">{b ? isoRun(`${fmtNum(b.w)} × ${b.r}`) : '–'} <span className="muted">{t('{0} sets', e.sets.filter(s => s.done && s.phase !== 'warmup' && !s.warmup).length)}</span></span>
+        <span className="tr-line-v">{b ? isoRun(`${fmtNum(b.w)} × ${b.r}`) : '–'} <span className="muted">{t('{0} sets', e.sets.filter(s => s.done && s.phase !== 'warmup' && !s.warmup).length)}{h ? ' · ' + hrText(h) : ''}</span></span>
         {e.note && <span className="tr-note">{e.note}</span>}
       </div> })}
       {w.note && <p className="tr-note">{w.note}</p>}
@@ -200,6 +209,32 @@ function Notes({ d }) {
   </div>)}</div>
 }
 
+// The member's daily check-in (S.dayForm), shown as "Daily log": each answer 1 to 5, as they gave it.
+const FORM_ROWS = [['sleep', () => t('Sleep')], ['energy', () => t('Energy')], ['sore', () => t('Soreness')], ['stress', () => t('Stress')]]
+function DailyLog({ d }) {
+  const days = Object.entries(d.dayform?.days || {}).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 14)
+  return <div className="tr-card">
+    <div className="tr-card-t">{t('Daily log')}</div>
+    {!days.length && <p className="tr-empty">{t('Nothing in the daily log in the last 90 days.')}</p>}
+    {days.map(([day, f]) => <div key={day} className="tr-line">
+      <span className="tr-line-t">{fmtDate(day)}{f.lighter && <span className="tr-badge">{t('Went lighter')}</span>}</span>
+      <span className="tr-line-v">{FORM_ROWS.filter(([k]) => f[k] != null).map(([k, label]) => `${label()} ${f[k]}`).join(' · ')}</span>
+    </div>)}
+  </div>
+}
+
+function HeartRate({ d }) {
+  const list = d.heartrate?.sessions || []
+  return <div className="tr-card">
+    <div className="tr-card-t">{t('Heart rate')}</div>
+    {!list.length && <p className="tr-empty">{t('No heart rate on these workouts yet.')}</p>}
+    {list.slice(0, 8).map((s, i) => <div key={s.d + i} className="tr-line">
+      <span className="tr-line-t">{fmtDate(s.d)}</span>
+      <span className="tr-line-v">{t('{0} bpm', hrText(s))}</span>
+    </div>)}
+  </div>
+}
+
 function Activity({ d }) {
   const rows = [
     ...(d.changes || []).map(c => ({ at: c.at, icon: 'pencil', text: changeLines(c.summary, d.unit).join(', '), sub: c.undoneAt ? t('Undone by them') : t('Changed directly') })),
@@ -251,6 +286,8 @@ export default function TrainerMember({ d, onBack, onComment, onEdit, onLog, onA
       {tab === 'activity' && <Activity d={d} />}
       {tab === 'overview' && shared.has('nutrition') && <div className="tr-card"><div className="tr-card-t">{t('Nutrition')}</div>
         <p className="tr-empty">{d.nutrition?.status === 'ok' ? t('Linked. Numbers arrive with the next version of openNutrition.') : t('Shared, but no nutrition app is linked yet.')}</p></div>}
+      {tab === 'overview' && shared.has('dayform') && <DailyLog d={d} />}
+      {tab === 'overview' && shared.has('heartrate') && <HeartRate d={d} />}
       {tab === 'overview' && shared.has('photos') && <TrainerPhotos photos={d.photos} memberId={preview ? null : d.member?.id} />}
     </div>
     {notShared.length > 0 && <p className="tr-foot">{t('Not shared: {0}. {1} decides.', notShared.map(categoryLabel).join(', '), d.member?.name || '')}</p>}

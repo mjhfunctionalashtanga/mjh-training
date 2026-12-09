@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { levelsFor, summarize, logLine, sharingError, consentWords, TRAINER_CONSENT, sharingOn } from './sharing-api.js'
+import { levelsFor, categoryLabel, summarize, logLine, sharingError, consentWords, TRAINER_CONSENT, sharingOn } from './sharing-api.js'
 import { CONSENT_TEXTS } from '../../../api/consent.js'
 
 describe('sharing helpers', () => {
@@ -7,6 +7,13 @@ describe('sharing helpers', () => {
     expect(levelsFor('workouts')).toEqual(['off', 'view', 'suggest', 'apply'])
     expect(levelsFor('photos')).toEqual(['off', 'view'])
     expect(levelsFor('plans', 'view')).toEqual(['off', 'view'])
+  })
+  it('the daily check-in and heart rate are See at most, and the check-in reads as "Daily log"', () => {
+    expect(levelsFor('dayform')).toEqual(['off', 'view'])
+    expect(levelsFor('heartrate')).toEqual(['off', 'view'])
+    expect(categoryLabel('dayform')).toBe('Daily log')
+    expect(categoryLabel('heartrate')).toBe('Heart rate')
+    expect(logLine({ ev: 'access', actor: { kind: 'trainer', name: 'Marco' }, cat: 'dayform' })).toBe('Marco looked at Daily log')
   })
   it('summarizes what one side sees and may do', () => {
     const s = { metrics: 'view', workouts: 'view', plans: 'suggest', bodyweight: 'apply' }

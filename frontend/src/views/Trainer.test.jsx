@@ -132,7 +132,7 @@ describe('one member', () => {
     expect(mocks.calls.some(c => c.startsWith('/api/trainer/member?id=u_lea'))).toBe(true)
     const tabs = [...host.querySelectorAll('.tr-tabs button')].map(b => b.textContent)
     expect(tabs).toEqual(['Overview', 'Workouts', 'Plan', 'You'])
-    expect(host.textContent).toContain('Not shared: Body weight, Body measurements, Progress photos, Notes, Nutrition.')
+    expect(host.textContent).toContain('Not shared: Body weight, Body measurements, Progress photos, Notes, Nutrition, Daily log, Heart rate.')
     await click(byText(host, 'Workouts'))
     expect(host.textContent).toContain('Lovely bench')
     await click(byText(host, 'Plan'))
@@ -173,6 +173,31 @@ describe('one member', () => {
     await act(() => { set.call(waist, '80'); waist.dispatchEvent(new Event('input', { bubbles: true })) })
     await click(byText(ms, 'Send'))
     expect(mocks.posts.at(-1)[1].ops[0]).toMatchObject({ op: 'measurement.put', values: { waist: 80 } })
+  })
+  it('shows the daily log and heart rate only when shared', async () => {
+    mocks.params = { id: 'u_lea' }
+    const m = mocks.answers['/api/trainer/member']
+    mocks.answers['/api/trainer/member'] = { ...m, levels: lv({ dayform: 'view', heartrate: 'view' }), shared: ['metrics', 'workouts', 'plans', 'dayform', 'heartrate'],
+      dayform: { days: { [today]: { sleep: 2, energy: 3, sore: 4, lighter: 'load' } } },
+      heartrate: { sessions: [{ d: today, avg: 128, max: 161 }] },
+      workouts: { list: [{ ...m.workouts.list[0], hr: { avg: 128, max: 161 }, entries: [{ id: '0025', sets: [{ w: 60, r: 5, done: true, hr: { avg: 130, max: 150 } }] }] }], next: null } }
+    const host = render(<TrainerPage />)
+    await settle()
+    expect(host.textContent).toContain('Daily log')
+    expect(host.textContent).toContain('Sleep 2 · Energy 3 · Soreness 4')
+    expect(host.textContent).toContain('Went lighter')
+    expect(host.textContent).toContain('♥ 128/161 bpm')
+    await click(byText(host, 'Workouts'))
+    expect(host.textContent).toContain('♥ 128 bpm')
+    await click(host.querySelector('.tr-wo-h'))
+    expect(host.textContent).toContain('♥ 130/150')
+  })
+  it('leaves the daily log and heart rate out when not shared', async () => {
+    mocks.params = { id: 'u_lea' }
+    const host = render(<TrainerPage />)
+    await settle()
+    expect(host.querySelector('.tr-pane').textContent).not.toContain('Daily log')
+    expect(host.querySelector('.tr-pane').textContent).not.toContain('Heart rate')
   })
   it('says it plainly when the connection ended', async () => {
     mocks.params = { id: 'u_lea' }

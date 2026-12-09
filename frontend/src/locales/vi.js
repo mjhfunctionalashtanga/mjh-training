@@ -6029,4 +6029,8 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Của bạn. Chọn nó trong ứng dụng trên điện thoại: Cài đặt, Giao diện & Trang chủ, Biểu tượng ứng dụng.",
   "Yours. Settings, Look & Home, App icon.": "Của bạn. Cài đặt, Giao diện & Trang chủ, Biểu tượng ứng dụng.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym có một cô em gái. Ăn uống, thực phẩm bổ sung và cân nặng, trên máy chủ của riêng bạn như openGym, không quảng cáo và không ai nhòm ngó. Đang trong bản beta riêng, và bạn đến sớm đấy.",
+  "Daily log": "Nhật ký hằng ngày",
+  "Nothing in the daily log in the last 90 days.": "Không có gì trong nhật ký hằng ngày 90 ngày qua.",
+  "No heart rate on these workouts yet.": "Các buổi tập này chưa có nhịp tim.",
+  "Went lighter": "Tập nhẹ hơn",
 };

@@ -5,8 +5,9 @@
 export const LEVELS = ['off', 'view', 'suggest', 'apply'];
 export const rank = level => Math.max(0, LEVELS.indexOf(level));
 
-// `max` is the highest level a category can ever reach. Photos, notes, metrics and nutrition are
-// read only: a trainer never uploads a member's photos or writes their notes.
+// `max` is the highest level a category can ever reach. Photos, notes, metrics, nutrition, the
+// daily check-in (S.dayForm) and workout heart rate are read only: a trainer never uploads a
+// member's photos, writes their notes or answers their check-in.
 export const CATEGORIES = [
   { id: 'metrics', max: 'view' },
   { id: 'workouts', max: 'apply' },
@@ -16,12 +17,14 @@ export const CATEGORIES = [
   { id: 'photos', max: 'view' },
   { id: 'notes', max: 'view' },
   { id: 'nutrition', max: 'view' },
+  { id: 'dayform', max: 'view' },
+  { id: 'heartrate', max: 'view' },
 ];
 export const CATEGORY_IDS = CATEGORIES.map(c => c.id);
 const MAX = Object.fromEntries(CATEGORIES.map(c => [c.id, c.max]));
 
 // What the consent screen starts with (design 3.2). The member sees and can change all of it.
-export const TRAINER_DEFAULTS = { metrics: 'view', workouts: 'view', plans: 'suggest', bodyweight: 'view', measurements: 'off', photos: 'off', notes: 'off', nutrition: 'off' };
+export const TRAINER_DEFAULTS = { metrics: 'view', workouts: 'view', plans: 'suggest', bodyweight: 'view', measurements: 'off', photos: 'off', notes: 'off', nutrition: 'off', dayform: 'off', heartrate: 'off' };
 
 /** A clean scope map: every category present, unknown keys dropped, each level capped at what
  *  the category allows and at `cap` (the lead row never goes past view). */

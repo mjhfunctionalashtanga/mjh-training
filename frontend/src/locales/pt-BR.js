@@ -4,6 +4,10 @@
 import pt from './pt.js'
 
 export const PT_BR_OVERRIDES = {
+  "Daily log": "Registro diário",
+  "Nothing in the daily log in the last 90 days.": "Nada no registro diário nos últimos 90 dias.",
+  "No heart rate on these workouts yet.": "Ainda sem frequência cardíaca nestes treinos.",
+  "Went lighter": "Mais leve",
   "Have a look": "Dar uma olhada",
   "News about it lands in #announcements on the openGym Discord. Come say hi.": "As novidades chegam no #announcements do Discord do openGym. Passa lá e dá um oi.",
   "Join the Discord": "Entrar no Discord",

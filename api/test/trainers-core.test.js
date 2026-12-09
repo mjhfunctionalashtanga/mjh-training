@@ -27,6 +27,18 @@ test('scopes: unknown keys dropped, levels capped per category and per cap', () 
   assert.equal(sharesNothing(TRAINER_DEFAULTS), false);
 });
 
+test('scopes: the daily check-in and heart rate are opt-in and never more than see', () => {
+  assert.equal(TRAINER_DEFAULTS.dayform, 'off');
+  assert.equal(TRAINER_DEFAULTS.heartrate, 'off');
+  const s = cleanScopes({ dayform: 'apply', heartrate: 'suggest' });
+  assert.equal(s.dayform, 'view');
+  assert.equal(s.heartrate, 'view');
+  // A grant stored before these categories existed reads them as off.
+  const old = cleanScopes({ metrics: 'view', workouts: 'view' });
+  assert.equal(old.dayform, 'off');
+  assert.equal(old.heartrate, 'off');
+});
+
 test('scopes: the lead row is pre-filled from the trainer, read only, and can only be narrowed', () => {
   const trainer = { metrics: 'view', workouts: 'apply', plans: 'suggest', photos: 'off' };
   const pre = leadScopes('row', trainer);

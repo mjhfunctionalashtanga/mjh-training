@@ -7,7 +7,8 @@
  *
  * `levels` is permissions.js levelsFor(): { metrics: 'view', workouts: 'off', ... }. A category at
  * 'off' is simply absent from the answer, so nothing here can leak what was not granted. Media
- * references, photo hashes and notes are stripped from workouts unless their own category is on. */
+ * references, photo hashes, notes and heart rate are stripped from workouts unless their own
+ * category is on. */
 import { effectiveRoutineId } from '../queue.js';
 import { excusedOn } from '../nudge.js';
 import { streakWalk, weekStartOf } from '../coach/core/streak.js';
@@ -119,9 +120,29 @@ export function summarize(S, levels, { today, inactiveDays = 7, pending = 0 } = 
 
 /* ---------- the detail ---------- */
 const SET_KEYS = ['w', 'r', 'done', 'phase', 'warmup', 'rpe', 'rir', 't', 'dist', 'kind'];
-function cleanSet(s) {
+
+/* ---------- heart rate (the heartrate category) ---------- */
+// The same bounds as frontend/src/lib/heart-rate.js sanitizeHr: whole beats, plausible or nothing.
+/** { avg, max } in beats per minute, or null for anything that is not a plausible reading. */
+export function cleanHr(v) {
+  if (!v || typeof v !== 'object') return null;
+  const avg = Math.round(Number(v.avg)), max = Math.round(Number(v.max));
+  if (!Number.isFinite(avg) || !Number.isFinite(max) || avg < 25 || avg > 250 || max < 25 || max > 250 || max < avg) return null;
+  return { avg, max };
+}
+/** A workout's own heart rate: the session's when it has one, else worked out from its sets. */
+export function sessionHr(w) {
+  const own = cleanHr(w?.hr);
+  if (own) return own;
+  const sets = entriesOf(w || {}).flatMap(e => e.sets).map(s => cleanHr(s.hr)).filter(Boolean);
+  if (!sets.length) return null;
+  return { avg: Math.round(sets.reduce((a, x) => a + x.avg, 0) / sets.length), max: Math.max(...sets.map(x => x.max)) };
+}
+
+function cleanSet(s, { hr = false } = {}) {
   const o = {};
   for (const k of SET_KEYS) if (s[k] !== undefined && (typeof s[k] !== 'object' || s[k] === null)) o[k] = s[k];
+  if (hr) for (const k of ['hr', 'restHr']) { const x = cleanHr(s[k]); if (x) o[k] = x; }
   if (s.sides && typeof s.sides === 'object') {
     o.sides = {};
     for (const side of ['L', 'R']) { const x = s.sides[side]; if (x && typeof x === 'object') o.sides[side] = { w: x.w, r: x.r, done: !!x.done }; }
@@ -129,10 +150,10 @@ function cleanSet(s) {
   return o;
 }
 const byOf = b => (b && typeof b === 'object' && b.kind === 'trainer' ? { kind: 'trainer', id: str(b.id, 64), name: str(b.name, 60), at: num(b.at) } : null);
-/** A workout without media, photos and (unless notes are shared) notes. */
-export function cleanWorkout(w, { notes = false } = {}) {
+/** A workout without media, photos and (unless their categories are shared) notes and heart rate. */
+export function cleanWorkout(w, { notes = false, hr = false } = {}) {
   const entries = entriesOf(w).map(e => ({
-    id: e.id, sets: e.sets.map(cleanSet),
+    id: e.id, sets: e.sets.map(s => cleanSet(s, { hr })),
     ...(e.topW ? { topW: e.topW } : {}), ...(e.sg ? { sg: e.sg } : {}),
     ...(notes && typeof e.note === 'string' && e.note ? { note: str(e.note, 500) } : {}),
   }));
@@ -142,6 +163,7 @@ export function cleanWorkout(w, { notes = false } = {}) {
     routineId: w.routineId ?? null, entries, prs: Array.isArray(w.prs) ? w.prs.map(String).slice(0, 40) : [],
     volume: workoutVolume(w), sets: workoutSets(w), mins: minutes(w),
     ...(notes && typeof w.note === 'string' && w.note ? { note: str(w.note, 1000) } : {}),
+    ...(hr && sessionHr(w) ? { hr: sessionHr(w) } : {}),
     ...(by ? { _by: by } : {}), ...(byOf(w._edit) ? { _edit: byOf(w._edit) } : {}),
   };
 }
@@ -233,8 +255,8 @@ export function project(S, levels, { today, before = null, limit = 20, nutrition
   if (on(levels, 'workouts')) {
     const all = dated(S).filter(w => !before || w.d < before);
     const page = all.slice(0, Math.max(1, Math.min(100, limit)));
-    const notes = on(levels, 'notes');
-    out.workouts = { list: page.map(w => cleanWorkout(w, { notes })), next: all.length > page.length ? page[page.length - 1].d : null };
+    const notes = on(levels, 'notes'), hr = on(levels, 'heartrate');
+    out.workouts = { list: page.map(w => cleanWorkout(w, { notes, hr })), next: all.length > page.length ? page[page.length - 1].d : null };
     for (const w of page) for (const e of records(w.entries)) exIds.add(e.id);
     for (const l of out.metrics?.stats?.lifts || []) exIds.add(l.id);
   }
@@ -279,6 +301,26 @@ export function project(S, levels, { today, before = null, limit = 20, nutrition
     out.photos = { count: ph.length, last: ph.length ? ph[ph.length - 1].d : null, items: ph.slice(-60).reverse() };
   }
   if (on(levels, 'nutrition')) out.nutrition = nutrition || { status: 'not-linked' };
+  if (on(levels, 'dayform')) {
+    // The daily check-in (S.dayForm, frontend/src/lib/daily-form.js), last 90 days: the four 1 to 5
+    // answers and whether the member chose to go lighter, nothing else of the entry.
+    const days = {};
+    const map = S.dayForm && typeof S.dayForm === 'object' && !Array.isArray(S.dayForm) ? S.dayForm : {};
+    for (const [d, v] of Object.entries(map)) {
+      if (!isISO(d) || d < addDays(today, -90) || d > today || !v || typeof v !== 'object') continue;
+      const day = {};
+      for (const k of ['sleep', 'energy', 'sore', 'stress']) if (Number.isInteger(v[k]) && v[k] >= 1 && v[k] <= 5) day[k] = v[k];
+      if (!Object.keys(day).length) continue;
+      if (v.lighter === 'load' || v.lighter === 'sets') day.lighter = v.lighter;
+      days[d] = day;
+    }
+    out.dayform = { days };
+  }
+  if (on(levels, 'heartrate')) {
+    // The session heart rate of the newest 20 workouts that have one, by day. The sets' own readings
+    // ride on the workouts themselves, and only when workouts are shared too.
+    out.heartrate = { sessions: dated(S).map(w => ({ d: w.d, ...sessionHr(w) })).filter(x => x.avg).slice(0, 20) };
+  }
   out.customEx = customNames(S, [...exIds]);
   return out;
 }

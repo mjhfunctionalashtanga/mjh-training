@@ -90,6 +90,8 @@ describe('Trainer & gym page', () => {
     const sheet = render(mocks.sheets[0](() => {}))
     expect(sheet.textContent).toContain('Connect with Sara?')
     expect(sheet.textContent).not.toContain('Gym lead', 'a free trainer has no gym lead row')
+    expect(sheet.textContent).toContain('Daily log')
+    expect(sheet.textContent).toContain('Heart rate')
     act(() => [...sheet.querySelectorAll('button')].find(b => b.textContent === 'Connect').click())
     await settle()
     const [path, body] = mocks.posts[1]

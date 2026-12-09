@@ -6118,4 +6118,8 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "إنها لك. اخترها في التطبيق على هاتفك: الإعدادات، المظهر والرئيسية، أيقونة التطبيق.",
   "Yours. Settings, Look & Home, App icon.": "إنها لك. الإعدادات، المظهر والرئيسية، أيقونة التطبيق.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "لـ openGym أخت صغيرة. الطعام والمكملات ووزن الجسم، على خادمك الخاص مثل openGym، بلا إعلانات ولا أحد يتطفّل. إنها في نسخة تجريبية خاصة، وأنت من الأوائل.",
+  "Daily log": "السجل اليومي",
+  "Nothing in the daily log in the last 90 days.": "لا شيء في السجل اليومي خلال آخر 90 يومًا.",
+  "No heart rate on these workouts yet.": "لا يوجد نبض في هذه التمارين بعد.",
+  "Went lighter": "خفّف التمرين",
 }

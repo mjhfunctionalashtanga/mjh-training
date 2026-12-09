@@ -6067,4 +6067,8 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Он твой. Выбери его в приложении на телефоне: Настройки, Вид и Главная, Значок приложения.",
   "Yours. Settings, Look & Home, App icon.": "Он твой. Настройки, Вид и Главная, Значок приложения.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "У openGym появилась младшая сестра. Еда, добавки и вес тела, на твоём собственном сервере, как openGym, без рекламы и без посторонних глаз. Она в закрытой бете, и ты здесь одним из первых.",
+  "Daily log": "Дневник дня",
+  "Nothing in the daily log in the last 90 days.": "В дневнике дня ничего за последние 90 дней.",
+  "No heart rate on these workouts yet.": "У этих тренировок пока нет пульса.",
+  "Went lighter": "Полегче",
 }

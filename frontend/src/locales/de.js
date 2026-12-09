@@ -6083,4 +6083,8 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "Gehört dir. Wähl es in der App auf deinem Handy: Einstellungen, Aussehen & Start, App-Icon.",
   "Yours. Settings, Look & Home, App icon.": "Gehört dir. Einstellungen, Aussehen & Start, App-Icon.",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym hat eine kleine Schwester. Essen, Supplements und Körpergewicht, auf deinem eigenen Server wie openGym, ohne Werbung, ohne dass jemand mitliest. Sie ist in der privaten Beta, und du bist früh dran.",
+  "Daily log": "Tagesprotokoll",
+  "Nothing in the daily log in the last 90 days.": "Nichts im Tagesprotokoll in den letzten 90 Tagen.",
+  "No heart rate on these workouts yet.": "Noch kein Puls bei diesen Workouts.",
+  "Went lighter": "Leichter trainiert",
 }

@@ -6074,4 +6074,8 @@ export default {
   "Yours. Pick it in the app on your phone: Settings, Look & Home, App icon.": "เป็นของคุณแล้ว เลือกได้ในแอปบนมือถือ: ตั้งค่า, หน้าตาและหน้าหลัก, ไอคอนแอป",
   "Yours. Settings, Look & Home, App icon.": "เป็นของคุณแล้ว ตั้งค่า, หน้าตาและหน้าหลัก, ไอคอนแอป",
   "openGym has a little sister. Food, supplements and body weight, on your own server like openGym, no ads, nobody reading along. It is in private beta, and you are early.": "openGym มีน้องสาวแล้ว อาหาร อาหารเสริม และน้ำหนักตัว บนเซิร์ฟเวอร์ของคุณเองเหมือน openGym ไม่มีโฆษณา ไม่มีใครแอบดู ตอนนี้อยู่ในเบต้าแบบปิด และคุณมาก่อนใคร",
+  "Daily log": "บันทึกประจำวัน",
+  "Nothing in the daily log in the last 90 days.": "ไม่มีอะไรในบันทึกประจำวันในช่วง 90 วันที่ผ่านมา",
+  "No heart rate on these workouts yet.": "ยังไม่มีอัตราการเต้นหัวใจในเวิร์กเอาต์เหล่านี้",
+  "Went lighter": "เบาลง",
 }

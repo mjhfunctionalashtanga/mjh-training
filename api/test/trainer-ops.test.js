@@ -184,6 +184,46 @@ test('projections show only the shared categories, without media or notes', () =
   assert.deepEqual(Object.keys(project(S, {}, { today: '2026-11-05' })).sort(), ['customEx', 'shared', 'unit']);
 });
 
+test('the daily check-in (dayform) goes to the trainer only when shared, answers only, last 90 days', () => {
+  const S = { unit: 'kg', dayForm: {
+    '2026-11-04': { sleep: 2, energy: 3, sore: 4, stress: 9, lighter: 'load', _ts: 5, secret: 'x' },
+    '2026-11-03': { _ts: 4 },
+    '2026-07-01': { sleep: 5 },
+    nonsense: { sleep: 3 },
+  } };
+  const off = project(S, { metrics: 'view' }, { today: '2026-11-05' });
+  assert.equal(off.dayform, undefined);
+  const p = project(S, { dayform: 'view' }, { today: '2026-11-05' });
+  assert.deepEqual(p.shared, ['dayform']);
+  assert.deepEqual(p.dayform.days, { '2026-11-04': { sleep: 2, energy: 3, sore: 4, lighter: 'load' } }, 'ratings 1 to 5 only, no stamps, no old or empty days');
+});
+
+test('heart rate goes to the trainer only when shared, on its own and on the workouts', () => {
+  const S = { unit: 'kg', workouts: [
+    { id: 'w1', d: '2026-11-03', start: 1, end: 2, hr: { avg: 128.4, max: 161, src: 'watch', n: 300 },
+      entries: [{ id: 'bench', sets: [{ w: 100, r: 5, done: true, hr: { avg: 130, max: 150 }, restHr: { avg: 110, max: 131 } }, { w: 100, r: 5, done: true, hr: { avg: 400, max: 500 } }] }] },
+    { id: 'w2', d: '2026-11-01', entries: [{ id: 'squat', sets: [{ w: 80, r: 5, done: true, hr: { avg: 120, max: 140 } }, { w: 80, r: 5, done: true, hr: { avg: 140, max: 165 } }] }] },
+    { id: 'w3', d: '2026-10-30', entries: [{ id: 'row', sets: [{ w: 60, r: 8, done: true }] }] },
+  ] };
+  const lv = { metrics: 'view', workouts: 'view' };
+  const plain = project(S, lv, { today: '2026-11-05' });
+  assert.equal(plain.heartrate, undefined);
+  assert.equal(plain.workouts.list[0].hr, undefined);
+  assert.equal(plain.workouts.list[0].entries[0].sets[0].hr, undefined, 'stripped without the category');
+  assert.equal(plain.workouts.list[0].entries[0].sets[0].restHr, undefined);
+  const p = project(S, { ...lv, heartrate: 'view' }, { today: '2026-11-05' });
+  assert.deepEqual(p.heartrate.sessions, [{ d: '2026-11-03', avg: 128, max: 161 }, { d: '2026-11-01', avg: 130, max: 165 }], 'the session own, else from its sets');
+  const w = p.workouts.list[0];
+  assert.deepEqual(w.hr, { avg: 128, max: 161 });
+  assert.deepEqual(w.entries[0].sets[0].hr, { avg: 130, max: 150 });
+  assert.deepEqual(w.entries[0].sets[0].restHr, { avg: 110, max: 131 });
+  assert.equal(w.entries[0].sets[1].hr, undefined, 'an implausible reading is dropped');
+  // Heart rate without workouts: the session numbers by day, no workout contents.
+  const only = project(S, { heartrate: 'view' }, { today: '2026-11-05' });
+  assert.equal(only.workouts, undefined);
+  assert.equal(only.heartrate.sessions.length, 2);
+});
+
 test('a body check-in note goes to the trainer only with notes shared (v1.4.5)', () => {
   const S = { unit: 'kg', measurements: [{ d: '2026-11-01', bp: { sys: 120, dia: 80 }, note: 'cuff on the left', t: 1 }] };
   const lv = { measurements: 'view', notes: 'off' };

@@ -36,6 +36,8 @@ includes the ones before it.
 | Progress photos | `photos` | See |
 | Notes | `notes` | See |
 | Nutrition (see [Nutrition](#nutrition)) | `nutrition` | See |
+| Daily check-in, shown as "Daily log" (sleep, energy, soreness, stress, went lighter; last 90 days) | `dayform` | See |
+| Heart rate (each workout's session average and peak, and per set on the workouts when those are shared) | `heartrate` | See |
 
 The consent screen starts at: key numbers, workouts and body weight on See, plans on Suggest, the
 rest off. The catalog lives in `api/trainers/scopes.js`, with a hand copy in

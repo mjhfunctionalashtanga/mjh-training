@@ -25,6 +25,9 @@ export const sharingExport = () => api('/api/sharing/export')
 export const categoryLabel = id => ({
   metrics: t('Key numbers'), workouts: t('Workouts'), plans: t('Plans & routines'), bodyweight: t('Body weight'),
   measurements: t('Body measurements'), photos: t('Progress photos'), notes: t('Notes'), nutrition: t('Nutrition'),
+  // S.dayForm, the four-tap check-in before a workout. "Daily log" here, so it is not mistaken for
+  // a class check-in or a body-measurement check-in.
+  dayform: t('Daily log'), heartrate: t('Heart rate'),
 }[id] || id)
 export const levelLabel = lv => ({ off: t('Off'), view: t('See'), suggest: t('Suggest'), apply: t('Change directly') }[lv] || lv)
 
