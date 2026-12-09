@@ -88,10 +88,19 @@ app record is tied to its bundle id for good.
 | Background mode, watch | `workout-processing` | `Watch/Info.plist` (unchanged) |
 | BGTask id | `ch.opengym.app.nudge-check` | `App/Info.plist` and `NudgeCheckPlugin.swift`, unchanged. Apple does not require it to start with the bundle id; the two only have to match |
 | Live Activities | `NSSupportsLiveActivities` | unchanged |
-| Background Assets (Apple-hosted packs) | `BAHasManagedAssetPacks`, `BAUsesAppleHosting`; pack ids `anim-<240\|360\|480\|720\|1080>-<male\|female>` | unchanged. MJH Training has no packs uploaded, so the app keeps its built-in 180 px media (see "Exercise media") |
+| Background Assets (Apple-hosted packs) | `BAHasManagedAssetPacks`, `BAUsesAppleHosting`; pack ids `anim-<240\|360\|480\|720\|1080>-<male\|female>` | unchanged in the committed Info.plist. `mjh-ios.yml` leaves the downloader out and drops `BAHasManagedAssetPacks` / `BAUsesAppleHosting` from the build by default, so no packs are offered (see "Known limits") |
 | Keychain service | `Bundle.main.bundleIdentifier` | follows the bundle id by itself |
 | Logger subsystem, queue labels | `ch.opengym.app...` | unchanged (log labels only; `live-native-source.test.js` pins the logger) |
 | HealthKit "own sample" check | `HealthReadCore.ownPrefix = "ch.duartesantos.opengym"`; `lib/activities.js` `OWN_ORIGIN` | unchanged. Our own samples are still recognised by their sync identifier (`opengym-...`), which the app writes on every sample it saves |
+
+### Release tooling (left as upstream)
+
+| What | Holds | Status |
+|---|---|---|
+| `fastlane/` | `metadata/android` only (Play store texts). No Appfile, Fastfile or iOS metadata | nothing to change for iOS |
+| `scripts/ios/finish-ipa.sh` | upstream's Linux signing route; asserts `ch.opengym.app*` and `group.ch.opengym.app` in the profiles | left as upstream; MJH uses `scripts/ios/mjh-export-upload.sh` instead |
+| `.github/workflows/ios.yml` | simulator launch steps name `ch.opengym.app` / `ch.opengym.app.watchkitapp` | left as upstream (see "CI") |
+| `frontend/ios/ci/add-ui-tests.rb`, `add-watch-ui-tests.rb` | test bundle ids `ch.opengym.app.uitests`, `.watchkitapp.uitests` | left as upstream; never archived |
 
 ### Names and icons
 
@@ -166,15 +175,18 @@ upstream's `device-archive` job, `mjh-ios.yml` **keeps them in the archive**, so
 exercise pictures. The step "Check the exercise media (180 px only)" then measures every file
 inside the archived app and fails on anything larger.
 
-Upstream's App Store build adds, on the release machine only:
+Upstream's App Store build (docs/APP_STORES.md, "iPhone") goes further. Its CI archive
+(`ios.yml` `device-archive`) leaves the media out. The release machine then builds the page again
+with the built-in animations as animated WebP from a private folder (`VITE_CLIP_EXT=webp`,
+`VITE_BUILTIN_CLIP_PX=<px>`, `APP_MEDIA_DIR=<media>/quality/<px>`; the App Store app carries the
+box-free 180 px set, about 6,000 animations). `scripts/ios/finish-ipa.sh` puts that into the IPA
+and signs it with `rcodesign`. The sharper qualities (240, 360, 480, 720, 1080 px) are
+Apple-hosted Background Assets packs, `anim-<px>-<male|female>`, uploaded to openGym's own app
+record with `xcrun ba-package`.
 
-- larger animated WebP animations (`VITE_CLIP_EXT=webp`, `VITE_BUILTIN_CLIP_PX`,
-  `APP_MEDIA_DIR=<private>/quality/<px>`), copied into the IPA by `scripts/ios/finish-ipa.sh`;
-- the Apple-hosted Background Assets packs `anim-240` to `anim-1080`, uploaded to its own app
-  record.
-
-MJH Training has neither: the media licence (NOTICE.md) covers openGym, and a larger copy is not
-in this repository.
+MJH Training has neither. The media licence (NOTICE.md) is openGym's, and no larger copy is in
+this repository. So the app shows the repository's 180 px stills and MP4 animations, and the
+pack downloader is off (see "Known limits").
 
 ## CI: `.github/workflows/mjh-ios.yml`
 
@@ -183,8 +195,9 @@ Run it by hand (`workflow_dispatch` only), on `mjh`. It runs on `macos-26` and d
 1. Reads `MJH.xcconfig` and writes the ids to the run summary.
 2. `npm ci`, then `npm run build:mobile` (Vite mobile build, the 180 px media, `cap sync`, which
    runs `pod install`), with three tries like `ios.yml`.
-3. Adds the targets, each behind a checkbox (all on by default): `add-asset-downloader.rb`,
-   `add-watch-app.rb`, `add-widgets.rb`, `add-garmin.rb`.
+3. Adds the targets, each behind a checkbox: `add-watch-app.rb`, `add-widgets.rb` and
+   `add-garmin.rb` (on by default); `add-asset-downloader.rb` (off by default: no packs exist for
+   this app, and the run then drops the two `BA*` pack keys from the build's Info.plist).
 4. Runs `xcodebuild archive`: workspace `App.xcworkspace`, scheme App, Release,
    `generic/platform=iOS`, `CODE_SIGNING_ALLOWED=NO`.
 5. Checks the archive and fails if:
@@ -192,7 +205,8 @@ Run it by hand (`workflow_dispatch` only), on `mjh`. It runs on `macos-26` and d
    - any embedded bundle's id is not under it, or its build number differs from the app's;
    - the watch's companion id, `MJHAppGroup`, `BAAppGroupID` or the display name is wrong;
    - `mjhtraining` is not registered;
-   - any Info.plist still holds `ch.opengym.app`.
+   - any Info.plist still holds one of openGym's bundle ids or its App Group (the BGTask id
+     `ch.opengym.app.nudge-check` is allowed).
 6. Measures every exercise still and animation in the app (180x180 at most).
 7. Uploads `mjh-ios-archive.zip` (the `.xcarchive`, zipped with `ditto`, with `ci-commit.txt`) as
    the artifact **mjh-ios-xcarchive**, kept 7 days. The archive log is the artifact
@@ -206,10 +220,9 @@ is on the default branch. The fork's default branch is `main`, which follows ups
 - or put this one file on `main` as well.
 
 **If the watch or a widget target breaks the unsigned archive**, untick its box (`watch`,
-`widgets`, `asset_downloader`, `garmin`) and run again. The app builds without any of them, which is
+`widgets`, `garmin`) and run again. The app builds without any of them, which is
 how the committed project is. With `watch` off the app has no watch app. With `widgets` off it has
-no widgets and no Live Activity. With `asset_downloader` off nothing changes in practice, because
-MJH Training has no packs. With `garmin` off, the Garmin link compiles to "no Garmin".
+no widgets and no Live Activity. With `garmin` off, the Garmin link compiles to "no Garmin".
 
 `ios.yml` (upstream's) still names `ch.opengym.app` in its simulator steps. It runs on pull
 requests and on pushes to `main`, `stores` and `watch`, not on pushes to `mjh`. A pull request into
@@ -225,7 +238,8 @@ label around it. Do not edit `ios.yml`: it is upstream's and merges weekly.
    - `yoga.mjh.training.widgets` with App Groups;
    - `yoga.mjh.training.watchkitapp` with HealthKit and App Groups;
    - `yoga.mjh.training.watchkitapp.widgets` with App Groups;
-   - `yoga.mjh.training.AnimationPacksDownloader` with App Groups.
+   - `yoga.mjh.training.AnimationPacksDownloader` with App Groups (only if a run ticks
+     `asset_downloader`).
 
    Add the App Group `group.yoga.mjh.training` and tick it on all five. Automatic signing with
    `-allowProvisioningUpdates` can create the profiles. It may not register App IDs or turn on
@@ -294,6 +308,9 @@ upload on, or `--build 83.1`.
 
 ## Known limits and open questions
 
+- **Starting the workflow.** The fork's default branch is `main`, and `mjh-ios.yml` lives on
+  `mjh` only. It may not be startable until it is on `main` too or `mjh` is the default branch
+  (see "CI"). It also refuses any branch but `mjh` unless `any_branch` is ticked.
 - **Entitlements at export.** The CI archive is unsigned, and `-exportArchive` takes entitlements
   from the archived signature. The script therefore ad-hoc signs each bundle with its entitlements
   before export, and checks the signed result after. This route has not been run yet. If the
@@ -308,13 +325,19 @@ upload on, or `--build 83.1`.
   application". Whether it covers a renamed fork is a question for upstream (or a lawyer). The
   fork's source is public (github.com/mjhfunctionalashtanga/mjh-training), which the AGPL asks
   for anyway.
-- **Links through opengym.ch.** NFC stickers (`https://opengym.ch/nfc?...`), shared routines
-  (`opengym.ch/r#...`) and those pages' hand-off to `opengym://` reach the openGym app, not this
-  one. Stickers and shared routines still work inside the app when read directly. Routine links
-  open in the browser. Fixing it needs `training.mjh.yoga` pages and the applinks TODO above.
-- **Background Assets keys.** `BAHasManagedAssetPacks` / `BAUsesAppleHosting` stay on with no packs
-  uploaded. The app falls back to its built-in media. If App Store Connect objects at upload,
-  untick `asset_downloader` and remove the three `BA*` keys from `App/Info.plist`.
+- **Links through opengym.ch.** The app still writes NFC stickers (Core NFC, NFC Tag Reading
+  entitlement). But a sticker holds `https://opengym.ch/nfc?...`, and on iPhone a tap reads it in
+  the background and goes through opengym.ch to `opengym://nfc?...` (`NfcTagsPlugin.swift`,
+  `lib/nfc.js`). **So stickers do not open MJH Training**: they open openGym if it is installed,
+  or the opengym.ch page. A shared routine link (`opengym.ch/r#...`) goes the same way. Fixing
+  this needs pages on `training.mjh.yoga`, the applinks TODO above, and `TAG_HOST` /
+  `routine-link.js` `LINK_BASE` pointed there.
+- **Animation packs.** `mjh-ios.yml` leaves the downloader extension out by default
+  (`asset_downloader` off). In that run it also deletes `BAHasManagedAssetPacks` and
+  `BAUsesAppleHosting` from the build's `App/Info.plist` (the committed file keeps them).
+  `AnimationPacksPlugin.supported` is then false and Settings offers no pack downloads. With the
+  box ticked, an iOS 26 phone would offer the 240 to 1080 px packs, and every download would fail,
+  because MJH Training's app record has no packs.
 - **Garmin.** The Garmin link talks to openGym's Connect IQ watch app (its store id and app id).
   It is built in (`garmin` on), but it is openGym's watch face, not ours.
 - **The Siri and widget texts** listed under "App Intents" still say "openGym".

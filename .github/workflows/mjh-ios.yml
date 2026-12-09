@@ -19,10 +19,12 @@ on:
         description: 'Include the widgets and Live Activity extension (ios/ci/add-widgets.rb)'
         type: boolean
         default: true
+      # Off by default: MJH Training has no Apple-hosted animation packs, so with the extension the
+      # app would offer downloads that cannot succeed (docs/dev/mjh-ios.md, "Exercise media").
       asset_downloader:
-        description: 'Include the animation-pack downloader extension (ios/ci/add-asset-downloader.rb)'
+        description: 'Include the animation-pack downloader extension (only once packs exist for this app)'
         type: boolean
-        default: true
+        default: false
       garmin:
         description: "Include Garmin's Connect IQ SDK (ios/ci/add-garmin.rb)"
         type: boolean
@@ -68,17 +70,20 @@ jobs:
         working-directory: frontend
       # The phone build (VITE_MOBILE, the repo's 180 px media, cap sync and pod install), copied into
       # ios/App/App/public. pod install clones some pods from GitHub, so a dropped connection gets
-      # two more tries, as in ios.yml. APP_MEDIA_DIR / VITE_CLIP_EXT are never set here: those are
-      # the release machine's larger media.
+      # two more tries, as in ios.yml. APP_MEDIA_DIR / VITE_CLIP_EXT (the release machine's larger
+      # media) are never set on a runner; the 180 px check below proves it.
       - name: Phone build (pod install retried)
         working-directory: frontend
-        env:
-          APP_MEDIA_DIR: ''
-          VITE_CLIP_EXT: ''
         run: for i in 1 2 3; do npm run build:mobile && break; [ "$i" = 3 ] && exit 1; echo "::warning::build:mobile failed, retry $i"; sleep 30; done
       - name: Animation-pack downloader extension
         if: inputs.asset_downloader
         run: ruby ios/ci/add-asset-downloader.rb
+        working-directory: frontend
+      # Without the downloader the app offers no packs anyway (AnimationPacksPlugin.supported needs
+      # the extension); the Background Assets keys go too, for this run's build only.
+      - name: No animation packs (this run only)
+        if: ${{ !inputs.asset_downloader }}
+        run: /usr/libexec/PlistBuddy -c "Delete :BAHasManagedAssetPacks" -c "Delete :BAUsesAppleHosting" ios/App/App/Info.plist
         working-directory: frontend
       - name: Apple Watch app
         if: inputs.watch
@@ -130,7 +135,11 @@ jobs:
           if [ -d App.app/Watch/OpenGymWatch.app ]; then
             [ "$(pb App.app/Watch/OpenGymWatch.app WKCompanionAppBundleIdentifier)" = "$BID" ] || bad "the watch app's companion is $(pb App.app/Watch/OpenGymWatch.app WKCompanionAppBundleIdentifier)"
           fi
-          if grep -rl --include=Info.plist "ch\.opengym\.app\|group\.ch\.opengym" App.app; then bad "openGym's own ids are still in the Info.plists above"; fi
+          # openGym's bundle ids and App Group (the built plists are binary: read as XML). The BGTask
+          # id ch.opengym.app.nudge-check is left as upstream on purpose and not matched here.
+          while IFS= read -r f; do
+            if plutil -convert xml1 -o - "$f" | grep -E ">(group\.)?ch\.opengym\.app(\.(widgets|watchkitapp|AnimationPacksDownloader|garmin))*(\.widgets)?<"; then bad "$f still names openGym's ids"; fi
+          done < <(find App.app -name Info.plist)
           {
             echo "### Archive"
             echo "- App.app: \`$got\` $(pb App.app CFBundleShortVersionString) ($ver), \"$(pb App.app CFBundleDisplayName)\""
@@ -149,11 +158,13 @@ jobs:
             const walk = d => { for (const f of fs.readdirSync(d, { withFileTypes: true })) {
               const p = path.join(d, f.name)
               if (f.isDirectory()) { walk(p); continue }
+              if (f.name === "NOTICE.md") continue
               const b = fs.readFileSync(p), s = f.name.endsWith(".mp4") ? mp4Size(b) : f.name.endsWith(".webp") ? webpSize(b) : null
               n++
               if (!s || s.w > 180 || s.h > 180) bad.push(p + ": " + (s ? s.w + "x" + s.h : "unreadable"))
             } }
             if (fs.existsSync(dir)) walk(dir)
+            if (!n) { console.error("no exercise media in the app at " + dir); process.exit(1) }
             if (bad.length) { console.error(bad.slice(0, 20).join("\n")); process.exit(1) }
             console.log("exercise media in the app: " + n + " files, all within 180x180")'
       - name: Zip the archive

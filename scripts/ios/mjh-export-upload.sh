@@ -102,8 +102,10 @@ entitlements_for() {
     *) echo "" ;;
   esac
 }
-if codesign -d "$APP" >/dev/null 2>&1; then
-  echo "the archive is signed already: keeping its entitlements"
+# Whether the app's signature already carries the App Group (a signed archive from Xcode does; an
+# unsigned or linker-signed one from CI does not).
+if codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "$APP_GROUP"; then
+  echo "the archive's signature carries its entitlements already: keeping them"
 else
   find "$APP" \( -name '*.framework' -o -name '*.dylib' \) -prune | while IFS= read -r f; do codesign -f -s - "$f" >/dev/null; done
   for b in "${BUNDLES[@]}"; do

@@ -535,7 +535,7 @@ enum GymWidgetKind: String, CaseIterable, Codable {
 
 /// The links a tap opens (lib/widget-links.js reads them; Android builds the same ones).
 enum GymLink {
-    /// MJH: the app's own URL scheme (upstream "opengym"; Info.plist CFBundleURLSchemes, lib/app-scheme.js).
+    /// MJH: the app's own URL scheme (upstream "opengym"; Info.plist CFBundleURLSchemes, src/brand.js APP_SCHEME).
     static let scheme = "mjhtraining"
     static let home = URL(string: "\(scheme)://home")!
     static let stats = URL(string: "\(scheme)://stats")!
