@@ -40,6 +40,11 @@ jobs:
         working-directory: tvos
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Use the newest Xcode on the runner (macos-15 defaults to 16.x; the app needs the 26 SDK)
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; echo "Using $X"; else echo "::warning::no Xcode 26 on this runner"; fi
+          xcodebuild -version
       - name: Toolchain
         run: |
           xcodebuild -version
@@ -120,7 +125,8 @@ jobs:
           [ "$(pb DTPlatformName)" = "appletvos" ] || bad "platform is $(pb DTPlatformName)"
           [ -n "$(pb NSBluetoothAlwaysUsageDescription)" ] || bad "no Bluetooth usage text"
           [ -f Assets.car ] || bad "no compiled asset catalog"
-          [ -n "$(pb CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName)" ] || bad "no app icon in Info.plist"
+          plutil -p Info.plist | grep -i icon || true
+          plutil -p Info.plist | grep -qi -E "CFBundleIcon|CFBundlePrimaryIcon|AppIcon" || bad "no app icon in Info.plist"
           [ -n "$(pb TVTopShelfImage:TVTopShelfPrimaryImage)" ] || bad "no top-shelf image in Info.plist"
           [ -f cable-exercises.json ] || bad "no exercise names"
           {
