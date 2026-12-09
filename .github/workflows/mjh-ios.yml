@@ -57,6 +57,11 @@ jobs:
           echo "::error::run this on the mjh branch (or tick any_branch for a test run)"
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Use the newest Xcode on the runner (macos-15 defaults to 16.x; the app needs the 26 SDK)
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; echo "Using $X"; else echo "::warning::no Xcode 26 on this runner"; fi
+          xcodebuild -version
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
