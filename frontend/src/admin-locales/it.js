@@ -262,4 +262,10 @@ export default {
   ", complete its normal browser sign-in, then paste the token it prints here. This app never opens or handles Claude’s authorization flow.": ", completa il normale accesso nel browser e incolla qui il token stampato. Questa app non apre né gestisce il flusso di autorizzazione di Claude.",
   '{0} users · {1} active this week': '{0} utenti · {1} attivi questa settimana',
   'unknown caller': 'richiedente sconosciuto',
+  'The Yoga Club refuses the practice calendar': 'The Yoga Club rifiuta il calendario della pratica',
+  'Dismiss': 'Ignora',
+  'theyoga.club kept refusing its signature (first {0}), so nothing is sent. Check TYC_PRACTICE_SECRET on both sides, then restart the server or dismiss this to send again.': 'theyoga.club continua a rifiutare la firma (la prima volta {0}), quindi non viene inviato nulla. Controlla TYC_PRACTICE_SECRET su entrambi i lati, poi riavvia il server o ignora questo avviso per inviare di nuovo.',
+  'The Yoga Club practice calendar paused': 'Calendario della pratica di The Yoga Club in pausa',
+  'Resumed The Yoga Club practice calendar': 'Calendario della pratica di The Yoga Club ripreso',
+  'theyoga.club kept refusing the signature (check TYC_PRACTICE_SECRET)': 'theyoga.club continua a rifiutare la firma (controlla TYC_PRACTICE_SECRET)',
 }

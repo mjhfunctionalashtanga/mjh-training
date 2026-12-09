@@ -2,13 +2,21 @@
  * edits or deletes, on any device, goes to theyoga.club, which puts it on their practice calendar
  * and forwards it to ashtanga.tech.
  *
- *   POST   {site}/wp-json/yogaclub/v1/practice/external
- *   DELETE {site}/wp-json/yogaclub/v1/practice/external?external_id=…&email=…&ts=…
+ *   POST   {site}/wp-json/yogaclub/v1/practice/external   JSON body { email, ts, source, external_id, … }
+ *   DELETE {site}/wp-json/yogaclub/v1/practice/external   JSON body { email, ts, external_id, source }
+ *   No query string, so no e-mail in a URL anywhere.
  *   X-YC-Source: mjh-training
  *   X-YC-Signature: hex HMAC-SHA256(secret,
- *     "POST|/yogaclub/v1/practice/external|<lowercased email>|<ts>|<sha256 hex of the raw body>")
- *     "DELETE|/yogaclub/v1/practice/external|<lowercased email>|<ts>|<external_id>")
+ *     "<METHOD>|/yogaclub/v1/practice/external|<lowercased email>|<ts>|<sha256 hex of the raw body>")
  *   ts in seconds, checked there within ±300 s, so every attempt is signed afresh.
+ *
+ * A 401 says why in its body: { code: "stale" } (our ts was off) is signed again with a fresh ts
+ * and sent once more at once; anything else is a wrong secret (bad_signature). On the first
+ * bad_signature every other job waits while that one job tries again SIG_RETRIES times over about
+ * two hours (cfg.sigDelaysMs); if it never goes, it is marked failed, the operator is told (the
+ * activity log and the admin dashboard, through d.onAlert) and nothing is sent until a restart
+ * (a new secret) or the admin's dismiss (resume()). Both re-arm the failed jobs; so does an edit of
+ * that workout. The hold lives in memory only.
  *
  * Off unless TYC_PRACTICE=on, TYC_PRACTICE_SECRET is set, and TYC sign-in is on. Each member
  * opts in on Settings, The Yoga Club (`tycPractice: true` in their profile, stamped and synced like
@@ -41,6 +49,9 @@ export const MAX_JOBS = 5000;
 export const MAX_PER_USER = 200;
 export const MAX_SENT_PER_USER = 5000;
 const TIMEOUT_MS = 10_000;
+// A bad_signature is tried again this many times, after 10, 30 and 80 minutes (about 2 h in all).
+export const SIG_RETRIES = 3;
+export const SIG_DELAYS_MS = [10 * 60_000, 30 * 60_000, 80 * 60_000];
 // A workout finished a little before the switch went on (the stamp is the device's) still counts.
 const OPT_IN_GRACE_MS = 60_000;
 
@@ -59,12 +70,20 @@ export function practiceConfig(env, tyc) {
     enabled: problems.length === 0, problems,
     url: tyc?.site ? tyc.site + '/wp-json' + ROUTE : null,
     tickMs: Math.max(50, +(env.TYC_PRACTICE_TICK_MS || 5000) || 5000),
+    // A testing knob like the tick: "a,b,c" in ms. Anything else keeps the defaults.
+    sigDelaysMs: sigDelays(env.TYC_PRACTICE_SIG_RETRY_MS),
   };
 }
 
-/** The two signatures, as the contract writes them. */
-export const signPost = (secret, email, ts, rawBody) => hmac(secret, `POST|${ROUTE}|${String(email).toLowerCase()}|${ts}|${sha256(rawBody)}`);
-export const signDelete = (secret, email, ts, externalId) => hmac(secret, `DELETE|${ROUTE}|${String(email).toLowerCase()}|${ts}|${externalId}`);
+function sigDelays(v) {
+  const xs = String(v || '').split(',').map(x => Math.round(Number(x.trim())));
+  return xs.length === SIG_RETRIES && xs.every(x => Number.isFinite(x) && x >= 0) ? xs : [...SIG_DELAYS_MS];
+}
+
+/** The signature, as the contract writes it: the same shape for both methods, over the raw body. */
+export const sign = (secret, method, email, ts, rawBody) => hmac(secret, `${method}|${ROUTE}|${String(email).toLowerCase()}|${ts}|${sha256(rawBody)}`);
+export const signPost = (secret, email, ts, rawBody) => sign(secret, 'POST', email, ts, rawBody);
+export const signDelete = (secret, email, ts, rawBody) => sign(secret, 'DELETE', email, ts, rawBody);
 export const externalId = wid => 'mjh:' + String(wid).slice(0, 80);
 
 const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : []);
@@ -75,6 +94,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * d: { cfg, secret, dataDir, vocab, exercise(id) -> { n, bp },
  *      member(uid) -> { email } | null   (linked to the configured site, app password kept, not disabled),
  *      readState(uid) -> the stored profile document | null,
+ *      onAlert(code) -> void   (sending stopped for a wrong secret: the operator is told; a code only),
  *      fetch, now, random }
  */
 export function createPractice(d) {
@@ -94,6 +114,13 @@ export function createPractice(d) {
       st.sent = x.sent && typeof x.sent === 'object' && !Array.isArray(x.sent) ? x.sent : {};
     }
   } catch (e) { if (e.code !== 'ENOENT') console.error('tyc practice: outbox unreadable, starting empty'); }
+  // A start is a new secret, maybe: whatever failed on the old one goes again.
+  const rearm = j => { delete j.failed; delete j.failedAt; j.sig = 0; j.nextAt = Math.min(j.nextAt, now()); };
+  for (const j of Object.values(st.jobs)) if (j && (j.failed || j.sig)) rearm(j);
+  const sigDelaysMs = Array.isArray(cfg.sigDelaysMs) && cfg.sigDelaysMs.length === SIG_RETRIES ? cfg.sigDelaysMs : SIG_DELAYS_MS;
+  // The bad_signature hold: null, or { code, since, probe: the one job allowed to go (null once it
+  // failed and everything waits), surfaced: told to the operator }.
+  let hold = null;
 
   let dirty = false;
   function persist() {
@@ -119,7 +146,15 @@ export function createPractice(d) {
     const k = keyOf(uid, wid);
     // Already waiting: it reads the profile when it goes, so it is due now. `stale` tells a request
     // already on its way that it read an older copy and has to go again.
-    if (st.jobs[k]) { st.jobs[k].nextAt = Math.min(st.jobs[k].nextAt, now()); st.jobs[k].stale = true; return true; }
+    // A failed one (bad_signature) is armed again by the edit: it goes once the hold is lifted.
+    // One waiting out a bad_signature keeps its slow schedule: an edit does not fix the secret.
+    const j = st.jobs[k];
+    if (j) {
+      if (j.failed) rearm(j);
+      if (!j.sig) j.nextAt = Math.min(j.nextAt, now());
+      j.stale = true;
+      return true;
+    }
     const all = Object.values(st.jobs);
     if (all.length >= MAX_JOBS || all.filter(j => j.uid === uid).length >= MAX_PER_USER) { drop('outbox-full'); return false; }
     st.jobs[k] = { uid, wid: String(wid), attempts: 0, nextAt: now(), since: now() };
@@ -175,9 +210,9 @@ export function createPractice(d) {
     return { status: r.status, data, retryAfter: Number.isFinite(ra) && ra > 0 ? ra * 1000 : 0 };
   }
 
-  /** What one answer means: 'ok' | 'ignored' | 'not-found' | 'retry' | 'refused'. A POST is
-   *  accepted only with { ok: true } (a 200 page from a proxy is not); the DELETE's success body is
-   *  not specified, so any 2xx that does not say ok: false. */
+  /** What one answer means: 'ok' | 'ignored' | 'not-found' | 'stale' | 'bad-signature' | 'retry' |
+   *  'refused'. A POST is accepted only with { ok: true } (a 200 page from a proxy is not); a
+   *  DELETE answers { ok: true, deleted: true|false }, so any 2xx that does not say ok: false. */
   function verdict(res, method) {
     if (res.status === 200 && res.data?.ignored === true) return 'ignored';
     if (res.status >= 200 && res.status < 300) {
@@ -185,8 +220,9 @@ export function createPractice(d) {
       return 'retry';
     }
     if (res.status === 404 && res.data?.found === false) return 'not-found';
-    // A changed or missing secret on either side (401) is an operator's fix: kept trying, capped.
-    if (res.status === 0 || res.status === 401 || res.status === 408 || res.status === 429 || res.status >= 500) return 'retry';
+    // 401 { code: "stale" }: our ts was outside ±300 s. Any other 401 is a wrong secret.
+    if (res.status === 401) return res.data?.code === 'stale' ? 'stale' : 'bad-signature';
+    if (res.status === 0 || res.status === 408 || res.status === 429 || res.status >= 500) return 'retry';
     return 'refused';
   }
 
@@ -200,33 +236,43 @@ export function createPractice(d) {
     const remember = h => { (st.sent[job.uid] ||= {})[job.wid] = h; capSent(job.uid); };
     const forget = () => { if (st.sent[job.uid]) { delete st.sent[job.uid][job.wid]; if (!Object.keys(st.sent[job.uid]).length) delete st.sent[job.uid]; } };
     const w = list(S.workouts).find(x => String(x.id) === job.wid);
-    const ts = Math.floor(now() / 1000);
     const xid = externalId(job.wid);
-    const base = { 'X-YC-Source': SOURCE, Accept: 'application/json' };
+    /** One signed request, its body built around a fresh ts; a "stale" 401 is signed again and
+     *  sent once more at once. → [verdict, answer] */
+    const send = async (method, bodyOf) => {
+      let res, v;
+      for (let i = 0; i < 2; i++) {
+        const ts = Math.floor(now() / 1000);
+        const raw = JSON.stringify(bodyOf(ts));
+        res = await call(method, cfg.url, { 'X-YC-Source': SOURCE, Accept: 'application/json', 'Content-Type': 'application/json', 'X-YC-Signature': sign(secret, method, email, ts, raw) }, raw);
+        v = verdict(res, method);
+        if (v !== 'stale') break;
+      }
+      return [v, res];
+    };
+    // What is left once the answer is not a success: our own codes, never the site's.
+    const other = (v, res) => (v === 'bad-signature' ? { badSig: true, code: 'bad_signature' }
+      : v === 'stale' ? { retry: true, code: 'status-401-stale' }
+      : v === 'retry' ? { retry: true, after: res.retryAfter, code: 'status-' + res.status }
+      : { done: true, code: 'refused-' + res.status });
     if (w) {
       const shape = shapeOf(w, S);
       const h = hashOf(shape);
       if (sent[job.wid] === h) return { done: true };
       if (!shape.local_date) return { done: true, code: 'no-date' };
-      const raw = JSON.stringify({ email, ts, source: SOURCE, external_id: xid, ...shape });
-      const res = await call('POST', cfg.url, { ...base, 'Content-Type': 'application/json', 'X-YC-Signature': signPost(secret, email, ts, raw) }, raw);
-      const v = verdict(res, 'POST');
+      const [v, res] = await send('POST', ts => ({ email, ts, source: SOURCE, external_id: xid, ...shape }));
       if (v === 'ok' || v === 'ignored') { remember(h); return { done: true }; }
       if (v === 'not-found') return { done: true, code: 'not-found' };
-      if (v === 'retry') return { retry: true, after: res.retryAfter, code: 'status-' + res.status };
-      return { done: true, code: 'refused-' + res.status };
+      return other(v, res);
     }
     if (!sent[job.wid]) return { done: true };                     // never reached the calendar
-    const u = new URL(cfg.url);
-    u.searchParams.set('external_id', xid);
-    u.searchParams.set('email', email);
-    u.searchParams.set('ts', String(ts));
-    const res = await call('DELETE', u.toString(), { ...base, 'X-YC-Signature': signDelete(secret, email, ts, xid) });
-    const v = verdict(res, 'DELETE');
+    const [v, res] = await send('DELETE', ts => ({ email, ts, external_id: xid, source: SOURCE }));
     if (v === 'ok' || v === 'ignored' || v === 'not-found') { forget(); return { done: true }; }
-    if (v === 'retry') return { retry: true, after: res.retryAfter, code: 'status-' + res.status };
-    return { done: true, code: 'refused-' + res.status };
+    return other(v, res);
   }
+
+  /** The hold ends when the job it waits on ends another way (sent, dropped, gone) before it failed. */
+  function release(k) { if (hold && !hold.surfaced && hold.probe === k) hold = null; }
 
   function capSent(uid) {
     const m = st.sent[uid];
@@ -240,14 +286,37 @@ export function createPractice(d) {
     running = true;
     try {
       for (;;) {
-        const due = Object.entries(st.jobs).filter(([, j]) => j.nextAt <= now()).sort((a, b) => a[1].nextAt - b[1].nextAt)[0];
+        // While a bad_signature holds, only its one job may go (none once it failed).
+        const due = Object.entries(st.jobs).filter(([k, j]) => !j.failed && j.nextAt <= now() && (!hold || k === hold.probe))
+          .sort((a, b) => a[1].nextAt - b[1].nextAt)[0];
         if (!due) break;
         const [k, j] = due;
         delete j.stale;
         let out;
         try { out = await deliver(j); }
         catch (e) { out = { retry: true, code: 'error' }; console.error('tyc practice: delivery failed', e?.name || 'error'); }
-        if (st.jobs[k] !== j) { dirty = true; continue; }          // dropped meanwhile (account deleted)
+        if (st.jobs[k] !== j) { release(k); dirty = true; continue; }   // dropped meanwhile (account deleted)
+        if (out.badSig) {
+          if (!hold) hold = { code: 'bad_signature', since: now(), probe: k, surfaced: false };
+          j.sig = (j.sig || 0) + 1;
+          // An edit made meanwhile waits for the retry: the secret is what is wrong, not the copy.
+          delete j.stale;
+          if (j.sig > SIG_RETRIES) {
+            // Stopped for this job and, until a restart or the admin's dismiss, for all of them.
+            j.failed = 'bad_signature'; j.failedAt = now();
+            hold.probe = null;
+            if (!hold.surfaced) {
+              hold.surfaced = true;
+              drop('failed (bad_signature), sending paused');
+              try { d.onAlert?.('bad_signature'); } catch { /* the operator's surface must not stop the sender */ }
+            }
+          } else j.nextAt = now() + sigDelaysMs[j.sig - 1];
+          persist();
+          continue;
+        }
+        // Any other end for the job the hold waits on: the secret is not the question any more.
+        release(k);
+        j.sig = 0;
         // Edited or deleted while this request was on its way: it read an older copy, so it goes
         // again now, from the profile as it is (no attempt spent).
         if (j.stale) { delete j.stale; j.nextAt = now(); persist(); continue; }
@@ -275,9 +344,25 @@ export function createPractice(d) {
     /** Account deleted: nothing of theirs is kept or sent. */
     dropUser(uid) {
       let changed = false;
-      for (const [k, j] of Object.entries(st.jobs)) if (j.uid === uid) { delete st.jobs[k]; changed = true; }
+      for (const [k, j] of Object.entries(st.jobs)) if (j.uid === uid) { delete st.jobs[k]; release(k); changed = true; }
       if (st.sent[uid]) { delete st.sent[uid]; changed = true; }
       if (changed) persist();
+    },
+    /** For the admin dashboard: { paused, code, since, failed } while sending is stopped for a
+     *  wrong secret, else { paused: false }. Never an e-mail, a workout or the secret. */
+    status() {
+      if (!hold?.surfaced) return { paused: false };
+      return { paused: true, code: hold.code, since: hold.since, failed: Object.values(st.jobs).filter(j => j.failed).length };
+    },
+    /** The admin's dismiss: the hold is lifted and the failed jobs go again. */
+    resume() {
+      const was = !!hold;
+      hold = null;
+      let n = 0;
+      for (const j of Object.values(st.jobs)) if (j.failed) { rearm(j); n++; }
+      if (n) persist();
+      if (was || n) soon();
+      return was;
     },
     // For the tests.
     snapshot: () => structuredClone(st),

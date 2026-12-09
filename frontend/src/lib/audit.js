@@ -106,7 +106,11 @@ const LABELS = {
   // Photos and videos of custom exercises: "Reset everything" clearing a profile's files, and the
   // upload or clean-up throttle pausing a profile (`msg` says which).
   'media.sweep': 'Cleared unused photos and videos',
-  'media.throttled': 'Too many photo or video requests'
+  'media.throttled': 'Too many photo or video requests',
+  // The practice calendar at The Yoga Club (MJH Training, docs/dev/tyc-practice.md): sending stopped
+  // because theyoga.club kept refusing the signature, and an admin lifting that pause.
+  'tyc.practice.paused': 'The Yoga Club practice calendar paused',
+  'admin.tyc-practice.resume': 'Resumed The Yoga Club practice calendar'
 }
 // An unknown event is shown raw rather than dropped or rendered as "undefined": a dashboard
 // that is one version behind the server should still say *something* truthful.
@@ -167,7 +171,9 @@ const REASONS = {
   'wrong-account': 'a different provider account than the linked one',
   // What a `media.throttled` pause was for.
   'upload': 'photo and video uploads',
-  'sweep': 'clearing unused photos and videos'
+  'sweep': 'clearing unused photos and videos',
+  // Why a `tyc.practice.paused` stopped sending.
+  'bad_signature': 'theyoga.club kept refusing the signature (check TYC_PRACTICE_SECRET)'
 }
 export const auditReason = msg => adminT(REASONS[msg] || (msg ? String(msg) : ''))
 
@@ -187,12 +193,15 @@ export const AUDIT_DYNAMIC_SOURCES = { labels: Object.values(LABELS), reasons: O
 export const auditAct = act => adminT(ACTS[act] || (act ? String(act) : ''))
 
 // → { title, sub }. `sub` is the house "a · b · c" metadata line used by every list row.
+const SERVER_EVENTS = new Set(['tyc.practice.paused'])
+
 export function auditLine(e) {
   if (!e) return { title: '', sub: '' }
   const parts = []
   if (e.name) parts.push(e.name)
   else if (e.uid) parts.push(e.uid)
-  else if (!e.ok) parts.push(adminT('unknown caller'))
+  // The server's own events (no request behind them) have no caller to be unknown.
+  else if (!e.ok && !SERVER_EVENTS.has(e.ev)) parts.push(adminT('unknown caller'))
   if (e.tname) parts.push('→ ' + e.tname)
   if (e.act) parts.push(auditAct(e.act))
   // The reason codes and the invite codes share the msg field; only failures read as a reason.

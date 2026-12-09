@@ -3,7 +3,10 @@
  * the contract writes it). Never the real site.
  *
  *   on:        a workout synced with PUT /api/data reaches the calendar; an edit goes as the same
- *              external_id; a deletion as a signed DELETE. The status says it is offered.
+ *              external_id; a deletion as a signed DELETE (JSON body, no query string). The status
+ *              says it is offered.
+ *   paused:    theyoga.club refusing the signature: after the slow retries the activity log has a
+ *              code (nobody's name), the admin dashboard a line, and the admin's dismiss resumes.
  *   opt-in:    the member's switch off (the default): nothing is sent, nothing is written.
  *   off:       TYC_PRACTICE unset: the server behaves as before (the status, /api/config, the
  *              data directory and the mock all see nothing of it).
@@ -143,7 +146,9 @@ test('on: finished, edited and deleted workouts reach the calendar, signed; the 
   assert.equal(del.status, 200);
   await h.waitFor(3);
   assert.equal(h.mock.practice[2].method, 'DELETE');
-  assert.equal(h.mock.practice[2].query.external_id, 'mjh:w-1');
+  assert.equal(h.mock.practice[2].url.includes('?'), false, 'no e-mail, nothing at all, in the URL');
+  assert.deepEqual(Object.keys(h.mock.practice[2].body).sort(), ['email', 'external_id', 'source', 'ts']);
+  assert.equal(h.mock.practice[2].body.external_id, 'mjh:w-1');
   assert.equal(h.mock.entries.size, 0);
   assert.equal(h.mock.practiceRejected.length, 0);
 
@@ -193,4 +198,43 @@ test('on but misconfigured (short secret): off, and the log never repeats the va
   assert.match(h.log, /TYC practice calendar is off: TYC_PRACTICE_SECRET/);
   assert.equal(h.log.includes('tooshort-secret-xyz'), false);
   assert.equal('practice' in (await h.call('GET', '/api/tyc/status')).body, false);
+});
+
+test('bad_signature: retried slowly, then paused, in the activity log and on the dashboard; dismiss resumes', async t => {
+  const h = await setup(t, { env: { TYC_PRACTICE_SIG_RETRY_MS: '50,50,50' } });
+  h.mock.practiceReply = () => ({ status: 401, body: { code: 'bad_signature' } });
+  assert.equal('tyc_practice' in (await h.call('GET', '/api/admin/users', undefined, 'u_michael')).body, false, 'nothing while it sends');
+  await h.call('PUT', '/api/data', { state: doc([workout()]) });
+  await h.waitFor(4);
+  let users;
+  for (const until = Date.now() + 5000; Date.now() < until;) {
+    users = (await h.call('GET', '/api/admin/users', undefined, 'u_michael')).body;
+    if (users.tyc_practice) break;
+    await new Promise(r => setTimeout(r, 25));
+  }
+  assert.equal(users.tyc_practice.paused, true);
+  assert.equal(users.tyc_practice.code, 'bad_signature');
+  assert.equal(users.tyc_practice.failed, 1);
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(h.mock.practice.length, 4, 'three retries, then nothing');
+  const audit = (await h.call('GET', '/api/admin/audit?limit=200', undefined, 'u_michael')).body.events;
+  const ev = audit.filter(e => e.ev === 'tyc.practice.paused');
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].ok, false);
+  assert.equal(ev[0].msg, 'bad_signature');
+  assert.equal('uid' in ev[0] || 'name' in ev[0], false, 'a code only');
+  const text = fs.readFileSync(path.join(h.dataDir, 'audit.log'), 'utf8');
+  assert.equal(text.includes('ana@example.com'), false);
+  assert.equal(text.includes(PRACTICE_SECRET), false);
+
+  // Not for a member to dismiss.
+  assert.equal((await h.call('POST', '/api/admin/tyc-practice/resume', {})).status, 403);
+  h.mock.practiceReply = null;
+  const r = await h.call('POST', '/api/admin/tyc-practice/resume', {}, 'u_michael');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.resumed, true);
+  await h.waitFor(5);
+  assert.equal(h.mock.entries.size, 1, 'the failed workout went after all');
+  assert.equal('tyc_practice' in (await h.call('GET', '/api/admin/users', undefined, 'u_michael')).body, false);
+  assert.equal(h.log.includes(PRACTICE_SECRET), false);
 });

@@ -432,12 +432,14 @@ export default function Admin() {
   }, [toCoach])
   const user = useStore(s => s.user)
   const openSheet = useUI(s => s.openSheet)
+  const toast = useUI(s => s.toast)
   const [users, setUsers] = useState(null)
   const [usersErr, setUsersErr] = useState(null)   // why the last load failed, until one succeeds
   const [invites, setInvites] = useState(null)
   const [inviteOnly, setInviteOnly] = useState(false)
   const [dataView, setDataView] = useState(false)
   const [trainersOn, setTrainersOn] = useState(false)
+  const [practice, setPractice] = useState(null)   // the practice calendar's pause, while it holds
   const [tick, setTick] = useState(0)          // the ↻ button; the activity log listens to it
 
   // A failed load, or an answer without a list, used to leave the page on "Loading…" for good —
@@ -447,9 +449,11 @@ export default function Admin() {
   const loadUsers = () => api('/api/admin/users')
     .then(d => {
       if (!Array.isArray(d?.users)) throw new Error(adminT('The server answered without a list of users.'))
-      setUsers(d.users); setInviteOnly(!!d.invite_only); setDataView(!!d.data_view); setTrainersOn(!!d.trainers); setUsersErr(null)
+      setUsers(d.users); setInviteOnly(!!d.invite_only); setDataView(!!d.data_view); setTrainersOn(!!d.trainers); setPractice(d.tyc_practice?.paused ? d.tyc_practice : null); setUsersErr(null)
     })
     .catch(e => setUsersErr(e.message || adminT('Failed to load')))
+  const resumePractice = () => api('/api/admin/tyc-practice/resume', { method: 'POST', body: '{}' })
+    .then(() => { setPractice(null); loadUsers() }).catch(e => toast(e.message))
   const loadInvites = () => api('/api/admin/invites').then(d => setInvites(d.invites)).catch(() => {})
   // poll every 15s so the "training now" section stays live without a manual refresh
   useEffect(() => { if (!user?.admin) return; loadUsers(); loadInvites(); const iv = setInterval(loadUsers, 15000); return () => clearInterval(iv) }, [])
@@ -482,6 +486,15 @@ export default function Admin() {
         <Button size="sm" icon="reset" onClick={loadUsers}>{adminT('Try again')}</Button></div>
       <div className="adm-lead" style={{ marginBottom: 0 }}>
         {usersErr} {users ? adminT('The list below is the last one that loaded.') : adminT('It tries again every 15 seconds.')}
+      </div>
+    </div>}
+
+    {/* The practice calendar at The Yoga Club stopped: theyoga.club kept refusing the signature. */}
+    {practice && <div className="card" role="alert" style={{ borderColor: 'var(--red)' }}>
+      <div className="row between"><h2 style={{ margin: 0 }}>{adminT('The Yoga Club refuses the practice calendar')}</h2>
+        <Button size="sm" onClick={resumePractice}>{adminT('Dismiss')}</Button></div>
+      <div className="adm-lead" style={{ marginBottom: 0 }}>
+        {adminT('theyoga.club kept refusing its signature (first {0}), so nothing is sent. Check TYC_PRACTICE_SECRET on both sides, then restart the server or dismiss this to send again.', rel(practice.since))}
       </div>
     </div>}
 

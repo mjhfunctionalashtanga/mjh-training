@@ -3821,11 +3821,46 @@ paths:
                     items: { $ref: '#/components/schemas/AdminUserRow' }
                   invite_only: { type: boolean }
                   password_login: { type: boolean, description: Present (true) with PASSWORD_LOGIN=1. }
+                  tyc_practice:
+                    type: object
+                    description: >-
+                      Present only while the practice calendar at The Yoga Club (TYC_PRACTICE,
+                      docs/dev/tyc-practice.md) has stopped sending because theyoga.club kept
+                      refusing the signature (a wrong secret). A code and counts only.
+                    properties:
+                      paused: { type: boolean, enum: [true] }
+                      code: { type: string, enum: [bad_signature] }
+                      since: { type: number, description: When the first refusal came (ms). }
+                      failed: { type: integer, description: Workouts marked failed, sent again on dismiss or restart. }
                   now:
                     type: number
                     description: Server time (ms), for rendering relative times.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/admin/tyc-practice/resume:
+    post:
+      tags: [admin]
+      operationId: adminTycPracticeResume
+      summary: 'Admin: dismiss the practice calendar pause'
+      description: >-
+        Lifts the pause the practice calendar at The Yoga Club puts on itself after theyoga.club
+        kept refusing the signature (`tyc_practice` on GET /api/admin/users), and sends the failed
+        workouts again. A restart does the same. Logged as `admin.tyc-practice.resume`. A 404
+        unless the server runs with `TYC_PRACTICE=on` and its settings.
+      responses:
+        '200':
+          description: Resumed. `resumed` says whether it was paused.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  resumed: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: The practice calendar is off on this server. }
 
   /api/admin/user:
     get:

@@ -4,11 +4,15 @@
    core's introspect/delete for revoking. Never the real site.
 
    Also the practice-calendar intake (docs/dev/tyc-practice.md, not built on the real site yet:
-   this is its contract): POST and DELETE /wp-json/yogaclub/v1/practice/external, the signature
-   checked exactly as specified with `practiceSecret`, ts within ±300 s. Every accepted request is
-   in `practice` ({ method, body, query, headers }); `practiceReply(req)` may answer instead
-   ({ status, body, headers }), for the 404 / ignored / 503 cases. `entries` holds the calendar by
-   external_id.
+   this is its contract, with TYC's answers of 12-09): POST and DELETE
+   /wp-json/yogaclub/v1/practice/external, both with a JSON body and no query string at all (a
+   query is refused with 400 `query`, never a 401, so it cannot pass for a wrong secret). Both are
+   signed "<METHOD>|/yogaclub/v1/practice/external|<lowercased email>|<ts>|<sha256 of the raw
+   body>" with `practiceSecret`; a wrong one is 401 { code: "bad_signature" }, a ts outside ±300 s
+   (`practiceSkew` seconds added to the mock's clock) 401 { code: "stale" }. Every accepted request
+   is in `practice` ({ method, url, body, query, headers }); `practiceReply(req)` may answer
+   instead ({ status, body, headers }), for the 404 / ignored / 503 cases. `entries` holds the
+   calendar by external_id. A DELETE answers { ok: true, deleted: true|false }.
 
    People are { login, password, id, name, email, pass }. `approve` decides what the authorize
    screen does next: true (approve as `as`), false (decline). */
@@ -33,6 +37,7 @@ export async function startMockTyc({ people = [], practiceSecret = null, now = (
     practice: [],             // accepted practice requests
     practiceRejected: [],     // { code } for every refused one
     practiceReply: null,      // (req) => ({ status, body }) | null
+    practiceSkew: 0,          // seconds the mock's clock is ahead (for "stale")
     entries: new Map(),       // external_id → body
     known: new Set(people.map(p => String(p.email).toLowerCase()))
   };
@@ -73,26 +78,27 @@ export async function startMockTyc({ people = [], practiceSecret = null, now = (
     }
     if (m.down) return send(res, 503, { code: 'down' });
     if (u.pathname === '/wp-json' + PRACTICE_ROUTE) {
-      const refuse = code => { m.practiceRejected.push({ code }); return send(res, 401, { code }); };
-      if (req.headers['x-yc-source'] !== 'mjh-training') return refuse('source');
+      const refuse = (code, status = 401) => { m.practiceRejected.push({ code }); return send(res, status, { code }); };
+      // No e-mail in a URL anywhere: any query string at all is refused.
+      if (u.search || req.url.includes('?')) return refuse('query', 400);
+      if (req.method !== 'POST' && req.method !== 'DELETE') return send(res, 405, { code: 'method' });
+      if (req.headers['x-yc-source'] !== 'mjh-training') return refuse('bad_signature');
+      if (!String(req.headers['content-type'] || '').startsWith('application/json')) return refuse('content_type', 400);
       const sig = req.headers['x-yc-signature'];
-      let email, ts, xid, want, parsed = null;
-      if (req.method === 'POST') {
-        try { parsed = JSON.parse(body); } catch { return send(res, 400, { code: 'bad_json' }); }
-        email = String(parsed.email || '').toLowerCase(); ts = parsed.ts; xid = parsed.external_id;
-        want = hmacHex(practiceSecret, `POST|${PRACTICE_ROUTE}|${email}|${ts}|${sha256(body)}`);
-      } else if (req.method === 'DELETE') {
-        email = String(u.searchParams.get('email') || '').toLowerCase(); ts = Number(u.searchParams.get('ts')); xid = u.searchParams.get('external_id');
-        want = hmacHex(practiceSecret, `DELETE|${PRACTICE_ROUTE}|${email}|${u.searchParams.get('ts')}|${xid}`);
-      } else return send(res, 405, { code: 'method' });
-      if (!practiceSecret || !sameHex(sig, want)) return refuse('signature');
-      if (!Number.isInteger(ts) || Math.abs(Math.floor(now() / 1000) - ts) > 300) return refuse('ts');
-      const rec = { method: req.method, body: parsed, query: Object.fromEntries(u.searchParams), headers: req.headers, raw: body };
+      let parsed;
+      try { parsed = JSON.parse(body); } catch { return refuse('bad_json', 400); }
+      if (!parsed || typeof parsed !== 'object') return refuse('bad_json', 400);
+      const email = String(parsed.email || '').toLowerCase(), ts = parsed.ts, xid = parsed.external_id;
+      if (req.method === 'DELETE' && (parsed.source !== 'mjh-training' || typeof xid !== 'string' || !xid)) return refuse('bad_body', 400);
+      const want = hmacHex(practiceSecret || '', `${req.method}|${PRACTICE_ROUTE}|${email}|${ts}|${sha256(body)}`);
+      if (!practiceSecret || !sameHex(sig, want)) return refuse('bad_signature');
+      if (!Number.isInteger(ts) || Math.abs(Math.floor(now() / 1000) + m.practiceSkew - ts) > 300) return refuse('stale');
+      const rec = { method: req.method, url: req.url, body: parsed, query: Object.fromEntries(u.searchParams), headers: req.headers, raw: body };
       const custom = m.practiceReply?.(rec);
       if (custom) { m.practice.push({ ...rec, answered: custom.status }); return send(res, custom.status, custom.body, custom.headers); }
       m.practice.push(rec);
       if (!m.known.has(email)) return send(res, 404, { found: false });
-      if (req.method === 'DELETE') { m.entries.delete(xid); return send(res, 200, { ok: true }); }
+      if (req.method === 'DELETE') { const had = m.entries.delete(xid); return send(res, 200, { ok: true, deleted: had }); }
       m.entries.set(xid, parsed);
       return send(res, 200, { ok: true, entry_id: 'e' + m.entries.size });
     }
