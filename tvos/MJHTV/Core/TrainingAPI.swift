@@ -77,6 +77,10 @@ struct AppendBody: Codable, Equatable {
     var kgPerCable: Double?
     var vit: VitruvianSettings
     var note: String
+    // Coach logging only (the own-account route ignores them): the routine it ran from, the peak.
+    var routineId: String? = nil
+    var name: String? = nil
+    var peakKg: Double? = nil
 
     /// nil when there is nothing to log (no working rep), as the web's setLogInput.
     init?(result r: SetResult, timeZone: TimeZone = .current) {
@@ -94,6 +98,7 @@ struct AppendBody: Codable, Equatable {
         let mode = Self.modeLabel(r.settings)
         let what = kgPerCable.map { "Vitruvian · \(mode) · \(Fmt.kg($0)) kg per cable" } ?? "Vitruvian · \(mode)"
         note = what + String(format: " · %02d:%02d:%02d", dc.hour ?? 0, dc.minute ?? 0, dc.second ?? 0)
+        peakKg = r.peakKg > 0 ? r.peakKg : nil
     }
 
     static func modeLabel(_ s: VitruvianSettings) -> String {

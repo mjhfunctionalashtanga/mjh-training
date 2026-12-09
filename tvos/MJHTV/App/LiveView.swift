@@ -172,6 +172,7 @@ struct LiveView: View {
         case .saved: return r_member.map { "Saved to \($0)'s history." } ?? "Saved to your history."
         case .savedToCoachInstead(let m): return m
         case .nothingToSave: return "No working reps, nothing to save."
+        case .failed(let m): return "Not saved: \(m)"
         }
     }
     private var r_member: String? { session.lastResult?.memberName }

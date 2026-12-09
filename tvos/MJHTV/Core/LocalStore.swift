@@ -35,6 +35,7 @@ enum SaveStatus: Codable, Equatable {
     case saved
     case savedToCoachInstead(String) // member had not consented; saved to the coach's account
     case nothingToSave    // no working rep
+    case failed(String)   // refused for good (the member removed it, or a bug); not sent again
 }
 
 struct HistoryRow: Codable, Equatable, Identifiable {
@@ -101,6 +102,8 @@ enum SaveQueue {
                     switch try await saver.appendForMember(p.body, member: m) {
                     case .savedToMember, .alreadySaved:
                         done[p.id] = .saved
+                    case .refused(let why):
+                        done[p.id] = .failed(why)
                     case .noConsent:
                         _ = try await saver.appendOwn(p.body)
                         done[p.id] = .savedToCoachInstead("\(m.firstName) hasn't turned on \"My coach may log my workouts\", so this set is in your own history.")

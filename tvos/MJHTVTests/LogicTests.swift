@@ -224,12 +224,67 @@ final class SavingTests: XCTestCase {
         XCTAssertEqual(r[0].slots[1].vitruvian?.plan().kind, .program(.pump))
     }
 
-    func testCoachMembersAreFirstNamesOnly() {
-        let m = HTTPCoachService.parseMembers(["members": [
-            ["id": "a", "firstName": "Ana", "mayLog": true, "email": "ana@example.com", "weight": 61],
-            ["id": "b", "name": "Ben Smith"],
-        ]])
-        XCTAssertEqual(m, [CoachMember(id: "a", firstName: "Ana", mayLog: true), CoachMember(id: "b", firstName: "Ben", mayLog: false)])
+    /// docs/dev/coach-tv.md's example answer, plus fields the TV must never show.
+    func testCoachPickerReadsOnlyWhatItShows() {
+        let o: [String: Any] = ["today": "2026-12-09", "members": [
+            ["id": "u_lea", "firstName": "Lea Marie", "lastName": "Secret", "email": "lea@example.com", "unit": "lb",
+             "levels": ["plans": "view", "workouts": "view", "workoutlog": "apply"], "canLog": true,
+             "routines": [["id": "r1", "name": "Cable day", "emoji": "💪",
+                           "ex": [["id": "c_cable", "sets": 3, "reps": 10, "restSec": 90,
+                                   "vitruvian": ["v": 1, "mode": "oldSchool", "kgPerCable": 12, "reps": 10]],
+                                  ["id": "barbell-bench-press", "sets": 3, "reps": 5]]]],
+             "week": ["1": ["r1"]], "todayRoutineId": "r1",
+             "workouts": [["id": "w0", "d": "2026-12-08", "name": "Cable day", "sets": 3, "volume": 720]],
+             "exNames": ["c_cable": "Cable row", "barbell-bench-press": "Bench Press"]],
+            ["id": "u_ben", "firstName": "Ben", "canLog": false],
+        ]]
+        let (members, plans) = HTTPCoachService.parse(o, names: [:])
+        XCTAssertEqual(members, [CoachMember(id: "u_lea", firstName: "Lea", mayLog: true, unit: "lb"),
+                                 CoachMember(id: "u_ben", firstName: "Ben", mayLog: false, unit: "kg")])
+        let p = try! XCTUnwrap(plans["u_lea"])
+        XCTAssertEqual(p.todayRoutineId, "r1")
+        XCTAssertEqual(p.routines.first?.slots.map(\.name), ["Cable row"])   // bench press: no cable, no settings
+        XCTAssertEqual(p.routines.first?.slots.first?.vitruvian?.kgPerCable, 12)
+        XCTAssertEqual(p.recent.map(\.id), ["w0"])
+        XCTAssertEqual(plans["u_ben"]?.routines, [])
+    }
+
+    func testCoachWorkoutIsTotalWeightInTheMembersUnit() throws {
+        var r = result(working: 8)
+        r.settings.kgPerCable = 10
+        var b = try XCTUnwrap(AppendBody(result: r))
+        b.kgPerCable = 10
+        let lea = CoachMember(id: "u_lea", firstName: "Lea", mayLog: true, unit: "kg")
+        let p = CoachWorkout.payload(b, member: lea, routineId: "r1", name: "Cable day", peakKg: 10.44)
+        XCTAssertEqual(p["memberId"] as? String, "u_lea")
+        let w = try XCTUnwrap(p["workout"] as? [String: Any])
+        XCTAssertEqual(w["id"] as? String, "tvabc")
+        XCTAssertEqual(w["routineIds"] as? [String], ["r1"])
+        let e = try XCTUnwrap((w["entries"] as? [[String: Any]])?.first)
+        let set = try XCTUnwrap((e["sets"] as? [[String: Any]])?.first)
+        XCTAssertEqual(set["w"] as? Double, 20)                   // kg per cable x 2
+        XCTAssertEqual(set["r"] as? Int, 8)
+        XCTAssertEqual(set["src"] as? String, "vitruvian")
+        XCTAssertEqual((set["vitruvian"] as? [String: Any])?["kgPerCable"] as? Double, 10)
+        XCTAssertEqual((set["vitruvian"] as? [String: Any])?["peakKg"] as? Double, 10.4)
+        XCTAssertTrue(JSONSerialization.isValidJSONObject(p))
+        XCTAssertLessThan(try JSONSerialization.data(withJSONObject: set["vitruvian"]!).count, 4096)
+        var lb = lea; lb.unit = "lb"
+        let pl = CoachWorkout.payload(b, member: lb)
+        let wl = ((((pl["workout"] as? [String: Any])?["entries"] as? [[String: Any]])?.first?["sets"]) as? [[String: Any]])?.first?["w"] as? Double
+        XCTAssertEqual(wl, 44.1)
+    }
+
+    func testCoachErrorsAreActedOnAsTheContractSays() throws {
+        XCTAssertEqual(try HTTPCoachService.outcome(status: 200, code: "", message: "", data: Data(#"{"ok":true,"duplicate":true}"#.utf8)), .alreadySaved)
+        XCTAssertEqual(try HTTPCoachService.outcome(status: 200, code: "", message: "", data: Data(#"{"ok":true,"duplicate":false}"#.utf8)), .savedToMember)
+        XCTAssertEqual(try HTTPCoachService.outcome(status: 403, code: "level", message: ""), .noConsent)
+        XCTAssertEqual(try HTTPCoachService.outcome(status: 403, code: "self", message: ""), .noConsent)
+        if case .refused = try HTTPCoachService.outcome(status: 409, code: "deleted", message: "") {} else { XCTFail("deleted is never resent") }
+        if case .refused = try HTTPCoachService.outcome(status: 413, code: "too-big", message: "") {} else { XCTFail("too-big is not retried") }
+        for (s, c) in [(429, "rate-limited"), (503, "state-unreadable"), (409, "not-synced"), (403, "not-shared"), (401, "")] {
+            XCTAssertThrowsError(try HTTPCoachService.outcome(status: s, code: c, message: ""), "\(s) \(c) stays queued")
+        }
     }
 
     func testTokenStoreInMemory() {

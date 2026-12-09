@@ -131,6 +131,7 @@ struct HistoryView: View {
         case .saved: return "Saved"
         case .savedToCoachInstead: return "Saved (coach)"
         case .nothingToSave: return "–"
+        case .failed: return "Not saved"
         }
     }
 }

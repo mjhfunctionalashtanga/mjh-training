@@ -132,7 +132,9 @@ final class AppModel: ObservableObject, SetSaver {
 
     private func record(_ r: SetResult) {
         var status: SaveStatus
-        if let body = AppendBody(result: r) {
+        if var body = AppendBody(result: r) {
+            body.routineId = run?.routine.id
+            body.name = run?.routine.name
             if api.isPaired {
                 let target: SaveTarget = r.memberId.flatMap { id in member.flatMap { $0.id == id ? SaveTarget.member($0) : nil } } ?? .own
                 var p = store.pending
