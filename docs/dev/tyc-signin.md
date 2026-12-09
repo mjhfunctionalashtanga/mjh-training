@@ -8,6 +8,9 @@ Everything here is behind `TYC_SIGNIN`, off by default. Off, every `/api/tyc/*` 
 `/api/config` has no `tyc` key, the login screen has no extra button, and INVITE_ONLY behaves as
 upstream (`api/test/server-tyc.test.js`, "off").
 
+The practice calendar (finished workouts sent to theyoga.club, behind `TYC_PRACTICE`) builds on
+this link: [tyc-practice.md](tyc-practice.md).
+
 ## The flow
 
 1. Login screen: "Sign in with The Yoga Club" goes to `GET /api/tyc/start`.
