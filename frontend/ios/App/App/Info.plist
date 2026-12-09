@@ -149,9 +149,9 @@
 	<string>Used to write MJH Training links onto your own NFC stickers, so a tap can start your workout or open an exercise.</string>
 	<!-- The Garmin link (GarminLink.swift): asked only once a Garmin was picked in Settings → Garmin. -->
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Used to talk to the Garmin watch you picked for MJH Training, so your workout shows on your wrist and the sets you log there land on your iPhone.</string>
+	<string>Used to connect MJH Training to your Vitruvian trainer, and to the Garmin watch you picked, so your workout shows on your wrist and the sets you log there land on your iPhone.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Used to talk to the Garmin watch you picked for MJH Training, so your workout shows on your wrist and the sets you log there land on your iPhone.</string>
+	<string>Used to connect MJH Training to your Vitruvian trainer, and to the Garmin watch you picked, so your workout shows on your wrist and the sets you log there land on your iPhone.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Used to make sure it’s really you before your account is deleted.</string>
 </dict>

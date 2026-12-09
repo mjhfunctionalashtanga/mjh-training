@@ -128,10 +128,13 @@ const Tour = lazy(loadTour)
 // with Web Bluetooth, and the screen itself asks /api/me again and renders nothing unless the
 // server says admin. Loaded lazily, so nobody else ever runs its code.
 const VitruvianTest = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => import('./views/VitruvianTest.jsx')) : null
-// The admin Vitruvian trainer (docs/dev/vitruvian.md), gated the same way: flag, admin, Web Bluetooth, and
+// The admin Vitruvian trainer (docs/dev/vitruvian.md), gated the same way: flag, admin, Web Bluetooth (or the iPhone app), and
 // a fresh /api/me answer inside the screen. Reached from Settings, Account.
 const VitruvianTrainer = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => import('./views/VitruvianTrainer.jsx')) : null
-const webBluetooth = () => typeof navigator !== 'undefined' && !!navigator.bluetooth
+// Web Bluetooth, or the iPhone app (a MOBILE build in the iOS shell), whose VitruvianBLE plugin stands
+// in for it (lib/vitruvian/capacitor-transport.ts). The read-only test screen needs Web Bluetooth
+// itself and renders nothing on the iPhone; the trainer works there.
+const webBluetooth = () => (typeof navigator !== 'undefined' && !!navigator.bluetooth) || (import.meta.env.VITE_MOBILE === '1' && globalThis.Capacitor?.getPlatform?.() === 'ios')
 let viewsPrefetched = false
 const prefetchViews = () => {
   if (viewsPrefetched) return
