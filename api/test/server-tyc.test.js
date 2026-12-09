@@ -126,6 +126,7 @@ test('happy path: a pass holder gets a profile, the gym, the consent screen, and
   const me = await (await h.get('/api/me', { cookie: r.session })).json();
   assert.equal(me.user.name, 'Ana Silva');
   assert.equal(me.user.admin, false, 'never the admin, whatever the instance');
+  assert.equal(me.user.tyc, true, 'the client knows the profile is linked (Settings shows The Yoga Club)');
   const u = h.db().users.find(x => x.id === me.user.id);
   assert.equal(u.tyc.id, 101);
   assert.equal(u.tyc.site, h.mock.site, 'the configured site, never the site_url WordPress sent back');
@@ -175,6 +176,7 @@ test('happy path: a pass holder gets a profile, the gym, the consent screen, and
   // Signing in again finds the same profile.
   const again = await roundTrip(h);
   assert.equal((await (await h.get('/api/me', { cookie: again.session })).json()).user.id, u.id);
+  assert.equal(landed(again).hash, '#/', 'already connected: straight into the app, not the consent screen');
   assert.equal(h.db().users.length, 2);
 
   // INVITE_ONLY still stands for everyone else: no passkey sign-up without a code.

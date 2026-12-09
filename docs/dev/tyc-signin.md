@@ -22,7 +22,8 @@ upstream (`api/test/server-tyc.test.js`, "off").
    - `GET {site}/wp-json/yogaclub/v1/app/session` (Basic auth) for the WP user id, name, e-mail;
    - `GET {site}/wp-json/tyc/v1/me/training-pass` for the pass;
    - decides the account (see "Accounts"), seals the app password, signs the member in (session
-     cookie) and lands on `/#/settings/tyc`.
+     cookie) and lands on the consent screen (`#/settings/tyc`) when a connection is on offer,
+     in the app (`#/`) otherwise.
    - No pass and no linked profile: a polite refusal (`?tyc-error=no-pass`), no account made.
 5. First time: the consent screen (Settings, The Yoga Club) shows the trainer, the gym, what is
    shared (prefilled with the gym's defaults; per-category control as in Trainer & gym) and the

@@ -96,8 +96,10 @@ export function pageVisible(page, ctx) {
   if (ctx.offline && (page === 'zepp' || page === 'api-tokens' || page === 'trainer')) return false
   // Only on a server that offers trainers, signed in: there is nobody to share with otherwise.
   if (page === 'trainer') return !!ctx.trainers && !!ctx.user && !ctx.demo
-  // Only on a server that offers The Yoga Club sign-in (config.tyc), signed in.
-  if (page === 'tyc' || page === 'tyc-messages') return !!ctx.tyc && !!ctx.user && !ctx.demo && !ctx.offline
+  // Only on a server that offers The Yoga Club sign-in (config.tyc), for a profile linked to it
+  // (user.tyc); Messages only where the server turned them on (config.tyc.messages).
+  if (page === 'tyc') return !!ctx.tyc && !!ctx.user?.tyc && !ctx.demo && !ctx.offline
+  if (page === 'tyc-messages') return !!ctx.tyc && !!ctx.tycMessages && !!ctx.user?.tyc && !ctx.demo && !ctx.offline
   // Signed in to a server that offers scoped tokens (API_TOKENS, on unless switched off).
   if (page === 'api-tokens') return !!ctx.apiTokens && !!ctx.user && !ctx.demo
   // The phone apps' watch pages, together: there whenever one of them is.

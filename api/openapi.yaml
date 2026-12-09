@@ -836,7 +836,7 @@ paths:
         `password` and `site_url` (approved) or `rejected=1` / `success=false` (declined). The
         password is used at once: identity from `/wp-json/yogaclub/v1/app/session`, the pass
         from `/wp-json/tyc/v1/me/training-pass`, both on `TYC_SITE` only (`site_url` is
-        ignored). Then it is sealed at rest, and the browser goes on to `/?tyc=signed-in#/settings/tyc`
+        ignored). Then it is sealed at rest, and the browser goes on to `/?tyc=signed-in#/settings/tyc` (the consent screen; `#/` once connected)
         with a session cookie, or `/?tyc-error=<code>#/`: `state`, `cancelled`, `no-pass`,
         `link-needed`, `disabled`, `auth`, `provider`, `throttled`. In app mode the browser goes
         to `mjhtraining://auth?code=…&astate=…` (or `?error=…`). This address is kept out of

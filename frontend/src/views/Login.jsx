@@ -14,6 +14,7 @@ import { passwordOn, PasswordRegisterForm, openPasswordSignIn } from '../compone
 import { openDeviceLinkRedeem } from '../components/Passkeys.jsx'
 import { openLostAccess } from '../components/LostAccess.jsx'
 import { oidcOn, oidcOnly, oidcLabel, startWebSignIn, oidcArrival, clearOidcArrival, oidcErrorText } from '../lib/oidc.js'
+import { MOBILE } from '../lib/mobile.js'
 import { tycOn, tycLabel, startTycSignIn, tycArrival, clearTycArrival, tycErrorText } from '../lib/tyc.ts'
 
 function RegisterSheet({ close }) {
@@ -97,7 +98,8 @@ export default function Login() {
   const ssoNote = ssoBack && ssoBack !== 'cancelled' && <div className="card small" role="alert" style={{ textAlign: 'start', marginBottom: 14, color: 'var(--red)' }}>{oidcErrorText(ssoBack, label)}</div>
   // Sign in with The Yoga Club (TYC_SIGNIN, lib/tyc.ts): for the studio's Training Pass members.
   // It sits above the passkey buttons, which stay exactly as they are (the admin's way in).
-  const tyc = tycOn(config)
+  // Web only for now: the phone apps' way back (mjhtraining://auth) is not wired yet.
+  const tyc = tycOn(config) && !MOBILE
   const tycName = tycLabel(config)
   const [tycBack] = useState(() => tycArrival()?.error || null)
   useEffect(() => { if (tycBack) clearTycArrival() }, [tycBack])

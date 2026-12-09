@@ -73,7 +73,8 @@ export function tycRoutes(d) {
     res.writeHead(302, { Location: location, ...NO_LEAK, ...(cookies.length ? { 'Set-Cookie': cookies } : {}) });
     res.end();
   }
-  const webLanding = q => `${cfg.appBase}/?${q}#/settings/tyc`;
+  // The consent screen when there is a connection to offer, the app itself otherwise.
+  const webLanding = (q, offer = false) => `${cfg.appBase}/?${q}#/${offer ? 'settings/tyc' : ''}`;
   function finishError(res, flow, code) {
     if (flow?.mode === 'app') return redirect(res, `${flow.app.ret}?error=${encodeURIComponent(code)}&astate=${encodeURIComponent(flow.app.astate)}`, [clearFlowCookie]);
     redirect(res, `${cfg.appBase}/?tyc-error=${encodeURIComponent(code)}#/`, [clearFlowCookie]);
@@ -305,7 +306,7 @@ export function tycRoutes(d) {
           handoffs.put(code, { uid: out.user.id, challenge: flow.app.challenge, at: now() }, HANDOFF_TTL_MS, now());
           return redirect(res, `${flow.app.ret}?code=${code}&astate=${encodeURIComponent(flow.app.astate)}`, [clearFlowCookie]);
         }
-        redirect(res, webLanding('tyc=signed-in'), [clearFlowCookie, ...d.sessionCookie(out.user)]);
+        redirect(res, webLanding('tyc=signed-in', !!status(out.user).connect), [clearFlowCookie, ...d.sessionCookie(out.user)]);
       } catch (e) {
         // Nothing from this request reaches the server's own error log (it would print the key and `e`).
         console.error('tyc callback failed', e instanceof WpError ? e.code : e?.name || 'error');

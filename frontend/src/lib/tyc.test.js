@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { takeTycReturn, tycArrival, clearTycArrival, tycOn, tycLabel, tycMessagesOn, tycErrorText, startTycSignIn, messageLength, MAX_MESSAGE, tycRequestError } from './tyc.ts'
+import { pageVisible } from '../views/settings-pages.js'
 
 describe('lib/tyc', () => {
   it('reads what the callback put in the address bar once, and tidies it', () => {
@@ -37,6 +38,18 @@ describe('lib/tyc', () => {
     expect(tycErrorText('anything-else', 'The Yoga Club')).toMatch(/could not be reached/)
     expect(tycRequestError({ data: { code: 'tyc-reconnect' } })).toMatch(/Sign in with The Yoga Club again/)
     expect(tycRequestError({ data: { code: 'too-long' } })).toMatch(/too long/)
+  })
+
+  it('Settings shows The Yoga Club only to a linked profile, and Messages only when on', () => {
+    const base = { tyc: true, tycMessages: true, user: { id: 'u', tyc: true } }
+    expect(pageVisible('tyc', base)).toBe(true)
+    expect(pageVisible('tyc-messages', base)).toBe(true)
+    expect(pageVisible('tyc-messages', { ...base, tycMessages: false })).toBe(false)
+    const passkey = { ...base, user: { id: 'u_admin' } }
+    expect(pageVisible('tyc', passkey)).toBe(false)
+    expect(pageVisible('tyc-messages', passkey)).toBe(false)
+    expect(pageVisible('tyc', { ...base, tyc: false })).toBe(false)
+    expect(pageVisible('tyc', { ...base, user: null })).toBe(false)
   })
 
   it('counts characters the way a person does', () => {
