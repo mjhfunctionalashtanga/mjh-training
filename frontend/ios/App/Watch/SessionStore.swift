@@ -1817,7 +1817,11 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
     /// One screen of the demo workout (demoJSON: every kind of set), as CI photographs it.
     private func startDemo() {
         let screen = SessionStore.demoScreen ?? "set"
-        if screen != "empty" { apply(json: SessionStore.demoLong(screen == "idle" || screen == "idle-away" || screen == "countdown" ? SessionStore.demoReadyJSON : screen == "folders" ? SessionStore.demoFoldersJSON : SessionStore.demoJSON)) }
+        if screen != "empty" {
+            let ready: Bool = ["idle", "idle-away", "countdown"].contains(screen)
+            let json: String = ready ? SessionStore.demoReadyJSON : (screen == "folders" ? SessionStore.demoFoldersJSON : SessionStore.demoJSON)
+            apply(json: SessionStore.demoLong(json))
+        }
         // The 3-2-1 as it runs before a workout started here (without Apple Health, which the demo has not).
         if screen == "countdown" { countdownFrom = Date() }
         DispatchQueue.main.async {
@@ -1829,7 +1833,10 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
                 if screen != "metrics-effort" {
                     // 52 minutes of readings, a wave per set, so the sparkline has something to show.
                     let t0 = Date().addingTimeInterval(-3133)
-                    let readings = stride(from: 0.0, to: 3133, by: 5).map { (t0.addingTimeInterval($0), 125 + 22 * sin($0 / 200) + 6 * sin($0 / 23)) }
+                    let readings: [(Date, Double)] = stride(from: 0.0, to: 3133.0, by: 5.0).map { (t: Double) -> (Date, Double) in
+                        let wave: Double = 22.0 * sin(t / 200.0) + 6.0 * sin(t / 23.0)
+                        return (t0.addingTimeInterval(t), 125.0 + wave)
+                    }
                     self.health.demo(heartRate: 128, calories: 312, readings: readings, age: 38)
                 }
                 if screen == "metrics-muscles", var w = self.state.workout {

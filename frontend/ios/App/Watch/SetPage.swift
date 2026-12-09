@@ -564,7 +564,8 @@ struct KeypadView: View {
         GeometryReader { g in
             // Full screen, from the clock's row down: close and the number beside the clock, the keys fill the rest.
             // 18: the check bar stays clear of the rounded bottom edge (#1414: it sat under it on an Ultra).
-            let keyH = max(26, (g.size.height - 36 - 34 - 5 * 4 - 18) / 4)
+            let keysArea: CGFloat = g.size.height - 36 - 34 - 20 - 18
+            let keyH: CGFloat = max(26, keysArea / 4)
             VStack(spacing: 4) {
                 HStack(spacing: 6) {
                     Button { dismiss() } label: {
