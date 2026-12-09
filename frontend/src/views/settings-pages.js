@@ -49,6 +49,10 @@ export const PAGES = {
   // Settings → Integrations → API tokens (docs/API_TOKENS.md): scoped tokens for MCP and scripts.
   'api-tokens': { title: 'API tokens', icon: 'key', tint: 'var(--purple)', parent: 'integrations', mod: 'integrations', kw: 'api token tokens key mcp claude chatgpt cursor assistant planner script access revoke' },
   trainer: { title: 'Trainer & gym', icon: 'personCircle', tint: 'var(--acc)', parent: 'account', kw: 'trainer coach personal trainer gym studio share sharing consent privacy disconnect code qr' },
+  // Sign in with The Yoga Club (TYC_SIGNIN on the server, docs/dev/tyc-signin.md): the Training
+  // Pass, the trainer connection and the studio's message thread.
+  tyc: { title: 'The Yoga Club', icon: 'star', tint: 'var(--acc)', parent: 'account', kw: 'yoga club theyoga.club training pass studio wordpress messages disconnect' },
+  'tyc-messages': { title: 'Messages', icon: 'chat', tint: 'var(--blue)', parent: 'tyc', kw: 'messages message chat studio thread write' },
   // Phone app only (#614): the gyms that get you a nudge when you arrive, the search that adds one
   // and the editor for one of them.
   gym: { title: 'Gym reminder', icon: 'mapPin', tint: 'var(--green)', parent: 'reminders', kw: 'gym location arrive geofence remind start' },
@@ -92,6 +96,10 @@ export function pageVisible(page, ctx) {
   if (ctx.offline && (page === 'zepp' || page === 'api-tokens' || page === 'trainer')) return false
   // Only on a server that offers trainers, signed in: there is nobody to share with otherwise.
   if (page === 'trainer') return !!ctx.trainers && !!ctx.user && !ctx.demo
+  // Only on a server that offers The Yoga Club sign-in (config.tyc), for a profile linked to it
+  // (user.tyc); Messages only where the server turned them on (config.tyc.messages).
+  if (page === 'tyc') return !!ctx.tyc && !!ctx.user?.tyc && !ctx.demo && !ctx.offline
+  if (page === 'tyc-messages') return !!ctx.tyc && !!ctx.tycMessages && !!ctx.user?.tyc && !ctx.demo && !ctx.offline
   // Signed in to a server that offers scoped tokens (API_TOKENS, on unless switched off).
   if (page === 'api-tokens') return !!ctx.apiTokens && !!ctx.user && !ctx.demo
   // The phone apps' watch pages, together: there whenever one of them is.

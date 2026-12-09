@@ -258,8 +258,9 @@ export function createOrgStore({ file, now = Date.now, leadMode = 'row' } = {}) 
 
     /* ---------- member: connect, change, disconnect ---------- */
     /** The member said yes on the consent screen. A pending trainer grant (the trainer confirms
-     *  it), and with a studio trainer the studio membership and the lead row. */
-    connect({ memberId, code, scopes, leadPicked, lang }) {
+     *  it), and with a studio trainer the studio membership and the lead row. `source` marks both
+     *  rows with where they came from ('tyc': the Training Pass, api/tyc/), nothing else reads it. */
+    connect({ memberId, code, scopes, leadPicked, lang, source }) {
       return mutate(o => {
         if (code.ownerId === memberId) throw new OrgError(400, 'self', 'that is your own code');
         const already = o.grants.find(g => g.memberId === memberId && g.kind === 'trainer' && g.granteeId === code.ownerId
@@ -269,7 +270,7 @@ export function createOrgStore({ file, now = Date.now, leadMode = 'row' } = {}) 
         if (sharesNothing(tScopes)) throw new OrgError(400, 'nothing-shared', 'share at least one category');
         code.uses += 1;
         const t = { id: id('gr_'), memberId, kind: 'trainer', granteeId: code.ownerId, gymId: code.gymId || null,
-          scopes: tScopes, status: 'pending', created: now(), updated: now() };
+          scopes: tScopes, status: 'pending', created: now(), updated: now(), ...(source ? { source } : {}) };
         t.consentId = addConsent(o, consentRecord({ kind: 'trainer', memberId, subjectId: t.id, scopes: tScopes, lang, now: now() })).id;
         o.grants.push(t);
         let lead = null;
@@ -278,7 +279,7 @@ export function createOrgStore({ file, now = Date.now, leadMode = 'row' } = {}) 
           if (LEAD !== 'none') {
             const ls = leadScopes(LEAD, tScopes, leadPicked);
             lead = { id: id('gr_'), memberId, kind: 'lead', granteeId: code.gymId, gymId: code.gymId, scopes: ls,
-              status: 'pending', pairId: t.id, created: now(), updated: now() };
+              status: 'pending', pairId: t.id, created: now(), updated: now(), ...(source ? { source } : {}) };
             lead.consentId = addConsent(o, consentRecord({ kind: 'trainer', memberId, subjectId: lead.id, scopes: ls, lang, now: now() })).id;
             t.pairId = lead.id;
             o.grants.push(lead);

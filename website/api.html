@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- GENERATED FILE - do not edit by hand.
-     Built by scripts/build-api-docs.mjs from api/openapi.yaml (openGym API v1.4.5).
+     Built by scripts/build-api-docs.mjs from api/openapi.yaml (openGym API v1.4.6).
      Regenerate with: node scripts/build-api-docs.mjs -->
 <html lang="en">
 <head>
@@ -242,6 +242,9 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <a class="side-link" href="#oidc"><b>OIDC</b></a>
   </div>
   <div class="side-group">
+    <a class="side-link" href="#tyc"><b>The Yoga Club</b></a>
+  </div>
+  <div class="side-group">
     <a class="side-link" href="#watch"><b>Watch relay</b></a>
   </div>
   <div class="side-group">
@@ -302,6 +305,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="ref-toc-group"><a class="ref-toc-a" href="#auth">Auth</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#pairing">Pairing</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#oidc">OIDC</a></div>
+  <div class="ref-toc-group"><a class="ref-toc-a" href="#tyc">The Yoga Club</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#watch">Watch relay</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#password">Password</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#passkeys">Passkeys</a></div>
@@ -332,8 +336,8 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
-    <span>openGym v1.4.5</span>
-    <span>177 endpoints</span>
+    <span>openGym v1.4.6</span>
+    <span>186 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -1010,6 +1014,335 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow rrow">
     <span class="r-code s4">409</span>
     <span class="p-desc">The provider is the only way in (<code>last-way-in</code>).</span>
+  </div>
+    </div>
+  </div>
+</details>
+  </div>
+</section>
+
+<section class="api-sec" id="tyc">
+  <h2>The Yoga Club</h2>
+  <p class="sub">Sign in with The Yoga Club (theyoga.club, WordPress application passwords), the Training Pass and the studio's message thread. Every route here is a 404 unless the server runs with <code>TYC_SIGNIN=on</code> and its settings (docs/dev/tyc-signin.md).</p>
+  <div class="eps">
+
+<details class="ep" id="op-tycStart">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/tyc/start</code><span class="ep-chip public">public</span></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Leave for The Yoga Club's authorize screen</span>
+  </summary>
+  <div class="ep-body">
+<p>A browser navigation, not a fetch. Answers 302 to WordPress core's Application Password authorize screen on <code>TYC_SITE</code> (<code>/wp-admin/authorize-application.php</code>) with <code>app_name</code>, <code>app_id</code> (<code>TYC_APP_ID</code>), and <code>success_url</code> / <code>reject_url</code> pointing at /api/tyc/callback with a fresh <code>state</code> inside, and sets a 10-minute <code>gymtyc</code> cookie (<code>__Host-gymtyc</code> over https) that ties the callback to this browser. A 404 unless the server runs with <code>TYC_SIGNIN=on</code> and its settings (docs/dev/tyc-signin.md).</p>
+<p>For <code>mode=app</code>, <code>return</code> must be exactly <code>mjhtraining://auth</code>, <code>challenge</code> the base64url SHA-256 of a verifier only the app holds, and <code>astate</code> the app's own state.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Public: no authentication required.</span></p>
+<p class="ep-h">Query parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">mode</span>
+    <span class="p-type">&quot;web&quot; | &quot;app&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">return</span>
+    <span class="p-type">&quot;mjhtraining://auth&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">challenge</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">astate</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s3">302</span>
+    <span class="p-desc">To the authorize screen</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">An unknown mode</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-tycCallback">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/tyc/callback</code><span class="ep-chip public">public</span></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">WordPress comes back here</span>
+  </summary>
+  <div class="ep-body">
+<p>Called by the browser, sent by WordPress with <code>state</code> and either <code>user_login</code>, <code>password</code> and <code>site_url</code> (approved) or <code>rejected=1</code> / <code>success=false</code> (declined). The password is used at once: identity from <code>/wp-json/yogaclub/v1/app/session</code>, the pass from <code>/wp-json/tyc/v1/me/training-pass</code>, both on <code>TYC_SITE</code> only (<code>site_url</code> is ignored). Then it is sealed at rest, and the browser goes on to <code>/?tyc=signed-in#/settings/tyc</code> (the consent screen; <code>#/</code> once connected) with a session cookie, or <code>/?tyc-error=&lt;code&gt;#/</code>: <code>state</code>, <code>cancelled</code>, <code>no-pass</code>, <code>link-needed</code>, <code>disabled</code>, <code>auth</code>, <code>provider</code>, <code>throttled</code>. In app mode the browser goes to <code>mjhtraining://auth?code=…&amp;astate=…</code> (or <code>?error=…</code>). This address is kept out of the access log (web/nginx.conf.template). Works with <code>INVITE_ONLY</code>: the pass is the invite.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Public: no authentication required.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s3">302</span>
+    <span class="p-desc">On to the app</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-tycAppRedeem">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/tyc/app/redeem</code><span class="ep-chip public">public</span></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Trade the phone app's one-time code for a Bearer token</span>
+  </summary>
+  <div class="ep-body">
+<p>The code from <code>mjhtraining://auth?code=…</code> and the verifier whose SHA-256 the app sent as <code>challenge</code>. One try per code, 2 minutes. CSRF-exempt like /api/oidc/app/redeem.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Public: no authentication required.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">code<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">verifier<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 128 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Signed in.<span class="r-sig">{ token: string, user: <a href="#schema-SessionUser">SessionUser</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">The code is unknown</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Too many attempts from this address (<code>locked</code>).</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-tycStatus">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/tyc/status</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">This profile's link to The Yoga Club</span>
+  </summary>
+  <div class="ep-body">
+<p><code>linked</code>, <code>pass</code> (the last check said yes), <code>checkedAt</code>, <code>reconnect</code> (no kept password, or WordPress refused it: sign in with The Yoga Club again), <code>messages</code>, <code>revokeUrl</code>, <code>connection</code> (the trainer grant with <code>paused</code>, <code>pass-ended</code> while the pass is not confirmed) and, while there is none and the pass holds, <code>connect</code>: what the consent screen shows (trainer, gym, lead mode, the gym's defaults and the consent text).</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The link.<span class="r-sig">object</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-tycConnect">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/tyc/connect</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Connect with the gym's trainer through the Training Pass</span>
+  </summary>
+  <div class="ep-body">
+<p>The consent screen's Connect: the same grant (and gym lead row) as POST /api/sharing/connect, marked <code>source: 'tyc'</code>, with the trainer's confirm taken at once for this path only. The member's sharing log and the audit log say it was auto-accepted. 403 <code>no-pass</code> without a confirmed pass, 409 <code>consent-outdated</code> or <code>already-connected</code>, 503 <code>tyc-setup</code> while the trainer is not a trainer of the gym.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">scopes</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">leadScopes</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">consent</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">lang</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Connected: <code>{ ok, id, status: active, leadId }</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">No Training Pass right now (<code>no-pass</code>).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>consent-outdated</code> or <code>already-connected</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s5">503</span>
+    <span class="p-desc">The trainer is not set up on this server (<code>tyc-setup</code>).</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-tycDecline">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/tyc/decline</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Not now, on the consent screen</span>
+  </summary>
+  <div class="ep-body">
+<p>Nothing is made; the member's own sharing log notes it.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Noted.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-tycDisconnect">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/tyc/disconnect</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Disconnect theyoga.club</span>
+  </summary>
+  <div class="ep-body">
+<p>Revokes the kept application password at WordPress where it can (<code>revoked</code>) and deletes it here either way. The link stays, so signing in with The Yoga Club works again; until then the trainer connection is paused. <code>revokeUrl</code> is where the member can check WordPress themselves (Users, Profile, Application Passwords).</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc"><code>{ ok, revoked, revokeUrl }</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-tycConversation">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/tyc/conversation</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">The member's message thread with the studio</span>
+  </summary>
+  <div class="ep-body">
+<p><code>GET /wp-json/yogaclub/v1/app/conversation</code> on <code>TYC_SITE</code>, as the member. Rows are <code>{ id, direction: in|out, body, at }</code>, <code>in</code> from the member, <code>out</code> a reply from the studio. A 404 unless <code>TYC_MESSAGES=on</code>; 409 <code>tyc-reconnect</code> when WordPress refuses the kept password; 502 <code>tyc-down</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc"><code>{ messages, max }</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">Sign in with The Yoga Club again (<code>tyc-reconnect</code>).</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-tycSend">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/tyc/conversation</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Send a message to the studio</span>
+  </summary>
+  <div class="ep-body">
+<p>At most 2000 characters (<code>too-long</code>, <code>empty</code>), 20 an hour (<code>rate-limited</code>), posted to WordPress as the member. Answers the thread as it is now.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">message<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 2000 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc"><code>{ ok, messages }</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>empty</code> or <code>too-long</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">Sign in with The Yoga Club again (<code>tyc-reconnect</code>).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over 20 an hour (<code>rate-limited</code>).</span>
   </div>
     </div>
   </div>

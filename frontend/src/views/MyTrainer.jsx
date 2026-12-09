@@ -25,7 +25,8 @@ const ICON = { metrics: 'gauge', workouts: 'dumbbell', plans: 'calendar', bodywe
 const TINT = { metrics: 'var(--blue)', workouts: 'var(--green)', plans: 'var(--orange)', bodyweight: 'var(--teal)', measurements: 'var(--indigo)', photos: 'var(--pink)', notes: 'var(--yellow)', nutrition: 'var(--red)', dayform: 'var(--purple)', heartrate: 'var(--mint)' }
 
 // One row per category. `cap` keeps the gym lead row at See; `ceiling` keeps it under the trainer's.
-function ScopeRows({ scopes, onChange, cap = 'apply', ceiling }) {
+// Also the Training Pass consent screen's (views/TycPage.jsx).
+export function ScopeRows({ scopes, onChange, cap = 'apply', ceiling = undefined }) {
   return CATEGORY_IDS.map(cat => {
     let opts = levelsFor(cat, cap)
     if (ceiling) opts = opts.filter(lv => lv === 'off' || ceiling[cat] !== 'off')

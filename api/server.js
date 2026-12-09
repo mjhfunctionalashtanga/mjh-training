@@ -65,6 +65,11 @@ import { currentConsent } from './consent.js';
 import { oidcConfig } from './oidc/config.js';
 import { createProvider } from './oidc/provider.js';
 import { oidcRoutes } from './oidc/routes.js';
+import { tycConfig } from './tyc/config.js';
+import { createWp } from './tyc/wp.js';
+import { createTycStore } from './tyc/store.js';
+import { tycRoutes } from './tyc/routes.js';
+import { tycHeld } from './tyc/accounts.js';
 
 const PORT = +(process.env.PORT || 3000);
 const DATA = process.env.DATA_DIR || '/data';
@@ -118,6 +123,11 @@ const LIBRARY = libraryConfig(process.env);
 const OIDC = oidcConfig(process.env, { origin: ORIGIN });
 for (const p of OIDC.problems) console.warn('OIDC is off:', p);
 let oidcApi = null;   // the routes and helpers, made once everything they need exists (below)
+// Sign in with The Yoga Club (docs/dev/tyc-signin.md): TYC_SIGNIN=on plus its site, app id, gym
+// and trainer. Off (the default), every /api/tyc route is a 404 and nothing else changes.
+const TYC = tycConfig(process.env, { origin: ORIGIN.replace(/\/+$/, '') + String(process.env.BASE_PATH || '').replace(/\/+$/, ''), trainers: TRAINERS });
+for (const p of TYC.problems) console.warn('TYC sign-in is off:', p);
+let tycApi = null;
 // The language the sign-in screen, and every profile that never picked one, starts in (#303) —
 // for an instance whose people share a language. Only a tag's shape is checked here; the app
 // matches it against the languages it has and ignores one it does not know. Unset, it is left
@@ -220,7 +230,9 @@ const org = createOrgStore({ file: path.join(DATA, 'org.json'), leadMode: TRAINE
 const shareLog = createShareLog({ dir: path.join(DATA, 'share'), keepDays: Math.max(0, +(process.env.SHARE_LOG_DAYS || 365) || 0) });
 const perms = createPermissions({
   org, userById: id => db.users.find(u => u.id === id) || null, isAdmin, isOwner,
-  flags: () => ({ trainers: TRAINERS, adminDataView: ADMIN_DATA_VIEW, sharing: LIBRARY.on })
+  flags: () => ({ trainers: TRAINERS, adminDataView: ADMIN_DATA_VIEW, sharing: LIBRARY.on }),
+  // A grant made through the Training Pass holds only while the pass does (tyc/accounts.js).
+  held: g => tycHeld(g, db.users.find(u => u.id === g.memberId))
 });
 const budgets = createBudgets();
 const codeGuard = createCodeGuard();
@@ -854,11 +866,12 @@ const clearCookie = COOKIE === LEGACY_COOKIE
 // token in the Authorization header, which no browser attaches on its own.
 // The phone's OIDC redeem is the same kind as pair/redeem: a one-time code and the verifier only
 // the app holds, in the body; the token comes back in the body, never as a cookie.
+// The Yoga Club's app redeem (tyc/routes.js) is the same kind again.
 // A scoped token's write (tokens.js) is the same kind as the watch's: the token in the
 // Authorization header is the only credential the route reads, and no browser attaches one.
 // The connector's OAuth registration and token exchange (oauth.js) are called by the assistant's
 // own server: the code and verifier in the body are the credential, and no cookie is read.
-const CSRF_EXEMPT = new Set(['POST /api/oauth/register', 'POST /api/oauth/token', 'POST /api/oauth/revoke', 'POST /api/pair/redeem', 'POST /api/watch/redeem', 'POST /api/watch/box', 'POST /api/oidc/app/redeem', 'PUT /api/token/data']);
+const CSRF_EXEMPT = new Set(['POST /api/oauth/register', 'POST /api/oauth/token', 'POST /api/oauth/revoke', 'POST /api/pair/redeem', 'POST /api/watch/redeem', 'POST /api/watch/box', 'POST /api/oidc/app/redeem', 'POST /api/tyc/app/redeem', 'PUT /api/token/data']);
 // The routes that answer to the credential in the body and never to a Bearer. No Bearer is the
 // credential that acts there, so none buys the shortcut below: any valid token would do, the
 // attacker's own included.
@@ -1451,7 +1464,7 @@ function loginTarget(body) {
 }
 const acctKey = u => 'acct:' + u.id;
 const passkeyCount = u => db.creds.filter(c => c.userId === u.id).length;
-const publicUser = u => ({ id: u.id, name: u.name, admin: isAdmin(u), ...(isOwner(u) ? { owner: true } : {}), ...(oidcWayIn(u) ? { oidc: true } : {}) });
+const publicUser = u => ({ id: u.id, name: u.name, admin: isAdmin(u), ...(isOwner(u) ? { owner: true } : {}), ...(oidcWayIn(u) ? { oidc: true } : {}), ...(tycApi && u.tyc ? { tyc: true } : {}) });
 // A linked provider identity is a way in while the provider is configured (and the same issuer).
 const oidcWayIn = u => !!(OIDC.enabled && u?.oidc && String(u.oidc.iss || '').replace(/\/+$/, '') === OIDC.issuer);
 // The ways in besides passkeys, for "never remove the last one".
@@ -1623,6 +1636,8 @@ function removeAccount(u) {
   try { MEDIA.removeUser(u.id); } catch (e) { console.error('media: could not remove uploads of', u.id, e.message); }
   // Their integrations: connections, sealed secrets and anything still waiting to be sent.
   try { integrations.removeUser(u.id); } catch (e) { console.error('integrations: could not remove', u.id, e.message); }
+  // Their kept theyoga.club app password (tyc/store.js). Revoking it at WordPress is theirs to do.
+  if (u.tyc) { tycStore?.remove(u.id); tycApi?.forget(u.id); }
   // Their grants, consents, roles and sharing log; as a trainer their name leaves members' logs.
   try {
     const members = org.removeUser(u.id);
@@ -2396,7 +2411,8 @@ const trainerApi = trainerRoutes({
   json, readBody, readSession, requireAdmin, isAdmin, audit, origin: ORIGIN,
   userById: id => db.users.find(u => u.id === id) || null,
   addressOf: req => limitAddress(req),
-  org, perms, log: shareLog, budgets, codeGuard, on: () => TRAINERS, notify: trainerNotify, nutrition: NUTRITION
+  org, perms, log: shareLog, budgets, codeGuard, on: () => TRAINERS, notify: trainerNotify, nutrition: NUTRITION,
+  held: g => tycHeld(g, db.users.find(u => u.id === g.memberId))
 });
 // OIDC (#130): its own burst budget per address, and wrong states, tokens or codes count
 // toward the same address pause the other sign-in routes use.
@@ -2413,6 +2429,27 @@ if (OIDC.enabled) {
     throttle: req => { const a = limitAddress(req); return OIDC_BURST.take(a) || ADDR_FAILS.retryAfter('oidc|' + a); },
     strike: req => strikeAddress(req, 'oidc')
   });
+}
+// The Yoga Club: the same burst budget and address pause as OIDC, its own key.
+const TYC_BURST = createWindow({ max: 30, windowMs: 60000 });
+const TYC_SENDS = createWindow({ max: 20, windowMs: 3600000 });
+setInterval(() => { TYC_BURST.sweep(); TYC_SENDS.sweep(); }, 60000).unref();
+const tycStore = TYC.enabled ? createTycStore({ dataDir: DATA, secret: SECRET }) : null;
+if (TYC.enabled) {
+  tycApi = tycRoutes({
+    cfg: TYC, wp: createWp({ site: TYC.site }), store: tycStore, secure: !!SECURE,
+    org, perms, log: shareLog, notify: trainerNotify, pausedWhy: trainerApi.helpers.pausedWhy,
+    json, readBody, readSession, audit, auditFail, saveDb, publicUser,
+    db: () => db, userById: id => db.users.find(u => u.id === id) || null,
+    sessionCookie, makeSession, nameTaken, normalizeEmail, cookieValues,
+    messageWindow: TYC_SENDS, systemReq: { headers: {}, socket: {} },
+    throttle: req => { const a = limitAddress(req); return TYC_BURST.take(a) || ADDR_FAILS.retryAfter('tyc|' + a); },
+    strike: req => strikeAddress(req, 'tyc')
+  });
+  if (!org.gym(TYC.gymId)) console.warn(`TYC sign-in: TYC_GYM_ID ${TYC.gymId} is not a gym on this server yet (Admin, Gyms)`);
+  // The Training Pass ends: checked again at least once a day (TYC_RECHECK_HOURS) for everyone linked.
+  const tycSweep = setInterval(() => { tycApi.sweep().catch(e => console.error('tyc sweep', e?.message)); }, TYC.sweepMs);
+  tycSweep.unref?.();
 }
 // OIDC_ONLY: the provider is the way in. Passkeys and passwords still sign in an admin, so an
 // outage at the provider never locks the operator out of their own server.
@@ -2611,6 +2648,8 @@ const routes = {
       ...(API_TOKENS && readSession(req) ? { api_tokens: true, ...(MCP_ON ? { mcp: true } : {}) } : {}),
       // Public like the flags above: the sign-in screen draws its provider button from it.
       ...(oidcApi ? { oidc: { label: OIDC.label, ...(OIDC.only ? { only: true } : {}) } } : {}),
+      // "Sign in with The Yoga Club" on the sign-in screen; absent while TYC_SIGNIN is off.
+      ...(tycApi ? { tyc: tycApi.publicConfig() } : {}),
       // Public: the sign-in screen is the first thing that reads it.
       ...(DEFAULT_LANG ? { default_lang: DEFAULT_LANG } : {}),
       // Public like the two flags above: the caps are not a secret, and the absence of the
@@ -2808,6 +2847,7 @@ const routes = {
     for (const [k, v] of pairings) if (v.uid === user.id) pairings.delete(k);
     dropDeviceLinks(db, user.id);
     oidcApi?.forget(user.id);
+    tycApi?.forget(user.id);
     // Every scoped token ends with the sessions (its version would stop matching anyway); gone
     // from the list too, so Settings shows what still works.
     for (const r of revokeTokens(db, user.id)) logToken(user.id, 'token.end', r);
@@ -3156,6 +3196,7 @@ const routes = {
   // Always there: more passkeys and device links need nothing an instance has to switch on.
   ...passkeyRoutes,
   ...(oidcApi ? oidcApi.routes : {}),
+  ...(tycApi ? tycApi.routes : {}),
 
   // `rev` is the server's own count of writes to this profile (also stored inside the document as
   // `_rev`, so every other reader of the file — reminder tick, admin, Coach, MCP — is unaffected).

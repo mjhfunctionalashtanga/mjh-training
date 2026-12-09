@@ -24,6 +24,7 @@ import { appBase } from '../lib/app-base.js'
 import { linkTokenFromSearch, stripLinkFromUrl } from '../lib/device-link.js'
 import { loadRemote, chooseLocal, forgetRemote, connect, connectWithProvider, normalizeServerUrl, renewToken } from '../lib/remote.js'
 import { takeOidcReturn } from '../lib/oidc.js'
+import { takeTycReturn } from '../lib/tyc.ts'
 import { loadCfAccess, reloadCfAccess } from '../lib/cf-access.js'
 import { loadCoachDevice, saveCoachDevice, coachDeviceSettings } from '../lib/coach-device.js'
 import { initCoachSchedule } from '../lib/coach-schedule.js'
@@ -2318,7 +2319,8 @@ export const useStore = create((set, get) => {
       }
       // Back from the identity provider (lib/oidc.js): a fresh sign-in is a sign-in like a
       // passkey's, so this copy's question is asked (adoptProfile) before anything syncs.
-      const arrived = takeOidcReturn()?.ok === 'signed-in'
+      // Back from theyoga.club (lib/tyc.ts) the same way: a sign-in like any other.
+      const arrived = takeOidcReturn()?.ok === 'signed-in' || takeTycReturn()?.ok === 'signed-in'
       try {
         // Nobody is signed in and the server has just said so (`signed_in` in /api/config, made
         // with the same cookie /api/me would read): asking anyway only earns the 401 every
