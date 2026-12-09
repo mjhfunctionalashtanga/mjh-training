@@ -2025,6 +2025,7 @@ export default {
   'Green': 'Zielony',
   'Blue': 'Niebieski',
   'Orange': 'Pomarańczowy',
+  'MJH orange': 'Pomarańczowy MJH',
   'Purple': 'Fioletowy',
   'Pink': 'Różowy',
   'Red': 'Czerwony',

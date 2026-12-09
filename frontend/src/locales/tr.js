@@ -2025,6 +2025,7 @@ export default {
   'Green': 'Yeşil',
   'Blue': 'Mavi',
   'Orange': 'Turuncu',
+  'MJH orange': 'MJH turuncusu',
   'Purple': 'Mor',
   'Pink': 'Pembe',
   'Red': 'Kırmızı',

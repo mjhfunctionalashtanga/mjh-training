@@ -2036,6 +2036,7 @@ export default {
   'Green': 'เขียว',
   'Blue': 'น้ำเงิน',
   'Orange': 'ส้ม',
+  'MJH orange': 'MJH ส้ม',
   'Purple': 'ม่วง',
   'Pink': 'ชมพู',
   'Red': 'แดง',

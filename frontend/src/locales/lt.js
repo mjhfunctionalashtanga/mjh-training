@@ -2010,6 +2010,7 @@ export default {
   "Green": "Žalia",
   "Blue": "Mėlyna",
   "Orange": "Oranžinė",
+  "MJH orange": "MJH oranžinė",
   "Purple": "Violetinė",
   "Pink": "Rožinė",
   "Red": "Raudona",

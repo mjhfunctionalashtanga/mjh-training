@@ -2028,6 +2028,7 @@ export default {
   'Green': 'Zöld',
   'Blue': 'Kék',
   'Orange': 'Narancs',
+  'MJH orange': 'MJH narancs',
   'Purple': 'Lila',
   'Pink': 'Rózsaszín',
   'Red': 'Piros',

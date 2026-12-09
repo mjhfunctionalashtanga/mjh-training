@@ -2025,6 +2025,7 @@ export default {
   'Green': 'हरा',
   'Blue': 'नीला',
   'Orange': 'नारंगी',
+  'MJH orange': 'MJH नारंगी',
   'Purple': 'बैंगनी',
   'Pink': 'गुलाबी',
   'Red': 'लाल',

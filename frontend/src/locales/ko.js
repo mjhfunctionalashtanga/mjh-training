@@ -2025,6 +2025,7 @@ export default {
   'Green': '초록',
   'Blue': '파랑',
   'Orange': '주황',
+  'MJH orange': 'MJH 오렌지',
   'Purple': '보라',
   'Pink': '분홍',
   'Red': '빨강',

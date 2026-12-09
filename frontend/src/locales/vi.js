@@ -2009,6 +2009,7 @@ export default {
   'Green': 'Xanh lá',
   'Blue': 'Xanh dương',
   'Orange': 'Cam',
+  'MJH orange': 'Cam MJH',
   'Purple': 'Tím',
   'Pink': 'Hồng',
   'Red': 'Đỏ',

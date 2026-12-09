@@ -2073,6 +2073,7 @@ export default {
   'Green': 'সবুজ',
   'Blue': 'নীল',
   'Orange': 'কমলা',
+  'MJH orange': 'MJH কমলা',
   'Purple': 'বেগুনি',
   'Pink': 'গোলাপি',
   'Red': 'লাল',

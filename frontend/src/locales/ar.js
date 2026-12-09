@@ -2073,6 +2073,7 @@ export default {
   'Green': 'أخضر',
   'Blue': 'أزرق',
   'Orange': 'برتقالي',
+  'MJH orange': 'MJH البرتقالي',
   'Purple': 'بنفسجي',
   'Pink': 'وردي',
   'Red': 'أحمر',

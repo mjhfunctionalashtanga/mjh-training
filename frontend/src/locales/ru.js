@@ -1981,6 +1981,7 @@ export default {
   'Green': 'Зелёный',
   'Blue': 'Синий',
   'Orange': 'Оранжевый',
+  'MJH orange': 'Оранжевый MJH',
   'Purple': 'Фиолетовый',
   'Pink': 'Розовый',
   'Red': 'Красный',

@@ -2009,6 +2009,7 @@ export default {
   'Green': 'Zelená',
   'Blue': 'Modrá',
   'Orange': 'Oranžová',
+  'MJH orange': 'Oranžová MJH',
   'Purple': 'Fialová',
   'Pink': 'Růžová',
   'Red': 'Červená',
