@@ -14,6 +14,7 @@ import { passwordOn, PasswordRegisterForm, openPasswordSignIn } from '../compone
 import { openDeviceLinkRedeem } from '../components/Passkeys.jsx'
 import { openLostAccess } from '../components/LostAccess.jsx'
 import { oidcOn, oidcOnly, oidcLabel, startWebSignIn, oidcArrival, clearOidcArrival, oidcErrorText } from '../lib/oidc.js'
+import { tycOn, tycLabel, startTycSignIn, tycArrival, clearTycArrival, tycErrorText } from '../lib/tyc.ts'
 
 function RegisterSheet({ close }) {
   const { setUser, pushState, pullState, loadConfig } = useStore()
@@ -94,6 +95,22 @@ export default function Login() {
     <div style={{ height: 10 }} />
   </>
   const ssoNote = ssoBack && ssoBack !== 'cancelled' && <div className="card small" role="alert" style={{ textAlign: 'start', marginBottom: 14, color: 'var(--red)' }}>{oidcErrorText(ssoBack, label)}</div>
+  // Sign in with The Yoga Club (TYC_SIGNIN, lib/tyc.ts): for the studio's Training Pass members.
+  // It sits above the passkey buttons, which stay exactly as they are (the admin's way in).
+  const tyc = tycOn(config)
+  const tycName = tycLabel(config)
+  const [tycBack] = useState(() => tycArrival()?.error || null)
+  useEffect(() => { if (tycBack) clearTycArrival() }, [tycBack])
+  const [tycLeaving, setTycLeaving] = useState(false)
+  useEffect(() => { const f = () => setTycLeaving(false); window.addEventListener('pageshow', f); return () => window.removeEventListener('pageshow', f) }, [])
+  const tycGo = () => { setTycLeaving(true); startTycSignIn() }
+  const tycButton = tyc && <>
+    <Button variant="primary" icon="star" onClick={tycGo} disabled={tycLeaving} aria-busy={tycLeaving || undefined}>
+      {tycLeaving ? t('Off to {0}…', tycName) : t('Sign in with {0}', tycName)}
+    </Button>
+    <div style={{ height: 10 }} />
+  </>
+  const tycNote = tycBack && tycBack !== 'cancelled' && <div className="card small" role="alert" style={{ textAlign: 'start', marginBottom: 14, color: 'var(--red)' }}>{tycErrorText(tycBack, tycName)}</div>
   const signIn = async () => {
     try { const u = await passkeyLogin(); setUser(u, { adopt: true }); await adoptProfile(askAddDeviceData); useUI.getState().toast(t('Welcome back, {0}', u.name)) }
     catch (e) { if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') useUI.getState().toast(passkeyError(e, t('Sign-in failed'))) }
@@ -126,6 +143,8 @@ export default function Login() {
       {head}
       <div className="muted" style={{ marginBottom: 34 }}>{t('Your workouts. Your weights. Your profile.')}</div>
       {ssoNote}
+      {tycNote}
+      {tycButton}
       {ssoButton}
       {canGuest && <Button variant="ghost" className="dim" onClick={() => setGuest(true)}>{t('Continue without account')}</Button>}
       <div className="dim small" style={{ marginTop: 26, lineHeight: 1.5 }}>{t('This server signs everyone in with {0}. New here? Signing in makes your profile.', label)}</div>
@@ -141,9 +160,11 @@ export default function Login() {
       {head}
       <div className="muted" style={{ marginBottom: 34 }}>{t('Your workouts. Your weights. Your profile.')}</div>
       {ssoNote}
+      {tycNote}
+      {tycButton}
       {ssoButton}
       {webauthnOK() ? <>
-        <Button variant={sso ? undefined : 'primary'} icon="fingerprint" onClick={signIn}>{t('Sign in with passkey')}</Button>
+        <Button variant={sso || tyc ? undefined : 'primary'} icon="fingerprint" onClick={signIn}>{t('Sign in with passkey')}</Button>
         <div style={{ height: 10 }} />
         {pwOn && <><Button icon="key" onClick={() => openPasswordSignIn()}>{t('Sign in with password')}</Button><div style={{ height: 10 }} /></>}
         <Button icon="plusCircle" onClick={register}>{t('Create new profile')}</Button>
@@ -164,7 +185,7 @@ export default function Login() {
         <Button icon="plusCircle" onClick={register}>{t('Create new profile')}</Button>
         <Button variant="ghost" className="dim" onClick={openLostAccess}>{t('Lost access?')}</Button>
         {canGuest && <div style={{ height: 10 }} />}
-      </> : sso ? null : <div className="card small muted" style={{ textAlign: 'start' }}>{canGuest
+      </> : sso || tyc ? null : <div className="card small muted" style={{ textAlign: 'start' }}>{canGuest
         ? t("This browser doesn't do passkeys, but you can still use openGym locally on this device.")
         // Without passkeys and without the guest entrance there is no way in from this browser,
         // so say that plainly instead of offering a local profile that cannot be created.

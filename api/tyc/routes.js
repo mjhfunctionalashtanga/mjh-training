@@ -73,7 +73,7 @@ export function tycRoutes(d) {
     res.writeHead(302, { Location: location, ...NO_LEAK, ...(cookies.length ? { 'Set-Cookie': cookies } : {}) });
     res.end();
   }
-  const webLanding = q => `${cfg.appBase}/?${q}#/tyc`;
+  const webLanding = q => `${cfg.appBase}/?${q}#/settings/tyc`;
   function finishError(res, flow, code) {
     if (flow?.mode === 'app') return redirect(res, `${flow.app.ret}?error=${encodeURIComponent(code)}&astate=${encodeURIComponent(flow.app.astate)}`, [clearFlowCookie]);
     redirect(res, `${cfg.appBase}/?tyc-error=${encodeURIComponent(code)}#/`, [clearFlowCookie]);

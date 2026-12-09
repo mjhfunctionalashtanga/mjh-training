@@ -119,7 +119,7 @@ test('happy path: a pass holder gets a profile, the gym, the consent screen, and
   const r = await roundTrip(h);
   assert.equal(r.status, 302);
   assert.equal(landed(r).searchParams.get('tyc'), 'signed-in');
-  assert.equal(landed(r).hash, '#/tyc');
+  assert.equal(landed(r).hash, '#/settings/tyc', 'straight to the consent screen');
   assert.ok(r.session, 'a session cookie, even with INVITE_ONLY on: the pass is the invite');
   assert.equal(r.cb.headers.get('cache-control'), 'no-store');
   assert.equal(r.cb.headers.get('referrer-policy'), 'no-referrer');
