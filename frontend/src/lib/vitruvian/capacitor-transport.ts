@@ -97,9 +97,12 @@ export function nativeVitruvianBle(): boolean {
   } catch { return false }
 }
 
+let registered: VitruvianBlePlugin | null = null
 function registeredPlugin(): VitruvianBlePlugin | null {
   if (!nativeVitruvianBle()) return null
-  return registerPlugin<VitruvianBlePlugin>(PLUGIN_NAME)
+  // Once per page: Capacitor warns when a plugin is registered twice.
+  registered ??= registerPlugin<VitruvianBlePlugin>(PLUGIN_NAME)
+  return registered
 }
 
 export class CapacitorControlTransport implements VitruvianTransport {
@@ -224,7 +227,9 @@ export class CapacitorControlTransport implements VitruvianTransport {
       if (uuid === REPS_CHAR_UUID) for (const cb of [...this.repSubs]) { try { cb(bytes) } catch { /* ignore */ } }
     }))
     this.handles.push(this.ble.addListener('disconnected', e => {
-      if (!mine()) return
+      // Not before this connection is up: the plugin dropping a link an earlier page left behind
+      // (before its scan) must not cancel the connect in progress.
+      if (!mine() || !this.up) return
       const why = e?.reason === 'backgrounded'
         ? `the app left the screen${e.stopSent ? ' (release sent first)' : ''}`
         : 'the machine or the phone closed the link'
@@ -267,8 +272,17 @@ export class CapacitorControlTransport implements VitruvianTransport {
       return bytes
     } catch (e) {
       if (this.up) this.emit({ kind: 'read-error', uuid, error: errText(e) })
+      this.goneIf(e)
       return null
     }
+  }
+
+  /**
+   * The plugin says the link is gone while this side thinks it is up: its 'disconnected' event was
+   * missed (fired while the page was suspended). Treat it as the drop it was.
+   */
+  private goneIf(e: unknown): void {
+    if (this.up && /not connected|disconnected/i.test(errText(e))) this.lost('the link was already gone')
   }
 
   private check(frame: Uint8Array): Uint8Array {
@@ -296,6 +310,7 @@ export class CapacitorControlTransport implements VitruvianTransport {
       this.emit({ kind: 'write', hex, mode: 'with-response' })
     } catch (e) {
       this.emit({ kind: 'write-failed', hex, error: errText(e) })
+      this.goneIf(e)
       throw e
     }
   }
@@ -327,6 +342,7 @@ export class CapacitorControlTransport implements VitruvianTransport {
       this.arm(false).catch(() => {})
     } catch (e) {
       this.emit({ kind: 'write-failed', hex: RESET_HEX, error: errText(e) })
+      this.goneIf(e)
       throw e
     } finally {
       if (this.urgent === gate) this.urgent = prev

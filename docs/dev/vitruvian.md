@@ -205,10 +205,10 @@ characteristic UUIDs as `protocol.ts`, and holds no frame bytes.
 
 | Plugin call | What it does |
 |---|---|
-| `scan({ timeoutMs, settleMs })` | Scans for names starting `Vee` or `Vitruvian` (10 s at most; 1.5 s more after the first match, for any other machine in the room). `{ devices: [{ id, name, rssi }] }`, strongest first. The Bluetooth prompt comes with the first scan, not at launch. |
+| `scan({ timeoutMs, settleMs })` | Scans for names starting `Vee` or `Vitruvian` (10 s at most; 1.5 s more after the first match, for any other machine in the room). `{ devices: [{ id, name, rssi }] }`, strongest first. The Bluetooth prompt comes with the first scan, not at launch. A link an earlier page left up (a reload, the web content process restarted mid-set; the plugin outlives the page) is released, if armed, and dropped first. |
 | `connect({ id, timeoutMs })` | Connects, finds service `6e400001-…` and all its characteristics. `{ id, name, maxWriteWithResponse, maxWriteWithoutResponse, characteristics: [{ uuid, properties }] }`; the write sizes are logged too. |
 | `startNotifications({ uuid })` | Turns notifications on (never on the command characteristic). |
-| `write({ value, urgent })` | The command characteristic `6e400002-…`, **with response**. One GATT operation at a time, 2 s each at most. `urgent`: the STOP lane; drops every queued write and goes out at once. Each response is matched to its own write by a token, so a late answer after a timeout never completes the next write. |
+| `write({ value, urgent })` | The command characteristic `6e400002-…`, **with response**. One GATT operation at a time, 2 s each at most. `urgent`: the STOP lane; drops every queued write and is handed to CoreBluetooth at once, ahead of queued writes (a frame CoreBluetooth already has goes out first). Each response is matched to its own write by a token, so a late answer after a timeout never completes the next write. |
 | `read({ uuid })` | The sample or the property characteristic only. `{ value }`. |
 | `setStopOnBackground({ value })` | The release the plugin writes by itself if the app leaves the screen; `null` disarms. |
 | `disconnect()` | Drops the link. |
@@ -246,8 +246,10 @@ written and no STOP has landed since), the link hands the plugin the release byt
   plugin drops any queued write, writes the release, waits for its answer (1 s at most), then
   disconnects;
 - the app **goes to the background**: the same, armed or not (unarmed, it only disconnects);
-- the page wakes to a `disconnected` event (reason `backgrounded`): the set is over, the session
-  says so, and a reconnect starts idle. Nothing resumes.
+- the page wakes to a `disconnected` event (reason `backgrounded`): the set is over (the session
+  raises `link-lost-during-set`, as for any drop), and a reconnect starts idle. Nothing resumes. If
+  the page missed the event while it slept, its next read or write gets "not connected" from the
+  plugin and the link counts as dropped all the same.
 
 If the page is still awake, `bindControlLifecycle` does its usual stop-then-disconnect as well. The
 app keeps the `bluetooth-central` background mode (for the Garmin), so iOS itself would not drop the
@@ -257,11 +259,13 @@ names the Vitruvian as well as the Garmin.
 **Tests** (`capacitor-transport.test.js`, over `fake-ble-plugin.test-helper.js`): the link is picked
 only on a MOBILE iOS build with the plugin; base64 round trip; connect writes nothing, subscribes
 reps first, polls 100 / 500 ms; no machine or several refused; a link under 96 bytes a write
-refused; STOP goes out while a program frame is in flight and ahead of queued work; the urgent lane
+refused; STOP goes to the plugin while a program frame is in flight and ahead of queued work; the urgent lane
 carries the release only; a refused frame (over the cap, progression, not a trainer frame) never
 reaches the plugin; a loaded set arms the release before its frame, STOP disarms it; backgrounding
 mid-set sends the release then drops; page hidden: stop then disconnect; a drop mid-set ends the
-set and a reconnect sends nothing and resumes nothing; an old connection's late events are ignored.
+set and a reconnect sends nothing and resumes nothing; a link left by an earlier page is released
+and dropped before a new connect; a drop the page slept through ends the set at the next failed
+read; an old connection's late events are ignored.
 
 **Only a real iPhone at the machine can tell:**
 
@@ -273,7 +277,8 @@ set and a reconnect sends nothing and resumes nothing; an old connection's late 
   refuses to connect;
 - writes with response land and answer in time (2 s limit), the 100 ms sample poll keeps up over the
   bridge, and rep notifications arrive;
-- STOP's latency with a program frame in flight;
+- STOP's latency with a program frame in flight (the fake lands STOP first; on the phone the frame
+  already handed to CoreBluetooth goes first);
 - the backgrounding path: home button / app switcher / Control Center mid-set at a light load, the
   cables let go, the app comes back "disconnected" and idle;
 - whether the page's own timers (the 1.5 s telemetry stop) stall when the WebView is busy; if they
@@ -369,7 +374,7 @@ with response; the table keeps the read-only layer's view.
 | Position sign | Signed, s16 / 10 mm (Cable) | The JS app reads it unsigned and throws away small negative values. |
 | Status bits | `0x8000` deload occurred (stops the set), `0x0040` deload warning, `0x0020` spotter | Read only by Cable's Android app, meanings from its log messages. |
 | Write with or without response | Up to the transport | The references disagree. |
-| A 96-byte frame in one write on iPhone | Checked at connect: the link refuses to connect if `maximumWriteValueLength` (with response) is under 96, and logs it | iOS negotiates the MTU itself; the real number on his iPhone and machine is not seen yet. |
+| A 96-byte frame in one write on iPhone | Assumed. The link logs `maximumWriteValueLength` with and without response at connect and refuses to connect if the with-response figure is under 96 | iOS negotiates the MTU itself, and may report a fixed figure for writes with response whatever the MTU, so that guard may never fire; the without-response figure in the log is the one that shows the real MTU. Not seen on his iPhone yet. |
 | Warm-up reps | 3 by default, 1..3 | The JS app fixes 3; Cable's web app clamps 1..3. |
 | The mode-profile numbers | Copied as captured | Their meaning is undocumented in both references. |
 | Models and firmware | Not checked | Neither reference detects them. Cable says V-Form and Trainer+. |

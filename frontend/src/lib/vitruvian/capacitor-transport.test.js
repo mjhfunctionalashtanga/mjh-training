@@ -293,6 +293,28 @@ describe('leaving: backgrounded, hidden, a drop; no resume', () => {
     expect(t.ble.armed).toBeNull()
   })
 
+  it('a link an earlier page left up (a reload mid-set): released and dropped before the new connect', async () => {
+    const ble = fakeBlePlugin()
+    ble.connected = true
+    ble.armed = RESET
+    const pass = await controlGate(async () => ADMIN)
+    const link = openControlLink(pass, { capKg: 15, plugin: ble })
+    await link.connect()
+    expect(ble.landed).toEqual([RESET])
+    expect(link.connected).toBe(true)
+    expect(ble.connect).toHaveBeenCalledTimes(1)
+  })
+
+  it('a drop the page slept through: the next failed read ends the link and the set', async () => {
+    const t = await trainer()
+    await go(t)
+    t.ble.vanish()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(t.link.connected).toBe(false)
+    expect(t.s.state).toBe('disconnected')
+    expect(t.finished[0].reason).toBe('disconnect')
+  })
+
   it("an old connection's late events are ignored", async () => {
     const t = await trainer()
     const old = [...t.ble.addListener.mock.calls]

@@ -32,7 +32,8 @@ export function fakeBlePlugin({
     calls: [],
     /** What the plugin would write by itself if the app left the screen (hex), or null. */
     armed: null,
-    scan: vi.fn(async () => ({ devices })),
+    // Like the plugin: a link an earlier page left up is released (if armed) and dropped first.
+    scan: vi.fn(async () => { if (p.connected) p.background('stale'); return { devices } }),
     connect: vi.fn(async ({ id }) => {
       const d = devices.find(x => x.id === id)
       if (!d) throw new Error('that machine is no longer in range')
@@ -85,12 +86,14 @@ export function fakeBlePlugin({
       for (const cb of [...listeners.disconnected]) cb({ reason, stopSent })
     },
     /** Test helper: what VitruvianBLEPlugin.leave() does when the app leaves the screen. */
-    background() {
+    background(reason = 'backgrounded') {
       if (!p.connected) return
       const stop = p.armed
       if (stop) p.landed.push(stop)
-      p.drop('backgrounded', !!stop)
+      p.drop(reason, !!stop)
     },
+    /** Test helper: the link is gone and the page missed the event (it was suspended). */
+    vanish() { p.connected = false; p.armed = null },
     listenerCount: event => listeners[event].size,
   }
   return p

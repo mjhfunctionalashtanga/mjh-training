@@ -113,6 +113,8 @@ public class VitruvianBLEPlugin: CAPPlugin, CAPBridgedPlugin {
     private var leaving = false
     private var leaveTimer: Timer?
     private var bgTask: UIBackgroundTaskIdentifier = .invalid
+    private var afterDrop: (() -> Void)?
+    private var afterDropTimer: Timer?
 
     override public func load() {
         let nc = NotificationCenter.default
@@ -183,14 +185,26 @@ public class VitruvianBLEPlugin: CAPPlugin, CAPBridgedPlugin {
         onMain {
             self.poweredOn { problem in
                 if let p = problem { call.reject(p, "unavailable"); return }
-                self.finishScan(nil)
-                self.found = [:]
-                self.scanCall = call
-                self.settle = settle
-                self.central?.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
-                self.scanTimer = Timer.scheduledTimer(withTimeInterval: timeout, repeats: false) { [weak self] _ in self?.finishScan(nil) }
+                // A link an earlier page left behind (a reload, the web content process restarted):
+                // this plugin outlives the page. Release and drop it first; a connected machine
+                // does not advertise, so the scan would not find it anyway.
+                if self.peripheral != nil {
+                    self.log("a link from an earlier page is still up: releasing and dropping it first")
+                    self.dropStale { self.startScan(call, timeout: timeout, settle: settle) }
+                    return
+                }
+                self.startScan(call, timeout: timeout, settle: settle)
             }
         }
+    }
+
+    private func startScan(_ call: CAPPluginCall, timeout: TimeInterval, settle: TimeInterval) {
+        finishScan(nil)
+        found = [:]
+        scanCall = call
+        self.settle = settle
+        central?.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+        scanTimer = Timer.scheduledTimer(withTimeInterval: timeout, repeats: false) { [weak self] _ in self?.finishScan(nil) }
     }
     private var settle: TimeInterval = 1.5
 
@@ -429,20 +443,57 @@ public class VitruvianBLEPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func leave() {
-        guard isConnected, !leaving, let p = peripheral, let cmd = command else { return }
-        leaving = true
-        dropReason = "backgrounded"
+        guard isConnected, !leaving else { return }
         if bgTask == .invalid {
             bgTask = UIApplication.shared.beginBackgroundTask(withName: "VitruvianStop") { [weak self] in self?.endBackgroundTask() }
         }
+        releaseAndDrop(reason: "backgrounded")
+    }
+
+    /// Drops a link a new page did not make: the armed release first, as when leaving the screen.
+    /// `then` runs once it is gone (or at most 3 s later).
+    private func dropStale(_ then: @escaping () -> Void) {
+        afterDrop = then
+        afterDropTimer?.invalidate()
+        afterDropTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            self.log("the old link did not close in time: forgetting it")
+            self.failEverything("disconnected")
+            self.reset()
+            self.runAfterDrop()
+        }
+        if connectCall != nil { failConnect("superseded by a new scan") }
+        if peripheral == nil { runAfterDrop(); return }
+        if leaving { return }   // already on its way out; didDisconnect runs `then`
+        if isConnected { releaseAndDrop(reason: "stale"); return }
+        if let p = peripheral { central?.cancelPeripheralConnection(p) }
+        reset()
+        runAfterDrop()
+    }
+
+    private func runAfterDrop() {
+        afterDropTimer?.invalidate(); afterDropTimer = nil
+        let f = afterDrop
+        afterDrop = nil
+        f?()
+    }
+
+    /// Writes the armed release (if any), waits for its answer (1 s at most), then disconnects.
+    private func releaseAndDrop(reason: String) {
+        guard let p = peripheral, let cmd = command else {
+            if let p = peripheral { central?.cancelPeripheralConnection(p) }
+            return
+        }
+        leaving = true
+        dropReason = reason
         dropQueuedWrites("the app left the screen")
         if let stop = stopOnBackground {
-            log("app leaving the screen with a set loaded: writing the release, then disconnecting")
+            log("\(reason): writing the armed release, then disconnecting")
             acks.append(.background)
             p.writeValue(stop, for: cmd, type: .withResponse)
             leaveTimer = Timer.scheduledTimer(withTimeInterval: Self.backgroundStopWait, repeats: false) { [weak self] _ in self?.dropAfterLeaving() }
         } else {
-            log("app in the background: disconnecting")
+            log("\(reason): disconnecting")
             dropAfterLeaving()
         }
     }
@@ -505,6 +556,7 @@ extension VitruvianBLEPlugin: CBCentralManagerDelegate {
         }
         stopSent = false
         endBackgroundTask()
+        runAfterDrop()
     }
 }
 
