@@ -334,6 +334,8 @@ export function dashboardRoutes({ json, readBody, userById, audit, org, perms, l
       const body = await readBody(req);
       const member = userById(idOf(body.memberId));
       if (!member || member.disabled) return json(res, 404, { error: 'no such member', code: 'not-found' });
+      // A coach logs for a member, never for themself: their own workouts go through their own app.
+      if (member.id === user.id) return json(res, 403, { error: 'log your own workouts in the app', code: 'self' });
       const may = perms.can(user, 'apply', { memberId: member.id }, 'workoutlog');
       if (!may.ok) {
         // Connected, sharing something, but not this: 403. A stranger, or a connection that ended: refuse().

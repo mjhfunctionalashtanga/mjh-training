@@ -123,7 +123,9 @@ test('the picker: first names, routines and the last 10 workouts only where shar
 test('logging a workout: consent off then on, the wrong trainer, idempotency, the size limit, the merge', async t => {
   const h = await start(t);
   const { call } = h;
-  const { conn, consent } = await connect(h, 'u_lea', { workouts: 'apply', plans: 'view' });
+  const { gym, conn, consent } = await connect(h, 'u_lea', { workouts: 'apply', plans: 'view' });
+  // Tim is a trainer too, in the same gym, but not Lea's.
+  await call('u_admin', 'POST', '/api/admin/gyms/staff', { gymId: gym.id, userId: 'u_tim', role: 'trainer' });
   const W = workout('tv_0001');
 
   // Off by default, and workouts at "Change directly" do not imply it: 403 level, nothing written.
@@ -135,11 +137,17 @@ test('logging a workout: consent off then on, the wrong trainer, idempotency, th
   // Nor through the ops route: workout.log is the server's own op.
   assert.equal((await call('u_marco', 'POST', '/api/trainer/ops', { memberId: 'u_lea', ops: [{ op: 'workout.log', workout: W }] })).status, 400);
 
-  // Not her trainer: 404, as for anyone who could be probing.
-  assert.equal((await call('u_tim', 'POST', '/api/trainer/member/workouts', { memberId: 'u_lea', workout: W })).status, 404);
-  // The gym lead, even with a hand-picked lead row: never.
-  assert.notEqual((await call('u_lena', 'POST', '/api/trainer/member/workouts', { memberId: 'u_lea', workout: W })).status, 200);
+  // Not her trainer (a trainer of the same gym): 404, as for anyone who could be probing.
+  r = await call('u_tim', 'POST', '/api/trainer/member/workouts', { memberId: 'u_lea', workout: W });
+  assert.deepEqual([r.status, r.body.code], [404, 'not-found']);
+  // The gym lead sees her workouts, but may never log: 403.
+  r = await call('u_lena', 'POST', '/api/trainer/member/workouts', { memberId: 'u_lea', workout: W });
+  assert.deepEqual([r.status, r.body.code], [403, 'level']);
+  // Nor for oneself.
+  r = await call('u_lea', 'POST', '/api/trainer/member/workouts', { memberId: 'u_lea', workout: W });
+  assert.deepEqual([r.status, r.body.code], [403, 'self']);
 
+  assert.equal(h.state('u_lea')._rev, rev0);
   // Lea switches it on.
   const up = await call('u_lea', 'POST', '/api/sharing/update', { id: conn.id, scopes: { workouts: 'apply', plans: 'view', workoutlog: 'apply' }, consent, lang: 'en' });
   assert.equal(up.status, 200);
@@ -148,6 +156,8 @@ test('logging a workout: consent off then on, the wrong trainer, idempotency, th
 
   r = await call('u_marco', 'POST', '/api/trainer/member/workouts', { memberId: 'u_lea', workout: W });
   assert.equal(r.status, 200, JSON.stringify(r.body));
+  // ...and still not for Tim, who is not her trainer.
+  assert.equal((await call('u_tim', 'POST', '/api/trainer/member/workouts', { memberId: 'u_lea', workout: workout('tv_tim') })).status, 404);
   assert.equal(r.body.duplicate, false);
   assert.equal(r.body.id, 'tv_0001');
   let S = h.state('u_lea');

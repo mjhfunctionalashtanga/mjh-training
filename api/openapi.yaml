@@ -5910,7 +5910,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: 'Connected but the switch is off (`level`), or the connection ended (`not-shared`).'
+          description: 'Connected but the switch is off, or the caller is the gym lead (`level`); the connection ended (`not-shared`); or the caller''s own account (`self`).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

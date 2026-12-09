@@ -81,9 +81,11 @@ a paused connection (the coach left the gym, the gym is off) are left out. Each 
 
 - `routines`, `week`, `todayRoutineId` only when `plans` is at See or more; `workouts` (the last 10,
   newest first, one line each, no sets) only when `workouts` is. Absent, not empty, otherwise.
-- A routine slot carries only its plan: `id`, `sets`, `reps`, `repsMin`, `repsMax`, `setsMax`,
-  `sec`, `m`, `w`, `weight`, `restSec`, `sg` (superset group), and `vitruvian` when the routine
-  keeps the machine's settings there (at most 4 KB). No slot notes, photos or media.
+- A routine slot carries only its plan, from an allow-list: `id` always, then whichever of `sets`,
+  `reps`, `repsMin`, `repsMax`, `setsMax`, `sec`, `m`, `w`, `weight`, `restSec`, `sg` (superset group)
+  the slot has, passed through if present (not every slot has every one, so code for each being
+  absent), and a `vitruvian` object if a slot carries one (at most 4 KB; nothing in the app writes
+  one yet). No slot notes, photos or media.
 - `exNames`: the member's own name for a custom exercise, else the catalogue's English name, else
   `null`. Ids are the app's exercise ids.
 - `unit` is the member's profile unit, `kg` or `lb`. **Every weight, read or logged, is in it.**
@@ -131,8 +133,14 @@ The workout, in the shape the app itself stores (`frontend/src/lib/finish-workou
 | `routineIds` | Up to 4 routine ids it was run from (or `routineId`). |
 | `note` | Up to 1000 characters. Optional. |
 | `entries` | 1 to 40 exercises: `id` (the exercise id), `sets` (1 to 50), optional `note` (500). |
-| set | `w` weight 0 to 2000 in the member's unit (what the app shows for the exercise; for a two-cable movement decide one convention and keep it, the app logs the total it displays); `r` reps 0 to 1000 and/or `sec` seconds; `done` (default `true`); `phase` (`"warmup"` for a warm-up); `rir` 0 to 10 **or** `rpe` 1 to 10; `failure: true`; `src` a short word such as `"vitruvian"`. Anything else on a set is dropped. |
+| set | `w` weight 0 to 2000 in the member's unit; `r` reps 0 to 1000 and/or `sec` seconds; `done` (default `true`); `phase` (`"warmup"` for a warm-up); `rir` 0 to 10 **or** `rpe` 1 to 10; `failure: true`; `src` a short word such as `"vitruvian"`. Anything else on a set is dropped. |
 | `vitruvian` | Optional, on the workout, an entry or a set: any JSON object, stored exactly as sent. At most 4096 bytes and 4 levels deep each. |
+
+**Open decision: per cable or total.** Nothing in the app decides yet whether `w` for a two-cable
+Vitruvian movement is the load per cable or the sum of both. It changes the volume, `topW`, the
+charts and how it compares with the member's own logged sets of that exercise. Pick one with
+Michael before shipping and keep the other number in the set's `vitruvian` object (e.g.
+`{"kgPerCable": 12}`), which is stored as sent.
 
 The whole workout is at most 64 KiB of JSON. The server adds `_by: {kind:'trainer', id, name, at}`
 (the app shows "from Marco"), `topW` per entry, `prs: []` and the sync stamps.
@@ -163,7 +171,8 @@ Every error is JSON `{"error":"words for a log","code":"…"}`. Show your own wo
 |---|---|---|---|
 | 400 | `bad-op` | The workout does not fit the rules above (the `error` says which field). | A bug: log it, do not retry. |
 | 401 | (none) | The token ended. | Pair again. |
-| 403 | `level` | Connected, but the member's "My coach may log my workouts" is off. | Say so; keep the workout on the TV to retry after they switch it on. |
+| 403 | `level` | Connected, but the member's "My coach may log my workouts" is off (or the caller is their gym lead). | Say so; keep the workout on the TV to retry after they switch it on. |
+| 403 | `self` | `memberId` is the coach's own account. | Log your own in the app. |
 | 403 | `not-shared` | The connection ended (the member disconnected or changed it to share nothing). | Drop the member from the picker. |
 | 404 | `not-found` | No such member, or never connected to this coach (a stranger cannot tell which). | Refresh the picker. |
 | 404 | `trainers-off` | Trainers are off on the server. | |
