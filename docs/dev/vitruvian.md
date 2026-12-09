@@ -1,11 +1,18 @@
 # Vitruvian machine control (MJH Training fork)
 
-The first, safe layer of driving a Vitruvian Trainer cable machine from the app. It is **off** and
-cannot be reached except through one hidden, **read-only** test screen, and only in a build made with
-`VITE_VITRUVIAN=1`. That screen connects over Web Bluetooth and shows telemetry; it cannot send a
-load or a program: the transport refuses every frame but one harmless reset (see "Read-only session
-1" below). The Capacitor transport is still a stub, and no screen drives a set, so this layer cannot
-move a machine yet.
+Driving a Vitruvian Trainer cable machine from the app. It is **off** in every build but one made
+with `VITE_VITRUVIAN=1`, and even there only an admin (a fresh `/api/me` answer) in a browser with
+Web Bluetooth reaches it, through two screens:
+
+- the **read-only test screen** (`#/vitruvian-test`), unchanged: telemetry only, the transport
+  refuses every frame but one harmless reset ("Read-only session 1" below);
+- the **trainer** (`#/vitruvian`, Settings → Account → Vitruvian trainer): picks a mode and a
+  weight, starts a set after a 3-2-1 countdown, counts reps live, STOP unloads, and the finished
+  set lands in the workout history ("The trainer" below). Before the first loaded set, go through
+  "First loaded set" below.
+
+The Capacitor transport is still a stub: the trainer runs in Chrome or Edge (Mac, Windows,
+Android), not in the phone apps' WebView or Safari.
 
 The protocol is reverse-engineered and unofficial. Vitruvian does not document, endorse or support
 it, and a firmware update could change what these bytes mean without warning.
@@ -108,18 +115,164 @@ without the pass object that only a successful gate returns.
 - Disconnect stops the polling, drops the listeners and calls `gatt.disconnect()`; it never throws.
   Leaving the screen or the page disconnects too, and sends nothing on the way out.
 
+## The trainer (machine control, admin only)
+
+**The reference.** On 12-09 Michael ran workoutmachineappfree, unmodified, in Chrome on his Mac
+against his own machine (`Vee_0000BC2C_1A519140`), Echo included, and it worked. So where the two
+references differ, the trainer copies **workoutmachineappfree** exactly, and the Cable difference
+is noted below.
+
+| File | What it does |
+|---|---|
+| `control-transport.ts` | `WebBluetoothControlTransport`: the link that may load the cables. Connects like `device.js`, subscribes to every notifier, polls the sample (~100 ms) and the property characteristic (500 ms, the keep-alive `device.js:385` runs during every set) one read at a time, writes **with response** (`device.js:221-234`; his `6e400002` is write-with-response). Writes only trainer frames: the reset, the init preset, a 96-byte program frame within the admin cap and without progression, a 32-byte Echo frame; anything else (LED colours, `50 00`, `03`/`05`, `00 00 00 00`) is refused before any Bluetooth call. `writeUrgent` is the STOP lane. |
+| `control.ts` | The one door for the trainer screen: the gate and its re-check, the admin settings (cap, machines that ran a set), the link and the session with the trainer's limits, `trainerPlan` (warm-up pinned to 3, progression to 0, Echo refused as a first set). Exports no frame builder and no session class. |
+| `reps.ts` | Rep counting from the positions (below). |
+| `log-set.ts` | A finished set as a `log_workout` description, and the `src: 'vitruvian'` marker. |
+| `settings-shape.ts` | The shared settings JSON ("Shared settings shape" below). Pure data. |
+| `views/VitruvianTrainer.jsx` | The screen. |
+
+**Sequences** (workoutmachineappfree):
+
+| When | Sent | Reference | Cable differs |
+|---|---|---|---|
+| Connect | `0A 00 00 00`, 50 ms, the 34-byte init preset (the LED frame, pink 0.4) | `device.js:252-267` sendInit, called by `app.js:1164` | Cable's Android app sends nothing ("official app doesn't use 0x0A"); its web app sends nothing. |
+| Start a set | the mode frame alone | `device.js:282-345` startProgram / startEcho | Cable's web app sends `0A 00 00 00`, 50 ms, then the frame (`WebTrainerGateway.kt:506-512`). Kept as the `resetBeforeStart` option, off. |
+| Stop | `0A 00 00 00` with response | `device.js:270-279` sendStopCommand | Same in both Cable apps (`WebTrainerGateway.kt:569`). |
+| During a set | sample poll 100 ms, property read 500 ms | `device.js:385`, `422` | Cable's Android app also heartbeats every 2 s (reads the command characteristic, else writes `00 00 00 00`); not copied (not in either web app). |
+| Weight change during a set | reset, 50 ms, the same frame at the new weight, during the warm-up only, +2.5 kg per step at most | `WebTrainerGateway.kt:519` (workoutmachineappfree has no mid-set change) | |
+
+**Modes.** Every frame the trainer sends matches workoutmachineappfree's own builders byte for byte
+(run unmodified in Node, hex quoted in `protocol.test.js`, "the trainer frames match
+workoutmachineappfree"), at warm-up 3 (`app.js:1261`, `1350`) and progression 0, and Cable's
+goldens where they overlap:
+
+| Mode | workoutmachineappfree | Cable `TrainerProtocolTest.kt` |
+|---|---|---|
+| Old School | `protocol.js:49-119` + `modes.js:92-105`, effective kg `app.js:1242` | line 18 |
+| Pump | `protocol.js:49-119` + `modes.js:107-120` | line 22 |
+| TUT | `protocol.js:49-119` + `modes.js:122-135` | line 26 |
+| Eccentric Only | `protocol.js:49-119` + `modes.js:152-165` | line 34 |
+| Echo (all four levels) | `protocol.js:122-168` + `modes.js:52-84` | lines 46, 49, 52, 55 |
+
+TUT Beast matches too (`modes.js:137-150`, line 30) but is not offered yet. Just Lift and
+progression are not offered.
+
+**Safety rules and their tests** (`control-session.test.js` over the fake Bluetooth helper, and the
+screen's `VitruvianTrainer.test.jsx`):
+
+| Rule | How it works | Tested by |
+|---|---|---|
+| STOP always works, at once | Huge button always on screen; space and Escape too (keydown captured, space never clicks a focused button while loaded). It goes through `writeUrgent`: not behind the queue, retried every 20 ms while Chrome says "operation already in progress", queued reads wait for it. A stop during a start is followed by a second release. | "STOP is a priority path" (program write held, sample read hung, strict per-characteristic busy), screen: button, space, Escape |
+| Weight cap per cable | Admin setting in the screen, default 15 kg, 1..100, this browser's localStorage. Refused in `trainerPlan` and again in `prepareSet` before any frame is encoded; the link refuses a frame over the cap again. | "hard weight cap per cable" |
+| First set ever on a machine | 5 kg per cable at most (or the cap, if lower), Echo refused; recorded per machine name once a set actually started. Unreadable storage = every machine is new. | same, and the screen's + button |
+| Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. | screen: countdown, cancel |
+| Leaving | Page hidden (tab switch, lock), frozen, closed, or the screen left: stop if the link is up, then disconnect (`bindControlLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
+| Lost admin gate | `/api/me` asked again every 30 s and when the page comes back; anything but a fresh admin answer (a network error too) stops, disconnects and empties the screen. | "the admin gate is asked again", screen |
+| Set to set | The next set for the same lifter may be at most 5 kg per cable heavier than the last (the session's `maxStepUpKg`); a reconnect starts fresh. After the first set the cap rises to the admin cap on the same connection. | "after the first set, the next one on the same connection may go up" |
+| Live weight changes | During the warm-up only, at most +2.5 kg per step, within the set's cap (5 kg on a first set). Lowering is always allowed. | "weight changes during a set" |
+| Status bits | DELOAD (`0x8000`), WARN (`0x0040`), SPOTTER (`0x0020`): any one stops the set, the alarm names it. | "status bits and telemetry" |
+| Telemetry | No sample or rep notification for 1.5 s while loaded: alarm and stop. | same |
+
+**Reps.** The machine sent no rep notifications with no program loaded (session 1), so the session
+counts from the positions too: the range is learned from the first rep (as Cable's
+`RepCounterFromMachine.kt` keeps per-rep top and bottom positions; Cable then counts from the
+machine's counters), then a rep is the handle going above 65 % of that range and back under 30 %
+(hysteresis), counted on the way down. The first 3 are the warm-up; the target is working reps.
+When the machine does notify (24-byte format: `romCount` warm-ups, `setCount` working), its numbers
+win from then on. The screen shows each handle's place in its range as a %, never a length: the
+position unit is unknown (a ~2.7 m pull read 141.5).
+
+**Logging.** A set that ends complete, by STOP or on a stall, with at least one working rep, is
+filed with `buildLoggedWorkout` + `appendLoggedWorkout` (as the typed-workout sheet does): one
+workout "Vitruvian", the chosen exercise (default: cable seated row, `0861`), weight = kg per cable
+× 2, in kg whatever the profile shows, the working reps, a note with the mode and the set's time.
+A set ended by a safety stop offers "Log these reps" instead. Echo logs weight 0.
+
+## Shared settings shape
+
+One plain JSON object describes a Vitruvian set on every device on an account (web, iPhone, Apple
+TV). `frontend/src/lib/vitruvian/settings-shape.ts`, `cleanVitruvianSettings`, tested in
+`settings-shape.test.js`.
+
+```json
+{ "v": 1, "mode": "oldSchool", "kgPerCable": 5, "reps": 10 }
+{ "v": 1, "mode": "echo", "echoLevel": "hard", "eccentricPct": 75, "reps": 8 }
+{ "v": 1, "mode": "pump", "kgPerCable": 7.5, "justLift": true }
+```
+
+| Field | Values |
+|---|---|
+| `v` | `1` (may be left out when writing; a reader refuses any other number) |
+| `mode` | `oldSchool`, `pump`, `tut`, `tutBeast`, `eccentricOnly`, `echo` |
+| `reps` | working reps, whole, 1..30 (warm-ups not counted); absent when `justLift` |
+| `justLift` | `true` for no rep target (stored for other devices; the web trainer does not run it) |
+| `kgPerCable` | every mode but Echo: 0.5..100 in 0.5 steps, always kg; logged weight is twice this |
+| `echoLevel` | Echo only: `hard`, `harder`, `hardest`, `epic` |
+| `eccentricPct` | Echo only: whole percent 0..150 (the web trainer allows up to 100) |
+| `progressionKg` | -3..3 kg per rep, absent = 0 (the web trainer runs only 0) |
+
+A reader drops unknown fields and refuses (null) what it cannot describe; it never guesses.
+
+Where it lives:
+- **On a routine's exercise slot** as `vitruvian`: `routines[].ex[].vitruvian`. It rides with the
+  routine through sync (routines merge as whole records, so no merge change was needed) and through
+  plan export and import (`plan-share.js` cleans it both ways, and keeps it in kg in an lb plan).
+  The trainer lists these slots under "Plans" and can save its settings onto every slot of the
+  chosen exercise.
+- **On a logged set row**: `src: "vitruvian"` and `vit: <the settings it ran>`, next to the usual
+  `w`, `r`, `done`. Other devices can show the set as a machine set (`isVitruvianRow`).
+
+## First loaded set (Michael, at the machine)
+
+The first time the app puts a load on. Chrome on the Mac (or Android), the server's address,
+signed in as the admin.
+
+**Before**
+- [ ] Close Vitruvian's own app and workoutmachineappfree everywhere (one connection at a time).
+- [ ] Machine on, nobody near the cables, handles resting in their docks.
+- [ ] Settings → Account → **Vitruvian trainer**. If the row is missing: not an admin, not a
+      Vitruvian build, or not Chrome/Edge over https.
+- [ ] Admin limits: leave the cap at **15 kg per cable**.
+
+**Connect**
+- [ ] Tap **Connect**, pick `Vee_0000BC2C_1A519140`. The status turns green; the machine's lights
+      may turn pink (that is the init preset, as workoutmachineappfree does).
+
+**The set: 5 kg, Old School**
+- [ ] Exercise: Cable seated row (or the one you are doing). Mode **Old School**. **5** kg per
+      cable (the screen will not go higher on this machine's first set). Reps: **5**.
+- [ ] **Handles in hand**, standing in position. **STOP within reach**: the red button, or the
+      space bar / Escape on the Mac keyboard.
+- [ ] Tap **Start set**. 3-2-1 (Cancel stops it), then the cables load.
+- [ ] 3 warm-up reps, then 5 working reps. Watch the count, the two range bars, the tempo.
+- [ ] Try STOP once mid-set: the load should let go at once. Note how fast.
+- [ ] Next set: let it finish on its own; it stops after the 5th working rep and the set appears
+      in History.
+
+**Bring back**
+- [ ] Did the load let go on STOP, and on the last rep? How quickly?
+- [ ] Did the reps count by themselves ("counted by the machine") or from the handles?
+- [ ] Any alarm (WARN, SPOTTER, DELOAD, "no readings")?
+- [ ] One tape-measured pull (how far the handle went), to settle the position unit.
+- [ ] What "Peak load" showed against the 5 kg set. It is the sample's load field read as kg
+      (u16 / 100); at rest it read 2.50, pulling 0.30, retracting 4.00, so its meaning under a
+      program is unverified.
+
 ## What is a guess (UNVERIFIED)
 
 The byte layouts below match **both** references and Cable's golden-byte tests; what is unverified
-is how a real machine responds. Each item is also marked UNVERIFIED in the code.
+is how a real machine responds. Each item is also marked UNVERIFIED in the code. Rows settled by
+workoutmachineappfree working on Michael's machine are now the trainer's behaviour (see "The
+trainer"): connect sends the reset and the preset, a set starts with its frame alone, writes are
+with response; the table keeps the read-only layer's view.
 
 | Question | What the code does now | Why it is a guess |
 |---|---|---|
 | Init on connect | Nothing sent on connect. `initFrame()` (`0A 00 00 00`) and `initPresetFrame()` (34 bytes) exist, tested against both references | The JS app sends `0A`, then the preset 50 ms later; Cable's Android app sends nothing. The "preset" is just the LED colour frame (pink, 0.4). |
 | Which command releases the load | `0A 00 00 00` (reset) | Both apps send it to end a set. Cable's comments call `50 00` the "official" stop, but nothing sends it. |
 | Start/stop `03` / `05` | Not used; kept for testing | Only Cable's protocol tester sends them. In both working apps, sending the mode frame is the start. |
-| Reset before each set | Sent (reset, 50 ms, frame) | Cable's web app does; Cable's Android app does not. |
-| Keep-alive / heartbeat | None | Cable's Android app polls every 500 ms and heartbeats every 2 s; the web app and the JS app do not. Without it the link might drop, which at least raises the disconnect alarm. |
+| Reset before each set | Read-only layer and the `resetBeforeStart` option: sent (reset, 50 ms, frame). The trainer: not sent, as workoutmachineappfree | Cable's web app does; Cable's Android app does not. |
+| Keep-alive / heartbeat | The trainer: the property read every 500 ms, as workoutmachineappfree; no heartbeat write | Cable's Android app polls every 500 ms and heartbeats every 2 s; the web app and the JS app do not. Without it the link might drop, which at least raises the disconnect alarm. |
 | Progression | Refused (only 0) | Cable subtracts it from the base weight (so a negative value raises the load); the JS app does not. |
 | What the machine does when the link drops mid-set | Alarm only | Neither reference documents it. |
 | Position sign | Signed, s16 / 10 mm (Cable) | The JS app reads it unsigned and throws away small negative values. |

@@ -21,6 +21,8 @@ export interface SafetyLimits {
   maxSetMs: number
   /** Stop when no telemetry (sample or reps) arrived for this long during a set. */
   telemetryTimeoutMs: number
+  /** Most a weight change DURING a set may raise the load, per step. Drops are always fine. */
+  maxLiveStepKg: number
 }
 
 export const LIMIT_CEILINGS: Readonly<SafetyLimits> = Object.freeze({
@@ -31,17 +33,24 @@ export const LIMIT_CEILINGS: Readonly<SafetyLimits> = Object.freeze({
   confirmTtlMs: 5 * 60_000,
   maxSetMs: 10 * 60_000,
   telemetryTimeoutMs: 10_000,
+  maxLiveStepKg: 5,
 })
 
-/** Conservative defaults for the first, coach-supervised layer. */
+/**
+ * Conservative defaults for the first, coach-supervised layer. The weight cap per cable is the
+ * admin setting's default (15 kg); the trainer screen passes the admin's own value. The 5 kg cap on
+ * the first set EVER on a machine is a separate rule (control.ts DEVICE_FIRST_SET_MAX_KG), passed
+ * in as firstSetMaxKg; this default is the first set of a lifter on a session.
+ */
 export const DEFAULT_LIMITS: Readonly<SafetyLimits> = Object.freeze({
-  maxKgPerCable: 40,
-  firstSetMaxKg: 20,
+  maxKgPerCable: 15,
+  firstSetMaxKg: 15,
   maxStepUpKg: 5,
   maxEccentricPct: 100,
   confirmTtlMs: 60_000,
   maxSetMs: 3 * 60_000,
-  telemetryTimeoutMs: 3_000,
+  telemetryTimeoutMs: 1_500,
+  maxLiveStepKg: 2.5,
 })
 
 /** Defaults overridden by `partial`, each checked against its ceiling. Throws RangeError. */
@@ -144,6 +153,19 @@ export function confirmationSummary(plan: SetPlan, machine: string): string {
     ? `Echo ${ECHO_LEVEL_LABELS[plan.echoLevel as EchoLevel] ?? ''}, eccentric ${plan.eccentricPct}%`
     : `${fmtKg(plan.kgPerCable ?? 0)} kg per cable · ${MODE_LABELS[plan.mode]}`
   return `${plan.lifterName.trim()} · ${load} · ${plan.reps} reps · ${machine}. Go?`
+}
+
+/**
+ * A weight change while a set runs: refused (with the reasons) when it is not a finite weight
+ * above 0, is over `capKg` (the session cap, or the first-set cap during a first set), or raises
+ * the load more than `limits.maxLiveStepKg` in one step. Lowering is always allowed.
+ */
+export function checkLiveStep(currentKg: number, nextKg: number, capKg: number, limits: SafetyLimits): string[] {
+  const errors: string[] = []
+  if (typeof nextKg !== 'number' || !Number.isFinite(nextKg) || nextKg <= 0) return ['kgPerCable must be a finite number above 0']
+  if (nextKg > capKg + 1e-9) errors.push(`${nextKg} kg is over the ${capKg} kg per cable limit for this set`)
+  if (nextKg - currentKg > limits.maxLiveStepKg + 1e-9) errors.push(`${nextKg} kg is more than ${limits.maxLiveStepKg} kg up from ${currentKg} kg in one step`)
+  return errors
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -17,7 +17,9 @@ const sampleAt = (mm, status = 0) => {
 
 async function ready(opts = {}) {
   const t = new FakeTransport('Vee_A1')
-  const s = createVitruvianSession(t, { pollMs: 100, ...opts })
+  // These cases were written for Cable's web-app sequence (reset, 50 ms, frame) and wider limits;
+  // the workoutmachineappfree default (frame alone) and the trainer limits are in control-session.test.js.
+  const s = createVitruvianSession(t, { pollMs: 100, resetBeforeStart: true, ...opts, limits: { maxKgPerCable: 40, firstSetMaxKg: 20, telemetryTimeoutMs: 3000, ...opts.limits } })
   await s.connect()
   const alarms = []; s.on('alarm', a => alarms.push(a))
   const stops = []; s.on('stopped', r => stops.push(r))

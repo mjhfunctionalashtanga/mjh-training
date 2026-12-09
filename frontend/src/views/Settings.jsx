@@ -164,6 +164,8 @@ export function SettingsRoute() {
 }
 
 // The tutorials' rows in About & updates.
+// Web Bluetooth in this browser (Chrome/Edge over https), for the Vitruvian trainer entry.
+const webBluetooth = () => typeof navigator !== 'undefined' && !!navigator.bluetooth
 const TUTORIAL_ICON = { plan: 'calendar', custom: 'plusCircle', edit: 'pencil', backup: 'folder' }
 
 // "Mon" / "Sun" in the app's language, for the Plan & schedule row's preview.
@@ -1458,6 +1460,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         </> : user ? <>
           {community && <Row icon="globe" iconTint="var(--blue)" title={t('Community')} subtitle={t('What people on this server shared')} accessory="chevron" onClick={() => nav('/community')} />}
           {user.admin && <Row icon="crown" iconTint="var(--indigo)" title={t('Admin dashboard')} accessory="chevron" onClick={() => nav('/admin')} />}
+          {/* The Vitruvian trainer: a VITE_VITRUVIAN=1 build, an admin, a browser with Web Bluetooth (the screen asks /api/me again). */}
+          {import.meta.env.VITE_VITRUVIAN === '1' && user.admin && webBluetooth() && <Row icon="bolt" iconTint="var(--acc)" title={t('Vitruvian trainer')} subtitle={t('Drive the cable machine over Bluetooth')} accessory="chevron" onClick={() => nav('/vitruvian')} />}
           {pageVisible('trainer', ctx) && <Row icon="personCircle" iconTint="var(--acc)" title={t('Trainer & gym')} subtitle={t('Who sees what of your training')} accessory="chevron" onClick={() => nav('/settings/trainer')} />}
           {pageVisible('tyc', ctx) && <Row icon="star" iconTint="var(--acc)" title={t('The Yoga Club')} subtitle={t('Training Pass, your trainer and messages')} accessory="chevron" onClick={() => nav('/settings/tyc')} />}
           {pageVisible('trainer', ctx) && showsDashboard(config) && <Row icon="clipboard" iconTint="var(--orange)" title={t('Trainer dashboard')} subtitle={t('The people you train, and how they are doing')} accessory="chevron" onClick={() => nav('/trainer')} />}
