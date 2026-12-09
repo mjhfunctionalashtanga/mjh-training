@@ -68,13 +68,28 @@ export function routineFocus(name, vocab) {
 
 const BREATH = /\b(pranayama|breath\w*|ujjayi|kumbhaka|nadi|nadi shodhana|kapalabhati|bhastrika|bhramari|anuloma|viloma|sitali|sheetali|sitkari|surya bhedana|chandra bhedana)\b/;
 const MEDITATION = /\b(meditat\w*|dhyana|mindfulness|japa|trataka|body scan|yoga nidra)\b/;
-const ASHTANGA = /\b(ashtanga practice|mysore|led primary)\b/;
+// An Ashtanga practice or class, by how TYC names them: "Led <series>", "Mysore", "Ashtanga" with
+// practice, class or series (a word or two between is fine: "Ashtanga primary series"), "Primary
+// series", "Intermediate series", a "Counted" class and the "Short form". Bare "Ashtanga",
+// "counted" or "short" is not enough, and a name with "FRC" in it is a drill, never a practice.
+const SERIES = '(primary|intermediate|advanced|second|third)';
+const ASHTANGA = new RegExp([
+  `\\bled( ashtanga)? ${SERIES}\\b`,
+  '\\bmysore\\b',
+  '\\bashtanga( [a-z0-9]+){0,2} (practice|class|series)\\b',
+  '\\b(primary|intermediate) series\\b',
+  `\\bcounted( ashtanga)? (${SERIES.slice(1, -1)}|class|practice|series|ashtanga)\\b`,
+  '\\bashtanga counted\\b',
+  '\\bshort form( ashtanga)? (ashtanga|primary|practice|class|series)\\b',
+  '\\bashtanga short form\\b',
+].join('|'));
+const DRILL = /\bfrc\b/;
 const plain = s => str(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
 
 /** One name's kind: 'ashtanga', 'breathing', 'meditation' or null (training, the default). */
 export function kindOf(name) {
   const p = ' ' + plain(name) + ' ';
-  if (ASHTANGA.test(p)) return 'ashtanga';
+  if (ASHTANGA.test(p) && !DRILL.test(p)) return 'ashtanga';
   if (MEDITATION.test(p)) return 'meditation';
   if (BREATH.test(p)) return 'breathing';
   return null;
@@ -84,7 +99,8 @@ export function kindOf(name) {
  * The markers of a session from the names in it.
  *   routines   the routine (and workout) names
  *   exercises  the names of the exercises done
- * An "Ashtanga practice" (also Mysore, Led primary) is all three. A breath or meditation routine
+ * An Ashtanga practice (ASHTANGA above: Led <series>, Mysore, Ashtanga practice/class/series,
+ * Primary or Intermediate series, Counted, Short form) is all three. A breath or meditation routine
  * or exercise adds its marker; "body" stays unless every name there is breath or meditation work.
  * Nothing at all is "body". Always in the order body, breathing, meditation.
  */
