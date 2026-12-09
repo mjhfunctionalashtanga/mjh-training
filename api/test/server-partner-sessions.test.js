@@ -187,6 +187,32 @@ test('at most 5 join; a session expires after 3 hours; a new one ends the last',
   assert.equal(h.state('u_tim').workouts.length, 1);
 });
 
+// What the trainer actually sends, copied from the client helpers' output (log-set.ts remoteWorkoutOf,
+// machine-rotation.ts stationWorkout): an Old School set, an Echo set (weight 0), an lb member's set,
+// a reps station, a timed station and a station with no weight. Each must be accepted as it is.
+test('the trainer\'s real payloads are accepted: machine sets and circuit stations', async t => {
+  const h = await start(t);
+  const { call } = h;
+  const { id, code } = (await call('u_host', 'POST', '/api/partner/sessions', {})).body;
+  assert.equal((await call('u_lea', 'POST', '/api/partner/sessions/join', { code, confirm: true })).status, 200);
+  const at = { d: today, start: clockNow - 45000, end: clockNow };
+  const machine = (n, set, vit) => ({ id: `vt_p${n}_abcdef12`, ...at, name: 'Vitruvian', note: 'Vitruvian', routineIds: n === 1 ? ['r1'] : [], entries: [{ id: '0861', vitruvian: vit, sets: [{ ...set, done: true, src: 'vitruvian', vitruvian: vit }] }] });
+  const station = (n, set) => ({ id: `vt_p${n}_abcdef12`, d: today, start: clockNow, end: clockNow, name: 'Circuit A', routineIds: [], entries: [{ id: '0001', sets: [{ ...set, done: true }] }] });
+  const payloads = [
+    machine(1, { w: 10, r: 8 }, { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 5 }),
+    machine(2, { w: 0, r: 8 }, { v: 1, mode: 'echo', reps: 8, echoLevel: 'hard', eccentricPct: 75 }),
+    machine(3, { w: 55.1, r: 8 }, { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 12.5 }),
+    station(4, { w: 20, r: 12 }),
+    station(5, { w: 0, sec: 40 }),
+    station(6, { w: 0, r: 10 }),
+  ];
+  for (const workout of payloads) {
+    const r = await call('u_host', 'POST', `/api/partner/sessions/${id}/workouts`, { uid: 'u_lea', workout });
+    assert.equal(r.status, 200, `${workout.id}: ${JSON.stringify(r.body)}`);
+  }
+  assert.equal(h.state('u_lea').workouts.filter(w => /^vt_p\d/.test(w.id)).length, 6);
+});
+
 test('wrong codes back off', async t => {
   const h = await start(t);
   let last;

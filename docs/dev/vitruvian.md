@@ -332,7 +332,9 @@ settings in `vitruvian`), and `logOutcome` decides:
 
 **Per set, not per session.** Each set is its own workout, its id minted at Start. The endpoints are
 idempotent by id and refuse to grow a workout, so per set is the only shape that saves as you go:
-nothing is lost if the tablet dies mid-session, and a retry can never double a set. The cost is more
+every set that reached the server stays saved if the tablet dies mid-session, and a retry can never
+double a set. Sets still waiting to be retried are kept in the screen's memory only: closing the
+screen drops them (the screen shows how many are waiting). The cost is more
 history entries (and a push and an undo entry per accepted set for a member). The trainer already
 filed one workout per set for oneself.
 

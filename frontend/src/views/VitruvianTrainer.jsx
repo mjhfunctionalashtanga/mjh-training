@@ -548,7 +548,7 @@ function Trainer({ pass, onGateLost }) {
       const rt = (routines || []).find(r => r?.id === circuitId) || (routines || []).find(r => r?.id === circuits[0]?.id)
       if (!rt) { setSetupProblem(t('A group circuit takes its other stations from one of your circuit routines. Make one first.')); return }
       circuitName = rt.name || ''
-      stations = (rt.ex || []).filter(e => e?.id != null && String(e.id) !== String(exId)).map(e => ({ id: String(e.id), reps: Number(e.reps) || 0, sec: Number(e.sec) || 0 }))
+      stations = (rt.ex || []).filter(e => e?.id != null && String(e.id) !== String(exId)).map(e => ({ id: String(e.id), reps: Number(e.reps) || Number(e.repsMax) || Number(e.repsMin) || 0, sec: Number(e.sec) || 0 }))
       peopleData.current.set('__circuit', { name: circuitName, routineId: rt.id })
     }
     try {
@@ -577,8 +577,9 @@ function Trainer({ pass, onGateLost }) {
       const S = useStore.getState().S
       const input = { date: localDay(), unit: S.unit === 'lb' ? 'lb' : 'kg', durationMin: 1, name: circuit.name || 'Circuit', note: '',
         exercises: [{ exercise: station.id, sets: [station.reps > 0 ? { reps: station.reps } : { seconds: station.sec }] }] }
-      const built = buildLoggedWorkout(S, input, { now: at })
-      if (!built.problems) update(st => { appendLoggedWorkout(st, built, { now: at, allowDuplicate: true }) })
+      const built = !(station.reps > 0 || station.sec > 0) ? { problems: ['nothing to log'] } : buildLoggedWorkout(S, input, { now: at })
+      if (built.problems) { say(t('Not saved for {0}.', p.name), 'bad'); return }
+      update(st => { appendLoggedWorkout(st, built, { now: at, allowDuplicate: true }) })
       return
     }
     const data = peopleData.current.get(p.id) || {}
@@ -586,6 +587,7 @@ function Trainer({ pass, onGateLost }) {
     const w = Number(slot?.w ?? slot?.weight) || 0
     const workout = stationWorkout({ id: newId(), station, w, name: circuit.name || 'Circuit', at })
     if (workout) sendFor(p, workout, null)
+    else say(t('Not saved for {0}.', p.name), 'bad')
   }
 
   // ---------------------------------------------------------------------------------------------

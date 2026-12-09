@@ -342,6 +342,40 @@ describe('a group circuit', () => {
     await act(async () => guestStation.click())
     expect(useStore.getState().S.workouts).toHaveLength(1)
   })
+
+  it('a coached member\'s ticked station goes to their history, at their own slot weight; a station with nothing to count says so', async () => {
+    const posted = []
+    api.mockImplementation(async (path, opts) => {
+      if (path === '/api/me') return ADMIN
+      if (String(path).startsWith('/api/trainer/tv/members')) return { members: [{ id: 'm1', firstName: 'Andrea', unit: 'kg', canLog: true, routines: [{ id: 'ra', name: 'Hers', ex: [{ id: '0001', reps: 8, w: 22.5 }] }], workouts: [], exNames: {} }] }
+      if (path === '/api/trainer/member/workouts') { posted.push(JSON.parse(opts.body)); return { ok: true } }
+      return {}
+    })
+    useStore.getState().update(s => {
+      s.routines = [{ id: 'c1', name: 'Circuit A', ex: [
+        { id: '0001', repsMin: 8, repsMax: 12, sgCircuit: { mode: 'circuit', rounds: 3, gap: 15 } },
+        { id: '0002' },
+        { id: '0861', reps: 10 },
+      ] }]
+    })
+    await connected()
+    await click('[data-load-members]')
+    await click('[data-person="m1"]')
+    await click('[data-person="u1"]')
+    const group = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Group circuit')
+    await act(async () => group.click())
+    await tick(10)
+    await click('[data-together-start]')
+    await click('[data-station="m1:0"]')
+    await tick(20)
+    expect(posted).toHaveLength(1)
+    expect(posted[0].memberId).toBe('m1')
+    expect(posted[0].workout.entries[0]).toMatchObject({ id: '0001', sets: [{ w: 22.5, r: 12, done: true }] })
+    expect($('[data-line="ok"]').textContent).toBe('Saved for Andrea')
+    // 0002 has neither reps nor seconds: nothing silently dropped
+    await click('[data-station="u1:1"]')
+    expect($('[data-line="bad"]').textContent).toBe('Not saved for Me.')
+  })
 })
 
 describe('training together on one machine', () => {

@@ -35,7 +35,7 @@ export function TogetherSetup({
         <QrCanvas value={partner.url} size={160} />
         <div>
           <div className="vt-code">{partner.code}</div>
-          <p className="sub">{t('Friends scan this on their own phone, or enter the code there. Their sets are saved to their own history until this session ends.')}</p>
+          <p className="sub">{t('Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.')}</p>
           <Button size="small" onClick={onEndPartner} data-partner-end>{t('End partner session')}</Button>
         </div>
       </div>}
