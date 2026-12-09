@@ -1733,6 +1733,7 @@ export default {
   "Green": "緑",
   "Blue": "青",
   "Orange": "オレンジ",
+  "MJH orange": "MJH オレンジ",
   "Purple": "紫",
   "Pink": "ピンク",
   "Red": "赤",

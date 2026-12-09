@@ -15,6 +15,7 @@
 // them (navy on black, pale yellow on white), made lighter or darker just far enough to be read.
 // A grey goes further, so it never looks like a switched-off button (THEMES below, accent.test.js).
 import { ACCENTS, ACCENT_INK } from './format.js'
+import { BRAND_ACCENT } from '../brand.js'
 
 // Two defaults since 1.4.5, when the app took on the logo's green:
 // - NEW_ACCENT is what a profile started from nothing on a device wears (useStore freshState and
@@ -24,7 +25,8 @@ import { ACCENTS, ACCENT_INK } from './format.js'
 //   is laid over useStore's DEF, whose accent is this, so a profile that never picked one keeps the
 //   iOS green it always had and nothing changes under anyone on an update (accent.migration.test.js).
 //   An older app reading 'brand' does not know it and draws its own default, this same green.
-export const NEW_ACCENT = 'brand'
+// MJH Training: a new profile starts in Michael's orange (src/brand.js), not openGym green.
+export const NEW_ACCENT = BRAND_ACCENT.key
 export const DEFAULT_ACCENT = 'lime'
 export const CUSTOM = 'custom'
 

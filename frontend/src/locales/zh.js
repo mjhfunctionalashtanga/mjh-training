@@ -2025,6 +2025,7 @@ export default {
   'Green': '绿色',
   'Blue': '蓝色',
   'Orange': '橙色',
+  'MJH orange': 'MJH 橙色',
   'Purple': '紫色',
   'Pink': '粉色',
   'Red': '红色',

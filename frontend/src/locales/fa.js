@@ -2030,6 +2030,7 @@ export default {
   "Green": "سبز",
   "Blue": "آبی",
   "Orange": "نارنجی",
+  "MJH orange": "نارنجی MJH",
   "Purple": "بنفش",
   "Pink": "صورتی",
   "Red": "قرمز",

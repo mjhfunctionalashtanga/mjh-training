@@ -2029,6 +2029,7 @@ export default {
   'Green': 'Verde',
   'Blue': 'Blu',
   'Orange': 'Arancione',
+  'MJH orange': 'Arancione MJH',
   'Purple': 'Viola',
   'Pink': 'Rosa',
   'Red': 'Rosso',

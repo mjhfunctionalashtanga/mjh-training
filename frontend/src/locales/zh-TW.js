@@ -2009,6 +2009,7 @@ export default {
   'Green': '綠色',
   'Blue': '藍色',
   'Orange': '橘色',
+  'MJH orange': 'MJH 橘色',
   'Purple': '紫色',
   'Pink': '粉紅色',
   'Red': '紅色',

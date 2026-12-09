@@ -2065,6 +2065,7 @@ export default {
   "Green": "Hijau",
   "Blue": "Biru",
   "Orange": "Oranye",
+  "MJH orange": "Oranye MJH",
   "Purple": "Ungu",
   "Pink": "Merah muda",
   "Red": "Merah",

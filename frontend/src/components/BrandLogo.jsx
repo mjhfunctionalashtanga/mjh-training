@@ -18,7 +18,7 @@ export function BrandMark({ height = 24, color = '#a3e635', className, style }) 
  * The lockup at `size` px type: mark 1.07× the type high, a gap of 0.2×, the mark's middle at
  * 0.36× above the baseline (opengym-logo-dark.svg). "open" follows the theme (index.css .brand-lockup).
  */
-export default function BrandLogo({ size = 34, as: Tag = 'span', className = '', style }) {
+export function OpenGymLogo({ size = 34, as: Tag = 'span', className = '', style }) {
   return (
     <Tag className={('brand-lockup ' + className).trim()} dir="ltr" style={{ fontSize: size, ...style }}>
       <svg className="brand-lockup-mark" viewBox="80 169 352 174" aria-hidden="true" focusable="false">
@@ -28,3 +28,6 @@ export default function BrandLogo({ size = 34, as: Tag = 'span', className = '',
     </Tag>
   )
 }
+
+// MJH Training: the sign-in and welcome screens show the fork's lockup (MjhLogo.jsx, src/brand.js).
+export { default } from './MjhLogo.jsx'

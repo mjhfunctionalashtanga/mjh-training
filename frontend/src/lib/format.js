@@ -1,6 +1,7 @@
 // Formatting + date helpers (ported from the vanilla app, unit taken from the store where needed).
 import { dateLocale, t, tn, exerciseNameFor, exerciseNameClass } from './i18n-core.js'
 import { isoRun } from './bidi.js'
+import { BRAND_ACCENT } from '../brand.js'
 export const todayISO = () => {
   const d = new Date()
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
@@ -204,6 +205,10 @@ export const ACCENT_NAMES = { brand: 'openGym green', lime: 'Classic green', sky
 export const ACCENTS = { brand: '#a3e635', lime: '#30d158', sky: '#0a84ff', orange: '#ff9f0a', violet: '#bf5af2', pink: '#ff375f', red: '#ff453a', teal: '#40c8e0', gold: '#ffd60a' }
 // Text drawn on top of that swatch. Matches the --on-acc values in index.css.
 export const ACCENT_INK = { brand: '#0c0e12', lime: '#000000', sky: '#ffffff', orange: '#000000', violet: '#ffffff', pink: '#ffffff', red: '#ffffff', teal: '#000000', gold: '#000000' }
+// MJH Training: Michael's orange joins the presets, last in the picker (src/brand.js, index.css).
+ACCENT_NAMES[BRAND_ACCENT.key] = BRAND_ACCENT.name
+ACCENTS[BRAND_ACCENT.key] = BRAND_ACCENT.hex
+ACCENT_INK[BRAND_ACCENT.key] = BRAND_ACCENT.ink
 // Android color int, opaque. JS bitwise ops are signed, so the high bit is cleared back to unsigned.
 export const argb = hex => (0xff000000 | parseInt(hex.slice(1), 16)) >>> 0
 

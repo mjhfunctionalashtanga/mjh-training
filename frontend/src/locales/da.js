@@ -2062,6 +2062,7 @@ export default {
   "Green": "Grøn",
   "Blue": "Blå",
   "Orange": "Orange",
+  "MJH orange": "MJH orange",
   "Purple": "Lilla",
   "Pink": "Lyserød",
   "Red": "Rød",

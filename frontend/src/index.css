@@ -183,6 +183,12 @@
 :root[data-theme="light"][data-accent="violet"],
 :root[data-theme="light"][data-accent="pink"],
 :root[data-theme="light"][data-accent="red"]   { --on-acc:#fff }
+/* MJH Training (src/brand.js, docs/dev/mjh-brand.md): Michael's orange, #e47b02, in both themes.
+   Buttons carry his darkest text, #1f2933 (5.4:1 at rest, 3.4:1 pressed, the large-text bar). As
+   text it is 5.8:1 on a dark card; on the light page it is 2.6:1, so light-theme words take
+   #a85200 (4.9:1 on the page, 5.4:1 on white), the same ink the Orange preset uses. */
+:root[data-accent="mjh"] { --acc:#e47b02; --acc-2:#b35f00; --on-acc:#1f2933 }
+:root[data-theme="light"][data-accent="mjh"] { --acc-ink:#a85200 }
 /* Selected text and the text caret wear the accent too (#980), in both themes. The highlight is the
    38 % accent line, so the text on it stays the text colour and reads in light and dark alike;
    old Safari without color-mix() gets --acc-line's own stand-in (the @supports block below). The
