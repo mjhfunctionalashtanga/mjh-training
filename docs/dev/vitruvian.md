@@ -2,7 +2,7 @@
 
 Driving a Vitruvian Trainer cable machine from the app. It is **off** in every build but one made
 with `VITE_VITRUVIAN=1`, and even there only an admin (a fresh `/api/me` answer) in a browser with
-Web Bluetooth reaches it, through two screens:
+Web Bluetooth, or in the MJH iPhone app, reaches it, through two screens:
 
 - the **read-only test screen** (`#/vitruvian-test`), unchanged: telemetry only, the transport
   refuses every frame but one harmless reset ("Read-only session 1" below);
@@ -11,8 +11,9 @@ Web Bluetooth reaches it, through two screens:
   set lands in the workout history ("The trainer" below). Before the first loaded set, go through
   "First loaded set" below.
 
-The Capacitor transport is still a stub: the trainer runs in Chrome or Edge (Mac, Windows,
-Android), not in the phone apps' WebView or Safari.
+The trainer runs in Chrome or Edge (Mac, Windows, Android) over Web Bluetooth, and in the MJH
+Training **iPhone app** over a native CoreBluetooth plugin ("iPhone" below). Not in Safari, and not
+in the Android app (its WebView has no Web Bluetooth and no plugin is written).
 
 The protocol is reverse-engineered and unofficial. Vitruvian does not document, endorse or support
 it, and a firmware update could change what these bytes mean without warning.
@@ -24,7 +25,7 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
 | File | What it does |
 |---|---|
 | `protocol.ts` | The command frames: the 96-byte program frame (Old School, Pump, TUT, TUT Beast, Eccentric Only), the 32-byte Echo frame, reset/release. Telemetry parsing: the sample (positions, loads, status bits) and the reps counters (24-byte and legacy). The builders refuse out-of-range values (RangeError) instead of encoding them. |
-| `transport.ts` | The transport interface the safety layer talks to, an in-memory `FakeTransport` for tests, the **read-only** Web Bluetooth transport (`WebBluetoothReadOnlyTransport`, below) and a **stub** for a Capacitor BLE plugin (throws "not built yet"). |
+| `transport.ts` | The transport interface the safety layer talks to, an in-memory `FakeTransport` for tests and the **read-only** Web Bluetooth transport (`WebBluetoothReadOnlyTransport`, below). The Capacitor link is `capacitor-transport.ts` ("iPhone" below). |
 | `readonly.ts` | The one door from the app: the gate (flag + Web Bluetooth + a fresh admin `/api/me`), the read-only link, the telemetry parsers and the session log. Exports no frame builder and no session. |
 | `safety.ts` | The limits, the plan check, the confirmation words, and the stall rule. |
 | `session.ts` | `VitruvianSession`: the state machine that applies the rules. |
@@ -50,8 +51,9 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
    reached, stall, deload flag, set too long (3 min), telemetry silent (3 s), app backgrounded, or a
    write failing mid-start.
 4. **Auto-stop hooks.** `appBackgrounded()` stops a running set; `bindPageLifecycle(session)` calls it
-   on `visibilitychange` (hidden), `pagehide` and `freeze`. On the phones it must also be called from
-   Capacitor's App `pause` event once a real transport exists (TODO). A disconnect cannot release
+   on `visibilitychange` (hidden), `pagehide` and `freeze`. On the iPhone the native plugin also
+   writes the release itself when the app resigns active or goes to the background ("iPhone"
+   below), since the page may be asleep by then. A disconnect cannot release
    anything, because the link is gone: it raises `link-lost-during-set` and voids the confirmation.
 5. **Hard caps.** Defaults: 40 kg per cable, a lifter's first set on a session at most 20 kg, at most
    +5 kg from that lifter's previous started set (drops are always fine), Echo eccentric at most
@@ -188,6 +190,95 @@ workout "Vitruvian", the chosen exercise (default: cable seated row, `0861`), we
 × 2, in kg whatever the profile shows, the working reps, a note with the mode and the set's time.
 A set ended by a safety stop offers "Log these reps" instead. Echo logs weight 0.
 
+## iPhone (the MJH Training app)
+
+WKWebView has no Web Bluetooth, so the iPhone app reaches the machine through its own Capacitor
+plugin, **`VitruvianBLE`** (`frontend/ios/App/App/VitruvianBLEPlugin.swift`, CoreBluetooth),
+registered in `MainViewController.capacitorDidLoad` like the app's other plugins. The trainer
+screen, the gate, the limits and the session are the same code as in Chrome; only the link differs.
+
+**A thin byte pipe.** The plugin builds no frame and knows nothing about sets. Every frame is built
+in `protocol.ts` and checked by the same filter as the Web Bluetooth link (`controlWriteProblem`) in
+`capacitor-transport.ts`, before any bridge call; the bytes cross the bridge as base64.
+`capacitor-transport.test.js` also checks that the Swift file names the same service and
+characteristic UUIDs as `protocol.ts`, and holds no frame bytes.
+
+| Plugin call | What it does |
+|---|---|
+| `scan({ timeoutMs, settleMs })` | Scans for names starting `Vee` or `Vitruvian` (10 s at most; 1.5 s more after the first match, for any other machine in the room). `{ devices: [{ id, name, rssi }] }`, strongest first. The Bluetooth prompt comes with the first scan, not at launch. |
+| `connect({ id, timeoutMs })` | Connects, finds service `6e400001-…` and all its characteristics. `{ id, name, maxWriteWithResponse, maxWriteWithoutResponse, characteristics: [{ uuid, properties }] }`; the write sizes are logged too. |
+| `startNotifications({ uuid })` | Turns notifications on (never on the command characteristic). |
+| `write({ value, urgent })` | The command characteristic `6e400002-…`, **with response**. One GATT operation at a time, 2 s each at most. `urgent`: the STOP lane; drops every queued write and goes out at once. Each response is matched to its own write by a token, so a late answer after a timeout never completes the next write. |
+| `read({ uuid })` | The sample or the property characteristic only. `{ value }`. |
+| `setStopOnBackground({ value })` | The release the plugin writes by itself if the app leaves the screen; `null` disarms. |
+| `disconnect()` | Drops the link. |
+| events | `notify { uuid, value }`, `disconnected { reason, stopSent }` (`peripheral`, `app`, `backgrounded`, `failed`), `log { message }`. |
+
+The queue, the STOP lane, the 2 s limit and the name prefixes come from the Apple TV app's
+`tvos/MJHTV/BLE/VitruvianBLE.swift` (branch `mjh-tvos`), itself a port of workoutmachineappfree's
+`device.js`; the token matching is new.
+
+**`capacitor-transport.ts`** (`CapacitorControlTransport`) is the Web Bluetooth control link's twin
+on top of the plugin: the same `VitruvianTransport` interface, the same single queue with the
+urgent gate in front of it, the same polling as workoutmachineappfree (the sample every 100 ms, the
+property keep-alive every 500 ms, from connect on), the same events for the screen. There is no
+chooser on the iPhone: one machine found is taken; more than one is refused, naming them ("switch
+the others off"), unless a `chooseDevice` callback is passed.
+
+**Which link.** `control.ts` is the one place it is picked. `bluetoothAvailable()` is true with Web
+Bluetooth, or in a MOBILE build running in the iOS shell with the plugin registered
+(`nativeVitruvianBle()`); `openControlLink` takes Web Bluetooth where the page has it and the plugin
+otherwise. The gate is unchanged: the flag, that, and a fresh `/api/me` (whatever rule the gate
+holds for who may use it). `App.jsx` and `Settings.jsx` show the route and the Settings row on the
+iPhone app too (their `webBluetooth()` helpers also say yes there); the read-only test screen still
+needs Web Bluetooth and stays empty on the iPhone.
+
+**The flag on the iPhone.** Only the MJH iPhone build has `VITE_VITRUVIAN=1`: `mjh-ios.yml` sets it
+as `env` on its "Phone build" step. `package.json`'s `build:mobile` is unchanged (upstream's, and the
+Android build's). A local build for the phone: `VITE_VITRUVIAN=1 npm run build:mobile`.
+
+**Leaving the screen.** iOS may suspend the page as soon as the app leaves the screen, so the page
+cannot be trusted to send the release. While a set may be loaded (a program or Echo frame was
+written and no STOP has landed since), the link hands the plugin the release bytes
+(`setStopOnBackground`), before the frame goes out. Then:
+
+- the app **resigns active** (app switcher, Control Center, a call) with the release armed: the
+  plugin drops any queued write, writes the release, waits for its answer (1 s at most), then
+  disconnects;
+- the app **goes to the background**: the same, armed or not (unarmed, it only disconnects);
+- the page wakes to a `disconnected` event (reason `backgrounded`): the set is over, the session
+  says so, and a reconnect starts idle. Nothing resumes.
+
+If the page is still awake, `bindControlLifecycle` does its usual stop-then-disconnect as well. The
+app keeps the `bluetooth-central` background mode (for the Garmin), so iOS itself would not drop the
+link: the plugin does, on purpose. The Bluetooth prompt (`NSBluetoothAlwaysUsageDescription`) now
+names the Vitruvian as well as the Garmin.
+
+**Tests** (`capacitor-transport.test.js`, over `fake-ble-plugin.test-helper.js`): the link is picked
+only on a MOBILE iOS build with the plugin; base64 round trip; connect writes nothing, subscribes
+reps first, polls 100 / 500 ms; no machine or several refused; a link under 96 bytes a write
+refused; STOP goes out while a program frame is in flight and ahead of queued work; the urgent lane
+carries the release only; a refused frame (over the cap, progression, not a trainer frame) never
+reaches the plugin; a loaded set arms the release before its frame, STOP disarms it; backgrounding
+mid-set sends the release then drops; page hidden: stop then disconnect; a drop mid-set ends the
+set and a reconnect sends nothing and resumes nothing; an old connection's late events are ignored.
+
+**Only a real iPhone at the machine can tell:**
+
+- that the plugin compiles and registers in the real app (CI's `mjh-ios.yml` archive is the first
+  compile) and the trainer row shows for an admin;
+- the Bluetooth prompt, and that the scan finds `Vee_…` by name (the name may come only from the
+  scan response);
+- `maximumWriteValueLength` on his phone with his machine (the connect log line); under 96 the link
+  refuses to connect;
+- writes with response land and answer in time (2 s limit), the 100 ms sample poll keeps up over the
+  bridge, and rep notifications arrive;
+- STOP's latency with a program frame in flight;
+- the backgrounding path: home button / app switcher / Control Center mid-set at a light load, the
+  cables let go, the app comes back "disconnected" and idle;
+- whether the page's own timers (the 1.5 s telemetry stop) stall when the WebView is busy; if they
+  do, the stop watchdog may need to move native.
+
 ## Shared settings shape
 
 One plain JSON object describes a Vitruvian set on every device on an account (web, iPhone, Apple
@@ -278,7 +369,7 @@ with response; the table keeps the read-only layer's view.
 | Position sign | Signed, s16 / 10 mm (Cable) | The JS app reads it unsigned and throws away small negative values. |
 | Status bits | `0x8000` deload occurred (stops the set), `0x0040` deload warning, `0x0020` spotter | Read only by Cable's Android app, meanings from its log messages. |
 | Write with or without response | Up to the transport | The references disagree. |
-| A 96-byte frame in one write on iPhone | Assumed | iOS negotiates the MTU itself; check `maximumWriteValueLength`. |
+| A 96-byte frame in one write on iPhone | Checked at connect: the link refuses to connect if `maximumWriteValueLength` (with response) is under 96, and logs it | iOS negotiates the MTU itself; the real number on his iPhone and machine is not seen yet. |
 | Warm-up reps | 3 by default, 1..3 | The JS app fixes 3; Cable's web app clamps 1..3. |
 | The mode-profile numbers | Copied as captured | Their meaning is undocumented in both references. |
 | Models and firmware | Not checked | Neither reference detects them. Cable says V-Form and Trainer+. |

@@ -77,8 +77,13 @@ jobs:
       # ios/App/App/public. pod install clones some pods from GitHub, so a dropped connection gets
       # two more tries, as in ios.yml. APP_MEDIA_DIR / VITE_CLIP_EXT (the release machine's larger
       # media) are never set on a runner; the 180 px check below proves it.
+      # VITE_VITRUVIAN=1 here, and only here: the MJH iPhone app carries the admin Vitruvian trainer
+      # (docs/dev/vitruvian.md, "iPhone"). package.json's build:mobile stays as upstream's, so
+      # Android, ios.yml and upstream builds keep the flag off.
       - name: Phone build (pod install retried)
         working-directory: frontend
+        env:
+          VITE_VITRUVIAN: '1'
         run: for i in 1 2 3; do npm run build:mobile && break; [ "$i" = 3 ] && exit 1; echo "::warning::build:mobile failed, retry $i"; sleep 30; done
       - name: Animation-pack downloader extension
         if: inputs.asset_downloader
