@@ -337,7 +337,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.6</span>
-    <span>187 endpoints</span>
+    <span>188 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -2558,6 +2558,94 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow rrow">
     <span class="r-code s4">401</span>
     <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-appendWorkoutSet">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/workouts/append</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">File one finished Vitruvian set as a workout (MJH fork, the Apple TV app)</span>
+  </summary>
+  <div class="ep-body">
+<p>For a device that never holds the whole profile (the Apple TV app, docs/dev/mjh-tvos.md). The server reads the stored document, files the set as one more workout and commits it the way <code>PUT /api/data</code> over that same document would, with nothing in between: no other record changes. The workout is the one the web's Vitruvian trainer files for the same set: named &quot;Vitruvian&quot;, one entry, one done set of the working reps at kg per cable x 2 (0 for Echo) in the profile's unit, the row marked <code>src: &quot;vitruvian&quot;</code> with the settings as <code>vit</code>. No PR badges and no confirmed-weight update (the API has no exercise library). Idempotent by <code>id</code>: a set already filed answers <code>added: false</code>. At most 120 sets per profile per hour.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The set id the device made; the workout id.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">d<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc">The set's day in the device's calendar.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">start<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Start, ms since the epoch.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">end<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">End, ms since the epoch; at most 6 h after start.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">exercise<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Exercise id (catalogue or custom).</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">reps<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(1&ndash;100)</span></span>
+    <span class="p-desc">Working reps (warm-ups not counted).</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">kgPerCable</span>
+    <span class="p-type">number <span class="p-hint">(0&ndash;100)</span></span>
+    <span class="p-desc">Every mode but Echo.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">vit<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc">The shared Vitruvian settings shape (v, mode, reps or justLift, kgPerCable, echoLevel, eccentricPct, progressionKg).</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">note</span>
+    <span class="p-type">string <span class="p-hint">(&le; 500 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Filed (<code>added</code> true, with the new revision), or already there (<code>added</code> false).<span class="r-sig">{ ok: boolean, added: boolean, id: string, rev: integer, wid: string, ts: integer }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">The set is not one (a field missing or out of range; <code>error</code> says which).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">The profile has no synced document yet (<code>code</code> no-state); nothing is created from one set.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">More than 120 sets this hour.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s5">503</span>
+    <span class="p-desc">The stored document cannot be read.</span>
   </div>
     </div>
   </div>
