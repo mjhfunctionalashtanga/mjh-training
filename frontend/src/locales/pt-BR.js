@@ -4504,6 +4504,25 @@ export const PT_BR_OVERRIDES = {
   "Write to the studio. Replies come here.": "Escreva para o estúdio. As respostas chegam aqui.",
   "You can connect any time from here.": "Você pode se conectar quando quiser por aqui.",
   "Your Training Pass connects you with {0}. Pick what {0} sees, then tap Connect.": "Seu Training Pass conecta você a {0}. Escolha o que {0} vê e toque em Conectar.",
+  // --- Vitruvian read-only test screen (admin only, flagged builds) ---
+  "Vitruvian · read-only test": "Vitruvian · teste somente leitura",
+  "Read only: this screen never sends a load or a program. Select no weight on the machine and stand clear.": "Somente leitura: esta tela nunca envia carga nem programa. Não escolha peso na máquina e fique afastado.",
+  "A write was refused. This build is read-only.": "Uma gravação foi recusada. Esta versão é somente leitura.",
+  "Not connected": "Não conectado",
+  "Device": "Dispositivo",
+  "STOP / Disconnect": "PARAR / Desconectar",
+  "Send release on stop (UNVERIFIED)": "Enviar liberação ao parar (UNVERIFIED)",
+  "Cable sample": "Leitura dos cabos",
+  "Rep counters": "Contadores de repetições",
+  "Other notifications": "Outras notificações",
+  "Characteristics": "Características",
+  "Allow the init command (UNVERIFIED)": "Permitir o comando de início (UNVERIFIED)",
+  "Only if no data arrives. It sends the reset command 0A 00 00 00, which has not been tried on this machine.": "Só se não chegarem dados. Envia o comando de reset 0A 00 00 00, ainda não testado nesta máquina.",
+  "Send init": "Enviar início",
+  "Copy log": "Copiar registro",
+  "Log copied": "Registro copiado",
+  "Could not copy. Select the text below and copy it by hand.": "Não foi possível copiar. Selecione o texto abaixo e copie à mão.",
+  "Download log": "Baixar registro",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }
