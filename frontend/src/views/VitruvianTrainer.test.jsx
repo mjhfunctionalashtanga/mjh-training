@@ -313,6 +313,37 @@ describe('a partner session (anyone the gate lets in hosts)', () => {
   }, 30_000)
 })
 
+describe('a group circuit', () => {
+  it('the other stations come from a circuit routine; a ticked station is logged for that person once', async () => {
+    useStore.getState().update(s => {
+      s.routines = [{ id: 'c1', name: 'Circuit A', ex: [{ id: '0001', reps: 12, sgCircuit: { mode: 'circuit', rounds: 3, gap: 15 } }, { id: '0861', reps: 10 }] }]
+    })
+    await connected()
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    const group = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Group circuit')
+    await act(async () => group.click())
+    await tick(10)
+    await click('[data-together-start]')
+    const station = $('[data-station="u1:0"]')
+    expect(station).not.toBeNull()
+    expect($('[data-station^="u1:1"]')).toBeNull() // the machine's own exercise is not a station
+    await click('[data-station="u1:0"]')
+    const w = useStore.getState().S.workouts
+    expect(w).toHaveLength(1)
+    expect(w[0].entries[0].id).toBe('0001')
+    expect(w[0].entries[0].sets[0]).toMatchObject({ r: 12 })
+    // untick and tick again in the same round: still one
+    await click('[data-station="u1:0"]')
+    await click('[data-station="u1:0"]')
+    expect(useStore.getState().S.workouts).toHaveLength(1)
+    // a guest's station is not saved anywhere
+    const guestStation = [...host.querySelectorAll('[data-station]')].find(b => b.getAttribute('data-station').startsWith('guest:'))
+    await act(async () => guestStation.click())
+    expect(useStore.getState().S.workouts).toHaveLength(1)
+  })
+})
+
 describe('training together on one machine', () => {
   it('two people take turns: up next, each set goes to its own place, a guest\'s is not saved', async () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
