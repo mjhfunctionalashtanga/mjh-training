@@ -137,6 +137,12 @@ export interface SessionOptions {
   pollMs?: number
   /** How long stop() waits for the release write before calling it not delivered. */
   releaseTimeoutMs?: number
+  /**
+   * The most a lifter's FIRST set on this session may carry, per lifter (kg per cable), on top of
+   * `limits.firstSetMaxKg` (the lower of the two wins). The trainer passes "5 kg for a person new
+   * to this machine", so the 5 kg first set holds per person per device, not per connection.
+   */
+  firstSetMaxKgFor?: (lifterId: string) => number
 }
 
 interface Pending {
@@ -183,6 +189,7 @@ export class VitruvianSession {
   private readonly resetGapMs: number
   private readonly pollMs: number
   private readonly releaseTimeoutMs: number
+  private readonly firstSetMaxKgFor: ((lifterId: string) => number) | null
   private _state: SessionState = 'disconnected'
   private pending = new WeakMap<Confirmation, Pending>()
   private current: Confirmation | null = null
@@ -209,6 +216,7 @@ export class VitruvianSession {
     this.resetGapMs = opts.resetGapMs ?? 50
     this.pollMs = opts.pollMs ?? 100
     this.releaseTimeoutMs = opts.releaseTimeoutMs ?? 1500
+    this.firstSetMaxKgFor = typeof opts.firstSetMaxKgFor === 'function' ? opts.firstSetMaxKgFor : null
     this.unsubs.push(
       transport.onDisconnect(() => this.handleDisconnect()),
       transport.onReps(b => this.handleReps(b)),
@@ -220,6 +228,16 @@ export class VitruvianSession {
   }
 
   get state(): SessionState { return this._state }
+
+  /** The first-set cap for one lifter: the session's, or lower when firstSetMaxKgFor says so. Fails closed. */
+  firstSetCapFor(lifterId: string): number {
+    if (!this.firstSetMaxKgFor) return this.limits.firstSetMaxKg
+    let own: number
+    try { own = this.firstSetMaxKgFor(lifterId) } catch { own = NaN }
+    // Anything that is not a number reads as the strictest first set there is.
+    if (typeof own !== 'number' || !Number.isFinite(own) || own < 0) own = 0
+    return Math.min(this.limits.firstSetMaxKg, own)
+  }
 
   /** The kg per cable on the machine now, or null when no weighted set runs. */
   get loadedKg(): number | null { return this.set?.kgPerCable ?? null }
@@ -304,7 +322,8 @@ export class VitruvianSession {
   prepareSet(plan: SetPlan): Confirmation {
     this.current = null
     const prev = typeof plan?.lifterId === 'string' ? this.lastKgByLifter.get(plan.lifterId) ?? null : null
-    const check = checkPlan(plan, this.limits, prev)
+    const lifter = typeof plan?.lifterId === 'string' ? plan.lifterId : ''
+    const check = checkPlan(plan, prev === null ? { ...this.limits, firstSetMaxKg: this.firstSetCapFor(lifter) } : this.limits, prev)
     if (!check.ok) throw new RangeError(`set refused: ${check.errors.join('; ')}`)
     const at = this.now()
     const c: Confirmation = Object.freeze({
@@ -384,7 +403,7 @@ export class VitruvianSession {
     const at = this.now()
     this.set = {
       lifterId: c.lifterId, plan: p.plan, mode: c.mode, kgPerCable: p.kgPerCable,
-      capKg: firstSet ? this.limits.firstSetMaxKg : this.limits.maxKgPerCable,
+      capKg: firstSet ? this.firstSetCapFor(c.lifterId) : this.limits.maxKgPerCable,
       target: c.reps, warmupTarget: c.warmupReps, warmup: 0, working: 0,
       lastReps: null, machineReps: false, counter: new PositionRepCounter(), peakKg: 0,
       startedAt: at, lastTelemetryAt: at, stall: new StallDetector(), changing: false,

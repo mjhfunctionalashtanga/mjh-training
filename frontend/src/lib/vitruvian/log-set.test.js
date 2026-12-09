@@ -1,7 +1,7 @@
 // A finished Vitruvian set into the normal workout history, through the app's own logging helpers
 // (lib/log-workout.js buildLoggedWorkout + appendLoggedWorkout, as the typed-workout sheet uses them).
 import { describe, it, expect } from 'vitest'
-import { setLogInput, settingsOfResult, markLoggedWorkout, DEFAULT_EXERCISE_ID } from './log-set.ts'
+import { setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, DEFAULT_EXERCISE_ID } from './log-set.ts'
 import { buildLoggedWorkout, appendLoggedWorkout } from '../log-workout.js'
 import { EXIDX } from '../exercises.js'
 
@@ -79,5 +79,40 @@ describe('into the history', () => {
   it('settingsOfResult: Echo keeps its level and percent', () => {
     expect(settingsOfResult(result({ mode: 'echo', kgPerCable: null, echoLevel: 'harder', eccentricPct: 50, target: 6 })))
       .toEqual({ v: 1, mode: 'echo', echoLevel: 'harder', eccentricPct: 50, reps: 6 })
+  })
+})
+
+describe('remoteWorkoutOf: the set for someone else\'s history over the API', () => {
+  it('the same set: kg per cable × 2, the working reps, src vitruvian, settings as the set\'s vitruvian object, the id given', () => {
+    const w = remoteWorkoutOf(result({ kgPerCable: 12 }), { id: 'vt_1', exerciseId: '0861', unit: 'kg', routineId: 'r1', now: NOW })
+    expect(w).toMatchObject({ id: 'vt_1', d: '2026-12-09', name: 'Vitruvian', routineIds: ['r1'], start: NOW - 45_000, end: NOW })
+    expect(w.entries).toEqual([{ id: '0861', vitruvian: { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 12 },
+      sets: [{ w: 24, r: 8, done: true, src: 'vitruvian', vitruvian: { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 12 } }] }])
+    expect(JSON.stringify(w)).not.toContain('"vit"')
+  })
+  it('in the receiving profile\'s unit', () => {
+    expect(remoteWorkoutOf(result({ kgPerCable: 10 }), { id: 'x', exerciseId: '0861', unit: 'lb', now: NOW }).entries[0].sets[0].w).toBe(44.1)
+  })
+  it('nothing for a set without a working rep, or without an id', () => {
+    expect(remoteWorkoutOf(result({ working: 0 }), { id: 'x', exerciseId: '0861', unit: 'kg' })).toBeNull()
+    expect(remoteWorkoutOf(result(), { id: '', exerciseId: '0861', unit: 'kg' })).toBeNull()
+  })
+})
+
+describe('logOutcome: what the screen does after a save', () => {
+  const err = (status, code, extra = {}) => Object.assign(new Error('x'), { status, data: { code, ...extra } })
+  it('saved, the switch off (into your own history), retry, or not saved', () => {
+    expect(logOutcome(null).kind).toBe('saved')
+    expect(logOutcome(err(403, 'level'))).toEqual({ kind: 'own', code: 'level' })
+    expect(logOutcome(err(403, 'self')).kind).toBe('own')
+    expect(logOutcome(err(403, 'not-shared')).kind).toBe('fail')
+    expect(logOutcome(err(429, 'rate-limited', { retryAfter: 120 }))).toEqual({ kind: 'retry', code: 'rate-limited', retryAfterSec: 120 })
+    expect(logOutcome(err(503, 'state-unreadable')).kind).toBe('retry')
+    expect(logOutcome(err(401)).kind).toBe('retry')
+    expect(logOutcome(new TypeError('Failed to fetch')).kind).toBe('retry')
+    expect(logOutcome(Object.assign(new Error('t'), { code: 'timeout' })).kind).toBe('retry')
+    for (const [s, c] of [[400, 'bad-op'], [413, 'too-big'], [404, 'not-found'], [409, 'deleted'], [409, 'not-synced'], [403, 'not-joined'], [403, 'ended']]) {
+      expect(logOutcome(err(s, c))).toEqual({ kind: 'fail', code: c })
+    }
   })
 })

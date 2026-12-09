@@ -6,7 +6,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { fakeBluetooth } from './fake-bluetooth.test-helper.js'
 import {
   controlGate, gateStillHolds, openControlLink, createTrainerSession, trainerPlan, loadTrainerSettings, saveCap, recordLoadedSet,
-  setCapFor, deviceHasRun, bindControlLifecycle, DEFAULT_CAP_KG, DEVICE_FIRST_SET_MAX_KG, SETTINGS_KEY,
+  setCapFor, deviceHasRun, lifterHasRun, bindControlLifecycle, passIsAdmin, effectiveSettings, coachTools, partnerTools,
+  DEFAULT_CAP_KG, DEVICE_FIRST_SET_MAX_KG, SETTINGS_KEY,
 } from './control.ts'
 import { controlWriteProblem, ControlWriteRefusedError } from './control-transport.ts'
 import { programFrame, echoFrame, initPresetFrame, officialStopFrame, testerStartFrame, toHex } from './protocol.ts'
@@ -14,6 +15,7 @@ import { programFrame, echoFrame, initPresetFrame, officialStopFrame, testerStar
 const RESET = '0a000000'
 const PRESET = toHex(initPresetFrame())
 const ADMIN = { user: { id: 'u1', name: 'Michael', admin: true } }
+const MEMBER = { user: { id: 'u9', name: 'Ana', admin: false, vitruvian: true } }
 
 /** A 26-byte sample like Michael's machine sends: positions raw = value × 10, load u16 / 100, status @16. */
 const sampleBytes = (posA, posB = posA, status = 0, load = 2.5) => {
@@ -29,18 +31,19 @@ const memStorage = () => { const m = new Map(); return { getItem: k => m.get(k) 
 const setBluetooth = bt => Object.defineProperty(navigator, 'bluetooth', { value: bt, configurable: true, writable: true })
 
 /** A connected trainer session on a fake machine. `pos` drives the sample the machine returns. */
-async function trainer({ strict = true, known = true, cap = DEFAULT_CAP_KG, name = 'Vee_TEST1' } = {}) {
+async function trainer({ strict = true, known = true, cap = DEFAULT_CAP_KG, name = 'Vee_TEST1', me = ADMIN, lifter = 'u1' } = {}) {
   const box = { pos: 0, posB: null, status: 0, load: 2.5 }
   const fake = fakeBluetooth({ name, strict, sample: () => sampleBytes(box.pos, box.posB ?? box.pos, box.status, box.load) })
   setBluetooth(fake.bluetooth)
   const storage = memStorage()
-  saveCap(cap, storage)
-  if (known) recordLoadedSet(name, 1, storage)
-  const settings = loadTrainerSettings(storage)
-  const pass = await controlGate(async () => ADMIN)
-  const link = openControlLink(pass, { capKg: settings.capKg, bluetooth: fake.bluetooth })
+  const adminPass = await controlGate(async () => ADMIN)
+  saveCap(adminPass, cap, storage)
+  if (known) recordLoadedSet(name, lifter, 1, storage)
+  const pass = await controlGate(async () => me)
+  const settings = effectiveSettings(pass, loadTrainerSettings(storage))
+  const link = openControlLink(pass, { capKg: loadTrainerSettings(storage).capKg, bluetooth: fake.bluetooth })
   await link.connect()
-  const s = createTrainerSession(pass, link, settings)
+  const s = createTrainerSession(pass, link, loadTrainerSettings(storage), storage)
   const alarms = []; s.on('alarm', a => alarms.push(a))
   const stops = []; s.on('stopped', r => stops.push(r))
   const finished = []; s.on('finished', r => finished.push(r))
@@ -164,19 +167,21 @@ describe('STOP is a priority path', () => {
 })
 
 describe('hard weight cap per cable (admin setting, default 15 kg)', () => {
-  it('defaults to 15 kg; the admin can change it within 1..100', () => {
+  it('defaults to 15 kg; the admin can change it within 1..100', async () => {
+    setBluetooth(fakeBluetooth().bluetooth)
+    const pass = await controlGate(async () => ADMIN)
     const st = memStorage()
     expect(loadTrainerSettings(st).capKg).toBe(15)
-    expect(saveCap(20, st).capKg).toBe(20)
+    expect(saveCap(pass, 20, st).capKg).toBe(20)
     expect(loadTrainerSettings(st).capKg).toBe(20)
-    expect(() => saveCap(0, st)).toThrow(RangeError)
-    expect(() => saveCap(100.5, st)).toThrow(RangeError)
-    expect(() => saveCap(NaN, st)).toThrow(RangeError)
+    expect(() => saveCap(pass, 0, st)).toThrow(RangeError)
+    expect(() => saveCap(pass, 100.5, st)).toThrow(RangeError)
+    expect(() => saveCap(pass, NaN, st)).toThrow(RangeError)
     // unreadable or edited storage: defaults
     st.setItem(SETTINGS_KEY, '{"capKg":500}')
     expect(loadTrainerSettings(st).capKg).toBe(15)
     st.setItem(SETTINGS_KEY, 'not json')
-    expect(loadTrainerSettings(st)).toEqual({ capKg: 15, devices: {} })
+    expect(loadTrainerSettings(st)).toEqual({ capKg: 15, devices: {}, lifters: {} })
   })
 
   it('over the cap is refused before any frame is encoded or written', async () => {
@@ -201,22 +206,49 @@ describe('hard weight cap per cable (admin setting, default 15 kg)', () => {
   it('the first set ever on a machine is capped at 5 kg per cable, and Echo may not be it', async () => {
     const t = await trainer({ known: false })
     expect(deviceHasRun(t.settings, 'Vee_TEST1')).toBe(false)
-    expect(setCapFor(t.settings, 'Vee_TEST1')).toBe(DEVICE_FIRST_SET_MAX_KG)
+    expect(setCapFor(t.settings, 'Vee_TEST1', 'u1')).toBe(DEVICE_FIRST_SET_MAX_KG)
     expect(trainerPlan(choice({ kgPerCable: 5.5 }), t.settings, 'Vee_TEST1')).toEqual({ errors: ['over-cap'] })
     expect(trainerPlan(choice({ mode: 'echo' }), t.settings, 'Vee_TEST1')).toEqual({ errors: ['echo-first-set'] })
     expect(() => t.s.prepareSet({ lifterId: 'u1', lifterName: 'M', mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 5.5 })).toThrow(/first-set limit of 5 kg/)
     await go(t, { kgPerCable: 5 })
-    const after = recordLoadedSet('Vee_TEST1', 2, t.storage)
-    expect(setCapFor(after, 'Vee_TEST1')).toBe(15)
+    const after = recordLoadedSet('Vee_TEST1', 'u1', 2, t.storage)
+    expect(setCapFor(after, 'Vee_TEST1', 'u1')).toBe(15)
     // a cap set below 5 wins over the first-set rule
-    expect(setCapFor({ capKg: 3, devices: {} }, 'Vee_X')).toBe(3)
+    expect(setCapFor({ capKg: 3, devices: {} }, 'Vee_X', 'u1')).toBe(3)
+  })
+
+  it('the 5 kg first set is per PERSON per machine: a known machine, a new person, still 5 kg', async () => {
+    // u1 has run sets on this machine; Andrea never has.
+    const t = await trainer({ known: true })
+    expect(lifterHasRun(t.settings, 'Vee_TEST1', 'u1')).toBe(true)
+    expect(lifterHasRun(t.settings, 'Vee_TEST1', 'u_andrea')).toBe(false)
+    const andrea = { lifterId: 'u_andrea', lifterName: 'Andrea' }
+    expect(trainerPlan(choice({ ...andrea, kgPerCable: 6 }), t.settings, 'Vee_TEST1')).toEqual({ errors: ['over-cap'] })
+    expect(trainerPlan(choice({ ...andrea, mode: 'echo' }), t.settings, 'Vee_TEST1')).toEqual({ errors: ['echo-first-set'] })
+    // the session refuses it on its own, with no trainerPlan in the way
+    expect(() => t.s.prepareSet({ ...andrea, mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 6 })).toThrow(/first-set limit of 5 kg/)
+    // u1 may go straight to 12 on the same connection
+    await go(t, { kgPerCable: 12 })
+    await t.s.stop('user')
+    // Andrea at 5: then a live change above 5 is refused during her first set
+    await go(t, { ...andrea, kgPerCable: 5, reps: 5 })
+    await expect(t.s.changeWeight(7.5)).rejects.toThrow()
+    await t.s.stop('user')
+    // her second set may rise (5 kg a set at most)
+    recordLoadedSet('Vee_TEST1', 'u_andrea', 3, t.storage)
+    const after = effectiveSettings(t.pass, loadTrainerSettings(t.storage))
+    expect(trainerPlan(choice({ ...andrea, kgPerCable: 10 }), after, 'Vee_TEST1').plan).toBeTruthy()
+    await go({ ...t, settings: after }, { ...andrea, kgPerCable: 10 })
+    // guests are never known
+    recordLoadedSet('Vee_TEST1', 'guest:1', 4, t.storage)
+    expect(lifterHasRun(loadTrainerSettings(t.storage), 'Vee_TEST1', 'guest:1')).toBe(false)
   })
 
   it('after the first set, the next one on the same connection may go up (5 kg a set at most), within the cap', async () => {
     const t = await trainer({ known: false })
     await go(t, { kgPerCable: 5 })
     await t.s.stop('user')
-    const after = recordLoadedSet('Vee_TEST1', 2, t.storage)
+    const after = recordLoadedSet('Vee_TEST1', 'u1', 2, t.storage)
     // 15 is within the cap but 10 kg up from the last set: refused by the session's step rule
     expect(trainerPlan(choice({ kgPerCable: 15 }), after, 'Vee_TEST1').plan).toBeTruthy()
     expect(() => t.s.prepareSet(trainerPlan(choice({ kgPerCable: 15 }), after, 'Vee_TEST1').plan)).toThrow(/more than 5 kg up/)
@@ -372,7 +404,7 @@ describe('leaving: page hidden or closed, Bluetooth drop, lost admin gate; no re
     expect(t.alarms.map(a => a.kind)).toContain('link-lost-during-set')
     expect(t.finished[0].reason).toBe('disconnect')
     await t.link.connect()
-    const again = createTrainerSession(t.pass, t.link, t.settings)
+    const again = createTrainerSession(t.pass, t.link, t.settings, t.storage)
     expect(again.state).toBe('idle')
     t.box.pos = 100
     await vi.advanceTimersByTimeAsync(5000)
@@ -417,5 +449,53 @@ describe('the door', () => {
     const pass = await controlGate(async () => ADMIN)
     const link = openControlLink(pass, { capKg: 15, bluetooth: fake.bluetooth })
     expect(() => createTrainerSession(pass, link, loadTrainerSettings(memStorage()))).toThrow(/connect first/)
+  })
+})
+
+describe('who may do what: admin, "May use the Vitruvian", neither', () => {
+  it('a member with the flag gets a pass; without it, or with anything but true, nothing', async () => {
+    setBluetooth(fakeBluetooth().bluetooth)
+    const pass = await controlGate(async () => MEMBER)
+    expect(pass).not.toBeNull()
+    expect(passIsAdmin(pass)).toBe(false)
+    expect(await controlGate(async () => ({ user: { id: 'u9', admin: false } }))).toBeNull()
+    expect(await controlGate(async () => ({ user: { id: 'u9', vitruvian: 'true' } }))).toBeNull()
+    expect(await controlGate(async () => ({ user: { id: 'u9', vitruvian: 1 } }))).toBeNull()
+    expect(await controlGate(async () => ({ vitruvian: true }))).toBeNull()
+  })
+
+  it('the flag taken away, or an admin demoted to flag-only, counts as lost', async () => {
+    setBluetooth(fakeBluetooth().bluetooth)
+    const member = await controlGate(async () => MEMBER)
+    expect(await gateStillHolds(member, async () => MEMBER)).toBe(true)
+    expect(await gateStillHolds(member, async () => ({ user: { id: 'u9', admin: false } }))).toBe(false)
+    const admin = await controlGate(async () => ADMIN)
+    expect(await gateStillHolds(admin, async () => MEMBER)).toBe(false)
+  })
+
+  it('a non-admin cannot reach coach mode or the cap, and their cap is 15 kg whatever this browser stored', async () => {
+    const t = await trainer({ me: MEMBER, lifter: 'u9', cap: 40 })
+    expect(coachTools(t.pass, async () => ({}))).toBeNull()
+    expect(() => saveCap(t.pass, 20, t.storage)).toThrow(/admins only/)
+    expect(t.settings.capKg).toBe(15)
+    expect(t.s.limits.maxKgPerCable).toBe(15)
+    const own = { lifterId: 'u9', lifterName: 'Ana' }
+    expect(trainerPlan(choice({ ...own, kgPerCable: 15.5 }), t.settings, 'Vee_TEST1')).toEqual({ errors: ['over-cap'] })
+    expect(() => t.s.prepareSet({ ...own, mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 16 })).toThrow(/over the 15 kg/)
+    // the link refuses over 15 too, though the stored admin cap is 40
+    await expect(t.link.write(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 20 }))).rejects.toThrow(ControlWriteRefusedError)
+    // partner sessions are theirs to host
+    expect(partnerTools(t.pass, async () => ({}))).not.toBeNull()
+    // an admin's pass reaches both
+    const admin = await controlGate(async () => ADMIN)
+    expect(coachTools(admin, async () => ({}))).not.toBeNull()
+    expect(coachTools({ control: true }, async () => ({}))).toBeNull()
+    expect(partnerTools({ control: true }, async () => ({}))).toBeNull()
+  })
+
+  it('a non-admin still gets the 5 kg first set on each machine', async () => {
+    const t = await trainer({ me: MEMBER, lifter: 'someone-else', known: true })
+    expect(trainerPlan(choice({ lifterId: 'u9', lifterName: 'Ana', kgPerCable: 5.5 }), t.settings, 'Vee_TEST1')).toEqual({ errors: ['over-cap'] })
+    expect(() => t.s.prepareSet({ lifterId: 'u9', lifterName: 'Ana', mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 5.5 })).toThrow(/first-set limit of 5 kg/)
   })
 })

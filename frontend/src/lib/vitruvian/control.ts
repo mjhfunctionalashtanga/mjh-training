@@ -1,21 +1,30 @@
-// The one door from the app to machine CONTROL: the admin trainer screen (views/VitruvianTrainer.jsx)
+// The one door from the app to machine CONTROL: the trainer screen (views/VitruvianTrainer.jsx)
 // imports this file and nothing else from the folder (gate.test.js).
 //
 // It exports no frame builder and no session class. A session comes only from createTrainerSession,
-// which needs the pass controlGate() made (flag + Web Bluetooth + a FRESH /api/me admin answer) and a
-// connected control link made with the same pass. The session then refuses anything over the
-// limits built here before a frame is encoded, and the link refuses any frame over the cap again.
+// which needs the pass controlGate() made (flag + Web Bluetooth + a FRESH /api/me answer saying
+// admin, or "May use the Vitruvian") and a connected control link made with the same pass. The
+// session then refuses anything over the limits built here before a frame is encoded, and the link
+// refuses any frame over the cap again.
+//
+// What the pass allows depends on who the fresh answer said this is (kept here, never on the pass
+// object, so nothing can edit it):
+//   admin             the cap setting (1..100 kg per cable), coach mode (tv/members, logging into a
+//                     member's history), partner and group sessions;
+//   "May use" only    the default cap (15 kg per cable, whatever this browser stored), partner and
+//                     group sessions with friends who join (or guests); no coach mode, no cap.
+// Everyone gets the 5 kg first set per person per machine.
 import { vitruvianEnabled } from './flag.ts'
 import { MODE_LABELS, ECHO_LEVELS, type EchoLevel, type Mode } from './protocol.ts'
 import { createVitruvianSession, bindControlLifecycle, type VitruvianSession, type SetResult, type Alarm, type LiveStats, type StopReason } from './session.ts'
 import { webBluetoothControlTransport, type WebBluetoothControlTransport } from './control-transport.ts'
 import { navigatorBluetooth, type BluetoothLike, type LinkEvent } from './transport.ts'
 import type { SetPlan } from './safety.ts'
-import { setLogInput, settingsOfResult, markLoggedWorkout, DEFAULT_EXERCISE_ID, type LogInput } from './log-set.ts'
+import { setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, DEFAULT_EXERCISE_ID, type LogInput, type RemoteWorkout, type LogOutcome } from './log-set.ts'
 import { cleanVitruvianSettings, type VitruvianSettings } from './settings-shape.ts'
 
-export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, setLogInput, settingsOfResult, markLoggedWorkout, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }
-export type { VitruvianSession, SetResult, Alarm, LiveStats, StopReason, LinkEvent, WebBluetoothControlTransport, EchoLevel, Mode, LogInput, VitruvianSettings }
+export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }
+export type { VitruvianSession, SetResult, Alarm, LiveStats, StopReason, LinkEvent, WebBluetoothControlTransport, EchoLevel, Mode, LogInput, VitruvianSettings, RemoteWorkout, LogOutcome }
 
 /**
  * The modes the trainer offers. Each one's frame matches workoutmachineappfree byte for byte at the
@@ -27,7 +36,7 @@ export const TRAINER_MODES: readonly Mode[] = Object.freeze(['oldSchool', 'pump'
 export const WARMUP_REPS = 3
 /** The admin cap's default, kg per cable. */
 export const DEFAULT_CAP_KG = 15
-/** The first set EVER on a machine (as this browser knows it) carries at most this, kg per cable. */
+/** A person's first set EVER on a machine (as this browser knows it) carries at most this, kg per cable. */
 export const DEVICE_FIRST_SET_MAX_KG = 5
 /** Bounds of the admin cap. The upper one is the protocol's own (100 kg per cable). */
 export const CAP_BOUNDS = Object.freeze({ min: 1, max: 100 })
@@ -45,42 +54,61 @@ export function bluetoothAvailable(): boolean {
 // ---------------------------------------------------------------------------------------------
 // The gate
 
-/** Proof that the control gate passed. Only controlGate() makes one. */
+/** Proof that the control gate passed. Only controlGate() makes one; what it allows is kept here, not on it. */
 export interface ControlPass { readonly control: true }
-const passes = new WeakSet<object>()
+type Role = 'admin' | 'member'
+const passes = new WeakMap<object, Role>()
 
-async function freshAdmin(fetchMe: () => Promise<unknown>): Promise<boolean> {
+/** Who a FRESH /api/me answer says this is: 'admin', 'member' (May use the Vitruvian), or null. */
+async function freshRole(fetchMe: () => Promise<unknown>): Promise<Role | null> {
   let me: unknown
-  try { me = await fetchMe() } catch { return false }
-  const user = (me as { user?: { admin?: unknown } } | null | undefined)?.user
-  return !!user && user.admin === true
+  try { me = await fetchMe() } catch { return null }
+  const user = (me as { user?: { admin?: unknown, vitruvian?: unknown } } | null | undefined)?.user
+  if (!user || typeof user !== 'object') return null
+  if (user.admin === true) return 'admin'
+  if (user.vitruvian === true) return 'member'
+  return null
 }
 
 /**
  * The screen's gate, all three or nothing: the build flag, Web Bluetooth, and a FRESH /api/me answer
- * saying this user is an admin. Fails closed: any error, a missing answer, `admin` anything but
+ * saying `admin === true` or `vitruvian === true` ("May use the Vitruvian", set by an admin). The
+ * cached user is never asked. Fails closed: any error, a missing answer, either value anything but
  * `true` is null. Touches no Bluetooth.
  */
 export async function controlGate(fetchMe: () => Promise<unknown>): Promise<ControlPass | null> {
   if (!vitruvianEnabled() || !bluetoothAvailable()) return null
-  if (!(await freshAdmin(fetchMe))) return null
+  const role = await freshRole(fetchMe)
+  if (!role) return null
   if (!vitruvianEnabled() || !bluetoothAvailable()) return null
   const pass: ControlPass = Object.freeze({ control: true as const })
-  passes.add(pass)
+  passes.set(pass, role)
   return pass
 }
 
+/** Whether this pass was made for an admin (the cap, coach mode). False for anything else. */
+export function passIsAdmin(pass: ControlPass | null): boolean {
+  return !!pass && passes.get(pass) === 'admin'
+}
+
 /**
- * Asks /api/me again while the screen is open. False on anything but a fresh admin answer: a
- * network error counts as lost too (fail closed: the screen stops, unloads and disconnects).
+ * Asks /api/me again while the screen is open. False on anything but a fresh answer that still
+ * allows what the pass was made for: an admin pass needs `admin` still; a member pass needs either.
+ * A network error counts as lost too (fail closed: the screen stops, unloads and disconnects).
  */
 export async function gateStillHolds(pass: ControlPass | null, fetchMe: () => Promise<unknown>): Promise<boolean> {
   if (!pass || !passes.has(pass) || !vitruvianEnabled()) return false
-  return freshAdmin(fetchMe)
+  const role = await freshRole(fetchMe)
+  if (!role) return false
+  return passes.get(pass) === 'admin' ? role === 'admin' : true
 }
 
 const needPass = (pass: ControlPass | null): void => {
-  if (!pass || !passes.has(pass)) throw new Error('Vitruvian: machine control is for admins in a Vitruvian build only')
+  if (!pass || !passes.has(pass)) throw new Error('Vitruvian: machine control is for admins and people allowed to use the Vitruvian, in a Vitruvian build only')
+}
+const needAdmin = (pass: ControlPass | null): void => {
+  needPass(pass)
+  if (!passIsAdmin(pass)) throw new Error('Vitruvian: for admins only')
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -90,7 +118,12 @@ export interface TrainerSettings {
   capKg: number
   /** Machines (by advertised name) that have run at least one loaded set from this browser. */
   devices: Record<string, { sets: number, lastAt: number }>
+  /** People who have run a loaded set on a machine from this browser, keyed by personKey(). */
+  lifters?: Record<string, { sets: number, lastAt: number }>
 }
+
+/** The key of one person on one machine in TrainerSettings.lifters. */
+export const personKey = (device: string, lifterId: string): string => `${device}\n${lifterId}`
 
 export const SETTINGS_KEY = 'mjh_vitruvian_trainer_v1'
 
@@ -106,21 +139,28 @@ export function loadTrainerSettings(storage: StorageLike | null = defaultStorage
   let raw: unknown = null
   try { raw = JSON.parse(storage?.getItem(SETTINGS_KEY) ?? 'null') } catch { raw = null }
   const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<TrainerSettings>
-  const devices: TrainerSettings['devices'] = {}
-  if (o.devices && typeof o.devices === 'object') {
-    for (const [k, v] of Object.entries(o.devices)) {
-      if (k && v && typeof v === 'object' && Number.isInteger(v.sets) && v.sets > 0) devices[k] = { sets: v.sets, lastAt: Number(v.lastAt) || 0 }
+  const counts = (x: unknown): Record<string, { sets: number, lastAt: number }> => {
+    const out: Record<string, { sets: number, lastAt: number }> = {}
+    if (x && typeof x === 'object') {
+      for (const [k, v] of Object.entries(x as Record<string, { sets?: unknown, lastAt?: unknown }>)) {
+        if (k && v && typeof v === 'object' && Number.isInteger(v.sets) && (v.sets as number) > 0) out[k] = { sets: v.sets as number, lastAt: Number(v.lastAt) || 0 }
+      }
     }
+    return out
   }
-  return { capKg: validCap(o.capKg) ? o.capKg : DEFAULT_CAP_KG, devices }
+  return { capKg: validCap(o.capKg) ? o.capKg : DEFAULT_CAP_KG, devices: counts(o.devices), lifters: counts(o.lifters) }
 }
 
 function save(s: TrainerSettings, storage: StorageLike | null): boolean {
   try { storage?.setItem(SETTINGS_KEY, JSON.stringify(s)); return !!storage } catch { return false }
 }
 
-/** Sets the admin cap (kg per cable). Throws RangeError outside CAP_BOUNDS. Returns the new settings. */
-export function saveCap(kg: number, storage: StorageLike | null = defaultStorage()): TrainerSettings {
+/**
+ * Sets the admin cap (kg per cable). Admins only: throws for any other pass. Throws RangeError
+ * outside CAP_BOUNDS. Returns the new settings.
+ */
+export function saveCap(pass: ControlPass | null, kg: number, storage: StorageLike | null = defaultStorage()): TrainerSettings {
+  needAdmin(pass)
   if (!validCap(kg)) throw new RangeError(`the cap must be ${CAP_BOUNDS.min}..${CAP_BOUNDS.max} kg per cable`)
   const s = loadTrainerSettings(storage)
   s.capKg = kg
@@ -128,44 +168,87 @@ export function saveCap(kg: number, storage: StorageLike | null = defaultStorage
   return s
 }
 
-/** Records that `device` ran a loaded set (call it only after a set actually started). */
-export function recordLoadedSet(device: string, now: number = Date.now(), storage: StorageLike | null = defaultStorage()): TrainerSettings {
+/**
+ * Records that `lifterId` ran a loaded set on `device` (call it only after a set actually started).
+ * A guest (an id starting `guest:`) is never recorded: every set of theirs on any device is a first.
+ */
+export function recordLoadedSet(device: string, lifterId: string, now: number = Date.now(), storage: StorageLike | null = defaultStorage()): TrainerSettings {
   const s = loadTrainerSettings(storage)
   if (!device) return s
   s.devices[device] = { sets: (s.devices[device]?.sets ?? 0) + 1, lastAt: now }
+  if (lifterId && !isGuestId(lifterId)) {
+    const k = personKey(device, lifterId)
+    const lifters = s.lifters ?? (s.lifters = {})
+    lifters[k] = { sets: (lifters[k]?.sets ?? 0) + 1, lastAt: now }
+  }
   save(s, storage)
   return s
 }
 
-/** Whether this browser has seen `device` run a loaded set. */
+/** Guests in a partner session: their sets are not saved and they never count as known. */
+export const isGuestId = (id: string): boolean => typeof id === 'string' && id.startsWith('guest:')
+
+/** Whether this browser has seen `device` run a loaded set (anyone's). */
 export const deviceHasRun = (s: TrainerSettings, device: string): boolean => !!device && (s.devices[device]?.sets ?? 0) > 0
 
-/** The most kg per cable the next set on `device` may carry: the cap, or 5 kg on its first set ever. */
-export function setCapFor(s: TrainerSettings, device: string): number {
-  return deviceHasRun(s, device) ? s.capKg : Math.min(DEVICE_FIRST_SET_MAX_KG, s.capKg)
+/** Whether this browser has seen `lifterId` run a loaded set on `device`. Guests never have. */
+export const lifterHasRun = (s: TrainerSettings, device: string, lifterId: string): boolean =>
+  !!device && !!lifterId && !isGuestId(lifterId) && (s.lifters?.[personKey(device, lifterId)]?.sets ?? 0) > 0
+
+/** The cap a pass may use: the stored admin cap for an admin, the default for anyone else. */
+export function capFor(pass: ControlPass | null, s: TrainerSettings): number {
+  return passIsAdmin(pass) ? s.capKg : Math.min(DEFAULT_CAP_KG, s.capKg)
+}
+
+/** The settings as this pass may use them: a non-admin's cap is the default, whatever this browser stored. */
+export function effectiveSettings(pass: ControlPass | null, s: TrainerSettings): TrainerSettings {
+  return { ...s, capKg: capFor(pass, s) }
+}
+
+/**
+ * The most kg per cable `lifterId`'s next set on `device` may carry: the cap, or 5 kg on that
+ * person's first set ever on that machine (as this browser knows it).
+ */
+export function setCapFor(s: TrainerSettings, device: string, lifterId: string): number {
+  return lifterHasRun(s, device, lifterId) ? s.capKg : Math.min(DEVICE_FIRST_SET_MAX_KG, s.capKg)
 }
 
 // ---------------------------------------------------------------------------------------------
 // Link, session, plan
 
-/** The control link, capped at the admin cap. Needs the gate's pass; touches no Bluetooth until connect(). */
-export function openControlLink(pass: ControlPass | null, opts: { capKg: number, onEvent?: (e: LinkEvent) => void, bluetooth?: BluetoothLike }): WebBluetoothControlTransport {
-  needPass(pass)
-  return webBluetoothControlTransport({ maxKgPerCable: opts.capKg, onEvent: opts.onEvent, ...(opts.bluetooth ? { bluetooth: opts.bluetooth } : {}) })
+/**
+ * THE one place a control transport is chosen. Today: Web Bluetooth. A native (Capacitor) BLE
+ * transport plugs in here, behind the same pass and the same cap, and nowhere else.
+ */
+function controlTransportFor(opts: { maxKgPerCable: number, onEvent?: (e: LinkEvent) => void, bluetooth?: BluetoothLike }): WebBluetoothControlTransport {
+  return webBluetoothControlTransport(opts)
 }
 
 /**
- * A session on a CONNECTED control link, with the limits from the settings: the admin cap per
- * cable, 5 kg on the device's first set ever, +2.5 kg per step during a set, 1.5 s without
- * telemetry while loaded. One per connection: a reconnect makes a new one, so nothing resumes.
+ * The control link, capped at the pass's cap (a non-admin's is never above the default, whatever
+ * `opts.capKg` says). Needs the gate's pass; touches no Bluetooth until connect().
  */
-export function createTrainerSession(pass: ControlPass | null, link: WebBluetoothControlTransport, settings: TrainerSettings): VitruvianSession {
+export function openControlLink(pass: ControlPass | null, opts: { capKg: number, onEvent?: (e: LinkEvent) => void, bluetooth?: BluetoothLike }): WebBluetoothControlTransport {
+  needPass(pass)
+  const cap = passIsAdmin(pass) ? opts.capKg : Math.min(opts.capKg, DEFAULT_CAP_KG)
+  return controlTransportFor({ maxKgPerCable: cap, onEvent: opts.onEvent, ...(opts.bluetooth ? { bluetooth: opts.bluetooth } : {}) })
+}
+
+/**
+ * A session on a CONNECTED control link, with the limits from the settings: the pass's cap per
+ * cable (the default for a non-admin), 5 kg on each person's first set ever on this machine (read
+ * fresh from this browser's storage for every new lifter), +2.5 kg per step during a set, 1.5 s
+ * without telemetry while loaded. One per connection: a reconnect makes a new one, so nothing resumes.
+ */
+export function createTrainerSession(pass: ControlPass | null, link: WebBluetoothControlTransport, settings: TrainerSettings, storage: StorageLike | null = defaultStorage()): VitruvianSession {
   needPass(pass)
   if (!link.connected) throw new Error('Vitruvian: connect first')
-  const s = createVitruvianSession(link, {
-    limits: { maxKgPerCable: settings.capKg, firstSetMaxKg: setCapFor(settings, link.label), maxLiveStepKg: LIVE_STEP_KG, telemetryTimeoutMs: 1500, maxEccentricPct: ECHO_ECC_MAX },
+  const cap = capFor(pass, settings)
+  const device = link.label
+  return createVitruvianSession(link, {
+    limits: { maxKgPerCable: cap, firstSetMaxKg: cap, maxLiveStepKg: LIVE_STEP_KG, telemetryTimeoutMs: 1500, maxEccentricPct: ECHO_ECC_MAX },
+    firstSetMaxKgFor: lifterId => setCapFor({ ...loadTrainerSettings(storage), capKg: cap }, device, lifterId),
   })
-  return s
 }
 
 export interface TrainerChoice {
@@ -180,17 +263,59 @@ export interface TrainerChoice {
 
 /**
  * The SetPlan for a choice on the screen, warm-up pinned to 3 and progression to 0, or the reasons
- * it may not run. Echo carries no weight, so neither the cap nor the 5 kg first-set rule can bound
- * it: Echo is refused as a machine's first set ever.
+ * it may not run. `settings` as effectiveSettings() gives them for the pass. Echo carries no weight,
+ * so neither the cap nor the 5 kg first-set rule can bound it: Echo is refused as a person's first
+ * set ever on a machine.
  */
 export function trainerPlan(choice: TrainerChoice, settings: TrainerSettings, device: string): { plan: SetPlan } | { errors: string[] } {
   if (!TRAINER_MODES.includes(choice.mode)) return { errors: [`mode ${String(choice.mode)} is not offered`] }
   const base = { lifterId: choice.lifterId, lifterName: choice.lifterName, mode: choice.mode, reps: choice.reps, warmupReps: WARMUP_REPS, progressionKg: 0 }
   if (choice.mode === 'echo') {
-    if (!deviceHasRun(settings, device)) return { errors: ['echo-first-set'] }
+    if (!lifterHasRun(settings, device, choice.lifterId)) return { errors: ['echo-first-set'] }
     return { plan: { ...base, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct } }
   }
-  const cap = setCapFor(settings, device)
+  const cap = setCapFor(settings, device, choice.lifterId)
   if (!(choice.kgPerCable <= cap)) return { errors: ['over-cap'] }
   return { plan: { ...base, kgPerCable: choice.kgPerCable } }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Saving a set into someone else's history (coach mode, partner sessions)
+
+type Api = (path: string, opts?: { method?: string, body?: string }) => Promise<unknown>
+
+/**
+ * Coach mode, admins only (null for anyone else): the member picker the Apple TV uses and logging a
+ * finished set into a member's history (docs/dev/coach-tv.md). The server checks the trainer role
+ * and the member's switch again.
+ */
+export function coachTools(pass: ControlPass | null, api: Api): null | {
+  members: (today: string) => Promise<unknown>
+  log: (memberId: string, workout: RemoteWorkout) => Promise<unknown>
+} {
+  if (!pass || !passIsAdmin(pass)) return null
+  return {
+    members: today => api(`/api/trainer/tv/members?today=${encodeURIComponent(today)}`),
+    log: (memberId, workout) => api('/api/trainer/member/workouts', { method: 'POST', body: JSON.stringify({ memberId, workout }) }),
+  }
+}
+
+/**
+ * A partner session on the server, for anyone the gate let in: start one (a code and a link for
+ * friends to join from their own phone), see who joined, save a joined person's set, end it.
+ */
+export function partnerTools(pass: ControlPass | null, api: Api): null | {
+  create: () => Promise<unknown>
+  get: (id: string) => Promise<unknown>
+  log: (id: string, uid: string, workout: RemoteWorkout) => Promise<unknown>
+  end: (id: string) => Promise<unknown>
+} {
+  if (!pass || !passes.has(pass)) return null
+  const at = (id: string): string => `/api/partner/sessions/${encodeURIComponent(id)}`
+  return {
+    create: () => api('/api/partner/sessions', { method: 'POST', body: '{}' }),
+    get: id => api(at(id)),
+    log: (id, uid, workout) => api(`${at(id)}/workouts`, { method: 'POST', body: JSON.stringify({ uid, workout }) }),
+    end: id => api(`${at(id)}/end`, { method: 'POST', body: '{}' }),
+  }
 }

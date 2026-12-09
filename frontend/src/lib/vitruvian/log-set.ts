@@ -62,3 +62,76 @@ export function setLogInput(r: SetResult, exerciseId: string, now: number = r.en
     exercises: [{ exercise: exerciseId, sets: [{ reps, weight }] }],
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The same set, saved into SOMEONE ELSE's history over the API: a coached member
+// (POST /api/trainer/member/workouts, docs/dev/coach-tv.md) or a friend who joined a partner
+// session (POST /api/partner/sessions/{id}/workouts). One set is one workout, exactly as the
+// trainer files one into its own history: weight = kg per cable × 2, the working reps, the row
+// marked `src: 'vitruvian'`. The server keeps unknown set fields out, so the settings ride as the
+// set's `vitruvian` object (which it stores as sent) rather than `vit`.
+
+const LB_PER_KG = 1 / 0.45359237
+
+export interface RemoteSet { w: number, r: number, done: true, src: 'vitruvian', vitruvian?: VitruvianSettings }
+export interface RemoteWorkout {
+  id: string
+  d: string
+  start: number
+  end: number
+  name: string
+  note: string
+  routineIds: string[]
+  entries: Array<{ id: string, vitruvian?: VitruvianSettings, sets: RemoteSet[] }>
+}
+
+/**
+ * The set as the endpoints' workout, or null when there is nothing to log (no working rep).
+ * `id` is minted ONCE when the set starts and reused on every retry (the idempotency key).
+ * `unit` is the receiving profile's: every weight sent is in it (lb to 0.1).
+ */
+export function remoteWorkoutOf(r: SetResult, opts: { id: string, exerciseId: string, unit: 'kg' | 'lb', routineId?: string | null, now?: number }): RemoteWorkout | null {
+  const input = setLogInput(r, opts.exerciseId, opts.now ?? r.endedAt)
+  const set = input?.exercises[0]?.sets[0]
+  if (!input || !set || !opts.id) return null
+  const w = opts.unit === 'lb' ? Math.round(set.weight * LB_PER_KG * 10) / 10 : set.weight
+  const settings = settingsOfResult(r)
+  return {
+    id: opts.id,
+    d: input.date,
+    start: r.startedAt,
+    end: Math.max(r.startedAt, r.endedAt),
+    name: input.name,
+    note: input.note,
+    routineIds: opts.routineId ? [opts.routineId] : [],
+    entries: [{
+      id: opts.exerciseId,
+      ...(settings ? { vitruvian: settings } : {}),
+      sets: [{ w, r: set.reps, done: true, src: 'vitruvian', ...(settings ? { vitruvian: { ...settings } } : {}) }],
+    }],
+  }
+}
+
+/**
+ * What to do after trying to save a set into someone else's history:
+ *   saved   it is in (a retry with the same id answers duplicate, which is saved too);
+ *   own     403 `level` or `self`: the member has not let this coach log for them, so the set goes
+ *           into the signed-in person's own history and the screen says so (coach mode);
+ *   retry   no answer, 401, 429 or 503: keep it on screen and send it again later, same id;
+ *   fail    anything else (400, 413, 404, 409, 403 `not-shared`, a partner session that ended):
+ *           not resent; the screen says it was not saved.
+ */
+export interface LogOutcome { kind: 'saved' | 'own' | 'retry' | 'fail', code: string, retryAfterSec?: number }
+export function logOutcome(err: unknown): LogOutcome {
+  if (!err) return { kind: 'saved', code: '' }
+  const e = err as { status?: unknown, code?: unknown, data?: { code?: unknown, retryAfter?: unknown } }
+  const status = typeof e.status === 'number' ? e.status : 0
+  const code = typeof e.data?.code === 'string' ? e.data.code : typeof e.code === 'string' ? e.code : ''
+  if (status === 403 && (code === 'level' || code === 'self')) return { kind: 'own', code }
+  if (!status || status === 401 || status === 503) return { kind: 'retry', code: code || (status ? String(status) : 'offline'), retryAfterSec: 30 }
+  if (status === 429) {
+    const after = Number(e.data?.retryAfter)
+    return { kind: 'retry', code: 'rate-limited', retryAfterSec: Number.isFinite(after) && after > 0 ? Math.min(3600, Math.ceil(after)) : 60 }
+  }
+  return { kind: 'fail', code: code || String(status) }
+}
