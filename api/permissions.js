@@ -31,7 +31,9 @@ const YES = (level = 'apply', via = null) => ({ ok: true, level, reason: null, s
 const LEVEL_NAMES = ['off', 'view', 'suggest', 'apply'];
 const DATA_ACTIONS = { view: 1, suggest: 2, apply: 3, comment: 1 };
 
-export function createPermissions({ org, userById, isAdmin, isOwner = () => false, flags = () => ({}) }) {
+// `held(grant)`: a reason the grant is paused right now, or null. The Training Pass (api/tyc/)
+// uses it; without it nothing is held, as before.
+export function createPermissions({ org, userById, isAdmin, isOwner = () => false, flags = () => ({}), held = () => null }) {
   const o = () => org.get();
   const usable = u => !!u && !u.disabled;
   const live = r => !r.until;
@@ -46,6 +48,7 @@ export function createPermissions({ org, userById, isAdmin, isOwner = () => fals
     let best = 0, via = null;
     for (const g of o().grants) {
       if (g.memberId !== memberId || g.status !== 'active') continue;
+      if (held(g)) continue;
       let holds = false;
       if (g.kind === 'trainer' && g.granteeId === actor.id) {
         // A studio grant lives as long as the trainer works there and the gym is on; a private one

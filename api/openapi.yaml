@@ -156,6 +156,11 @@ tags:
       Sign in with an identity provider (OpenID Connect), next to passkeys. Every route here
       is a 404 unless the server runs with `OIDC_ISSUER` and `OIDC_CLIENT_ID`
       (docs/SELF_HOSTING.md, "Sign in with your identity provider").
+  - name: tyc
+    description: >-
+      Sign in with The Yoga Club (theyoga.club, WordPress application passwords), the Training
+      Pass and the studio's message thread. Every route here is a 404 unless the server runs with
+      `TYC_SIGNIN=on` and its settings (docs/dev/tyc-signin.md).
   - name: watch
     description: The watch relay for Zepp OS watches (docs/ZEPP_OS.md)
   - name: password
@@ -795,6 +800,191 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: The proof was missing or wrong (`reauth-required` for a stale provider proof). }
         '409': { description: The provider is the only way in (`last-way-in`). }
+
+  /api/tyc/start:
+    get:
+      tags: [tyc]
+      operationId: tycStart
+      summary: Leave for The Yoga Club's authorize screen
+      description: |
+        A browser navigation, not a fetch. Answers 302 to WordPress core's Application Password
+        authorize screen on `TYC_SITE` (`/wp-admin/authorize-application.php`) with `app_name`,
+        `app_id` (`TYC_APP_ID`), and `success_url` / `reject_url` pointing at
+        /api/tyc/callback with a fresh `state` inside, and sets a 10-minute `gymtyc` cookie
+        (`__Host-gymtyc` over https) that ties the callback to this browser. A 404 unless the
+        server runs with `TYC_SIGNIN=on` and its settings (docs/dev/tyc-signin.md).
+
+        For `mode=app`, `return` must be exactly `mjhtraining://auth`, `challenge` the base64url
+        SHA-256 of a verifier only the app holds, and `astate` the app's own state.
+      security: []
+      parameters:
+        - { name: mode, in: query, schema: { type: string, enum: [web, app] } }
+        - { name: return, in: query, schema: { type: string, enum: ['mjhtraining://auth'] } }
+        - { name: challenge, in: query, schema: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' } }
+        - { name: astate, in: query, schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,128}$' } }
+      responses:
+        '302': { description: To the authorize screen, or back with `?tyc-error=throttled`. }
+        '400': { description: An unknown mode, or app parameters that are not allowed. }
+
+  /api/tyc/callback:
+    get:
+      tags: [tyc]
+      operationId: tycCallback
+      summary: WordPress comes back here
+      description: |
+        Called by the browser, sent by WordPress with `state` and either `user_login`,
+        `password` and `site_url` (approved) or `rejected=1` / `success=false` (declined). The
+        password is used at once: identity from `/wp-json/yogaclub/v1/app/session`, the pass
+        from `/wp-json/tyc/v1/me/training-pass`, both on `TYC_SITE` only (`site_url` is
+        ignored). Then it is sealed at rest, and the browser goes on to `/?tyc=signed-in#/tyc`
+        with a session cookie, or `/?tyc-error=<code>#/`: `state`, `cancelled`, `no-pass`,
+        `link-needed`, `disabled`, `auth`, `provider`, `throttled`. In app mode the browser goes
+        to `mjhtraining://auth?code=…&astate=…` (or `?error=…`). This address is kept out of
+        the access log (web/nginx.conf.template). Works with `INVITE_ONLY`: the pass is the invite.
+      security: []
+      responses:
+        '302': { description: On to the app, signed in or with the reason it was not. }
+
+  /api/tyc/app/redeem:
+    post:
+      tags: [tyc]
+      operationId: tycAppRedeem
+      summary: Trade the phone app's one-time code for a Bearer token
+      description: >-
+        The code from `mjhtraining://auth?code=…` and the verifier whose SHA-256 the app sent as
+        `challenge`. One try per code, 2 minutes. CSRF-exempt like /api/oidc/app/redeem.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, verifier]
+              properties:
+                code: { type: string }
+                verifier: { type: string, minLength: 43, maxLength: 128 }
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  user: { $ref: '#/components/schemas/SessionUser' }
+        '400': { description: The code is unknown, used or expired, or the verifier does not match (`tyc-invalid`). }
+        '429': { description: Too many attempts from this address (`locked`). }
+
+  /api/tyc/status:
+    get:
+      tags: [tyc]
+      operationId: tycStatus
+      summary: This profile's link to The Yoga Club
+      description: >-
+        `linked`, `pass` (the last check said yes), `checkedAt`, `reconnect` (no kept password,
+        or WordPress refused it: sign in with The Yoga Club again), `messages`, `revokeUrl`,
+        `connection` (the trainer grant with `paused`, `pass-ended` while the pass is not
+        confirmed) and, while there is none and the pass holds, `connect`: what the consent
+        screen shows (trainer, gym, lead mode, the gym's defaults and the consent text).
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/tyc/connect:
+    post:
+      tags: [tyc]
+      operationId: tycConnect
+      summary: Connect with the gym's trainer through the Training Pass
+      description: >-
+        The consent screen's Connect: the same grant (and gym lead row) as POST
+        /api/sharing/connect, marked `source: 'tyc'`, with the trainer's confirm taken at once
+        for this path only. The member's sharing log and the audit log say it was auto-accepted.
+        403 `no-pass` without a confirmed pass, 409 `consent-outdated` or `already-connected`,
+        503 `tyc-setup` while the trainer is not a trainer of the gym.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scopes: { type: object }
+                leadScopes: { type: object }
+                consent: { type: object }
+                lang: { type: string }
+      responses:
+        '200': { description: 'Connected: `{ ok, id, status: active, leadId }`.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: No Training Pass right now (`no-pass`). }
+        '409': { description: '`consent-outdated` or `already-connected`.' }
+        '503': { description: The trainer is not set up on this server (`tyc-setup`). }
+
+  /api/tyc/decline:
+    post:
+      tags: [tyc]
+      operationId: tycDecline
+      summary: Not now, on the consent screen
+      description: Nothing is made; the member's own sharing log notes it.
+      responses:
+        '200': { description: Noted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/tyc/disconnect:
+    post:
+      tags: [tyc]
+      operationId: tycDisconnect
+      summary: Disconnect theyoga.club
+      description: >-
+        Revokes the kept application password at WordPress where it can (`revoked`) and deletes
+        it here either way. The link stays, so signing in with The Yoga Club works again; until
+        then the trainer connection is paused. `revokeUrl` is where the member can check
+        WordPress themselves (Users, Profile, Application Passwords).
+      responses:
+        '200': { description: '`{ ok, revoked, revokeUrl }`.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/tyc/conversation:
+    get:
+      tags: [tyc]
+      operationId: tycConversation
+      summary: The member's message thread with the studio
+      description: >-
+        `GET /wp-json/yogaclub/v1/app/conversation` on `TYC_SITE`, as the member. Rows are
+        `{ id, direction: in|out, body, at }`, `in` from the member, `out` a reply from the
+        studio. A 404 unless `TYC_MESSAGES=on`; 409 `tyc-reconnect` when WordPress refuses the
+        kept password; 502 `tyc-down`.
+      responses:
+        '200': { description: '`{ messages, max }`.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Sign in with The Yoga Club again (`tyc-reconnect`). }
+    post:
+      tags: [tyc]
+      operationId: tycSend
+      summary: Send a message to the studio
+      description: >-
+        At most 2000 characters (`too-long`, `empty`), 20 an hour (`rate-limited`), posted to
+        WordPress as the member. Answers the thread as it is now.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, maxLength: 2000 }
+      responses:
+        '200': { description: '`{ ok, messages }`.' }
+        '400': { description: '`empty` or `too-long`.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Sign in with The Yoga Club again (`tyc-reconnect`). }
+        '429': { description: Over 20 an hour (`rate-limited`). }
 
   /api/logout/all:
     post:
