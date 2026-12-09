@@ -168,6 +168,7 @@ screen's `VitruvianTrainer.test.jsx`):
 | Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. | screen: countdown, cancel |
 | Leaving | Page hidden (tab switch, lock), frozen, closed, or the screen left: stop if the link is up, then disconnect (`bindControlLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
 | Lost admin gate | `/api/me` asked again every 30 s and when the page comes back; anything but a fresh admin answer (a network error too) stops, disconnects and empties the screen. | "the admin gate is asked again", screen |
+| Set to set | The next set for the same lifter may be at most 5 kg per cable heavier than the last (the session's `maxStepUpKg`); a reconnect starts fresh. After the first set the cap rises to the admin cap on the same connection. | "after the first set, the next one on the same connection may go up" |
 | Live weight changes | During the warm-up only, at most +2.5 kg per step, within the set's cap (5 kg on a first set). Lowering is always allowed. | "weight changes during a set" |
 | Status bits | DELOAD (`0x8000`), WARN (`0x0040`), SPOTTER (`0x0020`): any one stops the set, the alarm names it. | "status bits and telemetry" |
 | Telemetry | No sample or rep notification for 1.5 s while loaded: alarm and stop. | same |
@@ -253,6 +254,9 @@ signed in as the admin.
 - [ ] Did the reps count by themselves ("counted by the machine") or from the handles?
 - [ ] Any alarm (WARN, SPOTTER, DELOAD, "no readings")?
 - [ ] One tape-measured pull (how far the handle went), to settle the position unit.
+- [ ] What "Peak load" showed against the 5 kg set. It is the sample's load field read as kg
+      (u16 / 100); at rest it read 2.50, pulling 0.30, retracting 4.00, so its meaning under a
+      program is unverified.
 
 ## What is a guess (UNVERIFIED)
 
@@ -267,8 +271,8 @@ with response; the table keeps the read-only layer's view.
 | Init on connect | Nothing sent on connect. `initFrame()` (`0A 00 00 00`) and `initPresetFrame()` (34 bytes) exist, tested against both references | The JS app sends `0A`, then the preset 50 ms later; Cable's Android app sends nothing. The "preset" is just the LED colour frame (pink, 0.4). |
 | Which command releases the load | `0A 00 00 00` (reset) | Both apps send it to end a set. Cable's comments call `50 00` the "official" stop, but nothing sends it. |
 | Start/stop `03` / `05` | Not used; kept for testing | Only Cable's protocol tester sends them. In both working apps, sending the mode frame is the start. |
-| Reset before each set | Sent (reset, 50 ms, frame) | Cable's web app does; Cable's Android app does not. |
-| Keep-alive / heartbeat | None | Cable's Android app polls every 500 ms and heartbeats every 2 s; the web app and the JS app do not. Without it the link might drop, which at least raises the disconnect alarm. |
+| Reset before each set | Read-only layer and the `resetBeforeStart` option: sent (reset, 50 ms, frame). The trainer: not sent, as workoutmachineappfree | Cable's web app does; Cable's Android app does not. |
+| Keep-alive / heartbeat | The trainer: the property read every 500 ms, as workoutmachineappfree; no heartbeat write | Cable's Android app polls every 500 ms and heartbeats every 2 s; the web app and the JS app do not. Without it the link might drop, which at least raises the disconnect alarm. |
 | Progression | Refused (only 0) | Cable subtracts it from the base weight (so a negative value raises the load); the JS app does not. |
 | What the machine does when the link drops mid-set | Alarm only | Neither reference documents it. |
 | Position sign | Signed, s16 / 10 mm (Cable) | The JS app reads it unsigned and throws away small negative values. |

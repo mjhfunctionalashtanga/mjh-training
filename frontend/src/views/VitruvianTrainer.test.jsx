@@ -158,6 +158,29 @@ describe('a set', () => {
   }, 20_000)
 })
 
+describe('settings on a routine slot', () => {
+  it('a slot with saved settings loads them; saving writes the shared shape and stamps the routine for sync', async () => {
+    useStore.getState().update(s => {
+      s.routines = [
+        { id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 3, reps: 10, vitruvian: { v: 1, mode: 'pump', kgPerCable: 4, reps: 6 } }] },
+        { id: 'r2', name: 'Other', ex: [{ id: '0861', sets: 3, reps: 10 }] },
+      ]
+    })
+    const ts0 = useStore.getState().S.routines.find(r => r.id === 'r2')._ts || 0
+    await mount()
+    const slot = [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Pull day'))
+    await act(async () => slot.click())
+    expect($('[data-kg]').textContent).toBe('4')
+    expect([...host.querySelectorAll('.seg button')].find(b => b.getAttribute('aria-pressed') === 'true').textContent).toBe('Pump')
+    await tick(5)
+    const save = [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Save these settings'))
+    await act(async () => save.click())
+    const r2 = useStore.getState().S.routines.find(r => r.id === 'r2')
+    expect(r2.ex[0].vitruvian).toEqual({ v: 1, mode: 'pump', kgPerCable: 4, reps: 6 })
+    expect(r2._ts).toBeGreaterThan(ts0)
+  })
+})
+
 describe('leaving', () => {
   it('page hidden: stop sent, then disconnected; back on the page it is not connected and nothing resumes', async () => {
     const landed = await connected()
@@ -186,6 +209,20 @@ describe('leaving', () => {
     expect(fake.device.gatt.disconnect).toHaveBeenCalled()
     expect(host.innerHTML).toBe('')
   })
+
+  for (const [name, leave] of [
+    ['losing the admin answer', async () => { api.mockResolvedValue({ user: { id: 'u1', admin: false } }); await act(async () => { document.dispatchEvent(new Event('visibilitychange')) }); await tick(50); expect(host.innerHTML).toBe('') }],
+    ['leaving the screen', async () => { await act(async () => roots.pop().unmount()) }],
+  ]) {
+    it(`${name} during the countdown: the countdown never fires`, async () => {
+      const landed = await connected()
+      await click('[data-start]')
+      await tick(1000)
+      await leave()
+      await tick(5000)
+      expect(landed.slice(2).every(h => h === RESET)).toBe(true)
+    })
+  }
 
   it('leaving the screen stops and disconnects', async () => {
     const landed = await connected()

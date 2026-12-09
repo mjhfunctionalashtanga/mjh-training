@@ -181,8 +181,9 @@ function Trainer({ pass, onGateLost }) {
     return bindControlLifecycle(sessionRef.current, () => dropSession())
   }, [connected])
 
-  // Leaving the screen: the same.
-  useEffect(() => () => { void (sessionRef.current ? sessionRef.current.shutdown('user') : linkRef.current?.disconnect()) }, [])
+  // Leaving the screen: the same, and a countdown in progress never fires.
+  const clearCountdown = () => { if (countdownRef.current) { clearInterval(countdownRef.current.timer); countdownRef.current = null } }
+  useEffect(() => () => { clearCountdown(); void (sessionRef.current ? sessionRef.current.shutdown('user') : linkRef.current?.disconnect()) }, [])
 
   // The admin gate, asked again: every 30 s while connected, and when the page comes back.
   useEffect(() => {
@@ -190,6 +191,8 @@ function Trainer({ pass, onGateLost }) {
     const check = async () => {
       const ok = await gateStillHolds(pass, () => api('/api/me'))
       if (ok || !live) return
+      clearCountdown()
+      sessionRef.current?.cancelConfirmation()
       if (sessionRef.current) await sessionRef.current.shutdown('gate-lost')
       else await linkRef.current?.disconnect()
       onGateLost()

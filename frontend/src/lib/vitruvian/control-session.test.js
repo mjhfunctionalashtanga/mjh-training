@@ -211,6 +211,19 @@ describe('hard weight cap per cable (admin setting, default 15 kg)', () => {
     // a cap set below 5 wins over the first-set rule
     expect(setCapFor({ capKg: 3, devices: {} }, 'Vee_X')).toBe(3)
   })
+
+  it('after the first set, the next one on the same connection may go up (5 kg a set at most), within the cap', async () => {
+    const t = await trainer({ known: false })
+    await go(t, { kgPerCable: 5 })
+    await t.s.stop('user')
+    const after = recordLoadedSet('Vee_TEST1', 2, t.storage)
+    // 15 is within the cap but 10 kg up from the last set: refused by the session's step rule
+    expect(trainerPlan(choice({ kgPerCable: 15 }), after, 'Vee_TEST1').plan).toBeTruthy()
+    expect(() => t.s.prepareSet(trainerPlan(choice({ kgPerCable: 15 }), after, 'Vee_TEST1').plan)).toThrow(/more than 5 kg up/)
+    const n = t.landed().length
+    await go({ ...t, settings: after }, { kgPerCable: 10 })
+    expect(t.landed().slice(n)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 10 }))])
+  })
 })
 
 describe('weight changes during a set: +2.5 kg per step at most', () => {
