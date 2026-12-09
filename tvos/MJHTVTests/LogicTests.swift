@@ -1,0 +1,245 @@
+import XCTest
+@testable import MJHTV
+
+final class TelemetryTests: XCTestCase {
+    func testSampleParsingMatchesDeviceJs() {
+        var p = MonitorParser()
+        var w = FrameWriter(count: 16)
+        w.u16(0, 0x1234); w.u16(2, 0x0001); w.u16(4, 812); w.u16(8, 1250); w.u16(10, 640); w.u16(14, 1310)
+        let s = p.parse(w.bytes)
+        XCTAssertEqual(s.ticks, 0x0001_1234)
+        XCTAssertEqual(s.posA, 812); XCTAssertEqual(s.posB, 640)
+        XCTAssertEqual(s.loadA, 12.5, accuracy: 1e-9); XCTAssertEqual(s.loadB, 13.1, accuracy: 1e-9)
+        XCTAssertNil(s.status)                                  // 16 bytes: no status word
+        // A spike (> 50000, e.g. a small negative read unsigned) keeps the last good position.
+        w.u16(4, 65534); w.u16(10, 700)
+        let s2 = p.parse(w.bytes)
+        XCTAssertEqual(s2.posA, 812); XCTAssertEqual(s2.posB, 700)
+        // Short samples give zeros, as device.js:455.
+        XCTAssertEqual(p.parse([1, 2, 3]), MonitorSample())
+    }
+
+    func testStatusWord() {
+        var p = MonitorParser()
+        XCTAssertEqual(p.parse(sampleBytes(posA: 1, posB: 1, status: 0x8000)).status, 0x8000)
+        XCTAssertTrue(StatusBits.isWarning(0x8000))
+        XCTAssertTrue(StatusBits.isWarning(0x0040))
+        XCTAssertFalse(StatusBits.isWarning(0x0020))
+        XCTAssertFalse(StatusBits.isWarning(nil))
+    }
+
+    func testRepCountingWarmupsThenWorkingWithWrap() {
+        var c = RepCounter(targetReps: 2, justLift: false)
+        let s = MonitorSample(posA: 300, posB: 310)
+        XCTAssertEqual(c.handle(RepCounters(top: 65534, complete: 65534), sample: s), [])  // baselines
+        var events: [RepEvent] = []
+        for (t, k) in [(65535, 65534), (65535, 65535), (0, 65535), (0, 0), (1, 0), (1, 1), (2, 1), (2, 2), (3, 2), (3, 3)] {
+            events += c.handle(RepCounters(top: t, complete: k), sample: s)
+        }
+        XCTAssertEqual(events.filter { if case .warmupRep = $0 { return true }; return false }.count, 3)
+        XCTAssertEqual(c.workingReps, 2)
+        XCTAssertEqual(events.last, .targetReached)
+        // After the target, nothing counts (completeWorkout cleared the workout).
+        XCTAssertEqual(c.handle(RepCounters(top: 9, complete: 9), sample: s), [])
+    }
+
+    func testNoSampleNoCount() {
+        var c = RepCounter(targetReps: 2, justLift: false)
+        XCTAssertEqual(c.handle(RepCounters(top: 1, complete: 1), sample: nil), [])
+    }
+
+    func testJustLiftNeverReachesATarget() {
+        var c = RepCounter(targetReps: 10, justLift: true)
+        let s = MonitorSample(posA: 300, posB: 300)
+        _ = c.handle(RepCounters(top: 0, complete: 0), sample: s)
+        for n in 1...20 { XCTAssertFalse(c.handle(RepCounters(top: n, complete: n), sample: s).contains(.targetReached)) }
+        XCTAssertEqual(c.workingReps, 17)
+    }
+
+    func testRepParsing() {
+        XCTAssertNil(RepCounters.parse([1, 0, 2, 0, 3]))
+        XCTAssertEqual(RepCounters.parse([1, 0, 2, 0, 3, 0]), RepCounters(top: 1, complete: 3))
+    }
+
+    func testRangeScaleGrowsPast1000() {
+        var r = RangeScale()
+        XCTAssertEqual(r.percent(500), 50)
+        r.update(MonitorSample(posA: 1400, posB: 0))
+        XCTAssertEqual(r.maxPos, 1500)
+        XCTAssertEqual(r.percent(3000), 100)
+    }
+}
+
+final class SafetyTests: XCTestCase {
+    let limits = SafetyLimits()
+    func plan(_ kg: Double, reps: Int = 10, prog: Double = 0, justLift: Bool = false) -> SetPlan {
+        SetPlan(kind: .program(.oldSchool), perCableKg: kg, reps: reps, justLift: justLift, progressionKg: prog, eccentricPct: 100)
+    }
+
+    func testCaps() {
+        XCTAssertNil(Safety.check(plan(15), limits: limits, deviceHasRunSet: true))
+        XCTAssertEqual(Safety.check(plan(15.5), limits: limits, deviceHasRunSet: true), .overHardCap(15))
+        XCTAssertNil(Safety.check(plan(5), limits: limits, deviceHasRunSet: false))
+        XCTAssertEqual(Safety.check(plan(5.5), limits: limits, deviceHasRunSet: false), .overFirstSetCap(5))
+        var high = limits; high.hardCapKg = 500
+        XCTAssertEqual(Safety.check(plan(101), limits: high, deviceHasRunSet: true), .overHardCap(100))
+    }
+
+    func testProgressionCountsTowardsTheCap() {
+        // 10 kg + 0.5 x (10 + 3) = 16.5 > 15
+        XCTAssertEqual(Safety.check(plan(10, prog: 0.5), limits: limits, deviceHasRunSet: true), .overHardCap(15))
+        XCTAssertEqual(Safety.check(plan(10, prog: -0.5), limits: limits, deviceHasRunSet: true), .overHardCap(15))
+        XCTAssertNil(Safety.check(plan(10, prog: 0.1), limits: limits, deviceHasRunSet: true))
+        XCTAssertEqual(Safety.check(plan(5, prog: 0.1, justLift: true), limits: limits, deviceHasRunSet: true), .progressionWithJustLift)
+    }
+
+    func testEchoNeedsAWeightedSetFirst() {
+        var e = plan(0); e.kind = .echo(.epic); e.reps = 5
+        XCTAssertEqual(Safety.check(e, limits: limits, deviceHasRunSet: false), .echoBeforeWeightedSet)
+        XCTAssertNil(Safety.check(e, limits: limits, deviceHasRunSet: true))
+        e.eccentricPct = 155
+        XCTAssertNotNil(Safety.check(e, limits: limits, deviceHasRunSet: true))
+    }
+
+    func testStepUpIsAtMostTwoAndAHalf() {
+        XCTAssertEqual(Safety.stepUp(from: 5, requested: 12, limits: limits, deviceHasRunSet: true), 7.5)
+        XCTAssertEqual(Safety.stepUp(from: 14, requested: 16.5, limits: limits, deviceHasRunSet: true), 15)
+        XCTAssertEqual(Safety.stepUp(from: 4, requested: 6.5, limits: limits, deviceHasRunSet: false), 5)
+        XCTAssertEqual(Safety.stepUp(from: 10, requested: 8, limits: limits, deviceHasRunSet: true), 8)   // drops are fine
+    }
+
+    func testHomeStepsAreHalfKilos() {
+        XCTAssertEqual(Safety.adjust(5, by: 0.5, limits: limits), 5.5)
+        XCTAssertEqual(Safety.adjust(15, by: 0.5, limits: limits), 15)
+        XCTAssertEqual(Safety.adjust(0.5, by: -0.5, limits: limits), 0.5)
+    }
+}
+
+final class SharedShapeTests: XCTestCase {
+    func testCleanMatchesTheWebShape() throws {
+        let a = try XCTUnwrap(VitruvianSettings.clean(["v": 1, "mode": "oldSchool", "kgPerCable": 5, "reps": 10, "future": "x"]))
+        XCTAssertEqual(a.plan().kind, .program(.oldSchool))
+        XCTAssertEqual(a.plan().perCableKg, 5)
+        let e = try XCTUnwrap(VitruvianSettings.clean(["mode": "echo", "echoLevel": "hardest", "eccentricPct": 75, "reps": 8]))
+        XCTAssertEqual(e.plan().kind, .echo(.hardest))
+        XCTAssertEqual(e.plan().eccentricPct, 75)
+        let j = try XCTUnwrap(VitruvianSettings.clean(["v": 1, "mode": "pump", "kgPerCable": 7.5, "justLift": true]))
+        XCTAssertTrue(j.plan().justLift)
+        XCTAssertNil(VitruvianSettings.clean(["v": 2, "mode": "pump", "kgPerCable": 5, "reps": 5]))
+        XCTAssertNil(VitruvianSettings.clean(["mode": "pump", "kgPerCable": 5.2, "reps": 5]))
+        XCTAssertNil(VitruvianSettings.clean(["mode": "pump", "kgPerCable": 5, "reps": 31]))
+        XCTAssertNil(VitruvianSettings.clean(["mode": "zumba", "kgPerCable": 5, "reps": 5]))
+        XCTAssertNil(VitruvianSettings.clean(["mode": "echo", "echoLevel": "hard", "eccentricPct": 151, "reps": 5]))
+        XCTAssertNil(VitruvianSettings.clean("nope"))
+    }
+
+    func testRoundTripThroughAPlan() {
+        var p = SetPlan.default
+        p.kind = .program(.tutBeast); p.perCableKg = 12.5; p.reps = 6; p.progressionKg = 0.5
+        let s = VitruvianSettings(plan: p)
+        XCTAssertEqual(s.json["mode"] as? String, "tutBeast")
+        XCTAssertEqual(VitruvianSettings.clean(s.json), s)
+        XCTAssertEqual(s.plan(), p)
+    }
+}
+
+final class SavingTests: XCTestCase {
+    func result(working: Int, echo: Bool = false) -> SetResult {
+        var p = SetPlan.default; p.perCableKg = 7.5; p.reps = 8
+        if echo { p.kind = .echo(.hard); p.eccentricPct = 75 }
+        return SetResult(id: "tvabc", settings: VitruvianSettings(plan: p), startedAt: Date(timeIntervalSince1970: 1_800_000_000),
+                         endedAt: Date(timeIntervalSince1970: 1_800_000_090), warmupReps: 3, workingReps: working, peakKg: 8,
+                         reason: .targetReached, exerciseId: "0861", memberId: nil, memberName: nil)
+    }
+
+    func testAppendBodyIsTheWebsSet() throws {
+        let utc = TimeZone(identifier: "UTC")!
+        let b = try XCTUnwrap(AppendBody(result: result(working: 8), timeZone: utc))
+        XCTAssertEqual(b.d, "2027-01-15")
+        XCTAssertEqual(b.start, 1_800_000_000_000)
+        XCTAssertEqual(b.reps, 8)
+        XCTAssertEqual(b.kgPerCable, 7.5)
+        XCTAssertEqual(b.note, "Vitruvian · Old School · 7.5 kg per cable · 08:00:00")
+        let echo = try XCTUnwrap(AppendBody(result: result(working: 4, echo: true), timeZone: utc))
+        XCTAssertNil(echo.kgPerCable)
+        XCTAssertEqual(echo.note, "Vitruvian · Echo Hard · 08:00:00")
+        XCTAssertNil(AppendBody(result: result(working: 0)))
+        // The JSON has no null kgPerCable and the settings in the shared shape.
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(echo)) as! [String: Any]
+        XCTAssertNil(json["kgPerCable"])
+        XCTAssertEqual((json["vit"] as? [String: Any])?["mode"] as? String, "echo")
+    }
+
+    final class FakeSaver: SetSaver {
+        var own: [String] = []
+        var member: [String] = []
+        var failOwn = false
+        func appendOwn(_ body: AppendBody) async throws -> AppendOutcome {
+            if failOwn { throw APIError.notOnServer }
+            own.append(body.id); return .saved(rev: 1)
+        }
+        func appendForMember(_ body: AppendBody, member m: CoachMember) async throws -> CoachLogOutcome {
+            if !m.mayLog { return .noConsent }
+            member.append(body.id); return .savedToMember
+        }
+    }
+
+    func testQueueKeepsFailuresAndFallsBackWithoutConsent() async throws {
+        let b = try XCTUnwrap(AppendBody(result: result(working: 8)))
+        var b2 = b; b2.id = "tv2"
+        var b3 = b; b3.id = "tv3"
+        let saver = FakeSaver()
+        let pending = [PendingSave(body: b, target: .own),
+                       PendingSave(body: b2, target: .member(CoachMember(id: "m1", firstName: "Ana", mayLog: true))),
+                       PendingSave(body: b3, target: .member(CoachMember(id: "m2", firstName: "Ben", mayLog: false)))]
+        let (left, done) = await SaveQueue.flush(pending, saver: saver)
+        XCTAssertTrue(left.isEmpty)
+        XCTAssertEqual(saver.member, ["tv2"])
+        XCTAssertEqual(saver.own, ["tvabc", "tv3"])
+        if case .savedToCoachInstead(let m)? = done["tv3"] { XCTAssertTrue(m.contains("Ben")) } else { XCTFail("tv3 \(String(describing: done["tv3"]))") }
+        saver.failOwn = true
+        let (left2, done2) = await SaveQueue.flush([pending[0]], saver: saver)
+        XCTAssertEqual(left2.map(\.id), ["tvabc"])
+        XCTAssertEqual(done2["tvabc"], .pending(APIError.notOnServer.description))
+    }
+
+    func testRoutinesKeepCableSlotsAndStoredSettings() {
+        let state: [String: Any] = [
+            "customEx": [["id": "mc1", "n": "My cable thing"]],
+            "routines": [
+                ["id": "r1", "name": "Pull", "ex": [
+                    ["id": "0861", "sets": 3, "reps": 10],
+                    ["id": "0001", "sets": 3],   // not a cable exercise, no settings: left out
+                    ["id": "mc1", "sets": 2, "vitruvian": ["v": 1, "mode": "pump", "kgPerCable": 7.5, "reps": 12]],
+                ]],
+                ["id": "r2", "name": "Legs", "ex": [["id": "0001", "sets": 3]]],
+            ],
+            "measurements": ["secret": 1],
+        ]
+        let r = TrainingAPI.parseRoutines(state, names: ["0861": "cable seated row"])
+        XCTAssertEqual(r.map(\.id), ["r1"])
+        XCTAssertEqual(r[0].slots.map(\.exerciseId), ["0861", "mc1"])
+        XCTAssertEqual(r[0].slots[0].name, "Cable seated row")
+        XCTAssertEqual(r[0].slots[1].name, "My cable thing")
+        XCTAssertEqual(r[0].slots[1].vitruvian?.plan().kind, .program(.pump))
+    }
+
+    func testCoachMembersAreFirstNamesOnly() {
+        let m = HTTPCoachService.parseMembers(["members": [
+            ["id": "a", "firstName": "Ana", "mayLog": true, "email": "ana@example.com", "weight": 61],
+            ["id": "b", "name": "Ben Smith"],
+        ]])
+        XCTAssertEqual(m, [CoachMember(id: "a", firstName: "Ana", mayLog: true), CoachMember(id: "b", firstName: "Ben", mayLog: false)])
+    }
+
+    func testTokenStoreInMemory() {
+        let t = MemoryTokenStore()
+        let api = TrainingAPI(base: URL(string: "https://training.mjh.yoga")!, tokens: t)
+        XCTAssertFalse(api.isPaired)
+        t.save("abc")
+        XCTAssertTrue(api.isPaired)
+        XCTAssertEqual(api.url("/api/workouts/append").absoluteString, "https://training.mjh.yoga/api/workouts/append")
+        api.unpair()
+        XCTAssertNil(t.load())
+    }
+}

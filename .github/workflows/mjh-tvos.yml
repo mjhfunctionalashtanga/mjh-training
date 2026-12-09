@@ -1,0 +1,150 @@
+# MJH Training on Apple TV (fork-only): the unit tests on an Apple TV simulator, then an UNSIGNED
+# Release archive for Michael to sign, export and upload on his Mac (scripts/tvos/mjh-tvos-export.sh).
+# docs/dev/mjh-tvos.md explains every step. No signing, no secrets, no Apple account here.
+#
+#   gh workflow run mjh-tvos.yml --ref mjh-tvos -f runner=macos-26
+#
+# GitHub's macos-26 capacity has failed to start jobs at times: pick macos-15 then.
+name: MJH tvOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Mac runner image'
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
+          - macos-latest
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mjh-tvos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # workoutmachineappfree, the reference the frames are ported from, at the commit Michael ran.
+  REFERENCE_REPO: andokalled-spec/workoutmachineappfree
+  REFERENCE_SHA: 99b047c2f1ed0b4aac0692b7fac52fbeacbd54bc
+
+jobs:
+  tvos:
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tvos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i -E "tvos|appletv" || true
+          node --version
+          { echo "### Toolchain ($RUNNER_OS, ${{ inputs.runner || 'macos-26' }})"; xcodebuild -version | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Identifiers (tvos/MJHTV.xcconfig)
+        id: ids
+        run: |
+          get() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*/\1/p" MJHTV.xcconfig | head -1; }
+          BID=$(get MJH_TV_BUNDLE_ID); test -n "$BID"
+          echo "bundle=$BID" >> "$GITHUB_OUTPUT"
+          echo "- bundle id \`$BID\`, team $(get DEVELOPMENT_TEAM)" >> "$GITHUB_STEP_SUMMARY"
+      # The golden frames again from the reference itself, at the pinned commit: the committed
+      # fixture must be exactly what the unmodified JS builds.
+      - name: Golden frames match the reference
+        run: |
+          mkdir -p "$RUNNER_TEMP/ref"
+          for f in protocol.js modes.js; do
+            curl -fsSL "https://raw.githubusercontent.com/$REFERENCE_REPO/$REFERENCE_SHA/$f" -o "$RUNNER_TEMP/ref/$f"
+          done
+          node golden/dump-frames.mjs "$RUNNER_TEMP/ref" "$RUNNER_TEMP/frames.json"
+          node -e '
+            const fs = require("fs")
+            const a = JSON.parse(fs.readFileSync(process.argv[1])), b = JSON.parse(fs.readFileSync(process.argv[2]))
+            if (JSON.stringify(a.frames) !== JSON.stringify(b.frames)) { console.error("MJHTVTests/Fixtures/frames.json is not what the reference builds"); process.exit(1) }
+            console.log(a.count + " golden frames match the reference")' MJHTVTests/Fixtures/frames.json "$RUNNER_TEMP/frames.json"
+      - name: XcodeGen
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
+          xcodegen generate
+      - name: Apple TV simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          tv = [(rt, x) for rt, xs in d.items() if "tvOS" in rt for x in xs]
+          tv.sort(key=lambda p: [int(n) for n in p[0].rsplit("tvOS-", 1)[-1].split("-") if n.isdigit()], reverse=True)
+          print(tv[0][1]["udid"] if tv else "")')
+          if [ -z "$UDID" ]; then
+            RT=$(xcrun simctl list runtimes -j | python3 -c '
+          import json, sys
+          r = [x for x in json.load(sys.stdin)["runtimes"] if x.get("platform") == "tvOS" and x.get("isAvailable")]
+          print(r[-1]["identifier"] if r else "")')
+            test -n "$RT" || { echo "::error::no tvOS simulator runtime on this runner"; xcrun simctl list runtimes; exit 1; }
+            UDID=$(xcrun simctl create "CI Apple TV" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$RT")
+          fi
+          xcrun simctl list devices | grep "$UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Unit tests (simulator)
+        run: |
+          mkdir -p build
+          set -o pipefail
+          xcodebuild test -project MJHTV.xcodeproj -scheme MJHTV -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath build/tests.xcresult CODE_SIGNING_ALLOWED=NO \
+            | tee build/test.log | grep -E "error:|Test Case .*(passed|failed)|Executed|TEST (SUCCEEDED|FAILED)" || true
+          grep -q "TEST SUCCEEDED" build/test.log || { echo "::error::tests failed (build/test.log)"; grep -E "error:|failed" build/test.log | head -50; exit 1; }
+          echo "- tests: $(grep -E 'Executed [0-9]+ tests' build/test.log | tail -1)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Archive, unsigned
+        run: |
+          set -o pipefail
+          xcodebuild archive -project MJHTV.xcodeproj -scheme MJHTV -configuration Release \
+            -destination 'generic/platform=tvOS' -archivePath build/MJHTV.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee build/archive.log | grep -E "error:|BUILD|ARCHIVE" || true
+          test -d build/MJHTV.xcarchive/Products/Applications/MJHTV.app || { echo "::error::no MJHTV.app in the archive (build/archive.log)"; grep error: build/archive.log | head -40; exit 1; }
+      - name: Check the archive
+        working-directory: tvos/build/MJHTV.xcarchive/Products/Applications/MJHTV.app
+        env:
+          BID: ${{ steps.ids.outputs.bundle }}
+        run: |
+          pb() { /usr/libexec/PlistBuddy -c "Print :$1" Info.plist 2>/dev/null || true; }
+          fail=0; bad() { echo "::error::$*"; fail=1; }
+          [ "$(pb CFBundleIdentifier)" = "$BID" ] || bad "bundle id is $(pb CFBundleIdentifier), expected $BID"
+          [ "$(pb CFBundleDisplayName)" = "MJH Training" ] || bad "display name is $(pb CFBundleDisplayName)"
+          [ "$(pb DTPlatformName)" = "appletvos" ] || bad "platform is $(pb DTPlatformName)"
+          [ -n "$(pb NSBluetoothAlwaysUsageDescription)" ] || bad "no Bluetooth usage text"
+          [ -f Assets.car ] || bad "no compiled asset catalog"
+          [ -n "$(pb CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName)" ] || bad "no app icon in Info.plist"
+          [ -n "$(pb TVTopShelfImage:TVTopShelfPrimaryImage)" ] || bad "no top-shelf image in Info.plist"
+          [ -f cable-exercises.json ] || bad "no exercise names"
+          {
+            echo "### Archive"
+            echo "- MJHTV.app: \`$(pb CFBundleIdentifier)\` $(pb CFBundleShortVersionString) ($(pb CFBundleVersion)), \"$(pb CFBundleDisplayName)\", $(pb DTPlatformName) $(pb DTPlatformVersion), min $(pb MinimumOSVersion)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $fail
+      - name: Zip the archive
+        working-directory: tvos/build
+        run: |
+          echo "$GITHUB_SHA" > MJHTV.xcarchive/ci-commit.txt
+          ditto -c -k --keepParent MJHTV.xcarchive mjh-tvos-archive.zip
+          echo "- artifact: mjh-tvos-archive.zip ($(du -h mjh-tvos-archive.zip | cut -f1)), commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: mjh-tvos-xcarchive
+          path: tvos/build/mjh-tvos-archive.zip
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: mjh-tvos-logs
+          path: |
+            tvos/build/test.log
+            tvos/build/archive.log
+          retention-days: 7

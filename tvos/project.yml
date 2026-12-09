@@ -1,0 +1,63 @@
+# MJH Training on Apple TV. Generate the Xcode project with XcodeGen (never committed):
+#   cd tvos && xcodegen generate
+# docs/dev/mjh-tvos.md explains the targets, the identifiers and the CI run.
+name: MJHTV
+options:
+  deploymentTarget:
+    tvOS: "17.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: MJHTV.xcconfig
+  Release: MJHTV.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "3"
+targets:
+  MJHTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: MJHTV
+        excludes:
+          - Info.plist
+    info:
+      path: MJHTV/Info.plist
+      properties:
+        CFBundleDisplayName: MJH Training
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSBluetoothAlwaysUsageDescription: MJH Training connects to your Vitruvian trainer over Bluetooth to set the load, start and stop sets, and count your reps.
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(MJH_TV_BUNDLE_ID)
+        PRODUCT_NAME: MJHTV
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: NO
+  MJHTVTests:
+    type: bundle.unit-test
+    platform: tvOS
+    sources:
+      - path: MJHTVTests
+    dependencies:
+      - target: MJHTV
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(MJH_TV_BUNDLE_ID).tvtests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  MJHTV:
+    build:
+      targets:
+        MJHTV: all
+        MJHTVTests: [test]
+    test:
+      config: Debug
+      targets:
+        - MJHTVTests
+    archive:
+      config: Release
