@@ -58,6 +58,7 @@ import { createShareLog } from './share-log.js';
 import { createToken, findToken, touchToken, listTokens, revokeTokens, scopedState, mergeScoped, readCategories, ScopeError, TOKEN_CATEGORIES, TOKEN_DAYS, DEFAULT_DAYS, TOKEN_PREFIX } from './tokens.js';
 import * as oauth from './oauth.js';
 import { createBudgets, createCodeGuard } from './budgets.js';
+import { partnerRoutes, SESSION_PATH as PARTNER_PATH } from './partner-sessions.js';
 import { libraryConfig, publicLibraryConfig } from './library/config.js';
 import { createLibraryStore } from './library/store.js';
 import { libraryRoutes } from './library/routes.js';
@@ -3764,6 +3765,14 @@ const routes = {
     media: MEDIA_ON ? { file: (uid, hash) => MEDIA.file(uid, hash), send: sendMediaFile } : null
   }),
 
+  /* ---------- partner sessions on the Vitruvian (MJH Training fork) ---------- */
+  // partner-sessions.js: a host's short-lived session, friends join by code from their own phone.
+  ...partnerRoutes({
+    json, readBody, readSession, isAdmin, audit, origin: ORIGIN, budgets, backoff: createCodeGuard(),
+    addressOf: req => limitAddress(req), userById: id => db.users.find(u => u.id === id) || null,
+    state: { read: uid => readStateCached(uid), write: writeStateAs }
+  }),
+
   /* ---------- the community library ---------- */
   // library/routes.js and library/moderation.js; with LIBRARY off they answer 404 'sharing-off'.
   ...library.routes,
@@ -3870,6 +3879,8 @@ const server = http.createServer(async (req, res) => {
   if (lc) { key = req.method + ' /api/calendar/{token}.ics'; req.calToken = lc[1]; }
   const lu = /^\/api\/admin\/users\/([A-Za-z0-9_-]{1,64})\/sharing$/.exec(url.pathname);
   if (lu) { key = req.method + ' /api/admin/users/{uid}/sharing'; req.targetUid = lu[1]; }
+  const ps = PARTNER_PATH.exec(url.pathname);
+  if (ps) { key = `${req.method} /api/partner/sessions/{id}${ps[2] || ''}`; req.partnerId = ps[1]; }
   const handler = routes[key];
   if (!handler) return json(res, 404, { error: 'not found' });
   if (OIDC_ONLY_SIGNUPS.has(key) && oidcOnlyRefused(res, null)) return;

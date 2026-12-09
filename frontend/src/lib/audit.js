@@ -90,6 +90,10 @@ const LABELS = {
   // MJH Training fork: "May use the Vitruvian" switched for a profile (docs/dev/vitruvian.md).
   'admin.vitruvian.grant': 'Let someone use the Vitruvian',
   'admin.vitruvian.revoke': 'Took the Vitruvian away from someone',
+  // Partner sessions on the Vitruvian: `msg` is the session id, nothing else.
+  'partner.create': 'Started a partner session',
+  'partner.join': 'Joined a partner session',
+  'partner.end': 'Ended a partner session',
   'admin.invite.create': 'Created an invite code',
   // ADMIN_DATA_VIEW (1.4.5): an admin opened someone's workouts and weigh-ins, or the list with last-workout dates.
   'admin.data-view': 'Looked at training data',

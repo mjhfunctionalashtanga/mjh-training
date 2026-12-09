@@ -25,6 +25,10 @@ export const BUDGETS = {
   'library.edit': { max: 60, windowMs: H },
   'library.report': { max: 10, windowMs: H },
   'library.import': { max: 120, windowMs: H },
+  // Partner sessions on the Vitruvian (MJH Training fork, partner-sessions.js)
+  'partner.host': { max: 30, windowMs: H },           // sessions started
+  'partner.join': { max: 60, windowMs: H },           // join attempts (wrong codes also back off)
+  'partner.log': { max: 300, windowMs: H },           // sets saved into a friend's history
 };
 
 /** One window per budget. `take(name, key)` is 0 within budget, else the seconds to wait. */

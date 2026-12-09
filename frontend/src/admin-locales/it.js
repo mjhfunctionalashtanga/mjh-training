@@ -275,4 +275,7 @@ export default {
   '{0} may no longer use the Vitruvian': '{0} non può più usare il Vitruvian',
   'Let someone use the Vitruvian': 'Ha permesso a qualcuno di usare il Vitruvian',
   'Took the Vitruvian away from someone': 'Ha tolto a qualcuno il Vitruvian',
+  'Started a partner session': 'Ha avviato una sessione in coppia',
+  'Joined a partner session': 'Si è unito a una sessione in coppia',
+  'Ended a partner session': 'Ha chiuso una sessione in coppia',
 }
