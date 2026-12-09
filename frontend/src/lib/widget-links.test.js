@@ -13,6 +13,14 @@ describe('parseWidgetLink', () => {
     expect(parseWidgetLink('opengym://start')).toEqual({ action: 'start', ids: [] })
   })
 
+  // MJH Training: the iPhone app's own scheme (brand.js APP_SCHEME), read the same way.
+  it('reads the mjhtraining:// links the same way', () => {
+    expect(parseWidgetLink('mjhtraining://home')).toEqual({ to: '/' })
+    expect(parseWidgetLink('mjhtraining://start?today=1')).toEqual({ action: 'start', ids: [], today: true })
+    expect(parseWidgetLink('mjhtraining://start?do=finish')).toEqual({ action: 'start', ids: [], finish: true })
+    expect(parseWidgetLink('mjhtraining://settings')).toBe(null)
+  })
+
   it('ignores anything else', () => {
     for (const u of [null, 42, '', 'https://opengym.ch/stats', 'opengym://settings', 'opengym://stats/../admin', 'javascript:alert(1)']) {
       expect(parseWidgetLink(u), String(u)).toBeNull()

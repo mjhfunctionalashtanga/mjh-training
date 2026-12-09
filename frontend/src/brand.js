@@ -10,3 +10,12 @@ export const UPSTREAM_NAME = 'openGym'
 // the one a new profile starts on. `ink` is the text on a filled button: his darkest text colour,
 // 5.0:1 on the orange. The light-theme text shade lives in index.css (--acc-ink, 4.9:1 on the page).
 export const BRAND_ACCENT = { key: 'mjh', hex: '#e47b02', ink: '#1f2933', name: 'MJH orange' }
+
+// The phone app's own URL scheme (iOS Info.plist CFBundleURLSchemes, GymLink.scheme in
+// ios/App/App/WidgetViews.swift). Upstream's is 'opengym'; links in that form are still read
+// (Android and openGym's own pages still send them). docs/dev/mjh-ios.md.
+export const APP_SCHEME = 'mjhtraining'
+
+// The server the phone app's "Connect to my server" starts with, so a client only types the
+// pairing code (views/MobileOnboarding.jsx ConnectSheet). Any other address can still be typed.
+export const DEFAULT_SERVER = 'https://training.mjh.yoga'

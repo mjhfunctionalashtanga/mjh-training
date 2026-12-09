@@ -16,6 +16,7 @@ import { useSheetKeyboard } from '../lib/use-sheet-keyboard.js'
 import { useOfflineBuild } from '../lib/use-offline-build.js'
 import { serverConfig } from '../lib/api.js'
 import { oidcOn, oidcLabel } from '../lib/oidc.js'
+import { DEFAULT_SERVER } from '../brand.js'
 
 // Whether the server being typed in offers sign-in with an identity provider, asked once the
 // address has been still for a moment. null while unknown or when it offers none.
@@ -111,7 +112,8 @@ export function CfAccessSheet({ close, server = '' }) {
 // the sheet says that what the phone kept is merged, not replaced.
 export function ConnectSheet({ close, initialUrl = '', again = false }) {
   const { connectToServer, connectWithProvider } = useStore()
-  const [url, setUrl] = useState(initialUrl)
+  // MJH: starts on Michael's server (brand.js DEFAULT_SERVER), so a client only types the code.
+  const [url, setUrl] = useState(initialUrl || DEFAULT_SERVER)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   // Why the last try failed, under the fields: a toast is gone in two seconds, too soon to read
@@ -126,7 +128,7 @@ export function ConnectSheet({ close, initialUrl = '', again = false }) {
   // sheet still moving. The autofocus now waits for the sheet to land.
   const onFocus = useSheetKeyboard(ref, true, { reveal: true })
   useEffect(() => {
-    const tm = setTimeout(() => (initialUrl ? codeRef : ref).current?.focus(), SHEET_SETTLE_MS)
+    const tm = setTimeout(() => (initialUrl || DEFAULT_SERVER ? codeRef : ref).current?.focus(), SHEET_SETTLE_MS)
     return () => clearTimeout(tm)
   }, [])
   const go = async () => {

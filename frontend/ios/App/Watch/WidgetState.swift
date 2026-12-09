@@ -28,7 +28,8 @@ struct WidgetState: Codable, Equatable {
     var unsent: Int?
 
     static let idle = WidgetState(mode: "idle", title: "openGym", detail: "", restEndsAt: nil)
-    static let groupId = "group.ch.opengym.app"
+    // MJH: from the bundle's Info.plist (MJHAppGroup = MJH_APP_GROUP in MJH.xcconfig); upstream's literal as the fallback.
+    static let groupId = Bundle.main.object(forInfoDictionaryKey: "MJHAppGroup") as? String ?? "group.ch.opengym.app"
     private static let key = "widgetState"
 
     static func == (a: WidgetState, b: WidgetState) -> Bool {

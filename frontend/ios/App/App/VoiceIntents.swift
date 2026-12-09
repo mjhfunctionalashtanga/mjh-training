@@ -185,7 +185,7 @@ struct StartWorkoutIntent: AppIntent {
         // The widget's Start, with today's plan as the app has it: a running workout wins there
         // (lib/widget-links.js). Handed on as any opengym:// link is, so a cold start finds it as
         // the launch URL and a running app gets appUrlOpen.
-        if let url = URL(string: "opengym://start?today=1") {
+        if let url = URL(string: "\(GymLink.scheme)://start?today=1") {
             _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: url, options: [:])
         }
         return .result()

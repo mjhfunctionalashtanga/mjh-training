@@ -20,13 +20,15 @@
 // weigh-in link only fills the sheet in, saved by a tap on Save, and Finish only opens its sheet.
 import { MOBILE } from './mobile.js'
 import { parseSpokenWeight, convertWeight, weightInRange } from './voice.js'
+import { APP_SCHEME } from '../brand.js'
 
-export const WIDGET_SCHEME = 'opengym'
+// MJH: the iPhone app's widgets and Siri send mjhtraining://; opengym:// (Android, upstream) is still read.
+export const WIDGET_SCHEME = APP_SCHEME
 
 /** What a link asks for, or null for anything that is not one of ours. */
 export function parseWidgetLink (url) {
   if (typeof url !== 'string') return null
-  const m = /^opengym:\/\/([a-z-]+)\/?(?:\?(.*))?$/i.exec(url.trim())
+  const m = /^(?:mjhtraining|opengym):\/\/([a-z-]+)\/?(?:\?(.*))?$/i.exec(url.trim())
   if (!m) return null
   const what = m[1].toLowerCase()
   const q = new URLSearchParams(m[2] || '')

@@ -13,6 +13,7 @@ import { createRoot } from 'react-dom/client'
 import { useUI } from '../store/useUI.js'
 import { _setLangState } from '../lib/i18n-core.js'
 import { ConnectSheet, CfAccessSheet, SHEET_SETTLE_MS } from './MobileOnboarding.jsx'
+import { DEFAULT_SERVER } from '../brand.js'
 
 let root, host, sheet, savedVV
 const rect = (top, bottom) => () => ({ top, bottom, left: 0, right: 300, width: 300, height: bottom - top })
@@ -43,12 +44,14 @@ describe('the connect sheet and the iOS keyboard', () => {
   it('does not focus a field before the sheet has finished sliding up', () => {
     vi.useFakeTimers()
     act(() => root.render(<ConnectSheet close={() => {}} />))
-    const [url] = sheet.querySelectorAll('input')
+    // MJH: the address starts filled in (brand.js DEFAULT_SERVER), so the code field is the one focused.
+    const [url, code] = sheet.querySelectorAll('input')
+    expect(url.value).toBe(DEFAULT_SERVER)
     act(() => { vi.advanceTimersByTime(250) })
-    expect(document.activeElement).not.toBe(url)
+    expect(document.activeElement).not.toBe(code)
     expect(SHEET_SETTLE_MS).toBeGreaterThan(340)   // index.css @keyframes sheetup is .34s
     act(() => { vi.advanceTimersByTime(SHEET_SETTLE_MS) })
-    expect(document.activeElement).toBe(url)
+    expect(document.activeElement).toBe(code)
   })
 
   it('pairing again focuses the code field, also only once the sheet has landed', () => {

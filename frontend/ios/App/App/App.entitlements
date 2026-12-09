@@ -2,10 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>com.apple.developer.associated-domains</key>
-	<array>
-		<string>applinks:opengym.ch</string>
-	</array>
+	<!-- MJH: upstream's applinks:opengym.ch removed (not our domain). TODO: applinks:training.mjh.yoga
+	     once that site serves /.well-known/apple-app-site-association for this app
+	     (docs/dev/mjh-ios.md). The App Group below is MJH_APP_GROUP from MJH.xcconfig. -->
 	<key>com.apple.developer.healthkit</key>
 	<true/>
 	<key>com.apple.developer.healthkit.access</key>
@@ -16,7 +15,7 @@
 	</array>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.ch.opengym.app</string>
+		<string>$(MJH_APP_GROUP)</string>
 	</array>
 </dict>
 </plist>
