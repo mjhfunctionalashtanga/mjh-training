@@ -186,3 +186,46 @@ store requires for a feature (such as Google Play services' Wearable Data Layer 
 system frameworks), without the Corresponding Source of those libraries. Everything else stays
 under the AGPL: openGym's own source, including the code that talks to these libraries, must
 remain available as the license requires.
+
+## Vitruvian cable-machine protocol (MJH Training fork)
+
+The Vitruvian frame builders and telemetry parsers (`frontend/src/lib/vitruvian/protocol.ts`), the
+stall rule in `frontend/src/lib/vitruvian/safety.ts`, and the golden bytes in
+`frontend/src/lib/vitruvian/protocol.test.js` are ported from
+[**Cable-4-Vitruvian**](https://github.com/NielsNotsmurf/Cable-4-Vitruvian)
+(`clean-ui/.../trainer/TrainerProtocol.kt`, `TrainerProtocolTest.kt`, `clean-ui/.../logic/FailureDetector.kt`),
+and the set flow in `session.ts` follows its web app (`WebTrainerGateway.kt`). Used under the
+**MIT License**, reproduced below with both of its copyright lines.
+
+```
+MIT License
+
+Copyright (c) Vitruvian Project Phoenix contributors
+Copyright (c) 2026 Niels (vitruvian- changes)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+[**workoutmachineappfree**](https://github.com/andokalled-spec/workoutmachineappfree) by
+andokalled-spec, a small Web Bluetooth app for the same machines, was used to cross-check the frame
+layouts, the UUIDs and the stop command. It has no licence file; its author gave permission for
+this use. No code was copied from it. Thanks to both projects.
+
+This protocol is reverse-engineered and unofficial. Neither project, nor this one, is affiliated
+with or endorsed by Vitruvian. See docs/dev/vitruvian.md.
