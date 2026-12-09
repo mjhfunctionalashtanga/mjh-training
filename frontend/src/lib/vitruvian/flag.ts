@@ -12,12 +12,11 @@
 /** Whether this build may control a Vitruvian machine. */
 export function vitruvianEnabled(): boolean {
   // Written out as import.meta.env.VITE_… on purpose: Vite and vitest only rewrite that literal
-  // form (a cast around import.meta hides it from them). tsconfig has no Vite client types
-  // ("types": []), hence the ignore; ts-ignore rather than ts-expect-error so adding them later
-  // does not break the build.
+  // form (a cast around import.meta hides it from them), the same form as lib/demo.js. tsconfig
+  // has no Vite client types ("types": []), hence the ignore; ts-ignore rather than
+  // ts-expect-error so adding them later does not break the type check.
   // @ts-ignore
-  const v: unknown = import.meta.env?.VITE_VITRUVIAN
-  return v === '1'
+  return import.meta.env.VITE_VITRUVIAN === '1'
 }
 
 export class VitruvianDisabledError extends Error {

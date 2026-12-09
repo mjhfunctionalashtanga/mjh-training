@@ -259,17 +259,15 @@ describe('stop / release is always available', () => {
     s.confirm(c)
     const p = s.startSet(c)
     await vi.advanceTimersByTimeAsync(10)
-    t.holdWrites = true
-    await vi.advanceTimersByTimeAsync(60) // program frame now held
-    const stopping = s.stop()
-    t.releaseHeld()
-    await stopping
+    t.holdNextWrite = true // only the program frame is held; the stop's release goes straight out
+    await vi.advanceTimersByTimeAsync(60)
+    await s.stop()
+    expect(t.hexes).toEqual([RESET, RESET])
+    t.releaseHeld() // the program frame lands late, after the release
     await p
     await vi.advanceTimersByTimeAsync(10)
-    const h = t.hexes
-    expect(h[h.length - 1]).toBe(RESET)
-    expect(h.filter(x => x.startsWith('04')).length).toBe(1)
-    expect(h.lastIndexOf(RESET)).toBeGreaterThan(h.findIndex(x => x.startsWith('04')))
+    expect(t.hexes.map(h => h.slice(0, 2))).toEqual(['0a', '0a', '04', '0a'])
+    expect(t.hexes[3]).toBe(RESET)
     expect(s.state).toBe('idle')
   })
 })
@@ -322,6 +320,25 @@ describe('release at the end of every set', () => {
     await vi.advanceTimersByTimeAsync(12_000)
     expect(stops[0].reason).toBe('stall')
     expect(t.hexes[t.hexes.length - 1]).toBe(RESET)
+  })
+
+  it('a second set still gets samples, even if the first set left a read hanging', async () => {
+    const { t, s, stops } = await running({ reps: 10, warmupReps: 1 })
+    // First set: a read that never settles, then stop.
+    const realRead = t.readSample.bind(t)
+    t.readSample = () => new Promise(() => {})
+    await vi.advanceTimersByTimeAsync(200)
+    await s.stop()
+    t.readSample = realRead
+    const c = s.prepareSet(plan({ reps: 10, warmupReps: 1 }))
+    s.confirm(c)
+    await startSet(s, c)
+    const seen = []
+    s.on('sample', x => seen.push(x))
+    t.samples.push(sampleAt(100), sampleAt(100, 0x8000))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(seen.length).toBe(2)
+    expect(stops.map(r => r.reason)).toEqual(['user', 'deload'])
   })
 
   it('on the deload flag (UNVERIFIED meaning)', async () => {

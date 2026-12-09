@@ -91,6 +91,29 @@ export function resetFrame(): Uint8Array {
   return Uint8Array.of(0x0a, 0x00, 0x00, 0x00)
 }
 
+/**
+ * Init, the same bytes as reset (TrainerProtocol.kt init(); workoutmachineappfree protocol.js
+ * buildInitCommand). workoutmachineappfree sends it on connect, then initPresetFrame() 50 ms later;
+ * Cable's Android app sends nothing on connect ("official app doesn't use 0x0A handshake").
+ * UNVERIFIED which is right. The session sends nothing on connect: anything it sends needs a
+ * confirmation, except the release.
+ */
+export const initFrame = resetFrame
+
+/**
+ * The 34-byte "init preset" (TrainerProtocol.kt initPreset(); workoutmachineappfree protocol.js
+ * buildInitPreset). It is byte for byte the LED colour frame (command 0x11) for the pink preset
+ * at brightness 0.4, so it sets the lights and nothing else. Not sent by the session.
+ */
+export function initPresetFrame(): Uint8Array {
+  return Uint8Array.of(
+    0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0xcd, 0xcc, 0xcc, 0x3e, // 0.4 as float32 LE
+    0xff, 0x00, 0x4c, 0xff, 0x23, 0x8c, 0xff, 0x8c, 0x8c,
+    0xff, 0x00, 0x4c, 0xff, 0x23, 0x8c, 0xff, 0x8c, 0x8c,
+  )
+}
+
 /** The command the safety layer sends to let the cables go. See resetFrame (UNVERIFIED). */
 export const releaseFrame = resetFrame
 

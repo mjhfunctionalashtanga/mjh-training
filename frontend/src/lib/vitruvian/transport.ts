@@ -46,6 +46,8 @@ export class FakeTransport implements VitruvianTransport {
   failAllWrites = false
   /** When true, writes never settle until releaseHeld() is called. */
   holdWrites = false
+  /** When true, only the next write is held (until releaseHeld()); later writes go straight through. */
+  holdNextWrite = false
   private held: Array<() => void> = []
   private repSubs = new Set<(b: Uint8Array) => void>()
   private dropSubs = new Set<() => void>()
@@ -73,7 +75,8 @@ export class FakeTransport implements VitruvianTransport {
     const bytes = frame.slice()
     let hex = ''
     for (const b of bytes) hex += b.toString(16).padStart(2, '0')
-    if (this.holdWrites) {
+    if (this.holdWrites || this.holdNextWrite) {
+      this.holdNextWrite = false
       return new Promise(resolve => {
         this.held.push(() => { this.writes.push({ hex, bytes }); resolve() })
       })

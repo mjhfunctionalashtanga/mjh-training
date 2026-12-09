@@ -7,7 +7,7 @@
 // Init/LED preset bytes also appear in workoutmachineappfree protocol.js buildInitPreset.
 import { describe, it, expect } from 'vitest'
 import {
-  programFrame, echoFrame, resetFrame, releaseFrame, officialStopFrame, testerStartFrame, testerStopFrame,
+  programFrame, echoFrame, resetFrame, initFrame, initPresetFrame, releaseFrame, officialStopFrame, testerStartFrame, testerStopFrame,
   parseSample, parseReps, toHex, fromHex, encodedKgPerCable, PROTOCOL_LIMITS, STATUS,
 } from './protocol.ts'
 
@@ -109,6 +109,13 @@ describe('small commands', () => {
   it('reset/release is 0A 00 00 00 (both references)', () => {
     expect(toHex(resetFrame())).toBe('0a000000')
     expect(toHex(releaseFrame())).toBe('0a000000')
+  })
+  it('init and the 34-byte init preset (LED pink, 0.4) match both references', () => {
+    // TrainerProtocolTest.kt smallCommandsMatchTheApp; workoutmachineappfree protocol.js
+    // buildInitCommand / buildInitPreset carry the same bytes.
+    expect(toHex(initFrame())).toBe('0a000000')
+    expect(toHex(initPresetFrame())).toBe('110000000000000000000000cdcccc3eff004cff238cff8c8cff004cff238cff8c8c')
+    expect(initPresetFrame().length).toBe(34)
   })
   it("keeps Cable's unused commands for the test checklist (UNVERIFIED)", () => {
     expect(toHex(officialStopFrame())).toBe('5000')

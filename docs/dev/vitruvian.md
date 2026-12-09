@@ -34,7 +34,8 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
    through (write fails, link down, or no answer within 1.5 s) it raises a `release-not-delivered`
    alarm and the state becomes `faulted` (or `disconnected`) instead of quietly looking fine. A stop
    during a start means the program frame is never sent, or, if it was already in flight, a second
-   release follows it.
+   release follows it. "Delivered" only means the transport's write resolved; with
+   write-without-response that proves the bytes left the phone, not that the cables let go.
 3. **Release at the end of every set.** Every way a set ends goes through `stop()`: target reps
    reached, stall, deload flag, set too long (3 min), telemetry silent (3 s), app backgrounded, or a
    write failing mid-start.
@@ -68,6 +69,7 @@ is how a real machine responds. Each item is also marked UNVERIFIED in the code.
 
 | Question | What the code does now | Why it is a guess |
 |---|---|---|
+| Init on connect | Nothing sent on connect. `initFrame()` (`0A 00 00 00`) and `initPresetFrame()` (34 bytes) exist, tested against both references | The JS app sends `0A`, then the preset 50 ms later; Cable's Android app sends nothing. The "preset" is just the LED colour frame (pink, 0.4). |
 | Which command releases the load | `0A 00 00 00` (reset) | Both apps send it to end a set. Cable's comments call `50 00` the "official" stop, but nothing sends it. |
 | Start/stop `03` / `05` | Not used; kept for testing | Only Cable's protocol tester sends them. In both working apps, sending the mode frame is the start. |
 | Reset before each set | Sent (reset, 50 ms, frame) | Cable's web app does; Cable's Android app does not. |
@@ -98,7 +100,13 @@ Michael's own test device. Never on a client.
       covers it.
 
 **Connect and confirm**
-- [ ] Connect. Nothing happens on the machine, no load, no LED change.
+- [ ] Connect. Nothing happens on the machine, no load, no LED change. Then start a set: does it
+      work without the JS app's init (`0A` + LED preset) on connect?
+- [ ] Each phone: write with response and without; record which the machine accepts. On iPhone,
+      log `maximumWriteValueLength` for both write types and check the 96-byte frame goes in one
+      write.
+- [ ] With the handles racked and no set running, read samples: is status bit `0x8000` (deload)
+      already set? If so, the deload stop would end every set at its first sample; fix that first.
 - [ ] Prepare a set; the confirmation names the right person, weight, mode, reps and machine.
       Without tapping Go, nothing happens on the machine.
 - [ ] Let a confirmation sit 61 s, tap Go: it is refused, nothing happens.
@@ -109,6 +117,8 @@ Michael's own test device. Never on a client.
 - [ ] Start a set, press STOP mid-rep: the load lets go at once. Repeat at the top, the middle and the
       bottom of the rep.
 - [ ] Press STOP with no set running: nothing bad happens.
+- [ ] Run two sets in a row: after the `0A` between them, do the machine's rep counters
+      (`romCount`, `setCount`) start again from 0? A stale count would end the next set at once.
 - [ ] If `0A` ever fails to let go, try `50 00` (officialStopFrame) and record which one works.
 - [ ] Start a set without the reset before it (a test build only), to settle whether the reset is
       needed.

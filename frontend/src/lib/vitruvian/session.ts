@@ -66,7 +66,10 @@ export interface Alarm {
 }
 
 export interface StopResult {
-  /** True when the release command was written to the machine. */
+  /**
+   * True when the transport's write of the release command resolved. That is not proof the cables
+   * let go: with write-without-response it only means the bytes left the phone.
+   */
   delivered: boolean
   reason: StopReason
 }
@@ -130,7 +133,6 @@ export class VitruvianSession {
   private stopGen = 0
   private lastKgByLifter = new Map<string, number>()
   private watchdog: ReturnType<typeof setInterval> | null = null
-  private polling = false
   private unsubs: Array<() => void> = []
   private listeners: { [K in keyof SessionEvents]: Set<SessionEvents[K]> } = {
     state: new Set(), alarm: new Set(), command: new Set(), reps: new Set(), sample: new Set(), stopped: new Set(),
@@ -404,19 +406,17 @@ export class VitruvianSession {
     }
   }
 
+  /**
+   * One read at a time while this set runs. Every stop bumps stopGen, so a loop from an earlier
+   * set retires on its own (even one stuck in a read that never settles) and never blocks the next.
+   */
   private async pollLoop(gen: number): Promise<void> {
-    if (this.polling) return
-    this.polling = true
-    try {
-      while (gen === this.stopGen && this._state === 'running' && this.t.connected) {
-        try {
-          const b = await this.t.readSample()
-          if (b && gen === this.stopGen) this.handleSample(b)
-        } catch { /* a failed read; the telemetry watchdog decides */ }
-        await sleep(this.pollMs)
-      }
-    } finally {
-      this.polling = false
+    while (gen === this.stopGen && this._state === 'running' && this.t.connected) {
+      try {
+        const b = await this.t.readSample()
+        if (b && gen === this.stopGen) this.handleSample(b)
+      } catch { /* a failed read; the telemetry watchdog decides */ }
+      await sleep(this.pollMs)
     }
   }
 
