@@ -8,6 +8,10 @@
 name: MJH tvOS
 
 on:
+  # TEMPORARY: registers the workflow while it lives only on mjh-tvos; removed before handing over.
+  push:
+    branches: [mjh-tvos]
+    paths: ['tvos/**', '.github/workflows/mjh-tvos.yml']
   workflow_dispatch:
     inputs:
       runner:
