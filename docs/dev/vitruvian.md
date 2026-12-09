@@ -1,10 +1,11 @@
 # Vitruvian machine control (MJH Training fork)
 
 Driving a Vitruvian Trainer cable machine from the app. It is **off** in every build but one made
-with `VITE_VITRUVIAN=1`, and even there only an admin (a fresh `/api/me` answer) in a browser with
-Web Bluetooth, or in the MJH iPhone app, reaches it, through two screens:
+with `VITE_VITRUVIAN=1`, and even there only an admin, or someone an admin switched on with "May
+use the Vitruvian" (a fresh `/api/me` answer either way), in a browser with Web Bluetooth, or in the
+MJH iPhone app, reaches it, through two screens:
 
-- the **read-only test screen** (`#/vitruvian-test`), unchanged: telemetry only, the transport
+- the **read-only test screen** (`#/vitruvian-test`), admins only: telemetry only, the transport
   refuses every frame but one harmless reset ("Read-only session 1" below);
 - the **trainer** (`#/vitruvian`, Settings → Account → Vitruvian trainer): picks a mode and a
   weight, starts a set after a 3-2-1 countdown, counts reps live, STOP unloads, and the finished
@@ -117,7 +118,7 @@ without the pass object that only a successful gate returns.
 - Disconnect stops the polling, drops the listeners and calls `gatt.disconnect()`; it never throws.
   Leaving the screen or the page disconnects too, and sends nothing on the way out.
 
-## The trainer (machine control, admin only)
+## The trainer (machine control)
 
 **The reference.** On 12-09 Michael ran workoutmachineappfree, unmodified, in Chrome on his Mac
 against his own machine (`Vee_0000BC2C_1A519140`), Echo included, and it worked. So where the two
@@ -165,11 +166,11 @@ screen's `VitruvianTrainer.test.jsx`):
 | Rule | How it works | Tested by |
 |---|---|---|
 | STOP always works, at once | Huge button always on screen; space and Escape too (keydown captured, space never clicks a focused button while loaded). It goes through `writeUrgent`: not behind the queue, retried every 20 ms while Chrome says "operation already in progress", queued reads wait for it. A stop during a start is followed by a second release. | "STOP is a priority path" (program write held, sample read hung, strict per-characteristic busy), screen: button, space, Escape |
-| Weight cap per cable | Admin setting in the screen, default 15 kg, 1..100, this browser's localStorage. Refused in `trainerPlan` and again in `prepareSet` before any frame is encoded; the link refuses a frame over the cap again. | "hard weight cap per cable" |
-| First set ever on a machine | 5 kg per cable at most (or the cap, if lower), Echo refused; recorded per machine name once a set actually started. Unreadable storage = every machine is new. | same, and the screen's + button |
+| Weight cap per cable | Admin setting in the screen, default 15 kg, 1..100, this browser's localStorage. Anyone else gets 15 kg at most whatever is stored, and no setting (`capFor`, at the link and the session). Refused in `trainerPlan` and again in `prepareSet` before any frame is encoded; the link refuses a frame over the cap again. | "hard weight cap per cable" |
+| First set ever on a machine | 5 kg per cable at most (or the cap, if lower), Echo refused, for **each person on each machine**: recorded per machine name and person (`lifters`, keyed machine + person id) once a set actually started. Guests are never recorded, so every guest set is a first set. Unreadable storage = everyone is new. Records made before this (per machine only) do not count, so each person does one 5 kg set again. | same, "a known machine, a new person", the screen's + button |
 | Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. | screen: countdown, cancel |
 | Leaving | Page hidden (tab switch, lock), frozen, closed, or the screen left: stop if the link is up, then disconnect (`bindControlLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
-| Lost admin gate | `/api/me` asked again every 30 s and when the page comes back; anything but a fresh admin answer (a network error too) stops, disconnects and empties the screen. | "the admin gate is asked again", screen |
+| Lost gate | `/api/me` asked again every 30 s and when the page comes back; an admin pass needs `admin` still, a "May use" pass needs `admin` or `vitruvian`; anything else (a network error too) stops, disconnects and empties the screen. | "the admin gate is asked again", "who may do what", screen |
 | Set to set | The next set for the same lifter may be at most 5 kg per cable heavier than the last (the session's `maxStepUpKg`); a reconnect starts fresh. After the first set the cap rises to the admin cap on the same connection. | "after the first set, the next one on the same connection may go up" |
 | Live weight changes | During the warm-up only, at most +2.5 kg per step, within the set's cap (5 kg on a first set). Lowering is always allowed. | "weight changes during a set" |
 | Status bits | DELOAD (`0x8000`), WARN (`0x0040`), SPOTTER (`0x0020`): any one stops the set, the alarm names it. | "status bits and telemetry" |
@@ -284,6 +285,99 @@ read; an old connection's late events are ignored.
 - whether the page's own timers (the 1.5 s telemetry stop) stall when the WebView is busy; if they
   do, the stop watchdog may need to move native.
 
+## Who may use it
+
+`control.ts` `controlGate` makes a pass from a FRESH `/api/me` (never the cached user) when
+`user.admin === true` or `user.vitruvian === true`, in a Vitruvian build with Web Bluetooth or the
+iPhone plugin; anything else, an error included, is no pass. The pass remembers which (inside
+`control.ts`, not on the object):
+
+| | Admin | "May use the Vitruvian" |
+|---|---|---|
+| Train | yes | yes |
+| Cap per cable | the stored setting, 1..100 | 15 kg, no setting (`saveCap` throws) |
+| 5 kg first set per person per machine | yes | yes |
+| Coach mode (members via `GET /api/trainer/tv/members`, logging into their history) | yes | no (`coachTools` is null) |
+| Partner session, guests, group circuit | yes | yes |
+| Read-only test screen | yes | no |
+
+The switch: Admin → a user → "May use the Vitruvian" (shown only in a Vitruvian build).
+`POST /api/admin/user/vitruvian {id, vitruvian: true|false}` (admins only, audited
+`admin.vitruvian.grant` / `admin.vitruvian.revoke`); `GET /api/me` then carries `vitruvian: true`.
+Taking it away ends the screen within 30 s (the re-check).
+
+The tests that pin each rule: `gate.test.js` (the flag trains and only `true` counts, the test screen
+stays admin-only, no coach tools or cap for a non-admin, the routes and the Settings row),
+`control-session.test.js` "who may do what", `VitruvianTrainer.test.jsx` "who may use the trainer"
+(a member renders, a stale cached flag renders nothing, no coach or cap controls, 15 kg),
+`api/test/server-admin-vitruvian.test.js`.
+
+## Coach mode (admins)
+
+"Load my members" asks `GET /api/trainer/tv/members` (docs/dev/coach-tv.md) and shows them by first
+name. A coached member's sets start from their own routine slot's `vitruvian` settings, else their
+last top weight from the workouts that answer shows, else 5 kg, always within their cap. Nothing is
+shown beyond what that answer holds. A finished set is posted to `POST /api/trainer/member/workouts`
+in the `remoteWorkoutOf` shape (kg per cable × 2 in the member's unit, `src: 'vitruvian'`, the
+settings in `vitruvian`), and `logOutcome` decides:
+
+- saved: "Saved for Andrea";
+- 403 `level` (their "log my workouts" switch is off) or `self`: the set is filed in the coach's own
+  history and the screen says so ("Logging for Andrea is off, so this set went into your own
+  history.");
+- no answer, 401, 503, 429: kept and retried with the SAME workout id (30 s, or `retryAfter`);
+  idempotency means a retry never files twice;
+- anything else (404 `not-shared` and the rest): "Not saved for Andrea."; a person no longer
+  shared leaves the rotation.
+
+**Per set, not per session.** Each set is its own workout, its id minted at Start. The endpoints are
+idempotent by id and refuse to grow a workout, so per set is the only shape that saves as you go:
+nothing is lost if the tablet dies mid-session, and a retry can never double a set. The cost is more
+history entries (and a push and an undo entry per accepted set for a member). The trainer already
+filed one workout per set for oneself.
+
+## Partner and group training (one machine)
+
+Pure state machine: `frontend/src/lib/machine-rotation.ts` (tests beside it). The screen:
+`views/VitruvianTrainer.jsx` with `components/VitruvianTogether.jsx`.
+
+- 1 to 6 people: Me, coached members (admins), friends who joined a partner session, guests.
+- **Partner**: sets alternate A, B, A, B on the same exercise, N sets each.
+- **Group circuit**: the machine is one station; the other stations are the exercises of one of the
+  host's circuit routines (`lib/circuit.js` `cleanCircuit` finds them). People move between the
+  machine and the stations; the host ticks each person's stations on the board, and a round closes
+  when that person's stations and machine set are done. A ticked station is logged for that person
+  once per round (`stationWorkout`).
+- Each person keeps their own settings and weight (their slot, else their last top weight, else
+  5 kg) and the host can change them before Start; while a set runs, that person's settings are
+  locked. Every set goes through the full flow: plan check, 3-2-1, caps, the 5 kg first set per
+  person per machine, STOP. Rest is shared (the next person is on as soon as the last set ends).
+- The board, in big type for a tablet across the room: "On now", "Up next: Andrea, 8 × 12 kg/cable,
+  Old School", each person's sets done of N, their last reps, their stations. Skip moves to the
+  next person; End finishes.
+- Where each set goes: Me → one's own history; a member → coach mode above; a partner-session
+  friend → `POST /api/partner/sessions/{id}/workouts`; a guest → nowhere, with "Guest sets are not
+  saved. Make an account to keep these."
+
+## Partner sessions (friends with an account)
+
+`api/partner-sessions.js`, `api/test/server-partner-sessions.test.js`. A host (admin or "May use")
+starts one from the trainer; friends join on their OWN phone, signed in as themselves.
+
+| Route | Who | What |
+|---|---|---|
+| `POST /api/partner/sessions` | a host | A session: id, 6-character code (no 0/O/1/I), `url` `<origin>/#/partner/<code>` (shown as a QR). 3 hours at most; one live session per host (a new one ends the last). |
+| `GET /api/partner/sessions/{id}` | the host | Who joined: `{id, firstName, unit}` each, nothing more. |
+| `POST /api/partner/sessions/join` `{code}` | a friend | Without `confirm`: whose session it is (the host's first name), joins nothing. With `confirm: true`: joins. At most 5 joined. Wrong codes back off (per address and account) and are budgeted. |
+| `POST /api/partner/sessions/{id}/workouts` `{uid, workout}` | the host | Saves one set into a JOINED friend's history while the session is live: `cleanLog`, then the `workout.log` op through `writeStateAs` (the same append the coach's route uses: idempotent by id, merges with a phone's stale copy), marked `_by: {kind: 'partner', name: <host first name>}`. 403 `not-joined`, `ended`, `not-host`, `self`. |
+| `POST /api/partner/sessions/{id}/end` | the host | Ends it; every save after is refused. |
+
+Joining is the consent: the join screen (`#/partner/<code>`, `views/PartnerJoin.jsx`) says "Your
+sets on Michael's screen will be saved to your history until this session ends." and joins only on
+the tap. Neither side sees the other's data beyond the session's sets: the host sees first names
+and units, the friend sees nothing of the host's. Create, join and end are audited with the
+session id only. Sessions live in the api's memory: a restart ends them all (friends join again).
+
 ## Shared settings shape
 
 One plain JSON object describes a Vitruvian set on every device on an account (web, iPhone, Apple
@@ -313,8 +407,11 @@ Where it lives:
 - **On a routine's exercise slot** as `vitruvian`: `routines[].ex[].vitruvian`. It rides with the
   routine through sync (routines merge as whole records, so no merge change was needed) and through
   plan export and import (`plan-share.js` cleans it both ways, and keeps it in kg in an lb plan).
-  The trainer lists these slots under "Plans" and can save its settings onto every slot of the
-  chosen exercise.
+  The trainer lists these slots under "Plans". "Save these settings" writes ONE slot: the routine
+  and slot index the set was started from. A set not started from a routine lists each routine
+  with the exercise to pick one (or save nothing). It never writes while someone else is training:
+  one account often holds several clients' routines that share an exercise (`slotMatches`,
+  `routinesWith` in `lib/machine-rotation.ts`; screen test "only ever the one slot").
 - **On a logged set row**: `src: "vitruvian"` and `vit: <the settings it ran>`, next to the usual
   `w`, `r`, `done`. Other devices can show the set as a machine set (`isVitruvianRow`).
 

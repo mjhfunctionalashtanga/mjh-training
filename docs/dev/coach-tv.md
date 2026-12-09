@@ -191,3 +191,14 @@ Every error is JSON `{"error":"words for a log","code":"…"}`. Show your own wo
 its hand copy `frontend/src/lib/sharing-scopes.js` (`workoutlog`), `api/permissions.js`. Tests:
 `api/test/server-coach-tv.test.js`, `api/test/permissions.test.js`,
 `frontend/src/lib/sharing-scopes.test.js`.
+
+## The web trainer uses these too
+
+The Vitruvian trainer's coach mode (admins, `docs/dev/vitruvian.md` "Coach mode") is a second
+client of both routes: the picker for "Load my members", and one workout per finished set into a
+member's history. It sends `w` as the TOTAL of both cables (kg per cable × 2, converted to the
+member's unit), the same as the trainer's own logged sets, and keeps `kgPerCable` and the mode in
+the set's `vitruvian` object. On 403 `level` or `self` it files the set in the coach's own history
+and says so; on no answer, 401, 429 and 503 it retries with the same id; anything else is shown as
+not saved. Partner sessions (friends who joined on their own phone) use their own route,
+`POST /api/partner/sessions/{id}/workouts`, with the same append.
