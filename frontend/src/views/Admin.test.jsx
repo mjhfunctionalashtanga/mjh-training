@@ -173,3 +173,27 @@ describe('Admin back button', () => {
     expect(mocks.navs).toEqual([['/settings/account', { replace: true }]])
   })
 })
+
+// MJH Training: the practice calendar at The Yoga Club stopped for a wrong secret
+// (api/tyc/practice.js). One line while it holds, gone after Dismiss, nothing otherwise.
+describe('Admin: the practice calendar paused', () => {
+  it('shows a line while paused, and Dismiss lifts it', async () => {
+    mocks.answers['/api/admin/users'] = { users: [], tyc_practice: { paused: true, code: 'bad_signature', since: Date.now() - 3 * 3600000, failed: 1 } }
+    mocks.answers['/api/admin/tyc-practice/resume'] = { ok: true, resumed: true }
+    const page = render(<Admin />)
+    await settle()
+    const alert = [...page.querySelectorAll('[role="alert"]')].find(el => el.textContent.includes('practice calendar'))
+    expect(alert.textContent).toContain('TYC_PRACTICE_SECRET')
+    expect(alert.textContent).toContain('3 h ago')
+    mocks.answers['/api/admin/users'] = { users: [] }
+    act(() => [...alert.querySelectorAll('button')].find(b => b.textContent === 'Dismiss').click())
+    await settle()
+    expect(page.textContent.includes('refuses the practice calendar')).toBe(false)
+  })
+
+  it('says nothing while it sends', async () => {
+    const page = render(<Admin />)
+    await settle()
+    expect(page.textContent.includes('practice calendar')).toBe(false)
+  })
+})

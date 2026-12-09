@@ -2478,7 +2478,10 @@ if (TYC_PRACTICE.enabled) {
       const u = db.users.find(x => x.id === uid);
       return u && !u.disabled && u.tyc && u.tyc.site === TYC.site && u.tyc.email && tycStore.has(uid) ? { email: u.tyc.email } : null;
     },
-    readState: uid => { const S = readStateStrict(uid); return S && S !== UNREADABLE ? S : null; }
+    readState: uid => { const S = readStateStrict(uid); return S && S !== UNREADABLE ? S : null; },
+    // Sending stopped for a wrong secret: the activity log gets the code (no one's name, no e-mail,
+    // never the secret) and the admin dashboard shows it until dismissed (GET /api/admin/users).
+    onAlert: code => audit({ headers: {}, socket: {} }, 'tyc.practice.paused', { ok: false, msg: code })
   });
   tycPractice.start();
   console.log('TYC practice calendar: on');
@@ -3491,7 +3494,9 @@ const routes = {
       };
     });
     if (view) audit(req, 'admin.data-view', { user: admin, msg: 'user list' });
-    json(res, 200, { users, invite_only: INVITE_ONLY, data_view: view, ...(TRAINERS ? { trainers: true } : {}), ...(PASSWORD_LOGIN ? { password_login: true } : {}), now: Date.now() });
+    // The practice calendar stopped for a wrong secret (tyc/practice.js): only while it is.
+    const practice = tycPractice?.status();
+    json(res, 200, { users, invite_only: INVITE_ONLY, data_view: view, ...(practice?.paused ? { tyc_practice: practice } : {}), ...(TRAINERS ? { trainers: true } : {}), ...(PASSWORD_LOGIN ? { password_login: true } : {}), now: Date.now() });
   },
 
   // Drill-down for one user. Without ADMIN_DATA_VIEW: counts, storage and roles, never a workout
@@ -3669,6 +3674,16 @@ const routes = {
     saveDb();
     audit(req, 'admin.invite.revoke', { user: admin, msg: inv.code });
     json(res, 200, { ok: true });
+  },
+
+  // The practice calendar's pause for a wrong secret, dismissed: sending starts again, the failed
+  // jobs included. A restart (with the new secret) does the same.
+  'POST /api/admin/tyc-practice/resume': async (req, res) => {
+    const admin = requireAdmin(req, res); if (!admin) return;
+    if (!tycPractice) return json(res, 404, { error: 'off' });
+    const was = tycPractice.resume();
+    audit(req, 'admin.tyc-practice.resume', { user: admin });
+    json(res, 200, { ok: true, resumed: was });
   },
 
   /* ---------- activity log ---------- */
