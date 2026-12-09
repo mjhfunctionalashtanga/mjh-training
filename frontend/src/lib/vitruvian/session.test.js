@@ -2,7 +2,8 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { VitruvianSession, createVitruvianSession, bindPageLifecycle } from './session.ts'
-import { FakeTransport, webBluetoothTransport, capacitorBleTransport } from './transport.ts'
+import { FakeTransport, webBluetoothTransport } from './transport.ts'
+import { capacitorBleTransport } from './capacitor-transport.ts'
 import { VitruvianDisabledError, vitruvianEnabled } from './flag.ts'
 import { programFrame, echoFrame, toHex } from './protocol.ts'
 
@@ -66,14 +67,15 @@ describe('feature flag', () => {
     expect(() => createVitruvianSession(t)).toThrow(VitruvianDisabledError)
     expect(() => new VitruvianSession(t)).toThrow(VitruvianDisabledError)
     expect(() => webBluetoothTransport()).toThrow(VitruvianDisabledError)
-    expect(() => capacitorBleTransport()).toThrow(VitruvianDisabledError)
+    expect(() => capacitorBleTransport({ maxKgPerCable: 15, plugin: {} })).toThrow(VitruvianDisabledError)
     expect(t.writes).toEqual([])
   })
 
-  it('with the flag on, Web Bluetooth needs a browser that has it; Capacitor is still a stub', () => {
+  it('with the flag on, Web Bluetooth needs a browser that has it, and the Capacitor link the iPhone plugin', () => {
     vi.stubEnv('VITE_VITRUVIAN', '1')
     expect(() => webBluetoothTransport({ bluetooth: null })).toThrow(/not available/)
-    expect(() => capacitorBleTransport()).toThrow(/not built yet/)
+    expect(() => capacitorBleTransport({ maxKgPerCable: 15 })).toThrow(/not available/)
+    expect(() => capacitorBleTransport({ maxKgPerCable: 15, plugin: null })).toThrow(/not available/)
   })
 })
 

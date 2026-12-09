@@ -495,13 +495,7 @@ export function webBluetoothTransport(opts: ReadOnlyOptions = {}): WebBluetoothR
   return new WebBluetoothReadOnlyTransport(bt, opts)
 }
 
-/**
- * Capacitor BLE plugin (CoreBluetooth on iOS, Android BLE). STUB.
- * TODO: no BLE plugin is in the app yet and none is added here (no new dependencies). The notes
- * suggest @capacitor-community/bluetooth-le; check its Capacitor 8 support, write-without-response,
- * and MTU 247 on Android. Consider moving the stall/stop watchdog native if the WebView stalls.
- */
-export function capacitorBleTransport(): VitruvianTransport {
-  assertVitruvianEnabled()
-  throw new Error('Vitruvian: the Capacitor BLE transport is not built yet')
-}
+// The Capacitor link (the iPhone app, CoreBluetooth through ios/App/App/VitruvianBLEPlugin.swift) is
+// capacitor-transport.ts, a CONTROL link like control-transport.ts. It lives there, not here, so the
+// read-only door (readonly.ts -> this file) never pulls control code into its module graph.
+// Android has none yet: the Android WebView has no Web Bluetooth either, and no plugin is written.

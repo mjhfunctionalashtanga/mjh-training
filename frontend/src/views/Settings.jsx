@@ -164,8 +164,9 @@ export function SettingsRoute() {
 }
 
 // The tutorials' rows in About & updates.
-// Web Bluetooth in this browser (Chrome/Edge over https), for the Vitruvian trainer entry.
-const webBluetooth = () => typeof navigator !== 'undefined' && !!navigator.bluetooth
+// Web Bluetooth in this browser (Chrome/Edge over https), or the iPhone app and its VitruvianBLE
+// plugin, for the Vitruvian trainer entry.
+const webBluetooth = () => (typeof navigator !== 'undefined' && !!navigator.bluetooth) || (import.meta.env.VITE_MOBILE === '1' && globalThis.Capacitor?.getPlatform?.() === 'ios')
 const TUTORIAL_ICON = { plan: 'calendar', custom: 'plusCircle', edit: 'pencil', backup: 'folder' }
 
 // "Mon" / "Sun" in the app's language, for the Plan & schedule row's preview.

@@ -84,7 +84,7 @@ app record is tied to its bundle id for good.
 | NFC tag reading | `TAG` | `App.entitlements` (unchanged) |
 | Push notifications (`aps-environment`) | none; upstream uses local notifications only | not added (no OneSignal for now) |
 | iCloud | none | — |
-| Background modes, iPhone | `fetch`, `processing`, `bluetooth-central` | `App/Info.plist` (unchanged) |
+| Background modes, iPhone | `fetch`, `processing`, `bluetooth-central` | `App/Info.plist` (unchanged; the Vitruvian plugin adds no mode and drops its link on purpose in the background) |
 | Background mode, watch | `workout-processing` | `Watch/Info.plist` (unchanged) |
 | BGTask id | `ch.opengym.app.nudge-check` | `App/Info.plist` and `NudgeCheckPlugin.swift`, unchanged. Apple does not require it to start with the bundle id; the two only have to match |
 | Live Activities | `NSSupportsLiveActivities` | unchanged |
@@ -109,7 +109,7 @@ app record is tied to its bundle id for good.
 | Home-screen name | `openGym` | `MJH Training` | `App/Info.plist` `CFBundleDisplayName`. No `InfoPlist.strings` localises it |
 | Watch app, widgets and complications names | `openGym` | `MJH Training` | `CFBundleDisplayName` in `Watch/`, `OpenGymWidgets/` and `WatchWidgets/Info.plist` |
 | Downloader name | `openGym animations` | `MJH Training animations` | `AnimationPacksDownloader/Info.plist` |
-| iPhone permission prompts that named the app | "openGym" | "MJH Training" | `App/Info.plist` (6 strings), `App/en.lproj` and `App/it.lproj/InfoPlist.strings` (1 string each). `check-native-localizations.mjs` passes |
+| iPhone permission prompts that named the app | "openGym" | "MJH Training" | `App/Info.plist` (6 strings; the two Bluetooth ones also name the Vitruvian trainer), `App/en.lproj` and `App/it.lproj/InfoPlist.strings` (1 string each). `check-native-localizations.mjs` passes |
 | App icon (iPhone) | openGym mark | the elephant, 1024x1024, opaque | `App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` |
 | App icon (watch) | openGym mark | the same elephant | `Watch/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` |
 | Alternate icons (Settings → App icon) | 9 openGym variants | **kept as upstream** | `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`, `App/AppIconPlugin.swift`, `src/lib/app-icon-variants.js` |
@@ -188,13 +188,33 @@ MJH Training has neither. The media licence (NOTICE.md) is openGym's, and no lar
 this repository. So the app shows the repository's 180 px stills and MP4 animations, and the
 pack downloader is off (see "Known limits").
 
+## Vitruvian trainer (Bluetooth)
+
+The iPhone app carries the admin Vitruvian trainer (docs/dev/vitruvian.md, "iPhone"). WKWebView
+has no Web Bluetooth, so a fork-only Capacitor plugin, `VitruvianBLE`
+(`App/VitruvianBLEPlugin.swift`, CoreBluetooth), moves the bytes; the page builds and checks every
+frame. It is registered in `MainViewController.capacitorDidLoad`.
+
+- **The flag.** Only `mjh-ios.yml`'s "Phone build" step sets `VITE_VITRUVIAN=1`. For a phone build on
+  the Mac: `VITE_VITRUVIAN=1 npm run build:mobile`. Without it the trainer is not in the bundle.
+- **Who sees it.** The same gate as in Chrome: the flag, and a fresh `/api/me` saying the user may
+  (admin). The Settings row and the route show in the iPhone app too.
+- **Permissions.** No new entitlement and no new key: `NSBluetoothAlwaysUsageDescription` (and the
+  old `NSBluetoothPeripheralUsageDescription`) were already there for the Garmin; their text now
+  names the Vitruvian trainer too. iOS asks on the first scan, not at launch.
+- **Background.** When the app resigns active with a set loaded, or goes to the background, the
+  plugin writes the release the page handed it and drops the link. The `bluetooth-central` mode is
+  the Garmin's and does not keep this link up.
+
 ## CI: `.github/workflows/mjh-ios.yml`
 
 Run it by hand (`workflow_dispatch` only), on `mjh`. It runs on `macos-26` and does this:
 
 1. Reads `MJH.xcconfig` and writes the ids to the run summary.
 2. `npm ci`, then `npm run build:mobile` (Vite mobile build, the 180 px media, `cap sync`, which
-   runs `pod install`), with three tries like `ios.yml`.
+   runs `pod install`), with three tries like `ios.yml`. This step sets `VITE_VITRUVIAN=1` (as its
+   `env`), so the archive carries the admin Vitruvian trainer ("Vitruvian trainer" below).
+   `build:mobile` itself is upstream's and stays without it.
 3. Adds the targets, each behind a checkbox: `add-watch-app.rb`, `add-widgets.rb` and
    `add-garmin.rb` (on by default); `add-asset-downloader.rb` (off by default: no packs exist for
    this app, and the run then drops the two `BA*` pack keys from the build's Info.plist).
@@ -293,7 +313,10 @@ upload on, or `--build 83.1`.
 | `frontend/ios/App/App.xcodeproj/project.pbxproj` | file reference and root-group entry for `MJH.xcconfig`, `baseConfigurationReference` on the two project configs, App's `PRODUCT_BUNDLE_IDENTIFIER = "$(MJH_BUNDLE_ID)"` (2 lines) | medium: upstream edits this file often (versions, new files). Keep upstream's change and put the MJH lines back |
 | `frontend/ios/ci/add-widgets.rb`, `add-watch-app.rb`, `add-asset-downloader.rb` | the `BUNDLE_ID` line | low |
 | `frontend/ios/App/*/*.entitlements` (5) | App Group → `$(MJH_APP_GROUP)`; App: associated domains removed | low |
-| `frontend/ios/App/App/Info.plist` | display name, URL schemes, `MJHAppGroup`, `BAAppGroupID`, 6 permission texts | medium (upstream adds keys here) |
+| `frontend/ios/App/App/Info.plist` | display name, URL schemes, `MJHAppGroup`, `BAAppGroupID`, 6 permission texts (the Bluetooth two name the Vitruvian too) | medium (upstream adds keys here) |
+| `frontend/ios/App/App/VitruvianBLEPlugin.swift` | new: the Vitruvian BLE plugin | none (fork-only) |
+| `frontend/ios/App/App/MainViewController.swift` | one `registerPluginInstance(VitruvianBLEPlugin())` line | low |
+| `frontend/ios/App/App.xcodeproj/project.pbxproj` | the plugin's four lines (build file, file reference, group, Sources; ids `AA7B1E…`) | medium, as above |
 | `frontend/ios/App/{Watch,WatchWidgets,OpenGymWidgets,AnimationPacksDownloader}/Info.plist` | display name, companion id, `MJHAppGroup`, `BAAppGroupID` | low |
 | `frontend/ios/App/App/{en,it}.lproj/InfoPlist.strings` | "openGym" → "MJH Training" in the photo-library text | low |
 | `frontend/ios/App/App/WidgetViews.swift` | `GymLink.scheme`, the links built from it | low |

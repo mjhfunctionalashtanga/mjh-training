@@ -2,10 +2,10 @@
 // imports this file and nothing else from the folder (gate.test.js).
 //
 // It exports no frame builder and no session class. A session comes only from createTrainerSession,
-// which needs the pass controlGate() made (flag + Web Bluetooth + a FRESH /api/me answer saying
-// admin, or "May use the Vitruvian") and a connected control link made with the same pass. The
-// session then refuses anything over the limits built here before a frame is encoded, and the link
-// refuses any frame over the cap again.
+// which needs the pass controlGate() made (flag + Web Bluetooth or the iPhone plugin + a FRESH
+// /api/me answer saying admin, or "May use the Vitruvian") and a connected control link made with the
+// same pass. The session then refuses anything over the limits built here before a frame is encoded,
+// and the link refuses any frame over the cap again.
 //
 // What the pass allows depends on who the fresh answer said this is (kept here, never on the pass
 // object, so nothing can edit it):
@@ -18,6 +18,7 @@ import { vitruvianEnabled } from './flag.ts'
 import { MODE_LABELS, ECHO_LEVELS, type EchoLevel, type Mode } from './protocol.ts'
 import { createVitruvianSession, bindControlLifecycle, type VitruvianSession, type SetResult, type Alarm, type LiveStats, type StopReason } from './session.ts'
 import { webBluetoothControlTransport, type WebBluetoothControlTransport } from './control-transport.ts'
+import { capacitorBleTransport, nativeVitruvianBle, type CapacitorControlTransport, type VitruvianBlePlugin } from './capacitor-transport.ts'
 import { navigatorBluetooth, type BluetoothLike, type LinkEvent } from './transport.ts'
 import type { SetPlan } from './safety.ts'
 import { setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, DEFAULT_EXERCISE_ID, type LogInput, type RemoteWorkout, type LogOutcome } from './log-set.ts'
@@ -25,6 +26,9 @@ import { cleanVitruvianSettings, type VitruvianSettings } from './settings-shape
 
 export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }
 export type { VitruvianSession, SetResult, Alarm, LiveStats, StopReason, LinkEvent, WebBluetoothControlTransport, EchoLevel, Mode, LogInput, VitruvianSettings, RemoteWorkout, LogOutcome }
+
+/** The control link: Web Bluetooth in Chrome and Edge, the VitruvianBLE plugin in the iPhone app. */
+export type ControlLink = WebBluetoothControlTransport | CapacitorControlTransport
 
 /**
  * The modes the trainer offers. Each one's frame matches workoutmachineappfree byte for byte at the
@@ -46,9 +50,12 @@ export const LIVE_STEP_KG = 2.5
 /** Echo eccentric percent the screen allows (session limit; the frame itself takes 0..150). */
 export const ECHO_ECC_MAX = 100
 
-/** Whether this browser has Web Bluetooth (Chrome/Edge on Android and desktop, over https). */
+/**
+ * Whether this page can reach a machine: Web Bluetooth (Chrome/Edge on Android and desktop, over
+ * https), or the iPhone app's VitruvianBLE plugin (a MOBILE build in the iOS shell).
+ */
 export function bluetoothAvailable(): boolean {
-  return navigatorBluetooth() !== null
+  return navigatorBluetooth() !== null || nativeVitruvianBle()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -217,21 +224,24 @@ export function setCapFor(s: TrainerSettings, device: string, lifterId: string):
 // Link, session, plan
 
 /**
- * THE one place a control transport is chosen. Today: Web Bluetooth. A native (Capacitor) BLE
- * transport plugs in here, behind the same pass and the same cap, and nowhere else.
+ * THE one place a control transport is chosen: Web Bluetooth where the browser has it, else the
+ * iPhone app's native plugin (capacitor-transport.ts). Tests pass `bluetooth` or `plugin` fakes.
  */
-function controlTransportFor(opts: { maxKgPerCable: number, onEvent?: (e: LinkEvent) => void, bluetooth?: BluetoothLike }): WebBluetoothControlTransport {
-  return webBluetoothControlTransport(opts)
+function controlTransportFor(opts: { maxKgPerCable: number, onEvent?: (e: LinkEvent) => void, bluetooth?: BluetoothLike, plugin?: VitruvianBlePlugin }): ControlLink {
+  if (opts.plugin || (!opts.bluetooth && navigatorBluetooth() === null && nativeVitruvianBle())) {
+    return capacitorBleTransport({ maxKgPerCable: opts.maxKgPerCable, onEvent: opts.onEvent, ...(opts.plugin ? { plugin: opts.plugin } : {}) })
+  }
+  return webBluetoothControlTransport({ maxKgPerCable: opts.maxKgPerCable, onEvent: opts.onEvent, ...(opts.bluetooth ? { bluetooth: opts.bluetooth } : {}) })
 }
 
 /**
  * The control link, capped at the pass's cap (a non-admin's is never above the default, whatever
  * `opts.capKg` says). Needs the gate's pass; touches no Bluetooth until connect().
  */
-export function openControlLink(pass: ControlPass | null, opts: { capKg: number, onEvent?: (e: LinkEvent) => void, bluetooth?: BluetoothLike }): WebBluetoothControlTransport {
+export function openControlLink(pass: ControlPass | null, opts: { capKg: number, onEvent?: (e: LinkEvent) => void, bluetooth?: BluetoothLike, plugin?: VitruvianBlePlugin }): ControlLink {
   needPass(pass)
   const cap = passIsAdmin(pass) ? opts.capKg : Math.min(opts.capKg, DEFAULT_CAP_KG)
-  return controlTransportFor({ maxKgPerCable: cap, onEvent: opts.onEvent, ...(opts.bluetooth ? { bluetooth: opts.bluetooth } : {}) })
+  return controlTransportFor({ maxKgPerCable: cap, onEvent: opts.onEvent, ...(opts.bluetooth ? { bluetooth: opts.bluetooth } : {}), ...(opts.plugin ? { plugin: opts.plugin } : {}) })
 }
 
 /**
@@ -240,7 +250,7 @@ export function openControlLink(pass: ControlPass | null, opts: { capKg: number,
  * fresh from this browser's storage for every new lifter), +2.5 kg per step during a set, 1.5 s
  * without telemetry while loaded. One per connection: a reconnect makes a new one, so nothing resumes.
  */
-export function createTrainerSession(pass: ControlPass | null, link: WebBluetoothControlTransport, settings: TrainerSettings, storage: StorageLike | null = defaultStorage()): VitruvianSession {
+export function createTrainerSession(pass: ControlPass | null, link: ControlLink, settings: TrainerSettings, storage: StorageLike | null = defaultStorage()): VitruvianSession {
   needPass(pass)
   if (!link.connected) throw new Error('Vitruvian: connect first')
   const cap = capFor(pass, settings)
