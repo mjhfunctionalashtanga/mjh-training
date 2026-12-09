@@ -95,9 +95,9 @@ struct RepCounter {
     /// app.js:1018-1023 wrap-around delta.
     static func delta(_ now: Int, _ last: Int) -> Int { now >= last ? now - last : 0xffff - last + now + 1 }
 
-    private mutating func push(_ arr: inout [Int], _ v: Int) {
+    private static func push(_ arr: inout [Int], _ v: Int, window: Int) {
         arr.append(v)
-        if arr.count > windowSize { arr.removeFirst() }
+        if arr.count > window { arr.removeFirst() }
     }
 
     /// app.js:995-1148. `sample` is the latest monitor sample; nil means none yet (ignored, as there).
@@ -106,7 +106,7 @@ struct RepCounter {
         var events: [RepEvent] = []
         if let last = lastTop {
             if Self.delta(counters.top, last) > 0 {
-                push(&topA, sample.posA); push(&topB, sample.posB)   // recordTopPosition
+                let w = windowSize; Self.push(&topA, sample.posA, window: w); Self.push(&topB, sample.posB, window: w)   // recordTopPosition
                 lastTop = counters.top
                 events.append(.top)
             }
@@ -118,7 +118,7 @@ struct RepCounter {
             return events
         }
         if Self.delta(counters.complete, lastC) > 0 {
-            push(&bottomA, sample.posA); push(&bottomB, sample.posB) // recordBottomPosition
+            let w = windowSize; Self.push(&bottomA, sample.posA, window: w); Self.push(&bottomB, sample.posB, window: w) // recordBottomPosition
             let total = warmupReps + workingReps + 1
             if total <= warmupTarget {
                 warmupReps += 1
