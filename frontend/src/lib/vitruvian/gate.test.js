@@ -1,17 +1,20 @@
-// Machine control must be unreachable while the flag is off, and from anywhere but the admin
-// trainer screen. The rules, explicitly:
+// Machine control must be unreachable while the flag is off, and from anywhere but the trainer
+// screen and the machine panel in a workout, both through one hook. The rules, explicitly:
 //
 // 1. Files outside lib/vitruvian that may import it, and the ONE file each may import:
-//      views/VitruvianTest.jsx      -> readonly.ts       (read-only test screen; exports no frame builder)
-//      views/VitruvianTrainer.jsx   -> control.ts        (admin trainer screen; the only way to a session)
-//      lib/plan-share.js            -> settings-shape.ts (pure data: the shared settings on a routine slot)
-//    Both screens check vitruvianEnabled() and a fresh /api/me answer first (screen tests): the
-//    test screen wants admin; the trainer wants admin OR "May use the Vitruvian" (user.vitruvian
-//    === true, set only by an admin, POST /api/admin/user/vitruvian).
+//      views/VitruvianTest.jsx                 -> readonly.ts       (read-only test screen; exports no frame builder)
+//      views/VitruvianTrainer.jsx              -> control.ts        (the trainer screen)
+//      components/VitruvianMachine.jsx         -> control.ts        (the machine hook both use: the only way to a session)
+//      components/VitruvianWorkoutPanel.jsx    -> control.ts        (the machine panel inside a workout)
+//      lib/plan-share.js                       -> settings-shape.ts (pure data: the shared settings on a routine slot)
+//    Every screen checks vitruvianEnabled() and a fresh /api/me answer first (screen tests): the
+//    test screen wants admin; the trainer and the panel want admin OR "May use the Vitruvian"
+//    (user.vitruvian === true, set only by an admin, POST /api/admin/user/vitruvian).
 // 2. Which source files may name the frame builders that LOAD the machine (programFrame,
 //    echoFrame) or the init preset: FRAME_FILES below, nothing else (tests aside).
-// 3. Nothing outside lib/vitruvian but views/VitruvianTrainer.jsx can start a set: no other file
-//    names startSet, changeWeight, createTrainerSession, createVitruvianSession or VitruvianSession.
+// 3. Nothing outside lib/vitruvian but components/VitruvianMachine.jsx (the hook) can start a set: no
+//    other file names startSet, changeWeight, createTrainerSession, createVitruvianSession or
+//    VitruvianSession. views/Workout.jsx loads the panel lazily, only in a VITE_VITRUVIAN=1 build.
 // 4. The doors (readonly.ts, control.ts) export no frame builder, no session class and no raw
 //    transport factory; settings-shape.ts imports nothing at all.
 // 5. App.jsx loads each screen lazily and only in a VITE_VITRUVIAN=1 build with Web Bluetooth: the
@@ -37,6 +40,8 @@ const HERE = fileURLToPath(new URL('.', import.meta.url))
 const ALLOWED = {
   'views/VitruvianTest.jsx': '../lib/vitruvian/readonly.ts',
   'views/VitruvianTrainer.jsx': '../lib/vitruvian/control.ts',
+  'components/VitruvianMachine.jsx': '../lib/vitruvian/control.ts',
+  'components/VitruvianWorkoutPanel.jsx': '../lib/vitruvian/control.ts',
   'lib/plan-share.js': './vitruvian/settings-shape.ts',
 }
 /** The only non-test files that may name the frame builders that load the cables. */
@@ -66,7 +71,7 @@ afterEach(() => {
 })
 
 describe('Vitruvian gate', () => {
-  it('nothing outside lib/vitruvian imports it but the three allowed files', () => {
+  it('nothing outside lib/vitruvian imports it but the allowed files', () => {
     const offenders = FILES
       .filter(p => !p.startsWith(HERE))
       .filter(p => !isTest(p)) // tests drive the fakes; they ship in no build
@@ -95,11 +100,18 @@ describe('Vitruvian gate', () => {
     expect(naming).toEqual([...FRAME_FILES].sort())
   })
 
-  it('nothing outside lib/vitruvian but the trainer screen can start a set', () => {
+  it('nothing outside lib/vitruvian but the machine hook can start a set', () => {
     const starters = FILES.filter(p => !p.startsWith(HERE) && !isTest(p))
       .filter(p => SET_STARTERS.test(readFileSync(p, 'utf8')))
       .map(rel)
-    expect(starters).toEqual(['views/VitruvianTrainer.jsx'])
+    expect(starters).toEqual(['components/VitruvianMachine.jsx'])
+  })
+
+  it('the workout loads the machine panel lazily, only in a VITE_VITRUVIAN=1 build, and nothing else of it', () => {
+    const src = readFileSync(join(SRC, 'views/Workout.jsx'), 'utf8')
+    const lines = src.split('\n').filter(l => /\bimport\b/.test(l) && /Vitruvian(WorkoutPanel|Machine)\.jsx|vitruvian\//i.test(l))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatch(/^const VitruvianWorkoutPanel = import\.meta\.env\.VITE_VITRUVIAN === '1' \? lazy\(\(\) => import\('\.\.\/components\/VitruvianWorkoutPanel\.jsx'\)\) : null$/)
   })
 
   it('the doors export no frame builder, no session class and no raw transport', async () => {

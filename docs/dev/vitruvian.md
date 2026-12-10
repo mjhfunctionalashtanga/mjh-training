@@ -133,6 +133,8 @@ is noted below.
 | `log-set.ts` | A finished set as a `log_workout` description, and the `src: 'vitruvian'` marker. |
 | `settings-shape.ts` | The shared settings JSON ("Shared settings shape" below). Pure data. |
 | `views/VitruvianTrainer.jsx` | The screen. |
+| `components/VitruvianMachine.jsx` | The machine hook the screen and the workout panel share: link, session, countdown, STOP and keys, lifecycle, gate re-check. The only file outside the folder that starts a set (`gate.test.js`). |
+| `components/VitruvianWorkoutPanel.jsx` | The machine panel inside a workout ("In the workout" below). |
 
 **Sequences** (workoutmachineappfree):
 
@@ -190,6 +192,47 @@ filed with `buildLoggedWorkout` + `appendLoggedWorkout` (as the typed-workout sh
 workout "Vitruvian", the chosen exercise (default: cable seated row, `0861`), weight = kg per cable
 × 2, in kg whatever the profile shows, the working reps, a note with the mode and the set's time.
 A set ended by a safety stop offers "Log these reps" instead. Echo logs weight 0.
+
+## In the workout
+
+The same machine, inside the normal workout player, so a routine with Vitruvian slots runs as one
+flow with its rest, circuit, EMOM and interval clocks. `views/Workout.jsx` loads
+`components/VitruvianWorkoutPanel.jsx` lazily, only in a `VITE_VITRUVIAN=1` build, only while the
+workout has an entry whose `target.vitruvian` (the routine slot's settings) is set, and never in a
+saved workout being edited, a backfill or the tour. The panel then asks the trainer's gate (fresh
+`/api/me`, admin or "May use", Web Bluetooth or the iPhone plugin) and renders nothing if it fails;
+the 30 s re-check and the visible-again re-check run as on the trainer.
+
+1. **The slot.** The current exercise (`active.cur`) or, with a circuit clock running for this
+   workout, its work step now (or the next one during get ready, a rest, or an EMOM minute already
+   done). A slot shows when its settings are runnable here (the trainer's modes, a rep target). The
+   panel shows the exercise, mode, kg per cable (clamped to the set's cap: 5 kg on a person's first
+   set on a machine, the cap after), reps (1..30) or Echo's eccentric %, the connect state and Start.
+   Changes here are for this workout only; they are not saved to the routine.
+2. **Start** checks the plan (`trainerPlan`, then `prepareSet`), then the cancellable 3-2-1. Every
+   set needs its own tap: nothing starts from a rest's end, an EMOM minute or a circuit step.
+3. **Finish.** A set that ends complete, by STOP or on a stall, with at least one working rep, fills
+   the row it was started for (that row if still open, else the exercise's next open work row, else a
+   new row): weight = kg per cable × 2 (Echo 0), in the exercise's unit as the workout stores it,
+   working reps, `src: 'vitruvian'` and `vit`. Then it is ticked through the workout's own tick (as
+   the watch's sets are), so the rest timer, the next exercise and the end sheet follow as for a tap.
+   On a circuit clock: if the clock is still on that work step (not paused, ended or split), the
+   clock's Done runs (an EMOM minute is split, a circuit moves on); the station's row then takes the
+   machine's numbers. A clock that moved on already logged the row; it only takes the numbers, never
+   a second Done. No separate "Vitruvian" workout is filed. A set ended by a safety stop (status bit,
+   telemetry, link, too long) fills nothing and offers "Log these reps". A workout that changed or an
+   exercise that moved fills nothing either; "Log these reps" then takes the same exercise in front of you.
+4. **Across slots.** The panel is mounted once for the workout, so the link stays up across other
+   exercises (kettlebells, rower…): the next Vitruvian slot is one tap. Those other slots work as
+   before; only the connected bar and STOP show for them.
+
+Safety is the trainer's, through the same hook and `control.ts`: STOP is on `document.body` above
+the circuit player and the sheets whenever the link is up or a countdown runs; space and Escape stop
+then, and stop there (the workout's Space-to-tick and the circuit player's Escape do not also act);
+not connected, the keys are the workout's again. Hidden page, freeze, close or leaving the workout
+screen: stop, then disconnect; a reconnect starts idle. Tested in
+`components/VitruvianWorkoutPanel.test.jsx`. Partner and group rotation stay on the trainer screen
+for now; the panel files only for the signed-in person.
 
 ## iPhone (the MJH Training app)
 

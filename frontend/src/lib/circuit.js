@@ -464,7 +464,8 @@ export function logStation(entries, station, r, { reps, w, sec, at }) {
   let rows = workIdx()
   while (rows.length <= at0) {
     const last = rows.length ? e.sets[rows[rows.length - 1]] : {}
-    const { done: _d, at: _a, rpe: _r, note: _n, ...shape } = last || {}
+    // A machine set's marker (src/vit, docs/dev/vitruvian.md) belongs to the set that ran, not the next row.
+    const { done: _d, at: _a, rpe: _r, note: _n, src: _s, vit: _v, ...shape } = last || {}
     e.sets.push({ ...shape, done: false })
     rows = workIdx()
   }
@@ -478,6 +479,7 @@ export function logStation(entries, station, r, { reps, w, sec, at }) {
   else if (station.mode === 'distance') { if (station.m > 0 && !(row.m > 0)) row.m = station.m }
   else row.r = Math.max(0, Math.round(reps))
   if (station.mode !== 'cardio' && w != null) row.w = w
+  return row
 }
 
 /** The work rows a finished run left unticked go: the circuit is over, nothing is owed. */

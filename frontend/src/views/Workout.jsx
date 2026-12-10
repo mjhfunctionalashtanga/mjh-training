@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useId, useRef, useState } from 'react'
 import { groupRoutines, folderOpen, setFolderOpen } from '../lib/routine-folders.js'
 import SwipeCards from '../components/SwipeCards.jsx'
 import SwipeRow from '../components/SwipeRow.jsx'
@@ -83,7 +83,10 @@ import { SeasonDeco } from '../components/Seasonal.jsx'
 import { entryDbLoad, bellsIn, ownedWeightsFor, stepOwned } from '../lib/dumbbells.js'
 import { sessionGymView, gymsOf, activeGym, gymLabel, switchGym, reRoundOpenSets } from '../lib/gym-inventory.js'
 import { gymNoteFor } from '../lib/journal.js'
-import { exView, viewEntry, inEntryUnit, shownWeight } from '../lib/ex-unit.js'
+import { exView, viewEntry, inEntryUnit, shownWeight, exUnitOf } from '../lib/ex-unit.js'
+// MJH Training fork: the Vitruvian panel on a slot that carries machine settings (docs/dev/vitruvian.md,
+// "In the workout"). Only a VITE_VITRUVIAN=1 build has it at all; the panel gates itself after that.
+const VitruvianWorkoutPanel = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => import('../components/VitruvianWorkoutPanel.jsx')) : null
 import { setTrendOn, setTrendsFor, trendGlyph, trendLabel } from '../lib/set-trend.js'
 import { formulaOf } from '../lib/onerm.js'
 import { cues } from '../lib/spoken-cues.js'
@@ -2567,6 +2570,32 @@ function ActiveWorkout() {
     if (open.length) open.forEach(k => liveToggleRef.current(idx, i, k, opts))
     else liveToggleRef.current(idx, i, null, opts)
   }
+  // A set done on the Vitruvian (components/VitruvianWorkoutPanel.jsx): its numbers go into the row
+  // it was started for (or the next open one of that exercise), marked as a machine set, and then the
+  // row is ticked through this same tick, as the watch's sets are: rest, high-water mark, the next
+  // exercise, the end-of-workout sheet. `kg` is both cables together; nothing fills a workout that
+  // changed, an exercise that moved, or a saved workout being edited. True when it went in.
+  const fillMachineSet = ({ wid, idx, exId, i }, { kg, r, vit }) => {
+    const live = useStore.getState().S
+    const A0 = live.active
+    const e0 = A0?.entries?.[idx]
+    if (!A0 || A0.editingWorkoutId || (A0.id ?? null) !== wid || !e0 || String(e0.id) !== String(exId)) return false
+    const open = k => !!e0.sets?.[k] && !e0.sets[k].done && !isWarmupRow(e0.sets[k])
+    let k = open(i) ? i : (e0.sets || []).findIndex((_, n) => open(n))
+    // The exercise's rows are all ticked: one more row for this set.
+    if (k < 0) { k = (e0.sets || []).length; mutEntry(idx, en => { en.sets = [...(en.sets || []), { w: 0, r, done: false }] }) }
+    // In the exercise's own unit: mutEntry works on the exercise as it is shown (lib/ex-unit.js).
+    const w = exUnitOf(live, exId) === 'lb' ? Math.round(kg / 0.45359237 * 10) / 10 : kg
+    mutEntry(idx, en => {
+      if (!en.sets[k]) return
+      let row = en.sets[k]
+      if (isSideSet(row)) for (const sd of ['L', 'R']) { row = setSideField(row, sd, 'w', w); row = setSideField(row, sd, 'r', r) }
+      else row = { ...row, w, r }
+      en.sets[k] = { ...row, src: 'vitruvian', vit: { ...vit } }
+    })
+    tickRowRef.current(idx, k)
+    return true
+  }
   // − and + from a live widget on a plain set: this screen's own setter (cascade, warm-up ramp),
   // in the exercise's unit; a per-side set is left to lib/live-activity.js applyAdjust.
   const liveMoreRef = useRef(null)
@@ -3033,6 +3062,8 @@ function ActiveWorkout() {
       </button>
     })()}
     <div className="workout-end-spacer" />
+    {VitruvianWorkoutPanel && !editing && !A.backfill && !tourSandbox && A.entries.some(e => e?.target?.vitruvian) &&
+      <Suspense fallback={null}><VitruvianWorkoutPanel onFill={fillMachineSet} /></Suspense>}
   </WorkoutScrollAnchor>
 }
 

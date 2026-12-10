@@ -1,0 +1,327 @@
+// @vitest-environment happy-dom
+// The Vitruvian inside a workout (docs/dev/vitruvian.md, "In the workout"), over the fake
+// navigator.bluetooth the control-session tests use: the panel shows only on a Vitruvian slot and
+// only through the gate; Start needs the tap and the 3-2-1; a finished set fills THAT row and goes
+// through the workout's own tick (the rest starts; an EMOM minute is split); STOP, space and Escape
+// stop and tick nothing; a safety stop offers "Log these reps"; a hidden page stops and disconnects.
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeBluetooth } from '../lib/vitruvian/fake-bluetooth.test-helper.js'
+import { programFrame, toHex } from '../lib/vitruvian/protocol.ts'
+import { SETTINGS_KEY } from '../lib/vitruvian/control.ts'
+
+vi.mock('../lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), chime: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn() }))
+vi.mock('../lib/api.js', () => ({ api: vi.fn(), beacon: vi.fn(), appBase: () => '/' }))
+// The panel exists only in a VITE_VITRUVIAN=1 build: decided when Workout.jsx loads.
+vi.stubEnv('VITE_VITRUVIAN', '1')
+const { api } = await import('../lib/api.js')
+const { default: Workout, _resetHintQuiet } = await import('../views/Workout.jsx')
+const { DEF, useStore } = await import('../store/useStore.js')
+const { useUI } = await import('../store/useUI.js')
+const { useCircuit } = await import('../store/useCircuit.js')
+const { buildCompletedWorkout } = await import('../lib/finish-workout.js')
+// Loaded once up front, so the workout's lazy panel resolves within a test's ticks.
+await import('./VitruvianWorkoutPanel.jsx')
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+const RESET = '0a000000'
+const ADMIN = { user: { id: 'u1', name: 'Michael', admin: true } }
+const VIT = { v: 1, mode: 'oldSchool', kgPerCable: 5, reps: 4 }
+const clone = v => JSON.parse(JSON.stringify(v))
+const setBluetooth = bt => Object.defineProperty(navigator, 'bluetooth', { value: bt, configurable: true, writable: true })
+const sampleBytes = (pos, status = 0) => { const b = new Uint8Array(26); const v = new DataView(b.buffer); v.setInt16(4, pos * 10, true); v.setInt16(10, pos * 10, true); v.setUint16(8, 250, true); v.setUint16(14, 250, true); v.setUint16(16, status, true); return b }
+
+let root, container, fake, box
+const tick = ms => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+const $ = sel => document.querySelector(sel)
+const click = async sel => { await act(async () => { $(sel).click() }); await tick(10) }
+const key = async (k, target = document.body) => { await act(async () => { target.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k === ' ' ? 'Space' : k, bubbles: true, cancelable: true })) }); await tick(10) }
+const entries = () => useStore.getState().S.active.entries
+const rep = async () => { for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+async function lift(n) { for (let r = 0; r < n; r++) await rep() }
+
+function session(ex, extra = {}) {
+  const S = clone(DEF)
+  S.hints = { swipeSets: true }
+  S.restSec = 90
+  S.active = { id: 'w-vit', d: '2026-12-09', start: Date.now(), name: 'Pull', cur: 0, entries: ex, ...extra }
+  useStore.setState({ S, user: ADMIN.user })
+}
+const row = (w = 20, r = 10) => ({ w, r, done: false })
+const plain = () => [
+  { id: '0861', target: { sets: 2, reps: 10, weight: 20, vitruvian: VIT }, sets: [row(), row()] },
+  { id: '0025', target: { sets: 2, reps: 8, weight: 60 }, sets: [row(60, 8), row(60, 8)] },
+  { id: '0002', target: { sets: 1, reps: 10, weight: 20, vitruvian: { ...VIT, reps: 3 } }, sets: [row()] },
+]
+async function mount() {
+  container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
+  await act(async () => root.render(<MemoryRouter><Workout /></MemoryRouter>))
+  await tick(20)
+}
+async function connect() {
+  await click('[data-vit-connect]')
+  await tick(100)
+  return fake.command.landed
+}
+
+beforeEach(() => {
+  _resetHintQuiet()
+  vi.useFakeTimers()
+  localStorage.clear()
+  useUI.getState().stopRest()
+  useUI.setState({ sheets: [], toastMsg: '', timer: null, work: null, swipeHint: null })
+  useCircuit.getState().reset()
+  box = { pos: 0, status: 0 }
+  fake = fakeBluetooth({ name: 'Vee_TEST1', strict: true, sample: () => sampleBytes(box.pos, box.status) })
+  setBluetooth(fake.bluetooth)
+  api.mockReset()
+  api.mockImplementation(async path => (path === '/api/me' ? ADMIN : {}))
+})
+afterEach(async () => {
+  if (root) await act(async () => root.unmount())
+  root = null
+  container?.remove()
+  document.body.innerHTML = ''
+  useUI.getState().stopRest()
+  useCircuit.getState().reset()
+  vi.clearAllTimers(); vi.useRealTimers()
+  setBluetooth(undefined)
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+})
+
+describe('when the panel shows', () => {
+  it('a workout with no Vitruvian slot: no panel, and the server is not even asked', async () => {
+    session([{ id: '0025', target: { sets: 1, reps: 8, weight: 60 }, sets: [row(60, 8)] }])
+    await mount()
+    expect($('[data-vitruvian-workout]')).toBeNull()
+    expect(api.mock.calls.some(([p]) => p === '/api/me')).toBe(false)
+  })
+
+  it('on the Vitruvian slot: its settings loaded; on another slot (not connected): nothing', async () => {
+    session(plain())
+    await mount()
+    expect($('[data-vitruvian-workout]')).not.toBeNull()
+    expect($('[data-vit-slot]').getAttribute('data-vit-slot')).toBe('0')
+    expect($('[data-vit-kg]').textContent).toBe('5')
+    expect($('[data-vit-start]').disabled).toBe(true) // not connected yet
+    await act(async () => useStore.getState().update(s => { s.active.cur = 1 }))
+    await tick(10)
+    expect($('[data-vitruvian-workout]')).toBeNull()
+    expect(fake.bluetooth.requestDevice).not.toHaveBeenCalled()
+  })
+
+  it('the gate fails (not admin, not allowed, or no answer): the workout as before, no panel', async () => {
+    session(plain())
+    api.mockImplementation(async path => (path === '/api/me' ? { user: { id: 'u2', admin: false } } : {}))
+    await mount()
+    expect($('[data-vitruvian-workout]')).toBeNull()
+    await act(async () => root.unmount()); root = null
+    api.mockImplementation(async path => { if (path === '/api/me') throw new Error('offline'); return {} })
+    await mount()
+    expect($('[data-vitruvian-workout]')).toBeNull()
+  })
+
+  it('a member with "May use the Vitruvian" gets it; a stored 40 kg cap is not theirs', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 40, devices: { Vee_TEST1: { sets: 3, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu2': { sets: 3, lastAt: 1 } } }))
+    api.mockImplementation(async path => (path === '/api/me' ? { user: { id: 'u2', vitruvian: true } } : {}))
+    session(plain())
+    useStore.setState({ user: { id: 'u2', name: 'Andrea' } })
+    await mount()
+    await connect()
+    expect(document.body.textContent).toContain('Limit: 15 kg per cable.')
+  })
+})
+
+describe('a set inside the workout', () => {
+  it('Start needs the tap and the 3-2-1; nothing loads before', async () => {
+    session(plain())
+    await mount()
+    const landed = await connect()
+    expect(landed).toHaveLength(2)
+    await tick(10_000)
+    expect(landed).toHaveLength(2) // never by itself
+    await click('[data-vit-start]')
+    expect($('[data-vit-countdown]').getAttribute('data-vit-countdown')).toBe('3')
+    await tick(2000)
+    expect(landed).toHaveLength(2)
+    await tick(1100)
+    expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 3, kgPerCable: 5 })))
+    expect($('[data-vit-live]')).not.toBeNull()
+  })
+
+  it('the countdown can be cancelled: only a release goes', async () => {
+    session(plain())
+    await mount()
+    const landed = await connect()
+    await click('[data-vit-start]')
+    await tick(1000)
+    await click('[data-vit-cancel]')
+    await tick(5000)
+    expect(landed.slice(2).every(h => h === RESET)).toBe(true)
+  })
+
+  it('a finished set fills THAT row (kg per cable × 2, working reps, marked) and the rest timer starts; the next Vitruvian slot is one tap', async () => {
+    session(plain())
+    await mount()
+    await connect()
+    await click('[data-vit-start]')
+    await tick(3100)
+    await lift(3 + 4)
+    await tick(50)
+    expect($('[data-vit-live]')).toBeNull()
+    expect(entries()[0].sets[0]).toMatchObject({ w: 10, r: 4, done: true, src: 'vitruvian', vit: { mode: 'oldSchool', kgPerCable: 5, reps: 4 } })
+    expect(entries()[0].sets[1].done).toBe(false)
+    expect(useUI.getState().timer).toBeTruthy() // the rest a tap would have started
+    expect(useStore.getState().S.workouts).toHaveLength(0) // no separate "Vitruvian" workout
+
+    // another exercise in between, then the next Vitruvian slot: still connected, one tap
+    await act(async () => useStore.getState().update(s => { s.active.cur = 1 }))
+    await tick(10)
+    expect($('[data-vit-stop]')).not.toBeNull() // STOP stays while connected
+    expect($('[data-vit-start]')).toBeNull()
+    await act(async () => useStore.getState().update(s => { s.active.cur = 2 }))
+    await tick(10)
+    expect($('[data-vit-slot]').getAttribute('data-vit-slot')).toBe('2')
+    await click('[data-vit-start]')
+    await tick(3100)
+    await lift(3 + 3)
+    await tick(50)
+    expect(entries()[2].sets[0]).toMatchObject({ w: 10, r: 3, done: true, src: 'vitruvian' })
+    expect(entries()[1].sets.every(s => !s.done)).toBe(true)
+  }, 30_000)
+
+  it('a row already ticked by hand is not unticked: the set goes into the next open row', async () => {
+    session(plain())
+    await mount()
+    await connect()
+    await click('[data-vit-start]')
+    await tick(3100)
+    await act(async () => useStore.getState().update(s => { s.active.entries[0].sets[0].done = true }))
+    await lift(3 + 4)
+    await tick(50)
+    expect(entries()[0].sets[0]).toMatchObject({ w: 20, r: 10, done: true })
+    expect(entries()[0].sets[0].src).toBeUndefined()
+    expect(entries()[0].sets[1]).toMatchObject({ w: 10, r: 4, done: true, src: 'vitruvian' })
+  }, 20_000)
+
+  it('the marker stays on the set when the workout is finished, and a copied row does not inherit it', async () => {
+    session(plain())
+    await mount()
+    await connect()
+    await click('[data-vit-start]')
+    await tick(3100)
+    await lift(3 + 4)
+    await tick(50)
+    const done = buildCompletedWorkout(useStore.getState().S.active)
+    expect(done.entries[0].sets[0]).toMatchObject({ src: 'vitruvian', vit: { mode: 'oldSchool' } })
+    const { copyRowAt } = await import('../lib/history.js')
+    const copy = copyRowAt(entries()[0].sets, 0)[1]
+    expect(copy.src).toBeUndefined()
+    expect(copy.vit).toBeUndefined()
+  }, 20_000)
+
+  for (const [name, press] of [
+    ['the STOP button', () => click('[data-vit-stop]')],
+    ['the space bar', () => key(' ')],
+    ['Escape', () => key('Escape')],
+  ]) {
+    it(`${name} stops a running set at once, and ticks nothing`, async () => {
+      session(plain())
+      await mount()
+      const landed = await connect()
+      await click('[data-vit-start]')
+      await tick(3100)
+      expect($('[data-vit-live]')).not.toBeNull()
+      await press()
+      expect(landed[landed.length - 1]).toBe(RESET)
+      expect($('[data-vit-live]')).toBeNull()
+      // no working rep: nothing to fill, and the key did not tick a set either
+      expect(entries().every(e => e.sets.every(s => !s.done))).toBe(true)
+    })
+  }
+
+  it('while connected, space only stops; not connected, space is the workout\'s again', async () => {
+    session(plain())
+    await mount()
+    await key(' ')
+    expect(entries()[0].sets[0].done).toBe(true) // the workout's own Space tick
+    await act(async () => useStore.getState().update(s => { s.active.entries[0].sets[0].done = false }))
+    const landed = await connect()
+    const n = landed.length
+    await key(' ')
+    expect(landed.length).toBe(n + 1)
+    expect(landed[n]).toBe(RESET)
+    expect(entries().every(e => e.sets.every(s => !s.done))).toBe(true)
+  })
+
+  it('a safety stop does not fill the row; "Log these reps" does', async () => {
+    session(plain())
+    await mount()
+    await connect()
+    await click('[data-vit-start]')
+    await tick(3100)
+    await lift(3 + 2)
+    box.status = 0x0040 // WARN
+    await tick(300)
+    expect($('[data-alarm]').getAttribute('data-alarm')).toBe('status-bit')
+    expect(entries()[0].sets[0].done).toBe(false)
+    expect($('[data-vit-log]')).not.toBeNull()
+    await click('[data-vit-log]')
+    expect(entries()[0].sets[0]).toMatchObject({ w: 10, r: 2, done: true, src: 'vitruvian' })
+  }, 20_000)
+
+  it('page hidden: stop sent, then disconnected; back on the page nothing resumes', async () => {
+    session(plain())
+    await mount()
+    const landed = await connect()
+    await click('[data-vit-start]')
+    await tick(3100)
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await tick(50)
+    expect(landed[landed.length - 1]).toBe(RESET)
+    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    const n = landed.length
+    await tick(2000)
+    expect(landed.length).toBe(n)
+    expect($('[data-vit-connect]')).not.toBeNull()
+    expect(entries()[0].sets[0].done).toBe(false)
+  })
+
+  it('leaving the workout screen stops and disconnects', async () => {
+    session(plain())
+    await mount()
+    const landed = await connect()
+    await act(async () => root.unmount()); root = null
+    await tick(50)
+    expect(landed[landed.length - 1]).toBe(RESET)
+    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+  })
+})
+
+describe('on a circuit clock', () => {
+  it('an EMOM minute: the machine set is the station\'s Done (the minute is split), and its row carries the machine\'s numbers', async () => {
+    session([
+      { id: '0861', sg: 'g1', target: { sets: 2, reps: 10, weight: 20, vitruvian: VIT, sgCircuit: { mode: 'emom', rounds: 2, sec: 60 } }, sets: [row(), row()] },
+      { id: '0025', sg: 'g1', target: { sets: 2, reps: 8, weight: 60 }, sets: [row(60, 8), row(60, 8)] },
+    ])
+    await mount()
+    await connect()
+    await act(async () => { useCircuit.getState().openAt(0); useCircuit.getState().start() })
+    await act(async () => useCircuit.getState().close())
+    // past the get ready
+    await tick(10_500)
+    const run0 = useCircuit.getState().run
+    expect(run0.split ?? null).toBe(null)
+    await click('[data-vit-start]')
+    await tick(3100)
+    await lift(3 + 4)
+    await tick(50)
+    const run = useCircuit.getState().run
+    expect(run.split).toBeTruthy() // "Done" on the minute, as the player's button does it
+    expect(entries()[0].sets[0]).toMatchObject({ w: 10, r: 4, done: true, src: 'vitruvian' })
+  }, 30_000)
+})

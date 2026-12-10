@@ -2,8 +2,9 @@
 // Pick an exercise, a mode and a weight, start a set after a 3-2-1 countdown, watch the reps count
 // live, STOP unloads. A finished set lands in the history of whoever lifted it.
 //
-// The only file outside lib/vitruvian that imports the control door, control.ts, and nothing else
-// from the folder (gate.test.js). Shown only when ALL hold: the build flag, Web Bluetooth, and a
+// Imports the control door, control.ts, and nothing else from the folder (gate.test.js); the link,
+// the session, the countdown, STOP and the leaving rules live in the machine hook it shares with the
+// workout's panel (components/VitruvianMachine.jsx). Shown only when ALL hold: the build flag, Web Bluetooth, and a
 // fresh /api/me answer saying admin or "May use the Vitruvian" (asked again every 30 s and whenever
 // the page comes back; losing it stops the set, disconnects and empties the screen). No Bluetooth
 // is touched before Connect.
@@ -24,7 +25,6 @@ import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { useWakeLock } from '../lib/wakelock.js'
 import { exerciseNameText } from '../lib/format.js'
 import { exOr } from '../lib/exercises.js'
 import { cleanCircuit } from '../lib/circuit.js'
@@ -35,16 +35,14 @@ import {
 } from '../lib/machine-rotation.ts'
 import { Button, Row, Section, Segmented, Stepper } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
+import { useVitruvianPass, useVitruvianMachine, RangeBar, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import {
-  controlGate, gateStillHolds, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
-  loadTrainerSettings, saveCap, recordLoadedSet, setCapFor, lifterHasRun, effectiveSettings, passIsAdmin, coachTools, partnerTools,
+  saveCap, passIsAdmin, coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
-  cleanVitruvianSettings, vitruvianEnabled, bluetoothAvailable,
+  cleanVitruvianSettings,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX,
 } from '../lib/vitruvian/control.ts'
 
-const GATE_RECHECK_MS = 30_000
-const COUNTDOWN_FROM = 3
 const PARTNER_POLL_MS = 4000
 const OUTBOX_TICK_MS = 5000
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
@@ -54,33 +52,14 @@ const AUTO_LOG = new Set(['complete', 'user', 'stall'])
 
 /** The gate: renders nothing until the server says so, and nothing ever otherwise. */
 export default function VitruvianTrainer() {
-  const [pass, setPass] = useState(null)
-  useEffect(() => {
-    if (!vitruvianEnabled() || !bluetoothAvailable()) return
-    let live = true
-    controlGate(() => api('/api/me')).then(p => { if (live) setPass(p) }, () => {})
-    return () => { live = false }
-  }, [])
+  const [pass, setPass] = useVitruvianPass()
   if (!pass) return null
   return <Trainer pass={pass} onGateLost={() => setPass(null)} />
 }
 
-const fmtKg = v => (Math.round(v * 10) / 10).toString()
-const pct = f => (typeof f === 'number' ? Math.round(f * 100) : null)
 const secs = ms => (Math.round(ms / 100) / 10).toFixed(1)
 const newId = () => `vt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-
-function RangeBar({ label, fraction }) {
-  const p = pct(fraction)
-  return <div className="vt-range" data-range={label}>
-    <span className="vt-range-l">{label}</span>
-    <span className="vt-range-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p ?? undefined}>
-      <span className="vt-range-fill" style={{ width: `${p ?? 0}%` }} />
-    </span>
-    <span className="vt-range-v">{p === null ? '–' : `${p}%`}</span>
-  </div>
-}
 
 /** The newest logged top weight of an exercise in one's own history (both cables together, profile unit). */
 function ownTopW(workouts, exId) {
@@ -112,15 +91,6 @@ function Trainer({ pass, onGateLost }) {
   const isAdmin = passIsAdmin(pass)
   const coach = useMemo(() => coachTools(pass, api), [pass])
   const partnerApi = useMemo(() => partnerTools(pass, api), [pass])
-  const linkRef = useRef(null)
-  const sessionRef = useRef(null)
-  const countdownRef = useRef(null)
-  const [settings, setSettings] = useState(() => loadTrainerSettings())
-  const [linkState, setLinkState] = useState('idle')
-  const [device, setDevice] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [state, setState] = useState('disconnected')
-  const [alarm, setAlarm] = useState(null)
   // Your own set, when nobody else is training.
   const [exId, setExId] = useState(DEFAULT_EXERCISE_ID)
   const [mode, setMode] = useState('oldSchool')
@@ -130,12 +100,7 @@ function Trainer({ pass, onGateLost }) {
   const [ecc, setEcc] = useState(75)
   /** The routine slot your settings came from: the only slot "Save" writes to. */
   const [fromSlot, setFromSlot] = useState(null)
-  const [countdown, setCountdown] = useState(null)
-  const [count, setCount] = useState({ warmup: 0, working: 0, target: 0, source: 'position' })
-  const [live, setLive] = useState(null)
-  const [loadedKg, setLoadedKg] = useState(null)
   const [last, setLast] = useState(null)
-  const [problem, setProblem] = useState('')
   // Training together
   const [rot, setRot] = useState(null)
   const rotRef = useRef(null)
@@ -156,18 +121,22 @@ function Trainer({ pass, onGateLost }) {
   const outbox = useRef([])
   const stationLogged = useRef(new Set())
   const pendingRef = useRef(null)
-  const connected = linkState === 'connected' && !!sessionRef.current
-  const running = state === 'running' || state === 'starting'
-  useWakeLock(connected)
+  const machine = useVitruvianMachine({
+    pass,
+    onGateLost,
+    onFinished: r => onFinished(r),
+    // A set that was armed or starting and did not run: the rotation does not count it.
+    onCancelled: () => { if (rotRef.current) setRot(x => setCancelled(x)) },
+  })
+  const { connected, linkState, device, busy, running, alarm, setAlarm, countdown, count, live, loadedKg, problem, setProblem, settings, setSettings, connect, disconnect, stop, changeLive } = machine
 
   const user = useStore(s => s.user)
   const meId = user?.id || 'me'
-  const eff = effectiveSettings(pass, settings)
   const cur = rot ? onMachine(rot) : null
   const lifterId = cur ? cur.id : meId
   const val = cur ? cur.choice : { exId, mode, kgPerCable: kg, reps, echoLevel, eccentricPct: ecc }
-  const cap = setCapFor(eff, device, lifterId)
-  const firstSet = !!device && !lifterHasRun(eff, device, lifterId)
+  const cap = machine.capFor(lifterId)
+  const firstSet = machine.firstSetFor(lifterId)
   const say = (text, kind = 'info') => setLines(ls => [...ls.slice(-4), { id: Math.random(), text, kind }])
 
   /** One change to the settings of whoever is on (you, when nobody else trains). */
@@ -185,170 +154,31 @@ function Trainer({ pass, onGateLost }) {
   }
 
   // ---------------------------------------------------------------------------------------------
-  // STOP: first thing, from anywhere. Cancels a countdown; sends the release whatever the state.
-
-  const stop = () => {
-    if (countdownRef.current) {
-      clearInterval(countdownRef.current.timer); countdownRef.current = null; setCountdown(null)
-      if (rotRef.current) setRot(r => setCancelled(r))
-    }
-    sessionRef.current?.cancelConfirmation()
-    const s = sessionRef.current
-    if (s && linkRef.current?.connected) void s.stop('user')
-  }
-  const stopRef = useRef(stop)
-  stopRef.current = stop
-
-  useEffect(() => {
-    const typing = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
-    const down = e => {
-      if (e.key !== ' ' && e.key !== 'Escape' && e.code !== 'Space') return
-      // Space on a focused button would click it on keyup: never while anything can be loaded.
-      if (!typing(e.target) || countdownRef.current || sessionRef.current?.state === 'running') e.preventDefault()
-      stopRef.current()
-    }
-    const up = e => { if ((e.key === ' ' || e.code === 'Space') && !typing(e.target)) e.preventDefault() }
-    window.addEventListener('keydown', down, true)
-    window.addEventListener('keyup', up, true)
-    return () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true) }
-  }, [])
-
-  // ---------------------------------------------------------------------------------------------
-  // Connect, the session, leaving
-
-  const dropSession = () => {
-    if (countdownRef.current) { clearInterval(countdownRef.current.timer); countdownRef.current = null }
-    setCountdown(null)
-    sessionRef.current = null
-    setState('disconnected')
-    setLive(null)
-    setLoadedKg(null)
-    if (rotRef.current) setRot(r => setCancelled(r))
-  }
-
-  const connect = async () => {
-    if (busy || connected) return
-    setBusy(true)
-    setProblem('')
-    try {
-      const st = loadTrainerSettings()
-      setSettings(st)
-      if (!linkRef.current) {
-        linkRef.current = openControlLink(pass, {
-          capKg: st.capKg,
-          onEvent: e => {
-            if (e.kind === 'state') setLinkState(e.state)
-            if (e.kind === 'device') setDevice(e.name)
-            if (e.kind === 'state' && e.state === 'disconnected') dropSession()
-          },
-        })
-      }
-      await linkRef.current.connect()
-      const s = createTrainerSession(pass, linkRef.current, st)
-      s.on('state', setState)
-      s.on('alarm', a => setAlarm(a))
-      s.on('reps', r => setCount(r))
-      s.on('live', l => { setLive(l); setLoadedKg(l.kgPerCable) })
-      s.on('finished', r => onFinished(r))
-      sessionRef.current = s
-      setState(s.state)
-      setLinkState('connected')
-      // workoutmachineappfree's connect sequence: 0A 00 00 00, 50 ms, the init preset.
-      await s.initialize()
-    } catch (e) {
-      setProblem(e?.message || String(e))
-    } finally { setBusy(false) }
-  }
-
-  const disconnect = async () => {
-    const s = sessionRef.current
-    if (s) await s.shutdown('user')
-    else await linkRef.current?.disconnect()
-    dropSession()
-  }
-
-  // Page hidden, frozen or closed: stop when the link is up, then disconnect (session rule).
-  useEffect(() => {
-    if (!connected) return
-    return bindControlLifecycle(sessionRef.current, () => dropSession())
-  }, [connected])
-
-  // Leaving the screen: the same, and a countdown in progress never fires.
-  const clearCountdown = () => { if (countdownRef.current) { clearInterval(countdownRef.current.timer); countdownRef.current = null } }
-  useEffect(() => () => { clearCountdown(); void (sessionRef.current ? sessionRef.current.shutdown('user') : linkRef.current?.disconnect()) }, [])
-
-  // The gate, asked again: every 30 s while connected, and when the page comes back.
-  useEffect(() => {
-    let live = true
-    const check = async () => {
-      const ok = await gateStillHolds(pass, () => api('/api/me'))
-      if (ok || !live) return
-      clearCountdown()
-      sessionRef.current?.cancelConfirmation()
-      if (sessionRef.current) await sessionRef.current.shutdown('gate-lost')
-      else await linkRef.current?.disconnect()
-      onGateLost()
-    }
-    const iv = setInterval(check, GATE_RECHECK_MS)
-    const onVis = () => { if (document.visibilityState === 'visible') void check() }
-    document.addEventListener('visibilitychange', onVis)
-    return () => { live = false; clearInterval(iv); document.removeEventListener('visibilitychange', onVis) }
-  }, [pass])
-
-  // ---------------------------------------------------------------------------------------------
-  // A set
+  // A set (the machine hook checks the plan, counts down and starts; this decides who it is for)
 
   const start = () => {
-    const s = sessionRef.current
-    if (!s || !connected || running || countdownRef.current) return
+    if (!machine.canStart) return
     const r0 = rotRef.current
     const who = r0 ? onMachine(r0) : null
     if (r0 && !who) return
     setAlarm(null)
     setLast(null)
     const lifter = who ? { id: who.id, name: who.name } : { id: meId, name: user?.name || t('Me') }
-    const r = trainerPlan({ lifterId: lifter.id, lifterName: lifter.name, mode: val.mode, reps: val.reps, kgPerCable: val.kgPerCable, echoLevel: val.echoLevel, eccentricPct: val.eccentricPct }, eff, device)
-    if (r.errors) {
-      setProblem(r.errors[0] === 'echo-first-set' ? t('The first set on a machine is Old School at 5 kg per cable or less. Echo comes after.')
-        : t('That is over the limit for this set: {0} kg per cable.', fmtKg(cap)))
-      return
-    }
-    let c
-    // Checked against every limit here, before a frame exists; nothing is sent yet.
-    try { c = s.prepareSet(r.plan) } catch (e) { setProblem(e?.message || String(e)); return }
-    setProblem('')
-    // Who this set is for, and the id its workout keeps through every retry.
-    pendingRef.current = {
-      who: who ? { id: who.id, name: who.name, kind: who.kind, unit: who.unit } : { id: meId, name: lifter.name, kind: 'me', unit: 'kg' },
-      exId: val.exId, routineId: who ? who.choice.routineId ?? null : fromSlot?.routineId ?? null, workoutId: newId(),
-    }
-    if (r0) setRot(x => setStarted(x))
-    let n = COUNTDOWN_FROM
-    setCountdown(n)
-    const timer = setInterval(() => {
-      n--
-      if (n > 0) { setCountdown(n); return }
-      clearInterval(timer)
-      countdownRef.current = null
-      setCountdown(null)
-      if (!s.confirm(c)) { setProblem(t('The set was cancelled.')); if (rotRef.current) setRot(x => setCancelled(x)); return }
-      setCount({ warmup: 0, working: 0, target: c.reps, source: 'position' })
-      setLive(null)
-      setLoadedKg(c.kgPerCable)
-      s.startSet(c).then(() => {
-        if (s.state === 'running') setSettings(recordLoadedSet(device, lifter.id))
-      }, e => { setProblem(e?.message || String(e)); if (rotRef.current) setRot(x => setCancelled(x)) })
-    }, 1000)
-    countdownRef.current = { timer }
+    machine.start({
+      lifter,
+      choice: { mode: val.mode, reps: val.reps, kgPerCable: val.kgPerCable, echoLevel: val.echoLevel, eccentricPct: val.eccentricPct },
+      onArmed: () => {
+        // Who this set is for, and the id its workout keeps through every retry.
+        pendingRef.current = {
+          who: who ? { id: who.id, name: who.name, kind: who.kind, unit: who.unit } : { id: meId, name: lifter.name, kind: 'me', unit: 'kg' },
+          exId: val.exId, routineId: who ? who.choice.routineId ?? null : fromSlot?.routineId ?? null, workoutId: newId(),
+        }
+        if (r0) setRot(x => setStarted(x))
+      },
+    })
   }
 
   const cancelCountdown = () => stop()
-
-  const changeLive = async next => {
-    const s = sessionRef.current
-    if (!s) return
-    try { await s.changeWeight(next); setLoadedKg(next) } catch (e) { setProblem(e?.message || String(e)) }
-  }
 
   // ---------------------------------------------------------------------------------------------
   // Logging: your own history, a coached member's, a friend's in a partner session; guests not at all
@@ -529,7 +359,7 @@ function Trainer({ pass, onGateLost }) {
     const own = slotSettings(data.routines, exId)
     const top = c.kind === 'me' ? ownTopW(useStore.getState().S.workouts, exId) : lastTopW(data.workouts, exId)
     const v = own?.v
-    const kgStart = startingKg({ slotKg: v?.kgPerCable ?? null, lastTopW: top, unit: c.unit, cap: setCapFor(eff, device, c.id) })
+    const kgStart = startingKg({ slotKg: v?.kgPerCable ?? null, lastTopW: top, unit: c.unit, cap: machine.capFor(c.id) })
     return {
       exId, mode: v ? v.mode : mode, reps: v?.reps ?? reps, kgPerCable: kgStart, echoLevel: v?.echoLevel ?? echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v?.eccentricPct ?? ecc),
       // Only your own slot is ever a place to save to.
@@ -593,7 +423,7 @@ function Trainer({ pass, onGateLost }) {
   // ---------------------------------------------------------------------------------------------
 
   const exName = nameOf(val.exId)
-  const inWarmup = running && sessionRef.current?.inWarmup
+  const inWarmup = machine.inWarmup
   const stateText = connected ? t('Connected') : linkState === 'connecting' ? t('Connecting…') : t('Not connected')
   const target = count.target || val.reps
   const describe = p => (p.choice.mode === 'echo' ? `${p.choice.reps} × ${MODE_NAMES.echo}` : `${p.choice.reps} × ${fmtKg(p.choice.kgPerCable)} kg/cable, ${MODE_NAMES[p.choice.mode] || p.choice.mode}`)
@@ -613,7 +443,7 @@ function Trainer({ pass, onGateLost }) {
     </div>
 
     {alarm && <div role="alert" className="vt-alarm" data-alarm={alarm.kind}>
-      <b>{alarm.kind === 'status-bit' ? t('The machine raised a warning. The set was stopped.') : alarm.kind === 'telemetry-lost' ? t('No readings from the machine. Stop sent.') : alarm.kind === 'release-not-delivered' ? t('The stop did not reach the machine. Press STOP again and check the machine by hand.') : alarm.kind === 'link-lost-during-set' ? t('The connection dropped during a set. Check the machine by hand before anyone lifts.') : t('The connection to the machine dropped.')}</b>
+      <b>{alarmText(alarm)}</b>
       {alarm.bits && <span className="vt-mono"> {alarm.bits.join(' + ')}</span>}
       <button className="vt-x" onClick={() => setAlarm(null)} aria-label={t('Dismiss')}>×</button>
     </div>}
