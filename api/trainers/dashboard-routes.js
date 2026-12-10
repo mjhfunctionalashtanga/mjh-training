@@ -6,6 +6,7 @@
  *             GET  /api/trainer/member/photo one progress photo, only with the photos category shared
  *             POST /api/trainer/ops          a change: applied where "Change directly", a suggestion where "Suggest"
  *             POST /api/trainer/assign       one of the trainer's routines to one or many members
+ *             POST /api/trainer/assign-programme  one of the trainer's programmes, with copies of its routines
  *             POST /api/trainer/comment      a note on a workout, into the member's inbox
  *             POST /api/trainer/leave-gym    stop working at a gym (members get the private offer)
  *             GET  /api/trainer/tv/members   the coach's TV picker: first names, routines, last 10 workouts
@@ -28,6 +29,7 @@ import { summarize, project, customNames, progressPhotos } from './projections.j
 import { cleanOps, applyOps, applyRestores, fingerprintOf, OpError, OP_CATEGORY, customCopy, routineCopy, cleanLog } from './ops.js';
 import { originFor } from '../origin.js';
 import { tvMember } from './tv.js';
+import { sendableProgramme, scheduledIds, SEND_MAX_BYTES } from './programme-shape.js';
 
 const DAY = 86400000;
 const isISO = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z'));
@@ -271,6 +273,68 @@ export function dashboardRoutes({ json, readBody, userById, audit, org, perms, l
         }
       }
       audit(req, 'trainer.assign', { user, msg: `${routine.name} → ${results.filter(r => r.outcome !== 'skipped').length}` });
+      json(res, 200, { ok: true, results,
+        applied: results.filter(r => r.outcome === 'applied').length, suggested: results.filter(r => r.outcome === 'suggested').length,
+        skipped: results.filter(r => r.outcome === 'skipped').length });
+    }),
+
+    // "Send a programme": one of the trainer's own programmes and every routine it schedules, as
+    // copies in each member's profile, the programme's routine ids (and `rid:exId` targets) moved to
+    // the copies. The same consent gates as a routine: directly where plans are "Change directly", a
+    // suggestion where "Suggest", skipped where plans are not shared. The copy is never started.
+    // Sent again, the same trainer's routines and programme replace their copies (origin sourceId).
+    'POST /api/trainer/assign-programme': guard('trainer.list', async (req, res, user) => {
+      const body = await readBody(req);
+      const ids = (Array.isArray(body.memberIds) ? body.memberIds : []).map(idOf).filter(Boolean);
+      if (!ids.length || ids.length > 50) return json(res, 400, { error: 'one to 50 members', code: 'members' });
+      const own = state.read(user.id) || {};
+      const pid = typeof body.programmeId === 'string' ? body.programmeId : '';
+      const raw = pid && own.programmes && typeof own.programmes === 'object' && Object.hasOwn(own.programmes, pid) ? own.programmes[pid] : null;
+      if (!raw) return json(res, 404, { error: 'no such programme of yours', code: 'no-programme' });
+      let programme, routines, customs;
+      try {
+        programme = sendableProgramme({ ...raw, id: pid });
+        const mine = Array.isArray(own.routines) ? own.routines : [];
+        routines = scheduledIds(programme).map(rid => mine.find(r => r && String(r.id) === rid)).filter(Boolean)
+          .filter(src => String(src.id).length <= 64).map(src => ({ src, routine: routineCopy(src) }));
+        if (!routines.length) return json(res, 400, { error: 'none of its routines are in your plan any more', code: 'no-routines' });
+        const need = new Set(routines.flatMap(x => x.routine.ex.map(e => String(e.id))));
+        customs = (Array.isArray(own.customEx) ? own.customEx : []).filter(c => c && need.has(String(c.id))).map(customCopy);
+      } catch (e) { if (opFail(res, e)) return; throw e; }
+      const ops = [
+        ...customs.map(exercise => ({ op: 'custom.put', exercise })),
+        ...routines.map(({ src, routine }) => ({ op: 'routine.put', routine,
+          origin: originFor({ kind: 'trainer', id: user.id, sourceId: String(src.id), version: Number.isFinite(src._ts) ? 1 : undefined, by: user.name, server: origin }) })),
+        { op: 'programme.put', programme, origin: originFor({ kind: 'trainer', id: user.id, sourceId: pid, by: user.name, server: origin }) },
+      ];
+      if (Buffer.byteLength(JSON.stringify(ops)) > SEND_MAX_BYTES) return json(res, 413, { error: 'that programme is too big to send', code: 'too-big' });
+      const message = text(body.message, 300);
+      const by = label(user);
+      const results = [];
+      for (const mid of [...new Set(ids)]) {
+        const member = userById(mid);
+        const name = member && access(user, mid).any ? member.name : '';
+        if (!member || member.disabled) { results.push({ memberId: mid, name: '', outcome: 'skipped', reason: 'not-shared' }); continue; }
+        if (budgets.take('trainer.ops', user.id)) { results.push({ memberId: mid, name, outcome: 'skipped', reason: 'rate-limited' }); continue; }
+        const a = perms.can(user, 'apply', { memberId: mid }, 'plans');
+        const s = a.ok ? a : perms.can(user, 'suggest', { memberId: mid }, 'plans');
+        if (!s.ok) { results.push({ memberId: mid, name, outcome: 'skipped', reason: s.status === 403 ? 'level' : 'not-shared' }); continue; }
+        try {
+          if (a.ok) {
+            applyFor(member, ops, by, { grantId: a.via });
+            if (message) log.addInbox(mid, { kind: 'comment', from: by, grantId: a.via, text: message, about: programme.name });
+            notify.push(mid, 'change', [user.name]);
+            results.push({ memberId: mid, name, outcome: 'applied' });
+          } else {
+            suggest(member, ops, by, s.via, message);
+            results.push({ memberId: mid, name, outcome: 'suggested' });
+          }
+        } catch (e) {
+          if (!(e instanceof OpError || e instanceof OrgError)) throw e;
+          results.push({ memberId: mid, name, outcome: 'skipped', reason: e.code });
+        }
+      }
+      audit(req, 'trainer.assign-programme', { user, msg: `${programme.name} → ${results.filter(r => r.outcome !== 'skipped').length}` });
       json(res, 200, { ok: true, results,
         applied: results.filter(r => r.outcome === 'applied').length, suggested: results.filter(r => r.outcome === 'suggested').length,
         skipped: results.filter(r => r.outcome === 'skipped').length });

@@ -18,6 +18,7 @@
 import crypto from 'node:crypto';
 import { stampEntry } from '../sync-stamps.js';
 import { cleanOrigin } from '../origin.js';
+import { remapProgramme } from './programme-shape.js';
 
 export class OpError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -28,14 +29,15 @@ export const OP_CATEGORY = {
   'routine.put': 'plans', 'routine.remove': 'plans', 'week.set': 'plans',
   'bodyweight.put': 'bodyweight', 'measurement.put': 'measurements',
   'workout.add': 'workouts', 'workout.edit': 'workouts',
-  // Only the server makes these two, as part of assigning a routine (never from a request body):
-  // the trainer's custom exercises the routine needs, and the routine put on a weekday.
-  'custom.put': 'plans', 'week.add': 'plans',
+  // Only the server makes these, as part of assigning a routine (never from a request body):
+  // the trainer's custom exercises the routine needs, and the routine put on a weekday; and, for
+  // "Send a programme" (POST /api/trainer/assign-programme), the programme over the routine copies.
+  'custom.put': 'plans', 'week.add': 'plans', 'programme.put': 'plans',
   // Only POST /api/trainer/member/workouts makes this one (the coach's TV, docs/dev/coach-tv.md):
   // a finished workout with the id the coach's device gave it, under its own switch, workoutlog.
   'workout.log': 'workoutlog',
 };
-const INTERNAL = new Set(['custom.put', 'week.add', 'workout.log']);
+const INTERNAL = new Set(['custom.put', 'week.add', 'workout.log', 'programme.put']);
 export const MAX_OPS = 20;
 
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -247,6 +249,14 @@ function setWeek(S, day, value, t) {
   if (value == null || (Array.isArray(value) && !value.length)) delete S.week[day]; else S.week[day] = value;
   noteEdited(S, `week.${day}`, t);
 }
+// S.programmes is a map stamped per programme (`edited['programmes.<id>']`, sync-stamps.js PER_KEY),
+// like a weekday of S.week: never a list.
+const programmeAt = (S, id) => (isMap(S.programmes) && Object.hasOwn(S.programmes, id) ? clone(S.programmes[id]) : null);
+function setProgramme(S, id, value, t) {
+  const m = isMap(S.programmes) ? S.programmes : (S.programmes = {});
+  if (value == null) delete m[id]; else m[id] = value;
+  noteEdited(S, `programmes.${id}`, t);
+}
 const snapshot = (S, l, key) => { const i = findIn(S, l, key); return i >= 0 ? clone(S[l][i]) : null; };
 const newId = (prefix, rand) => prefix + rand(6).toString('hex');
 
@@ -259,6 +269,8 @@ export function applyOps(S, ops, { by, t, rand = crypto.randomBytes } = {}) {
   const label = by ? { kind: 'trainer', id: by.id, name: String(by.name || '').slice(0, 60), at: t } : null;
   const out = [];
   let lastRoutine = null;
+  // The trainer's routine id -> the member's copy, for a programme.put later in the same ops.
+  const copies = {};
   for (const o of ops) {
     const rec = { op: o.op, cat: OP_CATEGORY[o.op], inverse: [], touched: [] };
     switch (o.op) {
@@ -280,6 +292,7 @@ export function applyOps(S, ops, { by, t, rand = crypto.randomBytes } = {}) {
         rec.summary = { kind: o.op, name: value.name, isNew: !before, id };
         rec.touched.push({ list: 'routines', key: id });
         lastRoutine = id;
+        if (origin?.sourceId) copies[origin.sourceId] = id;
         break;
       }
       case 'routine.remove': {
@@ -326,6 +339,24 @@ export function applyOps(S, ops, { by, t, rand = crypto.randomBytes } = {}) {
         putEntry(S, 'customEx', o.exercise.id, { ...noMedia(o.exercise), ...(label ? { _by: label } : {}) }, t);
         rec.summary = { kind: o.op, name: o.exercise.name };
         rec.touched.push({ list: 'customEx', key: o.exercise.id });
+        break;
+      }
+      case 'programme.put': {
+        // A trainer's programme over the copies of its routines just put (the routine.put ops
+        // before it), as plan import maps them (importedProgramme). Written into S.programmes only:
+        // never S.programme, S.week or S.rotation, so it is never started for the member. The same
+        // trainer's programme again replaces its copy, as routine.put does for a routine.
+        const p = remapProgramme(o.programme, copies);
+        if (!p) throw new OpError(400, 'bad-programme', 'none of that programme\'s routines came along');
+        const origin = o.origin && by ? { ...o.origin, id: String(by.id), by: label.name } : o.origin;
+        const mine = isMap(S.programmes) ? S.programmes : {};
+        let id = origin?.sourceId ? Object.keys(mine).find(k => { const og = mine[k]?.origin; return og?.kind === 'trainer' && og.id === origin.id && og.sourceId === origin.sourceId; }) : null;
+        if (id == null) { do id = newId('tp_', rand); while (Object.hasOwn(mine, id)); }
+        const before = programmeAt(S, id);
+        rec.inverse.push({ list: 'programmes', key: id, value: before });
+        setProgramme(S, id, { ...p, id, at: t, ...(origin ? { origin } : {}), ...(label ? { _by: label } : {}) }, t);
+        rec.summary = { kind: o.op, name: p.name, isNew: !before, id, weeks: p.weeks.length };
+        rec.touched.push({ list: 'programmes', key: id });
         break;
       }
       case 'bodyweight.put': {
@@ -408,17 +439,21 @@ export function applyOps(S, ops, { by, t, rand = crypto.randomBytes } = {}) {
 export function fingerprintOf(S, touched) {
   const out = {};
   for (const { list: l, key } of touched) {
-    const v = l === 'week' ? (isMap(S.week) ? S.week[key] ?? null : null) : snapshot(S, l, key);
+    const v = l === 'week' ? (isMap(S.week) ? S.week[key] ?? null : null) : l === 'programmes' ? programmeAt(S, key) : snapshot(S, l, key);
     const plain = v && typeof v === 'object' && !Array.isArray(v) ? (({ _ts, _f, _u, t, ...rest }) => rest)(v) : v;
     out[`${l}|${key}`] = crypto.createHash('sha256').update(JSON.stringify(plain ?? null)).digest('base64url').slice(0, 16);
   }
   return out;
 }
 
-/** The member's Undo: every restore of an inverse, newest first, stamped at `t` so it wins. */
+/** The member's Undo: every restore of an inverse, newest first, stamped at `t` so it wins.
+ *  A programme the member is running is never taken away under them: end it first. */
 export function applyRestores(S, restores, { t }) {
+  if (restores.some(r => r.list === 'programmes' && r.value == null && isMap(S.programme) && String(S.programme.id) === String(r.key)))
+    throw new OpError(409, 'programme-running', 'that programme is running: end it first, then undo');
   for (const r of [...restores].reverse()) {
     if (r.list === 'week') setWeek(S, r.key, r.value, t);
+    else if (r.list === 'programmes') setProgramme(S, r.key, r.value, t);
     else if (r.list in LIST_KEY) putEntry(S, r.list, r.key, r.value, t);
   }
 }

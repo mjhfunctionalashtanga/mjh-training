@@ -5771,6 +5771,51 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/trainer/assign-programme:
+    post:
+      tags: [trainers]
+      operationId: trainerAssignProgramme
+      summary: 'The trainer: send one of their programmes'
+      description: >-
+        Copies one of the trainer's own programmes to up to 50 members, with every routine it schedules (and the custom exercises they need, without media) as copies, the way /api/trainer/assign copies a routine. The programme's weekdays or loop, and its `routineId:exerciseId` targets, point at the copies. It lands in the member's Programmes list and is never started. Per member the outcome is `applied`, `suggested` or `skipped` with a reason. The copies carry `origin` (kind trainer, sourceId); sending again replaces them. Refused with 413 `too-big` past 16 weeks, a loop of 64 steps, 200 targets in a week, 8 routines on a weekday, 32 routines or 400 KB, and with 400 `bad-programme` for one that is not a programme.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                memberIds: { type: array, items: { type: string }, maxItems: 50 }
+                programmeId: { type: string }
+                message: { type: string, maxLength: 300 }
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: { type: object }
+        '400':
+          description: No members, a malformed programme (`bad-programme`), or none of its routines left (`no-routines`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: No such programme of yours (`no-programme`), or `trainers-off`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413':
+          description: Past a cap (`too-big`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Over the account budget (`rate-limited`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/trainer/comment:
     post:
       tags: [trainers]
