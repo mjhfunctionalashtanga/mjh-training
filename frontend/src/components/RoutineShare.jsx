@@ -17,7 +17,8 @@ import { copyText } from '../lib/clipboard.js'
 import { buildPlanBundle } from '../lib/plan-share.js'
 import { routineLink, routinePayloadFromUrl, ownPayloadFromLocation, ownServer, decodePayload, readRoutineBundle, importRoutineLink, FROM_MAX } from '../lib/routine-link.js'
 import { libraryLinkFromUrl } from '../lib/library-link.js'
-import { openLibraryLink } from './LibraryLink.jsx'
+import { classSlugFromUrl, rememberClass, takePendingClass } from '../lib/class-link.ts'
+import { openLibraryLink, openClassLink } from './LibraryLink.jsx'
 import { Button, Switch } from './ui.jsx'
 import Icon from './Icon.jsx'
 
@@ -174,6 +175,14 @@ export async function openRoutinePayload(payload, now = Date.now()) {
 // the router turns the unknown route into /home, and the address put back on the plan.
 const BOOT = (() => {
   try {
+    // A class card's QR (lib/class-link.ts): kept in localStorage, so it waits through a sign-in
+    // or sign-up that leaves the page, and opens once the app is set up.
+    const cls = classSlugFromUrl(globalThis.location?.href || '')
+    if (cls) {
+      rememberClass(cls)
+      history.replaceState(history.state, '', location.pathname + location.search + '#/plan')
+      return null
+    }
     const p = ownPayloadFromLocation(globalThis.location?.href || '')
     if (p && /^#(\/r\/)?\d/.test(globalThis.location.hash)) history.replaceState(history.state, '', location.pathname + location.search + '#/plan')
     return p ? { payload: p } : null
@@ -190,7 +199,7 @@ export function incomingLink(url, indexAddress = null) {
   const link = libraryLinkFromUrl(url, indexAddress)
   return link ? { link } : null
 }
-const openIncoming = item => (item.payload ? openRoutinePayload(item.payload) : openLibraryLink(item.link))
+const openIncoming = item => (item.payload ? openRoutinePayload(item.payload) : item.classSlug ? openClassLink(item.classSlug) : openLibraryLink(item.link))
 
 /**
  * Listens for routine links for the whole app: the one the web app opened with, a later
@@ -215,6 +224,12 @@ export function useRoutineLinks(ready) {
       return false
     }
     const onHash = () => {
+      const cls = classSlugFromUrl(location.href)
+      if (cls) {
+        if (readyRef.current) take({ classSlug: cls }); else rememberClass(cls)
+        try { history.replaceState(history.state, '', location.pathname + location.search + '#/plan') } catch { /* fine */ }
+        return
+      }
       const own = ownPayloadFromLocation(location.href)
       if (own ? (take({ payload: own }), true) : got(location.href)) { try { history.replaceState(history.state, '', location.pathname + location.search + '#/plan') } catch { /* fine */ } }
     }
@@ -235,7 +250,11 @@ export function useRoutineLinks(ready) {
     }
   }, [])
   useEffect(() => {
-    if (!ready || !pending.current) return
+    if (!ready) return
+    // A class scanned before signing in, maybe on an earlier load of the page.
+    const cls = takePendingClass()
+    if (cls) setTimeout(() => openIncoming({ classSlug: cls }), 0)
+    if (!pending.current) return
     const item = pending.current
     pending.current = null
     setTimeout(() => openIncoming(item), 0)

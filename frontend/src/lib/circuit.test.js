@@ -3,7 +3,7 @@ import {
   cleanCircuit, defaultCircuit, circuitOf, setCircuit, roundsPerStation, stationsOf, stepAt, stepCount,
   startRun, tickRun, doneStep, skipStep, pauseRun, resumeRun, stopRun, leftOf, runStep, logStation,
   trimUnlogged, runResult, nextProgram, programAdvance, applyProgramAdvances, withoutAdvances, previousResult, compareResult, stationSuggestions, lockCues,
-  plannedLength, nextWorkAfter, PREP_SEC, RUNWALK, RUNWALK_WARM, rememberRegular, restoreRegular,
+  plannedLength, nextWorkAfter, PREP_SEC, RUNWALK, RUNWALK_WARM, rememberRegular, restoreRegular, chainedUnit,
 } from './circuit.js'
 import { setSupersetMeta } from './superset-meta.js'
 import { cleanupSg } from './history.js'
@@ -329,5 +329,55 @@ describe('a distance station', () => {
     logStation(entries, st, 0, { reps: 0, w: 24, at: 5 })
     expect(entries[0].sets[0]).toMatchObject({ m: 20, w: 24, done: true })
     expect(entries[0].sets[0].r).toBeUndefined()
+  })
+})
+
+describe('a rest after the last round (a class of several circuits)', () => {
+  const four = [S(1), S(2, 'time', { sec: 45 }), S(3, 'distance', { m: 200 }), S(4)]
+  const cls = after => cleanCircuit({ mode: 'intervals', work: 45, rest: 15, rounds: 3, after })
+  it('is kept only when set, and clamped', () => {
+    expect(cls(0)).toEqual({ mode: 'intervals', work: 45, rest: 15, rounds: 3 })
+    expect(cls(285)).toEqual({ mode: 'intervals', work: 45, rest: 15, rounds: 3, after: 285 })
+    expect(cls(9999).after).toBe(600)
+    expect(cleanCircuit({ mode: 'circuit', rounds: 2, gap: 0, after: 30 })).toEqual({ mode: 'circuit', rounds: 2, gap: 0, after: 30 })
+    expect(cleanCircuit({ mode: 'emom', every: 60, count: 4, after: 30 })).toEqual({ mode: 'emom', every: 60, count: 4 })
+    expect(cleanCircuit({ mode: 'intervals', program: 'runwalk', level: 1, after: 30 }).after).toBeUndefined()
+  })
+  it('is one last rest step; reps, timed and distance stations all run on the work clock', () => {
+    const all = steps(cls(285), four)
+    expect(all).toHaveLength(1 + 12 + 11 + 1)
+    expect(all.at(-1)).toEqual({ k: 'rest', m: 0, r: 3, sec: 285, after: true })
+    expect(all.filter(s => s.k === 'work').every(s => s.sec === 45)).toBe(true)
+    expect(all.filter(s => s.k === 'rest' && !s.after).every(s => s.sec === 15)).toBe(true)
+    expect(nextWorkAfter(cls(285), four, all.length - 2)).toBe(null)
+  })
+  it('three 12-minute circuits with 4:30 between them come to 45:00', () => {
+    const total = [285, 285, 15].reduce((n, a) => n + plannedLength(cls(a), four), 0)
+    expect(plannedLength(cls(0), four)).toBe(11 * 60 + 45)
+    expect(total).toBe(45 * 60)
+  })
+  it('a circuit mode group gets it too, after its last station', () => {
+    const all = steps({ ...cleanCircuit({ mode: 'circuit', rounds: 2, gap: 10, after: 60 }), roundRest: 30 }, [S(1, 'time', { sec: 20 }), S(2, 'time', { sec: 20 })])
+    expect(all.map(s => s.k[0] + s.sec)).toEqual(['p10', 'w20', 'r10', 'w20', 'r30', 'w20', 'r10', 'w20', 'r60'])
+  })
+  it('a run started straight on skips get ready, AMRAP excepted', () => {
+    const run = startRun({ unit: [0], cfg: cls(15), stations: four, prep: false }, 5000)
+    expect(run.i).toBe(1)
+    expect(runStep(run)).toMatchObject({ k: 'work', m: 0, sec: 45 })
+    expect(run.workFrom).toBe(5000)
+    expect(startRun({ unit: [0], cfg: { mode: 'amrap', cap: 60 }, stations: four, prep: false }, 0).i).toBe(0)
+    expect(startRun({ unit: [0], cfg: cls(15), stations: four }, 0).i).toBe(0)
+  })
+  it('chains into the very next clock group only when the run finished with one', () => {
+    const units = [[0, 1], [2, 3], [4], [5, 6]]
+    const cfgs = { '0,1': cls(285), '2,3': cls(15), '4': null, '5,6': cls(0) }
+    const cfgOf = u => cfgs[u.join(',')]
+    const done = (unit, cfg, ended = 'done') => ({ unit, cfg, ended })
+    expect(chainedUnit(done([0, 1], cls(285)), units, cfgOf)).toEqual([2, 3])
+    expect(chainedUnit(done([0, 1], cls(285), 'stopped'), units, cfgOf)).toBe(null)
+    expect(chainedUnit(done([0, 1], cls(0)), units, cfgOf)).toBe(null)
+    // the next group is a plain exercise: the run ends as always
+    expect(chainedUnit(done([2, 3], cls(15)), units, cfgOf)).toBe(null)
+    expect(chainedUnit(done([5, 6], cls(15)), units, cfgOf)).toBe(null)
   })
 })

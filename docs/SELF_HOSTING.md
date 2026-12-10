@@ -937,6 +937,34 @@ goes wrong, so you can spot them:
   profile gets created, then the app insists you're not signed in. The cookie is already
   `Secure`, `HttpOnly` and tied to its host without help.
 
+### Extra static files (optional, off by default)
+
+Anything you want served beside the app, on the same origin, can be a folder mounted read-only
+into the web container under its web root, `/usr/share/nginx/html/<name>`. nginx then serves its
+files at `https://<your host>/<name>/...` with the same headers as the app's own files (`.json`
+and `.html` revalidated on every load, images cached). Nothing changes in the image or in
+`web/nginx.conf.template`, and with no mount nothing is served. Directory listings stay off, and
+a path that is not a file still goes back to the app.
+
+Pick a name the app does not use itself (not `assets`, `exercise-media`, `api`, `mcp` or a file
+in the build). In `docker-compose.yml` (the web service has the example, commented out):
+
+```yaml
+  web:
+    volumes:
+      - ./static/classes:/usr/share/nginx/html/classes:ro
+```
+
+**Class links.** The app reads one kind of extra file itself: a class's plan file. A link of the
+form `https://<your host>/#/class/<slug>` (for example a QR code printed on a class card) opens
+the usual plan import sheet with that class, fetched from
+`https://<your host>/classes/plans/<slug>.opengym-plan.json` on the same server. The app never
+fetches a class from anywhere else: a class link that names another server is ignored, and a slug
+is lowercase letters, digits and dashes only. Someone who is not signed in yet signs in or signs
+up first, and the import opens once they are in (the class waits in the browser for two hours).
+The plan file is an ordinary plan file (Plan, Export), so the same file also imports by hand.
+With no `classes` folder, a class link just says the class is not on this server.
+
 ### Photos and videos of custom exercises
 
 Anyone signed in can give an exercise they made one photo, GIF or short video (and, separately,

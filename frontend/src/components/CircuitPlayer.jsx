@@ -200,7 +200,8 @@ function Running({ S, run, close }) {
     {/* A screen reader hears the step change, not every second. */}
     {/* A per-side hold (#1394): the side is part of the step, so it is part of the announcement. */}
     <span className="vh" aria-live="polite">{word} {nameOf(focusSt?.id)} {focusSt?.side ? (focusSt.side === 'L' ? t('Left') : t('Right')) : ''}</span>
-    <section className="cp-station" aria-label={showRest ? t('Up next') : nameOf(focusSt?.id)}>
+    {/* The rest after the last round (a class's break between circuits): nothing of this circuit is next. */}
+    {!step.after && <section className="cp-station" aria-label={showRest ? t('Up next') : nameOf(focusSt?.id)}>
       {showRest && <span className="cp-kicker">{t('Up next')}</span>}
       {/* A per-side hold (#1394): which side this step is, on the work and on what comes next. */}
       {focusSt?.side && <span className="cp-kicker">{focusSt.side === 'L' ? t('Left') : t('Right')}</span>}
@@ -212,8 +213,8 @@ function Running({ S, run, close }) {
         <button type="button" className="cp-round-btn" aria-label={t('More reps')} onClick={() => c.adjust(step.m, { reps: (st.reps || 0) + 1 })}><Icon name="plus" /></button>
       </div> : <span className="cp-target">{focus.k === 'work' && focus.sec != null && focusSt?.mode !== 'reps' ? fmtClock(focus.sec) : targetLine(S, run.stations[focus.m], focusSt)}</span>}
       {emomDone && <span className="cp-cap">{t('Nice. The rest of the minute is yours.')}</span>}
-    </section>
-    {after && <div className="cp-after"><span className="cp-kicker">{t('Then')}</span><span>{nameOf(run.stations[after.m]?.id)}</span></div>}
+    </section>}
+    {after && !step.after && <div className="cp-after"><span className="cp-kicker">{t('Then')}</span><span>{nameOf(run.stations[after.m]?.id)}</span></div>}
     <div className="cp-ctrl">
       {run.paused != null
         ? <button type="button" className="cp-side" onClick={() => c.resume()}><Icon name="play" /><span>{t('Resume')}</span></button>

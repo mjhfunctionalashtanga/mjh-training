@@ -20,6 +20,12 @@
 //   intervals  work / rest × rounds over the stations (Tabata is 20/10 × 8). `program: 'runwalk'`
 //              is a run/walk ladder that moves up a level after every few finished sessions.
 //
+// `after` (circuit and intervals, optional): a rest after the last station of the last round,
+// the break before the workout's next clock group. A run that finishes with one goes straight on
+// into the next circuit of the workout, no get ready, so a class of several circuits runs on one
+// clock (store/useCircuit.js). A class of three 12-minute circuits with 4:30 between them is
+// intervals 45/15 × 3 over four stations (11:45) with after 285, 285 and 15: 45:00.
+//
 // The run is a list of steps (get ready, work, rest), each fixed in length or open (until Done).
 // A step that ends by the clock hands over at its end time, never at the tick that noticed it, so
 // a phone that was locked for three minutes wakes up exactly where the clock is.
@@ -46,8 +52,10 @@ export const RUNWALK_SESSIONS = 3
 
 const LIMITS = {
   rounds: [1, 50, 3], cap: [60, 3600, 600], every: [10, 600, 60], count: [1, 99, 10],
-  work: [5, 3600, 20], rest: [0, 600, 10], gap: [0, 300, 0],
+  work: [5, 3600, 20], rest: [0, 600, 10], gap: [0, 300, 0], after: [0, 600, 0],
 }
+// Only written when it is set, so every circuit without one reads exactly as before.
+const afterOf = c => { const a = clampInt(c.after, LIMITS.after); return a > 0 ? { after: a } : {} }
 const clampInt = (v, [lo, hi, def]) => {
   const n = Math.round(Number(v))
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def
@@ -57,7 +65,7 @@ const clampInt = (v, [lo, hi, def]) => {
 export function cleanCircuit(c) {
   if (!c || typeof c !== 'object' || !CIRCUIT_MODES.includes(c.mode)) return null
   const mode = c.mode
-  if (mode === 'circuit') return { mode, rounds: clampInt(c.rounds, LIMITS.rounds), gap: clampInt(c.gap, LIMITS.gap) }
+  if (mode === 'circuit') return { mode, rounds: clampInt(c.rounds, LIMITS.rounds), gap: clampInt(c.gap, LIMITS.gap), ...afterOf(c) }
   if (mode === 'amrap') return { mode, cap: clampInt(c.cap, LIMITS.cap) }
   if (mode === 'emom') return { mode, every: clampInt(c.every, LIMITS.every), count: clampInt(c.count, LIMITS.count) }
   if (c.program === 'runwalk') {
@@ -65,7 +73,7 @@ export function cleanCircuit(c) {
     const n = clampInt(c.n, [0, RUNWALK_SESSIONS - 1, 0])
     return { mode, program: 'runwalk', level, n, ...RUNWALK[level - 1] }
   }
-  return { mode, work: clampInt(c.work, LIMITS.work), rest: clampInt(c.rest, LIMITS.rest), rounds: clampInt(c.rounds, [1, 50, 8]) }
+  return { mode, work: clampInt(c.work, LIMITS.work), rest: clampInt(c.rest, LIMITS.rest), rounds: clampInt(c.rounds, [1, 50, 8]), ...afterOf(c) }
 }
 
 /** The defaults a mode opens with when it is picked. */
@@ -218,12 +226,15 @@ export function stepCount(cfg, n, stations) {
   return 1 + bodyCount(cfg, n, stations)
 }
 const warmOf = cfg => (cfg.program === 'runwalk' ? RUNWALK_WARM : 0)
+// The rest after the last round (circuit and intervals only; never on a run/walk session).
+const afterRest = cfg => ((cfg.mode === 'circuit' || cfg.mode === 'intervals') && cfg.program !== 'runwalk' && cfg.after > 0 ? cfg.after : 0)
 function bodyCount(cfg, n, stations) {
   if (cfg.mode === 'emom') return cfg.count
+  const tail = afterRest(cfg) ? 1 : 0
   // The round rest is in every round but the last one.
-  if (cfg.mode === 'circuit') return cfg.rounds * roundSegments(cfg, stations || n).length - (cfg.roundRest > 0 ? 1 : 0)
+  if (cfg.mode === 'circuit') return cfg.rounds * roundSegments(cfg, stations || n).length - (cfg.roundRest > 0 ? 1 : 0) + tail
   // intervals: work and rest after every work but the last; the warm-up walk first
-  return (warmOf(cfg) ? 1 : 0) + cfg.rounds * n + (cfg.rest > 0 ? cfg.rounds * n - 1 : 0)
+  return (warmOf(cfg) ? 1 : 0) + cfg.rounds * n + (cfg.rest > 0 ? cfg.rounds * n - 1 : 0) + tail
 }
 
 /**
@@ -242,6 +253,8 @@ export function stepAt(cfg, stations, i) {
     return { k: 'work', m, r: Math.floor(j / n), sec: own(m) }
   }
   if (cfg.mode === 'emom') return { k: 'work', m: j % n, r: Math.floor(j / n), sec: cfg.every, emom: true }
+  // The last step: the rest after the last round, before the next circuit.
+  if (afterRest(cfg) && i === stepCount(cfg, n, stations) - 1) return { k: 'rest', m: 0, r: cfg.rounds, sec: afterRest(cfg), after: true }
   if (cfg.mode === 'circuit') {
     const segs = roundSegments(cfg, stations)
     const r = Math.floor(j / segs.length)
@@ -291,9 +304,28 @@ export function plannedLength(cfg, stations) {
  * A new run, waiting on its first step (get ready). Plain data: it is kept across a reload.
  * `adj` holds what you changed on the player (reps, weight per station) for the rounds to come.
  */
-export function startRun({ wid, sg, unit, cfg, stations, roundRest = 0 }, now = Date.now()) {
+export function startRun({ wid, sg, unit, cfg, stations, roundRest = 0, prep = true }, now = Date.now()) {
   const c = { ...cleanCircuit(cfg), ...(roundRest > 0 ? { roundRest: Math.round(roundRest) } : {}) }
-  return { v: 1, wid: wid ?? null, sg: sg ?? null, unit: [...unit], cfg: c, stations, i: 0, at: now, startedAt: now, paused: null, capEndsAt: null, split: null, log: [], ended: null, adj: {} }
+  const run = { v: 1, wid: wid ?? null, sg: sg ?? null, unit: [...unit], cfg: c, stations, i: 0, at: now, startedAt: now, paused: null, capEndsAt: null, split: null, log: [], ended: null, adj: {} }
+  // Straight on from the circuit before (its rest after the last round was the get ready): the
+  // first work step begins now. AMRAP keeps its get ready, its cap starts on a work step.
+  if (!prep && c.mode !== 'amrap' && stepAt(c, stations, 1)) { run.i = 1; run.workFrom = now }
+  return run
+}
+
+/**
+ * The circuit to run after the one that just finished, when that one had a rest after its last
+ * round: the session's very next group, as `units` (lib/history.js supersetUnits) lists them, when
+ * it runs on the clock too, else null.
+ * `cfgOf(unit)` is the group's circuit (null for a plain superset or a single exercise).
+ */
+export function chainedUnit(run, units, cfgOf) {
+  if (!run || run.ended !== 'done' || !afterRest(run.cfg)) return null
+  const key = u => (u || []).join(',')
+  const at = (units || []).findIndex(u => key(u) === key(run.unit))
+  if (at < 0) return null
+  const next = units[at + 1]
+  return next && cfgOf(next) ? next : null
 }
 
 export const runStep = run => (run ? stepAt(run.cfg, run.stations, run.i) : null)
