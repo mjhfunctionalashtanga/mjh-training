@@ -3787,7 +3787,7 @@ const routes = {
   // `name` is the admin's own label for the list; the client never sees it.
   'POST /api/admin/invites/client': async (req, res) => {
     const admin = requireAdmin(req, res); if (!admin) return;
-    const wait = budgets.take('admin.welcome', admin.id);
+    const wait = budgets.take('welcome.admin', admin.id);
     if (wait) return json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: wait }, { 'Retry-After': String(wait) });
     const body = await readBody(req);
     const name = text(body.name).trim().slice(0, 40);
@@ -3816,7 +3816,7 @@ const routes = {
   // trainer code good for the same number of people.
   'POST /api/admin/invites/studio': async (req, res) => {
     const admin = requireAdmin(req, res); if (!admin) return;
-    const wait = budgets.take('admin.welcome', admin.id);
+    const wait = budgets.take('welcome.admin', admin.id);
     if (wait) return json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: wait }, { 'Retry-After': String(wait) });
     const body = await readBody(req);
     const n = body.uses == null ? 20 : Math.floor(Number(body.uses));
