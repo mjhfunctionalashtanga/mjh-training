@@ -44,7 +44,7 @@ describe('New client', () => {
   })
 
   it('the ready-to-text message carries the name and the link', () => {
-    expect(clientMessage('Sam', 'https://x.test/#/join?invite=AB')).toBe('Hi Sam! Your training plan is ready. Tap to get started: https://x.test/#/join?invite=AB Pick a name and save with Face ID, no password. Tip: in Safari tap Share → Add to Home Screen.')
+    expect(clientMessage('Sam', 'https://x.test/#/join?invite=AB')).toBe('Hi Sam! Your training plan is ready. Tap to get started: https://x.test/#/join?invite=AB. Pick a name and save with Face ID, no password. Tip: in Safari tap Share → Add to Home Screen.')
   })
 
   it('a client link is text first: Copy link on top, then Share and Copy message, the QR and print below', () => {

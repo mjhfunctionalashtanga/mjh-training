@@ -1487,7 +1487,7 @@ const publicUser = u => ({ id: u.id, name: u.name, admin: isAdmin(u), ...(isOwne
 /* ---------- invites: one use, many uses, and the welcome they may carry ---------- */
 // An invite row in db.json: { code, note, createdBy, created } plus, all optional (MJH Training
 // fork): `expires` (ISO), `maxUses`/`uses` for a code many people sign up with (the studio's
-// front-desk QR; a row without `maxUses` is the single-use code it always was, burned by
+// front-desk QR, even for one person; a row without `maxUses` is the single-use code it always was, burned by
 // `usedBy`), and `welcome` { id, kind: 'client'|'studio', name?, routines?, trainer, codeId? }.
 // What the welcome hands the new account (the plan file, the trainer code in plain text) is
 // not in db.json: it is DATA_DIR/welcome/<id>.json, which GET /api/admin/invites never reads.
@@ -1495,7 +1495,7 @@ const WELCOME_DIR = path.join(DATA, 'welcome');
 const WELCOME_PLAN_MAX = 1024 * 1024;
 const WELCOME_MAX_USES = 200;
 const INVITE_DAYS = 30;
-const multiUse = i => Number(i.maxUses) > 1;
+const multiUse = i => Number(i.maxUses) >= 1;
 const inviteSpent = i => (multiUse(i) ? (Number(i.uses) || 0) >= i.maxUses : !!i.usedBy);
 const inviteExpired = (i, now = Date.now()) => !!i.expires && Date.parse(i.expires) <= now;
 const inviteLive = i => !!i && !i.revoked && !inviteSpent(i) && !inviteExpired(i);
@@ -1547,7 +1547,8 @@ function inviteView(i) {
     usedByName: i.usedBy ? (db.users.find(u => u.id === i.usedBy) || {}).name || null : null
   };
 }
-const inviteLink = code => `${ORIGIN.replace(/\/+$/, '')}/#/join?invite=${encodeURIComponent(code)}`;
+// The app's own address (under BASE_PATH when it is served below a prefix), as a text message carries it.
+const inviteLink = code => `${ORIGIN.replace(/\/+$/, '')}${String(process.env.BASE_PATH || '').replace(/\/+$/, '')}/#/join?invite=${encodeURIComponent(code)}`;
 function newInviteCode() {
   let code;
   do { code = crypto.randomBytes(8).toString('hex').toUpperCase(); } while (db.invites.some(i => i.code === code));
@@ -3828,7 +3829,7 @@ const routes = {
     const created = new Date();
     const invite = { code, note: '', createdBy: admin.id, created: created.toISOString(),
       expires: new Date(created.getTime() + INVITE_DAYS * 86400000).toISOString(),
-      ...(n > 1 ? { maxUses: n, uses: 0 } : {}),
+      maxUses: n, uses: 0,
       welcome: { id, kind: 'studio', trainer: !!tr, ...(tr ? { codeId: tr.codeId } : {}) } };
     db.invites.push(invite);
     saveDb();

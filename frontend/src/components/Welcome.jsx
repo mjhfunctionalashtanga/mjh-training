@@ -33,7 +33,9 @@ export function releaseWelcome() { held = false }
 export async function startWelcome() {
   const st = useStore.getState()
   const uid = st.user?.id
-  if (!uid || !st.user?.welcome || held || finished.has(uid)) return null
+  // Not while a sign-in still decides what this device's copy is (the adoption question): a push
+  // waits for that, and the plan must be in the account before the server lets go of it.
+  if (!uid || !st.user?.welcome || held || st.sync?.held || finished.has(uid)) return null
   let r
   try {
     r = await importWelcome(uid, {
@@ -42,6 +44,7 @@ export async function startWelcome() {
       getState: () => useStore.getState().S,
       update: fn => useStore.getState().update(fn),
       pushState: () => useStore.getState().pushState(),
+      saved: () => { const y = useStore.getState().sync; return !y || (!y.held && !y.lastError) },
     })
   } catch { return null }   // offline or the like: the next start tries again
   finished.add(uid)
@@ -59,7 +62,8 @@ export async function startWelcome() {
 export function useWelcome(ready) {
   const uid = useStore(s => s.user?.id)
   const waiting = useStore(s => !!s.user?.welcome)
-  useEffect(() => { if (ready && uid && waiting) startWelcome() }, [ready, uid, waiting])
+  const syncHeld = useStore(s => !!s.sync?.held)
+  useEffect(() => { if (ready && uid && waiting && !syncHeld) startWelcome() }, [ready, uid, waiting, syncHeld])
 }
 
 /** The join link opened by someone already signed in: nothing to do, and nothing breaks. */

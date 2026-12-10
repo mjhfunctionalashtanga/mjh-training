@@ -214,6 +214,13 @@ test('a studio code: N sign-ups, the N+1th refused, even all at once; one traine
   assert.equal((await h.req('GET', '/api/welcome', { cookie: ins[1].cookie })).body.welcome.trainerCode, w0.trainerCode);
   // The passkey path is held to the same count.
   assert.equal((await h.req('POST', '/api/register/options', { body: { name: 'Late', code } })).status, 403);
+
+  // A studio code for one person counts the same way ("1 of 1").
+  const one = (await h.as('u_admin', 'POST', '/api/admin/invites/studio', { uses: 1 })).body.invite.code;
+  assert.equal((await h.register('Solo', one)).status, 200);
+  assert.equal((await h.register('Solo two', one)).body.code, 'invite');
+  const oneRow = (await h.as('u_admin', 'GET', '/api/admin/invites')).body.invites.find(i => i.code === one);
+  assert.deepEqual([oneRow.uses, oneRow.maxUses], [1, 1]);
 });
 
 test('revoking a studio code stops it; used ones stay listed as stopped', async t => {

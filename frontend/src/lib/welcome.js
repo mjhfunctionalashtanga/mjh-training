@@ -31,9 +31,11 @@ const inFlight = new Map()
  * Fetch, import and finish the welcome of account `uid`, once (concurrent callers share one run).
  * Resolves to null when there was nothing, else { kind, from, trainerCode, added } where `added`
  * is the number of routines imported now (0 for a studio code, or a plan already in).
- *  deps: getWelcome() → { welcome }, markDone(), getState() → S, update(fn), pushState()
- * Nothing is marked done if the read fails; a plan that was merged but not yet marked done is
- * not merged a second time on the next run (it is remembered on this device).
+ *  deps: getWelcome() → { welcome }, markDone(), getState() → S, update(fn), pushState(),
+ *        saved() → whether the last push reached the account (optional, default yes)
+ * Nothing is marked done if the read fails or the plan did not reach the account yet; a plan
+ * that was merged but not yet marked done is not merged a second time on the next run (it is
+ * remembered on this device), only saved and marked done.
  */
 export function importWelcome(uid, deps) {
   if (!uid) return Promise.resolve(null)
@@ -45,6 +47,7 @@ export function importWelcome(uid, deps) {
     let added = 0
     const store = storage()
     const already = !!store?.getItem(DONE_KEY(uid))
+    let save = already
     if (welcome.plan && !already) {
       let bundle = null
       // A file the app cannot read is left out rather than retried for ever: the trainer can
@@ -54,9 +57,13 @@ export function importWelcome(uid, deps) {
         deps.update(s => mergePlan(s, bundle, { schedule: bundle.scheduledDays > 0 }))
         try { store?.setItem(DONE_KEY(uid), '1') } catch { /* private mode: the server's done is the guard */ }
         added = bundle.routineCount
-        // Saved to the account before the server forgets the file.
-        await deps.pushState()
+        save = true
       }
+    }
+    if (save) {
+      // Saved to the account before the server forgets the file.
+      await deps.pushState()
+      if (deps.saved && !deps.saved()) throw Object.assign(new Error('not saved yet'), { code: 'not-saved' })
     }
     await deps.markDone()
     try { store?.removeItem(DONE_KEY(uid)) } catch { /* fine */ }

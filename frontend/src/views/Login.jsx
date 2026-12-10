@@ -89,7 +89,8 @@ export default function Login() {
   // Opened from a trainer's link: sign-up comes up at once, the code already in it.
   const [linkCode] = useState(() => joinInvite(globalThis.location?.hash))
   const register = () => useUI.getState().openSheet(close => <RegisterSheet close={close} linkCode={linkCode} />)
-  useEffect(() => { if (linkCode && !DEMO) register() }, [])
+  // Once: React's dev double run of effects (StrictMode) must not stack a second sheet on it.
+  useEffect(() => { if (linkCode && !DEMO && !useUI.getState().sheets?.length) register() }, [])
   // Sign in with the identity provider (OIDC): first where the server offers it, the only button
   // with OIDC_ONLY, where passkeys are left for admins one tap further down.
   const sso = oidcOn(config)

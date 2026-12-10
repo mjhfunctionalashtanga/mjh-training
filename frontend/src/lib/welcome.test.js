@@ -110,6 +110,20 @@ describe('importWelcome', () => {
     expect(a.deps.markDone).toHaveBeenCalledTimes(2)
   })
 
+  it('a plan that did not reach the account yet is not marked done; the next start saves it once', async () => {
+    const a = fakeAccount({ kind: 'client', plan: PLAN })
+    let ok = false
+    a.deps.saved = () => ok
+    await expect(importWelcome('u9', a.deps)).rejects.toThrow('not saved yet')
+    expect(a.deps.markDone).not.toHaveBeenCalled()
+    ok = true
+    const r = await importWelcome('u9', a.deps)
+    expect(r.added).toBe(0)
+    expect(a.st.S.routines).toHaveLength(3)
+    expect(a.deps.pushState).toHaveBeenCalledTimes(2)
+    expect(a.deps.markDone).toHaveBeenCalledTimes(1)
+  })
+
   it('a file the app cannot read is left out, and the welcome still finishes', async () => {
     const a = fakeAccount({ kind: 'client', trainerCode: 'TR-ABCDE-FGHJK', plan: { not: 'a plan' } })
     const r = await importWelcome('u8', a.deps)

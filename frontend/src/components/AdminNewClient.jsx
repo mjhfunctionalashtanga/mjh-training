@@ -34,7 +34,7 @@ async function share(text, url) {
 
 /** The text a client gets: who it is for, the link, and how to keep the app on the phone. */
 export const clientMessage = (name, link) =>
-  adminT('Hi {0}! Your training plan is ready. Tap to get started: {1} Pick a name and save with Face ID, no password. Tip: in Safari tap Share → Add to Home Screen.', name, link)
+  adminT('Hi {0}! Your training plan is ready. Tap to get started: {1}. Pick a name and save with Face ID, no password. Tip: in Safari tap Share → Add to Home Screen.', name, link)
 
 /** A file the client's app will import: an openGym plan with at least one routine, at most 1 MB. */
 export function checkPlanFile(text, size = text.length) {
@@ -47,7 +47,7 @@ export function checkPlanFile(text, size = text.length) {
   return { plan: raw, routines: bundle.routineCount }
 }
 
-/** The routines whose name holds every word typed ("andrea" finds all of Andrea's). */
+/** The routines whose name holds every word typed ("sam" finds all of Sam's). */
 export function matchRoutines(routines, q) {
   const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean)
   return (routines || []).filter(r => { const n = String(r.name || '').toLowerCase(); return words.every(w => n.includes(w)) })
@@ -95,7 +95,7 @@ export function ClientResult({ name, link, code, trainer, close }) {
   return <>
     <h3>{adminT('Ready for {0}', name)}</h3>
     <div className="adm-lead">{adminT('Text this link to {0}. It signs them up, connects them to you and puts their plan in their Plan tab.', name)}</div>
-    {!trainer && <div className="adm-lead" style={{ color: 'var(--orange-ink)' }}>{adminT('You do not take private clients in this app yet, so the link has no step to connect with you. Their plan still arrives. Settings, Trainer & gym can change that.')}</div>}
+    {!trainer && <div className="adm-lead" style={{ color: 'var(--orange-ink)' }}>{adminT('You do not take private clients in this app yet, so the link has no step to connect with you. Their plan still arrives. To change that, open your own name under Users here and tap Allow as free trainer.')}</div>}
     <Button variant="primary" icon="copy" onClick={() => copy(link, adminT('Link copied'))}>{adminT('Copy link')}</Button>
     <div style={{ height: 8 }} />
     <Button icon="share" onClick={() => share(clientMessage(name, link))}>{adminT('Share')}</Button>
@@ -121,7 +121,7 @@ export function StudioResult({ link, code, uses, maxUses, trainer, close }) {
   return <>
     <h3>{adminT('Studio sign-up')}</h3>
     <div className="adm-lead">{adminT('Print it for the front desk. Each person who scans it makes their own account and is asked to connect with you.')}</div>
-    {!trainer && <div className="adm-lead" style={{ color: 'var(--orange-ink)' }}>{adminT('You do not take private clients in this app yet, so there is no step to connect with you. Settings, Trainer & gym can change that.')}</div>}
+    {!trainer && <div className="adm-lead" style={{ color: 'var(--orange-ink)' }}>{adminT('You do not take private clients in this app yet, so there is no step to connect with you. To change that, open your own name under Users here and tap Allow as free trainer.')}</div>}
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <div style={{ fontWeight: 700, fontSize: 'var(--fs-title3)', marginBottom: 10 }}>{title}</div>
       <Qr value={link} size={240} />
