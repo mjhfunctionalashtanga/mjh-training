@@ -312,8 +312,13 @@ function Trainer({ pass, onGateLost }) {
     ...guests,
   ]
   const circuits = (routines || []).filter(rt => (rt?.ex || []).some(e => cleanCircuit(e?.sgCircuit))).map(rt => ({ id: rt.id, name: rt.name || '' }))
-  // Classes: circuit routines with exactly one machine slot (its first planned slot).
-  const classes = circuits.map(c => planned.filter(x => x.rt.id === c.id)).filter(xs => xs.length === 1).map(xs => xs[0])
+  // Classes: a routine that is ONE circuit from first slot to last (a client's routine with a
+  // warm-up block and a circuit is not a class), with exactly one machine slot.
+  const oneCircuit = rt => {
+    const ex = rt?.ex || []
+    return ex.length > 1 && ex.every(e => e?.sg && e.sg === ex[0].sg && cleanCircuit(e.sgCircuit)?.mode === 'circuit')
+  }
+  const classes = (routines || []).filter(oneCircuit).map(rt => planned.filter(x => x.rt.id === rt.id)).filter(xs => xs.length === 1).map(xs => xs[0])
   const useClass = x => {
     usePlanned(x)
     setPattern('group')

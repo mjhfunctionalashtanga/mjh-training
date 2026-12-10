@@ -319,8 +319,13 @@ describe('a group circuit', () => {
       s.routines = [
         { id: 'c0', name: 'Other circuit', ex: [{ id: '0001', reps: 12, sgCircuit: { mode: 'circuit', rounds: 2, gap: 15 } }] },
         { id: 'k1', name: 'Class 1', ex: [
-          { id: '0861', reps: 10, sgCircuit: { mode: 'circuit', rounds: 4, gap: 0 }, vitruvian: { v: 1, mode: 'pump', reps: 15, kgPerCable: 5 } },
-          { id: '0001', reps: 12, sgCircuit: { mode: 'circuit', rounds: 4, gap: 0 } },
+          { id: '0861', reps: 10, sg: 'g1', sgCircuit: { mode: 'circuit', rounds: 4, gap: 0 }, vitruvian: { v: 1, mode: 'pump', reps: 15, kgPerCable: 5 } },
+          { id: '0001', reps: 12, sg: 'g1', sgCircuit: { mode: 'circuit', rounds: 4, gap: 0 } },
+        ] },
+        { id: 'p1', name: 'Client plan', ex: [
+          { id: '0002', reps: 10 },
+          { id: '0861', reps: 10, sg: 'g1', sgCircuit: { mode: 'circuit', rounds: 3, gap: 0 }, vitruvian: { v: 1, mode: 'oldSchool', reps: 10, kgPerCable: 5 } },
+          { id: '0001', reps: 12, sg: 'g1', sgCircuit: { mode: 'circuit', rounds: 3, gap: 0 } },
         ] },
       ]
     })
@@ -328,6 +333,7 @@ describe('a group circuit', () => {
     const rows = [...host.querySelectorAll('button, [role=button]')].filter(b => b.textContent.includes('Class 1'))
     expect(rows.length).toBeGreaterThan(0)
     expect([...host.querySelectorAll('button, [role=button]')].some(b => b.textContent.startsWith('Other circuit'))).toBe(false) // no machine slot: not a class
+    expect([...host.querySelectorAll('button, [role=button]')].some(b => b.textContent.startsWith('Client plan'))).toBe(false) // more than the one circuit: not a class
     await act(async () => rows[0].click())
     await tick(10)
     await click('[data-person="u1"]')
