@@ -88,9 +88,16 @@ export default function Login() {
   const pwOn = passwordOn(config)
   // Opened from a trainer's link: sign-up comes up at once, the code already in it.
   const [linkCode] = useState(() => joinInvite(globalThis.location?.hash))
-  const register = () => useUI.getState().openSheet(close => <RegisterSheet close={close} linkCode={linkCode} />)
+  const register = (code = linkCode) => useUI.getState().openSheet(close => <RegisterSheet close={close} linkCode={code} />)
   // Once: React's dev double run of effects (StrictMode) must not stack a second sheet on it.
   useEffect(() => { if (linkCode && !DEMO && !useUI.getState().sheets?.length) register() }, [])
+  // The link pasted into a tab that already shows this screen (just signed out, say) only changes
+  // the hash: open sign-up for it then too, or the code never reaches the form.
+  useEffect(() => {
+    const f = () => { const code = joinInvite(globalThis.location?.hash); if (code && !DEMO && !useUI.getState().sheets?.length) register(code) }
+    window.addEventListener('hashchange', f)
+    return () => window.removeEventListener('hashchange', f)
+  }, [])
   // Sign in with the identity provider (OIDC): first where the server offers it, the only button
   // with OIDC_ONLY, where passkeys are left for admins one tap further down.
   const sso = oidcOn(config)
@@ -184,7 +191,7 @@ export default function Login() {
         <Button variant={sso || tyc ? undefined : 'primary'} icon="fingerprint" onClick={signIn}>{t('Sign in with passkey')}</Button>
         <div style={{ height: 10 }} />
         {pwOn && <><Button icon="key" onClick={() => openPasswordSignIn()}>{t('Sign in with password')}</Button><div style={{ height: 10 }} /></>}
-        <Button icon="plusCircle" onClick={register}>{t('Create new profile')}</Button>
+        <Button icon="plusCircle" onClick={() => register()}>{t('Create new profile')}</Button>
         {/* Already signed in on another device: a code from there gives this one a passkey of
             its own (#95), instead of a new, empty profile. */}
         <div style={{ height: 10 }} />
@@ -199,7 +206,7 @@ export default function Login() {
         <div className="card small muted" style={{ textAlign: 'start', marginBottom: 14 }}>{t("This browser doesn't support passkeys. Sign in with your name and password instead.")}</div>
         <Button variant="primary" icon="key" onClick={() => openPasswordSignIn()}>{t('Sign in with password')}</Button>
         <div style={{ height: 10 }} />
-        <Button icon="plusCircle" onClick={register}>{t('Create new profile')}</Button>
+        <Button icon="plusCircle" onClick={() => register()}>{t('Create new profile')}</Button>
         <Button variant="ghost" className="dim" onClick={openLostAccess}>{t('Lost access?')}</Button>
         {canGuest && <div style={{ height: 10 }} />}
       </> : sso || tyc ? null : <div className="card small muted" style={{ textAlign: 'start' }}>{canGuest

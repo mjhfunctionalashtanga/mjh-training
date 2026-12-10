@@ -75,6 +75,22 @@ describe('Login opened from a trainer\'s link', () => {
     expect(mocks.sheets).toHaveLength(0)
   })
 
+  it('opens sign-up when the link is pasted into a tab already on this screen (only the hash changes)', () => {
+    mount(<Login />)
+    expect(mocks.sheets).toHaveLength(0)
+    act(() => { location.hash = '#/join?invite=CD34'; window.dispatchEvent(new HashChangeEvent('hashchange')) })
+    expect(mocks.sheets).toHaveLength(1)
+    const sheet = mount(mocks.sheets[0](() => {}))
+    expect(sheet.querySelector('input[placeholder="Invite code"]').value).toBe('CD34')
+  })
+
+  it('Create new profile without a link opens an empty code field', () => {
+    const host = mount(<Login />)
+    act(() => { button(host, 'Create new profile').click() })
+    const sheet = mount(mocks.sheets[0](() => {}))
+    expect(sheet.querySelector('input[placeholder="Invite code"]').value).toBe('')
+  })
+
   it('opens sign-up with the code filled in, and sends it with the passkey', async () => {
     location.hash = '#/join?invite=ab12cd34ef56ab78.'
     mount(<Login />)
