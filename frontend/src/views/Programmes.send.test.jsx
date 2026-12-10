@@ -13,7 +13,7 @@ vi.mock('../lib/api.js', () => ({
     const key = path.split('?')[0]
     mocks.calls.push(path)
     if (opts?.method === 'POST') { mocks.posts.push([key, JSON.parse(opts.body)]); return Promise.resolve({ ok: true, applied: 1, suggested: 0, skipped: 0, results: [] }) }
-    if (key === '/api/trainer/members') return Promise.resolve({ members: [
+    if (key === '/api/trainer') return Promise.resolve({ gyms: [], codes: [], requests: [], members: [
       { grantId: 'g1', member: { id: 'u_lea', name: 'Lea Sommer' }, levels: { plans: 'apply' }, paused: null },
       { grantId: 'g2', member: { id: 'u_tim', name: 'Tim Roth' }, levels: { plans: 'suggest' }, paused: null },
       { grantId: 'g3', member: { id: 'u_jo', name: 'Jo Keller' }, levels: { plans: 'apply' }, paused: 'left-gym' },
@@ -73,7 +73,8 @@ describe('Send to a client', () => {
     const sheet = render(mocks.sheets[0](() => {}))
     expect(sheet.textContent).toContain('Loading…')
     await settle()
-    expect(mocks.calls.some(c => c.startsWith('/api/trainer/members'))).toBe(true)
+    // The overview, not the member list: picking someone reads none of their data.
+    expect(mocks.calls).toEqual(['/api/trainer'])
     // Paused connections are not offered; the first member is picked, and the sheet says how it lands.
     expect(sheet.textContent).toContain('Lea Sommer')
     expect(sheet.textContent).not.toContain('Jo Keller')

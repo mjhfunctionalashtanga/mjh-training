@@ -359,11 +359,12 @@ export const rpeAs = (rpe, effort) => (effort === 'rir' ? { k: 'RIR', v: Math.ma
 
 /* ------------------------------- for a shared plan file ------------------------------- */
 
-/** A programme as it travels in a plan file: no run state, no ids but the routines'. */
+/** A programme as it travels in a plan file: no run state, no ids but the routines', and nothing of
+ *  who sent it (a trainer's copy carries `origin` and `_by`, which a routine leaves behind too). */
 export function bundleProgramme(p) {
   const n = normalizeProgramme(p)
   if (!n) return null
-  const { at, src, ...rest } = n
+  const { at, src, origin, _by, ...rest } = n
   return rest
 }
 

@@ -6168,7 +6168,7 @@ export default {
   "My coach may log my workouts": "Pelatih saya boleh mencatat sesi latihan saya",
   "Send a programme": "Kirim program",
   "Send to a client": "Kirim ke klien",
-  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Buat dulu programnya di Plan kamu sendiri. Program dikirim dengan salinan rutinnya, milikmu tetap milikmu.",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Buat dulu programnya di Plan kamu sendiri. Program dikirim dengan salinan rutinitasnya, milikmu tetap milikmu.",
   "It lands in their Programmes, not started. They start it when they are ready.": "Masuk ke Program mereka, belum dimulai. Mereka memulainya saat siap.",
   "New programme: {0}": "Program baru: {0}",
   "Programme updated: {0}": "Program diperbarui: {0}",

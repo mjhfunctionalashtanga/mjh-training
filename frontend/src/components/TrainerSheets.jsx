@@ -8,7 +8,7 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { fmtDate, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { renderQrToCanvas } from '../lib/qr.js'
-import { assignRoutine, assignProgramme, assignOutcome, assignResult, commentOn, getMembers, makeCode, makeGymCode, sendOps, trainerError, weekdayName, exName } from '../lib/trainer-api.js'
+import { assignRoutine, assignProgramme, assignOutcome, assignResult, commentOn, getOverview, makeCode, makeGymCode, sendOps, trainerError, weekdayName, exName } from '../lib/trainer-api.js'
 import { programmesOf, programmeRoutineIds } from '../lib/programmes.js'
 import { MEASUREMENT_FIELDS } from '../lib/measurements.js'
 import { CATALOGUE, searchExercises } from '../lib/exercises.js'
@@ -131,7 +131,8 @@ export function AssignSheet({ members, close, done }) {
 /**
  * "Send a programme": one of my programmes, with copies of the routines it uses, to `members`
  * ({ member, levels }[]). Without `members` (from Plan → Programmes) it loads my connected members
- * and I pick one; with `programmeId` the programme is fixed. It lands in their Programmes, not
+ * from the overview (GET /api/trainer: no member data read, no line in their log) and I pick one;
+ * with `programmeId` the programme is fixed. It lands in their Programmes, not
  * started; the same consent rules as a routine (directly, as a suggestion, or skipped).
  */
 export function SendProgrammeSheet({ members: given, programmeId, close, done }) {
@@ -146,7 +147,7 @@ export function SendProgrammeSheet({ members: given, programmeId, close, done })
   useEffect(() => {
     if (given) return
     let live = true
-    getMembers().then(r => {
+    getOverview().then(r => {
       if (!live) return
       const list = (r.members || []).filter(m => !m.paused)
       setLoaded(list)

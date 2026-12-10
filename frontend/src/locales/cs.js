@@ -6169,7 +6169,7 @@ export default {
   "My coach may log my workouts": "Můj trenér smí zapisovat moje tréninky",
   "Send a programme": "Poslat program",
   "Send to a client": "Poslat klientovi",
-  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Nejdřív si program vytvoř ve vlastním Plánu. Odejde s kopiemi svých rutin, tvoje zůstanou tvoje.",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Nejdřív si program vytvoř ve vlastním Plánu. Odejde s kopiemi svých sestav, tvoje zůstanou tvoje.",
   "It lands in their Programmes, not started. They start it when they are ready.": "Objeví se v jejich Programech, nespuštěný. Spustí ho, až budou připraveni.",
   "New programme: {0}": "Nový program: {0}",
   "Programme updated: {0}": "Program aktualizován: {0}",

@@ -352,6 +352,10 @@ describe('sharing a programme', () => {
   it('maps routine and exercise ids, drops what did not come along', () => {
     const shared = bundleProgramme(block())
     expect(shared.at).toBeUndefined()
+    // A copy a trainer sent keeps who sent it to itself: it does not travel on in a plan file.
+    const sent = bundleProgramme(block({ origin: { kind: 'trainer', id: 'u_marco', by: 'Marco' }, _by: { kind: 'trainer', name: 'Marco' } }))
+    expect(sent.origin).toBeUndefined()
+    expect(sent._by).toBeUndefined()
     const got = importedProgramme(shared, { A: 'a1', B: 'b1' }, {}, 7)
     expect(got.id).not.toBe('P')
     expect(got.at).toBe(7)
