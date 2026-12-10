@@ -41,6 +41,10 @@ import { ChallengesCard } from '../components/Challenges.jsx'
 import { isOn } from '../lib/modules.js'
 import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
 
+// The same gate as App.jsx's /vitruvian route (flag, admin or allowed, Bluetooth here).
+const vitruvianHere = user => import.meta.env.VITE_VITRUVIAN === '1' && !!(user?.admin || user?.vitruvian) &&
+  ((typeof navigator !== 'undefined' && !!navigator.bluetooth) || (import.meta.env.VITE_MOBILE === '1' && globalThis.Capacitor?.getPlatform?.() === 'ios'))
+
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
 export default function Home() {
   const nav = useNavigate()
@@ -250,6 +254,15 @@ export default function Home() {
 
     {/* Christmas (lib/seasonal.js): the advent calendar's card, 1 to 24 December, from the theme's chunk. */}
     <SeasonDeco spot="home-advent" />
+
+    {/* MJH Training fork: one tap to the Vitruvian trainer (docs/dev/vitruvian.md), shown exactly
+        when App.jsx mounts its route: the flag, an admin or someone allowed, and Bluetooth. */}
+    {vitruvianHere(user) && (
+      <div className="card tap-host">
+        <CardHead icon="dumbbell" tint="var(--acc)" title={t('Vitruvian trainer')} open={{ onClick: () => nav('/vitruvian') }}
+          action={<Icon name="chevronRight" className="chev" />} />
+      </div>
+    )}
 
     {/* December and January: the year in openGym is ready (lib/wrapped.js homeCardYear). */}
     {on('motivation') && <WrappedHomeCard S={S} />}
