@@ -6215,6 +6215,8 @@ export default {
   "Everyone is done. Nice work.": "Alla är klara. Snyggt jobbat.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "Vänner skannar den med sin egen telefon, inloggade. Deras set sparas i deras egen historik tills det här passet slutar.",
   "Group circuit": "Gruppcirkel",
+  "Classes": "Pass",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Ett tryck laddar maskinens övning och stationerna. Lägg sedan till personer och tryck på Starta träning.",
   "Guest sets are not saved. Make an account to keep these.": "Gästers set sparas inte. Skapa ett konto för att behålla dem.",
   "Guest {0}": "Gäst {0}",
   "Join a partner session": "Gå med i ett gemensamt pass",

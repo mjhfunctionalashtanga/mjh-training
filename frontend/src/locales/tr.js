@@ -6168,6 +6168,8 @@ export default {
   "Everyone is done. Nice work.": "Herkes bitirdi. Harika iş.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "Arkadaşlar bunu kendi telefonlarıyla, oturum açmış olarak tarar. Setleri bu antrenman bitene kadar kendi geçmişlerine kaydedilir.",
   "Group circuit": "Grup devresi",
+  "Classes": "Dersler",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Tek dokunuş makinenin egzersizini ve istasyonları yükler. Sonra kişileri ekleyip Antrenmana başla’ya dokunun.",
   "Guest sets are not saved. Make an account to keep these.": "Misafir setleri kaydedilmez. Bunları saklamak için bir hesap oluştur.",
   "Guest {0}": "Misafir {0}",
   "Join a partner session": "Ortak antrenmana katıl",

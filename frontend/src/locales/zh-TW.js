@@ -6161,6 +6161,8 @@ export default {
   "Everyone is done. Nice work.": "大家都練完了。做得好。",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "朋友用自己已登入的手機掃描這個。在這次訓練結束前，他們的組會儲存到他們自己的歷史中。",
   "Group circuit": "小組循環",
+  "Classes": "課程",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "點一下即可載入器材動作和各個站點。然後新增人員，點開始訓練。",
   "Guest sets are not saved. Make an account to keep these.": "訪客的組不會儲存。建立帳號就能保留。",
   "Guest {0}": "訪客 {0}",
   "Join a partner session": "加入搭檔訓練",

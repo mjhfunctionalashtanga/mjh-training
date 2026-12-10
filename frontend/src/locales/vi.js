@@ -6134,6 +6134,8 @@ export default {
   "Everyone is done. Nice work.": "Mọi người đã xong. Làm tốt lắm.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "Bạn bè quét mã này bằng điện thoại của họ, khi đã đăng nhập. Các hiệp của họ được lưu vào lịch sử riêng của họ cho đến khi buổi tập này kết thúc.",
   "Group circuit": "Tập vòng theo nhóm",
+  "Classes": "Lớp",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Một chạm tải bài tập của máy và các trạm. Sau đó thêm người và chạm Bắt đầu tập.",
   "Guest sets are not saved. Make an account to keep these.": "Hiệp của khách không được lưu. Hãy tạo tài khoản để giữ lại.",
   "Guest {0}": "Khách {0}",
   "Join a partner session": "Tham gia buổi tập chung",

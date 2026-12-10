@@ -6223,6 +6223,8 @@ export default {
   "Everyone is done. Nice work.": "انتهى الجميع. أحسنتم.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "يمسح الأصدقاء هذا الرمز بهواتفهم الخاصة بعد تسجيل الدخول. تُحفظ مجموعاتهم في سجلاتهم الخاصة حتى تنتهي هذه الجلسة.",
   "Group circuit": "دائرة جماعية",
+  "Classes": "الحصص",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "نقرة واحدة تُحمّل تمرين الجهاز والمحطات. ثم أضف الأشخاص واضغط بدء التدريب.",
   "Guest sets are not saved. Make an account to keep these.": "لا تُحفظ مجموعات الضيوف. أنشئ حسابًا للاحتفاظ بها.",
   "Guest {0}": "ضيف {0}",
   "Join a partner session": "الانضمام إلى جلسة مشتركة",

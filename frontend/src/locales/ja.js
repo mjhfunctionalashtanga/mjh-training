@@ -6100,6 +6100,8 @@ export default {
   "Everyone is done. Nice work.": "全員終わりました。おつかれさまでした。",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "友だちはサインインした自分のスマホでこれを読み取ります。このセッションが終わるまで、セットは各自の履歴に保存されます。",
   "Group circuit": "グループサーキット",
+  "Classes": "クラス",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "1回タップでマシンの種目とステーションを読み込みます。そのあと参加者を追加して、トレーニング開始をタップします。",
   "Guest sets are not saved. Make an account to keep these.": "ゲストのセットは保存されません。残すにはアカウントを作成してください。",
   "Guest {0}": "ゲスト{0}",
   "Join a partner session": "パートナーセッションに参加",

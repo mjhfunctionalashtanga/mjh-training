@@ -6108,6 +6108,8 @@ export default {
   "Everyone is done. Nice work.": "Alle er færdige. Godt arbejde.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "Venner scanner den med deres egen telefon, logget ind. Deres sæt gemmes i deres egen historik, indtil denne træning slutter.",
   "Group circuit": "Cirkeltræning i gruppe",
+  "Classes": "Hold",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Ét tryk indlæser maskinens øvelse og stationerne. Tilføj så folk, og tryk på Start træning.",
   "Guest sets are not saved. Make an account to keep these.": "Gæsters sæt gemmes ikke. Opret en konto for at beholde dem.",
   "Guest {0}": "Gæst {0}",
   "Join a partner session": "Deltag i en fællestræning",

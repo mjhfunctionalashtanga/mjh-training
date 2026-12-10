@@ -314,6 +314,32 @@ describe('a partner session (anyone the gate lets in hosts)', () => {
 })
 
 describe('a group circuit', () => {
+  it('a class (a circuit routine with one machine slot) loads the machine exercise, Group circuit, that routine and its rounds in one tap', async () => {
+    useStore.getState().update(s => {
+      s.routines = [
+        { id: 'c0', name: 'Other circuit', ex: [{ id: '0001', reps: 12, sgCircuit: { mode: 'circuit', rounds: 2, gap: 15 } }] },
+        { id: 'k1', name: 'Class 1', ex: [
+          { id: '0861', reps: 10, sgCircuit: { mode: 'circuit', rounds: 4, gap: 0 }, vitruvian: { v: 1, mode: 'pump', reps: 15, kgPerCable: 5 } },
+          { id: '0001', reps: 12, sgCircuit: { mode: 'circuit', rounds: 4, gap: 0 } },
+        ] },
+      ]
+    })
+    await connected()
+    const rows = [...host.querySelectorAll('button, [role=button]')].filter(b => b.textContent.includes('Class 1'))
+    expect(rows.length).toBeGreaterThan(0)
+    expect([...host.querySelectorAll('button, [role=button]')].some(b => b.textContent.startsWith('Other circuit'))).toBe(false) // no machine slot: not a class
+    await act(async () => rows[0].click())
+    await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    const seg = [...host.querySelectorAll('.seg button')]
+    expect(seg.find(b => b.textContent === 'Group circuit').getAttribute('aria-pressed') ?? seg.find(b => b.textContent === 'Group circuit').className).toMatch(/true|on|active|sel/)
+    expect(host.textContent).toContain('Pump')
+    await click('[data-together-start]')
+    expect($('[data-station="u1:0"]')).not.toBeNull()
+    expect($('[data-station^="u1:1"]')).toBeNull()
+  })
+
   it('the other stations come from a circuit routine; a ticked station is logged for that person once', async () => {
     useStore.getState().update(s => {
       s.routines = [{ id: 'c1', name: 'Circuit A', ex: [{ id: '0001', reps: 12, sgCircuit: { mode: 'circuit', rounds: 3, gap: 15 } }, { id: '0861', reps: 10 }] }]

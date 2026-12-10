@@ -6133,6 +6133,8 @@ export default {
   "Everyone is done. Nice work.": "Semua sudah selesai. Kerja bagus.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "Teman memindai ini dengan ponsel mereka sendiri, dalam keadaan sudah masuk ke akun. Set mereka disimpan ke riwayat mereka sendiri sampai sesi ini berakhir.",
   "Group circuit": "Sirkuit grup",
+  "Classes": "Kelas",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Satu ketukan memuat latihan mesin dan stasiunnya. Lalu tambahkan orang dan ketuk Mulai latihan.",
   "Guest sets are not saved. Make an account to keep these.": "Set tamu tidak disimpan. Buat akun untuk menyimpannya.",
   "Guest {0}": "Tamu {0}",
   "Join a partner session": "Gabung ke sesi bersama",

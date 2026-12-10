@@ -6168,6 +6168,8 @@ export default {
   "Everyone is done. Nice work.": "Wszyscy skończyli. Dobra robota.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "Znajomi skanują to swoim telefonem, zalogowani. Ich serie zapisują się w ich własnej historii, dopóki ten trening się nie skończy.",
   "Group circuit": "Obwód grupowy",
+  "Classes": "Zajęcia",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Jedno dotknięcie wczytuje ćwiczenie na maszynie i stacje. Potem dodaj osoby i dotknij Rozpocznij trening.",
   "Guest sets are not saved. Make an account to keep these.": "Serie gości nie są zapisywane. Załóż konto, żeby je zachować.",
   "Guest {0}": "Gość {0}",
   "Join a partner session": "Dołącz do wspólnego treningu",

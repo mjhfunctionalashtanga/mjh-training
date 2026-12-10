@@ -6168,6 +6168,8 @@ export default {
   "Everyone is done. Nice work.": "大家都练完了。干得好。",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "朋友用自己已登录的手机扫描这个。在本次训练结束前，他们的组会保存到他们自己的历史中。",
   "Group circuit": "小组循环",
+  "Classes": "课程",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "点一下即可载入器械动作和各个站点。然后添加人员，点开始训练。",
   "Guest sets are not saved. Make an account to keep these.": "访客的组不会保存。创建账号即可保留。",
   "Guest {0}": "访客 {0}",
   "Join a partner session": "加入搭档训练",

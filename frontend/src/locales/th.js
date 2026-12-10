@@ -6179,6 +6179,8 @@ export default {
   "Everyone is done. Nice work.": "ทุกคนเสร็จแล้ว เยี่ยมมาก",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "เพื่อนสแกนอันนี้ด้วยโทรศัพท์ของตัวเองโดยลงชื่อเข้าใช้ไว้ เซ็ตของพวกเขาจะบันทึกลงประวัติของตัวเองจนกว่าเซสชันนี้จะจบ",
   "Group circuit": "เซอร์กิตแบบกลุ่ม",
+  "Classes": "คลาส",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "แตะครั้งเดียวเพื่อโหลดท่าของเครื่องและสถานี จากนั้นเพิ่มคนแล้วแตะเริ่มฝึก",
   "Guest sets are not saved. Make an account to keep these.": "เซ็ตของแขกจะไม่ถูกบันทึก สร้างบัญชีเพื่อเก็บไว้",
   "Guest {0}": "แขก {0}",
   "Join a partner session": "เข้าร่วมเซสชันร่วม",

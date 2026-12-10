@@ -6134,6 +6134,8 @@ export default {
   "Everyone is done. Nice work.": "Všichni jsou hotoví. Skvělá práce.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "Kamarádi si to naskenují svým vlastním telefonem, přihlášení. Jejich série se ukládají do jejich vlastní historie, dokud tento trénink neskončí.",
   "Group circuit": "Skupinový okruh",
+  "Classes": "Lekce",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Jedno klepnutí načte cvik na stroji i stanoviště. Pak přidejte lidi a klepněte na Začít trénink.",
   "Guest sets are not saved. Make an account to keep these.": "Série hostů se neukládají. Založ si účet, ať o ně nepřijdeš.",
   "Guest {0}": "Host {0}",
   "Join a partner session": "Připojit se ke společnému tréninku",

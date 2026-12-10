@@ -6247,6 +6247,8 @@ export default {
   "Everyone is done. Nice work.": "সবাই শেষ করেছেন। দারুণ কাজ।",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "বন্ধুরা সাইন ইন করা অবস্থায় নিজের ফোনে এটি স্ক্যান করবেন। এই সেশন শেষ না হওয়া পর্যন্ত তাঁদের সেট তাঁদের নিজের ইতিহাসে সেভ হয়।",
   "Group circuit": "গ্রুপ সার্কিট",
+  "Classes": "ক্লাস",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "এক ট্যাপে মেশিনের ব্যায়াম আর স্টেশনগুলো লোড হয়। তারপর লোক যোগ করে প্রশিক্ষণ শুরু করুন চাপুন।",
   "Guest sets are not saved. Make an account to keep these.": "অতিথিদের সেট সেভ হয় না। এগুলো রাখতে একটি অ্যাকাউন্ট খুলুন।",
   "Guest {0}": "অতিথি {0}",
   "Join a partner session": "যৌথ সেশনে যোগ দিন",

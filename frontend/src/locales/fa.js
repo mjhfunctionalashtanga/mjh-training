@@ -6134,6 +6134,8 @@ export default {
   "Everyone is done. Nice work.": "همه تمام کردند. عالی بود.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "دوستان این را با گوشی خودشان، وقتی وارد حساب‌شان شده‌اند، اسکن می‌کنند. ست‌هایشان تا پایان این جلسه در تاریخچهٔ خودشان ذخیره می‌شود.",
   "Group circuit": "سیرکویت گروهی",
+  "Classes": "کلاس‌ها",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "یک ضربه تمرین دستگاه و ایستگاه‌ها را بارگیری می‌کند. سپس افراد را اضافه کنید و شروع تمرین را بزنید.",
   "Guest sets are not saved. Make an account to keep these.": "ست‌های مهمان ذخیره نمی‌شوند. برای نگه‌داشتنشان یک حساب بسازید.",
   "Guest {0}": "مهمان {0}",
   "Join a partner session": "پیوستن به جلسهٔ مشترک",

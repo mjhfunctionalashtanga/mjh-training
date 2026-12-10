@@ -6164,6 +6164,8 @@ export default {
   "Everyone is done. Nice work.": "Visi baigė. Puikus darbas.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "Draugai tai nuskenuoja savo telefonu, būdami prisijungę. Jų serijos saugomos jų pačių istorijoje, kol ši treniruotė baigsis.",
   "Group circuit": "Grupinė ratinė treniruotė",
+  "Classes": "Užsiėmimai",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Vienas bakstelėjimas įkelia treniruoklio pratimą ir stotis. Tada pridėkite žmones ir bakstelėkite Pradėti treniruotę.",
   "Guest sets are not saved. Make an account to keep these.": "Svečių serijos neišsaugomos. Susikurk paskyrą, kad jas išlaikytum.",
   "Guest {0}": "Svečias {0}",
   "Join a partner session": "Prisijungti prie bendros treniruotės",

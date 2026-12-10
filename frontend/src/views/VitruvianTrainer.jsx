@@ -312,6 +312,15 @@ function Trainer({ pass, onGateLost }) {
     ...guests,
   ]
   const circuits = (routines || []).filter(rt => (rt?.ex || []).some(e => cleanCircuit(e?.sgCircuit))).map(rt => ({ id: rt.id, name: rt.name || '' }))
+  // Classes: circuit routines with exactly one machine slot (its first planned slot).
+  const classes = circuits.map(c => planned.filter(x => x.rt.id === c.id)).filter(xs => xs.length === 1).map(xs => xs[0])
+  const useClass = x => {
+    usePlanned(x)
+    setPattern('group')
+    setCircuitId(x.rt.id)
+    const c = cleanCircuit(x.e?.sgCircuit)
+    if (c?.mode === 'circuit' && c.rounds) setSetsEach(c.rounds)
+  }
 
   const loadMembers = async () => {
     if (!coach) return
@@ -499,6 +508,13 @@ function Trainer({ pass, onGateLost }) {
         <div className="sub">{last.logged && (!last.pending || last.pending.who.kind === 'me') ? t('Logged to your history as {0}.', exerciseNameText(exOr(last.exId))) : last.working >= 1 ? '' : t('No working reps to log.')}</div>
         {!last.logged && last.working >= 1 && last.pending?.who?.kind !== 'guest' && <Button onClick={logLast} data-log>{t('Log these reps')}</Button>}
       </div>}
+
+      {/* MJH Training fork: a class is a circuit routine with one machine slot. One tap loads the
+          machine's exercise and settings from that slot, and the routine's other exercises as the
+          group circuit's stations with its rounds; then people are added and Start training. */}
+      {!rot && classes.length > 0 && <Section title={t('Classes')} footer={t('One tap loads the machine exercise and the stations. Then add people and tap Start training.')}>
+        {classes.map(x => <Row key={`class-${x.rt.id}`} icon="list" title={x.rt.name} subtitle={exerciseNameText(exOr(x.e.id))} onClick={() => useClass(x)} accessory="chevron" />)}
+      </Section>}
 
       {(!rot || cur) && <Section title={cur ? t('Set for {0}', cur.name) : t('Set')}>
         {!together && <Row icon="dumbbell" iconTint="var(--acc)" title={t('Exercise')} value={exName} accessory="chevron" onClick={pickExercise} />}

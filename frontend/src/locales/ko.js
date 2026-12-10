@@ -6168,6 +6168,8 @@ export default {
   "Everyone is done. Nice work.": "모두 끝났어요. 수고했어요.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "친구들은 로그인한 자기 휴대폰으로 이걸 스캔해요. 이 세션이 끝날 때까지 친구들의 세트는 각자의 기록에 저장돼요.",
   "Group circuit": "그룹 서킷",
+  "Classes": "수업",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "한 번 탭하면 머신 운동과 스테이션이 불러와집니다. 그런 다음 사람을 추가하고 훈련 시작을 탭하세요.",
   "Guest sets are not saved. Make an account to keep these.": "게스트의 세트는 저장되지 않아요. 남기려면 계정을 만드세요.",
   "Guest {0}": "게스트 {0}",
   "Join a partner session": "파트너 세션 참여",

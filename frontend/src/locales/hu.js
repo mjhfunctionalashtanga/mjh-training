@@ -6171,6 +6171,8 @@ export default {
   "Everyone is done. Nice work.": "Mindenki végzett. Szép munka.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "A barátok a saját telefonjukkal, bejelentkezve olvassák be. A sorozataik a saját előzményeikbe mentődnek, amíg ez az edzés véget nem ér.",
   "Group circuit": "Csoportos köredzés",
+  "Classes": "Órák",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Egy koppintás betölti a gép gyakorlatát és az állomásokat. Utána add hozzá az embereket, és koppints az Edzés indítására.",
   "Guest sets are not saved. Make an account to keep these.": "A vendégek sorozatai nem mentődnek. Hozz létre fiókot, hogy megmaradjanak.",
   "Guest {0}": "Vendég {0}",
   "Join a partner session": "Csatlakozás közös edzéshez",

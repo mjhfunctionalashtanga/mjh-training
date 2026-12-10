@@ -6168,6 +6168,8 @@ export default {
   "Everyone is done. Nice work.": "सबका हो गया। बढ़िया काम।",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "दोस्त इसे अपने फ़ोन से, साइन इन करके, स्कैन करें। यह सेशन खत्म होने तक उनके सेट उनके अपने इतिहास में सहेजे जाते हैं।",
   "Group circuit": "ग्रुप सर्किट",
+  "Classes": "क्लास",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "एक टैप से मशीन की एक्सरसाइज़ और स्टेशन लोड हो जाते हैं। फिर लोगों को जोड़ें और ट्रेनिंग शुरू करें दबाएँ।",
   "Guest sets are not saved. Make an account to keep these.": "मेहमानों के सेट सहेजे नहीं जाते। इन्हें रखने के लिए अकाउंट बनाएँ।",
   "Guest {0}": "मेहमान {0}",
   "Join a partner session": "साझा सेशन में जुड़ें",

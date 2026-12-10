@@ -4577,6 +4577,8 @@ export const PT_BR_OVERRIDES = {
   "Everyone is done. Nice work.": "Todo mundo terminou. Mandou bem.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "Os amigos escaneiam isto no próprio celular, já logados. As séries deles ficam salvas no histórico deles até esta sessão acabar.",
   "Group circuit": "Circuito em grupo",
+  "Classes": "Aulas",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Um toque carrega o exercício da máquina e as estações. Depois adicione as pessoas e toque em Começar treino.",
   "Guest sets are not saved. Make an account to keep these.": "As séries de convidados não são salvas. Crie uma conta para guardá-las.",
   "Guest {0}": "Convidado {0}",
   "Join a partner session": "Entrar em uma sessão compartilhada",

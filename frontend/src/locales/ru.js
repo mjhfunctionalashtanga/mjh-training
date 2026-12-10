@@ -6172,6 +6172,8 @@ export default {
   "Everyone is done. Nice work.": "Все закончили. Отличная работа.",
   "Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.": "Друзья сканируют это своим телефоном, войдя в аккаунт. Их подходы сохраняются в их собственную историю, пока эта тренировка не закончится.",
   "Group circuit": "Групповая круговая",
+  "Classes": "Занятия",
+  "One tap loads the machine exercise and the stations. Then add people and tap Start training.": "Одно касание загружает упражнение на тренажёре и станции. Затем добавьте людей и нажмите Начать тренировку.",
   "Guest sets are not saved. Make an account to keep these.": "Подходы гостей не сохраняются. Создай аккаунт, чтобы их оставить.",
   "Guest {0}": "Гость {0}",
   "Join a partner session": "Присоединиться к совместной тренировке",
