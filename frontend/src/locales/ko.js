@@ -6201,4 +6201,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "{0} 화면에서 한 내 세트는 이 세션이 끝날 때까지 내 기록에 저장돼요.",
   "{0} sets waiting to be saved": "저장 대기 중인 세트: {0}",
   "My coach may log my workouts": "트레이너가 내 운동을 기록할 수 있음",
+  "Send a programme": "프로그램 보내기",
+  "Send to a client": "고객에게 보내기",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "먼저 내 플랜에서 프로그램을 만드세요. 루틴 사본과 함께 보내지고, 내 것은 그대로 남아요.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "상대의 프로그램에 시작되지 않은 채로 들어가요. 준비되면 직접 시작해요.",
+  "New programme: {0}": "새 프로그램: {0}",
+  "Programme updated: {0}": "프로그램 업데이트됨: {0}",
+  "That programme is running. End it first, then undo.": "이 프로그램은 진행 중이에요. 먼저 끝낸 다음 실행 취소하세요.",
+  "That programme is too big to send.": "이 프로그램은 너무 커서 보낼 수 없어요.",
 }

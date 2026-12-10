@@ -6248,4 +6248,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "Dina set på skärmen hos {0} sparas i din historik tills det här passet slutar.",
   "{0} sets waiting to be saved": "Set som väntar på att sparas: {0}",
   "My coach may log my workouts": "Min tränare får logga mina pass",
+  "Send a programme": "Skicka ett program",
+  "Send to a client": "Skicka till en klient",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Skapa programmet i din egen Plan först. Det skickas med kopior av dess rutiner, dina förblir dina.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "Det hamnar bland deras Program, inte startat. De startar det när de är redo.",
+  "New programme: {0}": "Nytt program: {0}",
+  "Programme updated: {0}": "Program uppdaterat: {0}",
+  "That programme is running. End it first, then undo.": "Det programmet pågår. Avsluta det först och ångra sedan.",
+  "That programme is too big to send.": "Det programmet är för stort för att skickas.",
 }

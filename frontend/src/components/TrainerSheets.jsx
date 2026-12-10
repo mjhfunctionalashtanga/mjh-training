@@ -1,4 +1,5 @@
-// The trainer dashboard's sheets: inviting a member (code + QR), assigning a routine to one or many,
+// The trainer dashboard's sheets: inviting a member (code + QR), assigning a routine or sending a
+// programme to one or many,
 // a comment on a workout, a weigh-in, a check-in, a workout logged or corrected. Each one says
 // before sending what will happen per member.
 import { useEffect, useRef, useState } from 'react'
@@ -7,7 +8,8 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { fmtDate, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { renderQrToCanvas } from '../lib/qr.js'
-import { assignRoutine, assignOutcome, assignResult, commentOn, makeCode, makeGymCode, sendOps, trainerError, weekdayName, exName } from '../lib/trainer-api.js'
+import { assignRoutine, assignProgramme, assignOutcome, assignResult, commentOn, getMembers, makeCode, makeGymCode, sendOps, trainerError, weekdayName, exName } from '../lib/trainer-api.js'
+import { programmesOf, programmeRoutineIds } from '../lib/programmes.js'
 import { MEASUREMENT_FIELDS } from '../lib/measurements.js'
 import { CATALOGUE, searchExercises } from '../lib/exercises.js'
 import { Section, Row, SelectRow, Button, TextArea, TextField, NumberField, SearchField } from './ui.jsx'
@@ -121,6 +123,71 @@ export function AssignSheet({ members, close, done }) {
         iconTint={p.outcome === 'applied' ? 'var(--green)' : p.outcome === 'suggested' ? 'var(--orange)' : 'var(--grey)'} />)}
     </Section>
     <Button variant="primary" disabled={busy || !n || rid == null} onClick={go}>{n ? t('Send to {0}', n) : t('Nobody can take it')}</Button>
+    <div style={{ height: 8 }} />
+    <Button onClick={close}>{t('Cancel')}</Button>
+  </>
+}
+
+/**
+ * "Send a programme": one of my programmes, with copies of the routines it uses, to `members`
+ * ({ member, levels }[]). Without `members` (from Plan → Programmes) it loads my connected members
+ * and I pick one; with `programmeId` the programme is fixed. It lands in their Programmes, not
+ * started; the same consent rules as a routine (directly, as a suggestion, or skipped).
+ */
+export function SendProgrammeSheet({ members: given, programmeId, close, done }) {
+  const toast = useUI(s => s.toast)
+  const S = useStore(s => s.S)
+  const programmes = programmesOf(S).filter(p => programmeRoutineIds(S, p).length)
+  const [pid, setPid] = useState(programmeId ?? programmes[0]?.id ?? null)
+  const [loaded, setLoaded] = useState(null)
+  const [who, setWho] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (given) return
+    let live = true
+    getMembers().then(r => {
+      if (!live) return
+      const list = (r.members || []).filter(m => !m.paused)
+      setLoaded(list)
+      setWho(list[0]?.member.id || '')
+    }).catch(e => { if (live) { setLoaded([]); toast(trainerError(e)) } })
+    return () => { live = false }
+  }, [])
+  const chosen = given || (loaded || []).filter(m => m.member.id === who)
+  const plan = chosen.map(m => ({ ...m, outcome: assignOutcome(m.levels) }))
+  const n = plan.filter(p => p.outcome !== 'skipped').length
+  const go = () => {
+    setBusy(true)
+    assignProgramme({ memberIds: chosen.map(m => m.member.id), programmeId: pid, message: msg.trim() || undefined })
+      .then(r => { toast(assignResult(r)); close(); done?.(r) })
+      .catch(e => { setBusy(false); toast(e?.data?.code === 'too-big' ? t('That programme is too big to send.') : trainerError(e)) })
+  }
+  if (!programmes.length) return <><h3>{t('Send a programme')}</h3>
+    <p className="intg-lead">{t('Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.')}</p>
+    <Button onClick={close}>{t('Close')}</Button></>
+  if (!given && loaded == null) return <><h3>{t('Send a programme')}</h3><p className="muted small">{t('Loading…')}</p></>
+  if (!given && !loaded.length) return <><h3>{t('Send a programme')}</h3>
+    <p className="intg-lead">{t('Nobody connected yet')}</p>
+    <Button onClick={close}>{t('Close')}</Button></>
+  return <>
+    <h3>{t('Send a programme')}</h3>
+    <p className="intg-lead">{t('It lands in their Programmes, not started. They start it when they are ready.')}</p>
+    <Section>
+      <SelectRow icon="calendar" iconTint="var(--acc)" title={t('Programme')} value={pid} options={programmes.map(p => ({ value: p.id, label: p.name || t('Programme') }))} onChange={setPid} />
+      {!given && <SelectRow icon="person" iconTint="var(--blue)" title={t('Who gets it')} value={who} options={loaded.map(m => ({ value: m.member.id, label: m.member.name }))} onChange={setWho} />}
+    </Section>
+    <div className="intg-field" style={{ margin: '0 0 14px' }}>
+      <label className="intg-label" htmlFor="tr-prog-msg">{t('A word with it (optional)')}</label>
+      <TextArea id="tr-prog-msg" rows={2} maxLength={300} value={msg} onChange={e => setMsg(e.target.value)} />
+    </div>
+    <Section title={given ? t('Who gets it') : undefined} footer={t('They decide how far you may go. Suggestions wait for their yes.')}>
+      {plan.map(p => <Row key={p.member.id} title={p.member.name}
+        value={{ applied: t('Added directly'), suggested: t('As a suggestion'), skipped: t('Skipped, plans not shared') }[p.outcome]}
+        icon={p.outcome === 'applied' ? 'checkCircle' : p.outcome === 'suggested' ? 'lightbulb' : 'xmark'}
+        iconTint={p.outcome === 'applied' ? 'var(--green)' : p.outcome === 'suggested' ? 'var(--orange)' : 'var(--grey)'} />)}
+    </Section>
+    <Button variant="primary" disabled={busy || !n || pid == null} onClick={go}>{n ? t('Send to {0}', n) : t('Nobody can take it')}</Button>
     <div style={{ height: 8 }} />
     <Button onClick={close}>{t('Cancel')}</Button>
   </>

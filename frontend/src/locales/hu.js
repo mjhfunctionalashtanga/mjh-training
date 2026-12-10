@@ -6204,4 +6204,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "A sorozataid {0} képernyőjén az előzményeidbe mentődnek, amíg ez az edzés véget nem ér.",
   "{0} sets waiting to be saved": "Mentésre váró sorozatok: {0}",
   "My coach may log my workouts": "Az edzőm rögzítheti az edzéseimet",
+  "Send a programme": "Program küldése",
+  "Send to a client": "Küldés egy ügyfélnek",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Előbb a saját Tervedben készítsd el a programot. A rutinjai másolataival együtt megy, a tieid a tieid maradnak.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "A Programjaik közé kerül, elindítás nélkül. Akkor indítják, amikor készen állnak.",
+  "New programme: {0}": "Új program: {0}",
+  "Programme updated: {0}": "Program frissítve: {0}",
+  "That programme is running. End it first, then undo.": "Ez a program fut. Előbb fejezd be, aztán vond vissza.",
+  "That programme is too big to send.": "Ez a program túl nagy a küldéshez.",
 }

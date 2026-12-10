@@ -6280,4 +6280,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "{0}-এর স্ক্রিনে আপনার সেট এই সেশন শেষ না হওয়া পর্যন্ত আপনার ইতিহাসে সেভ হবে।",
   "{0} sets waiting to be saved": "সেভের অপেক্ষায় থাকা সেট: {0}",
   "My coach may log my workouts": "আমার ট্রেনার আমার ওয়ার্কআউট লগ করতে পারেন",
+  "Send a programme": "প্রোগ্রাম পাঠান",
+  "Send to a client": "একজন ক্লায়েন্টকে পাঠান",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "আগে নিজের প্ল্যানে প্রোগ্রামটি তৈরি করুন। এটি এর রুটিনগুলোর কপিসহ যায়, আপনারগুলো আপনারই থাকে।",
+  "It lands in their Programmes, not started. They start it when they are ready.": "এটি তাদের প্রোগ্রামে পৌঁছায়, শুরু না করেই। তারা প্রস্তুত হলে শুরু করে।",
+  "New programme: {0}": "নতুন প্রোগ্রাম: {0}",
+  "Programme updated: {0}": "প্রোগ্রাম আপডেট হয়েছে: {0}",
+  "That programme is running. End it first, then undo.": "এই প্রোগ্রামটি চলছে। আগে এটি শেষ করুন, তারপর পূর্বাবস্থায় ফেরান।",
+  "That programme is too big to send.": "এই প্রোগ্রামটি পাঠানোর জন্য খুব বড়।",
 }

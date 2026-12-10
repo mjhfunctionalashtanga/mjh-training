@@ -21,7 +21,7 @@ import { confirmSheet } from '../sheets.jsx'
 import { Section, Row, Button, SearchField, Segmented, Check, TextField, openSelectSheet } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 import TrainerMember, { Avatar, FlagPill } from '../components/TrainerMember.jsx'
-import { InviteSheet, GymCodeSheet, AssignSheet, CommentSheet, WeighSheet, WorkoutEditSheet, WorkoutAddSheet, MeasureSheet } from '../components/TrainerSheets.jsx'
+import { InviteSheet, GymCodeSheet, AssignSheet, SendProgrammeSheet, CommentSheet, WeighSheet, WorkoutEditSheet, WorkoutAddSheet, MeasureSheet } from '../components/TrainerSheets.jsx'
 
 // Held for this visit of the dashboard only (never stored): going from the list to a member and
 // back does not fetch the list again for a few seconds.
@@ -116,6 +116,7 @@ function MemberList({ list, overview, reload, selected, setSelected, openMember,
   const stop = () => { setSelecting(false); setSelected([]) }
   const chosen = (list?.members || []).filter(m => selected.includes(m.member.id))
   const assign = () => openSheet(close => <AssignSheet members={chosen} close={close} done={() => { stop(); reload() }} />)
+  const sendProgramme = () => openSheet(close => <SendProgrammeSheet members={chosen} close={close} done={() => { stop(); reload() }} />)
   const invite = () => openSheet(close => <InviteSheet overview={overview} close={close} />)
   const n = list?.members?.length || 0
   const mixed = new Set((list?.members || []).map(m => m.gym?.id || '')).size > 1
@@ -153,6 +154,7 @@ function MemberList({ list, overview, reload, selected, setSelected, openMember,
     {selecting && <div className="tr-bulk" role="toolbar" aria-label={t('Selected members')}>
       <span>{t('{0} selected', chosen.length)}</span>
       <Button variant="primary" size="sm" icon="dumbbell" disabled={!chosen.length} onClick={assign}>{t('Assign a routine')}</Button>
+      <Button variant="tinted" size="sm" icon="calendar" disabled={!chosen.length} onClick={sendProgramme}>{t('Send a programme')}</Button>
     </div>}
   </div>
 }
@@ -248,6 +250,7 @@ function Detail({ id, entry, onBack, reloadList }) {
     onMore={older}
     onComment={levels.workouts !== 'off' && mine ? w => openSheet(close => <CommentSheet member={member} workout={w} close={close} done={load} />) : null}
     onAssign={writable('plans') && mine ? () => openSheet(close => <AssignSheet members={[asMember]} close={close} done={load} />) : null}
+    onSendProgramme={writable('plans') && mine ? () => openSheet(close => <SendProgrammeSheet members={[asMember]} close={close} done={load} />) : null}
     onWeigh={writable('bodyweight') && mine ? () => openSheet(close => <WeighSheet member={member} unit={d.unit} level={levels.bodyweight} close={close} done={load} />) : null}
     onEdit={writable('workouts') && mine ? w => openSheet(close => <WorkoutEditSheet member={member} workout={w} customEx={d.customEx} unit={d.unit} level={levels.workouts} close={close} done={load} />) : null}
     onLog={writable('workouts') && mine ? () => openSheet(close => <WorkoutAddSheet member={member} recent={recentIds(d)} customEx={d.customEx} unit={d.unit} level={levels.workouts} close={close} done={load} />) : null}

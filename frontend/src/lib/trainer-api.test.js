@@ -42,6 +42,9 @@ describe('words', () => {
   it('changes', () => {
     expect(changeText({ kind: 'routine.put', isNew: true, name: 'Legs' })).toBe('New routine: Legs')
     expect(changeText({ kind: 'week.add', day: 1, name: 'Legs' })).toBe('On Mondays: Legs')
+    expect(changeText({ kind: 'programme.put', isNew: true, name: 'Block' })).toBe('New programme: Block')
+    expect(changeText({ kind: 'programme.put', isNew: false, name: 'Block' })).toBe('Programme updated: Block')
+    expect(trainerError({ data: { code: 'programme-running' } })).toBe('That programme is running. End it first, then undo.')
     expect(changeText({ kind: 'bodyweight.put', w: 68.1, d: '2026-11-05' }, 'kg')).toBe('Weigh-in: 68.1 kg on 2026-11-05')
     // A custom exercise they already had is not news.
     expect(changeLines([{ kind: 'custom.put', kept: true, name: 'x' }, { kind: 'routine.remove', name: 'Push' }])).toEqual(['Routine removed: Push'])

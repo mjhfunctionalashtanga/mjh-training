@@ -6167,4 +6167,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "Các hiệp của bạn trên màn hình của {0} sẽ được lưu vào lịch sử của bạn cho đến khi buổi tập này kết thúc.",
   "{0} sets waiting to be saved": "{0} hiệp đang chờ lưu",
   "My coach may log my workouts": "Huấn luyện viên của tôi được ghi buổi tập của tôi",
+  "Send a programme": "Gửi giáo án",
+  "Send to a client": "Gửi cho học viên",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Hãy tạo giáo án trong Kế hoạch của bạn trước. Giáo án được gửi kèm bản sao các bài tập của nó, của bạn vẫn là của bạn.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "Giáo án vào mục Giáo án của họ, chưa bắt đầu. Họ bắt đầu khi sẵn sàng.",
+  "New programme: {0}": "Giáo án mới: {0}",
+  "Programme updated: {0}": "Đã cập nhật giáo án: {0}",
+  "That programme is running. End it first, then undo.": "Giáo án này đang chạy. Hãy kết thúc trước rồi hoàn tác.",
+  "That programme is too big to send.": "Giáo án này quá lớn để gửi.",
 };

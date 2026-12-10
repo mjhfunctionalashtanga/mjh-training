@@ -21,6 +21,8 @@ export const photoBlob = (memberId, hash) => apiBlob('/api/trainer/member/photo?
 export const getMember = (id, before) => api('/api/trainer/member?' + q({ id, before, today: todayISO() }))
 export const sendOps = (memberId, ops, message) => post('/api/trainer/ops', { memberId, ops, message })
 export const assignRoutine = ({ memberIds, routineId, day, message }) => post('/api/trainer/assign', { memberIds, routineId, day, message })
+/** "Send a programme": one of my programmes and copies of its routines; it lands not started. */
+export const assignProgramme = ({ memberIds, programmeId, message }) => post('/api/trainer/assign-programme', { memberIds, programmeId, message })
 export const commentOn = (memberId, workoutId, text) => post('/api/trainer/comment', { memberId, workoutId, text })
 export const makeCode = ({ gymId, maxUses, days }) => post('/api/trainer/codes', { gymId, maxUses, days })
 export const revokeCode = id => post('/api/trainer/codes/revoke', { id })
@@ -105,6 +107,7 @@ export function changeText(s, unit = 'kg') {
     case 'routine.remove': return t('Routine removed: {0}', s.name)
     case 'week.set': return s.name ? t('{0}: {1}', weekdayName(s.day), s.name) : t('{0}: rest day', weekdayName(s.day))
     case 'week.add': return t('On {0}s: {1}', weekdayName(s.day), s.name)
+    case 'programme.put': return s.isNew ? t('New programme: {0}', s.name) : t('Programme updated: {0}', s.name)
     case 'custom.put': return s.kept ? null : t('Exercise added: {0}', s.name)
     case 'bodyweight.put': return t('Weigh-in: {0} {1} on {2}', s.w, unit, s.d)
     case 'measurement.put': return t('Check-in on {0}', s.d)
@@ -137,6 +140,7 @@ export function trainerError(e) {
   if (code === 'changed-since') return t('You changed it since. Undo anyway?')
   if (code === 'expired' || code === 'not-open') return t('That one is not open any more.')
   if (code === 'no-user') return t('No account with that id.')
+  if (code === 'programme-running') return t('That programme is running. End it first, then undo.')
   if (code === 'not-free') return t('They can’t train people privately on this server, so there’s nothing to keep.')
   return e?.message || t('Something went wrong.')
 }

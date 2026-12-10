@@ -4609,6 +4609,14 @@ export const PT_BR_OVERRIDES = {
   "You are in. Train on {0}’s screen; your sets land in your history.": "Você entrou. Treine na tela de {0}; suas séries vão para o seu histórico.",
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "Suas séries na tela de {0} serão salvas no seu histórico até esta sessão acabar.",
   "{0} sets waiting to be saved": "Séries esperando para serem salvas: {0}",
+  "Send a programme": "Enviar um programa",
+  "Send to a client": "Enviar para um cliente",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Crie primeiro o programa no seu próprio Plano. Ele vai com cópias das rotinas, as suas continuam suas.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "Chega nos Programas da pessoa, sem começar. Ela começa quando estiver pronta.",
+  "New programme: {0}": "Programa novo: {0}",
+  "Programme updated: {0}": "Programa atualizado: {0}",
+  "That programme is running. End it first, then undo.": "Esse programa está rodando. Encerre primeiro e depois desfaça.",
+  "That programme is too big to send.": "Esse programa é grande demais para enviar.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

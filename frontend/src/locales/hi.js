@@ -6201,4 +6201,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "{0} की स्क्रीन पर आपके सेट इस सेशन के खत्म होने तक आपके इतिहास में सहेजे जाएँगे।",
   "{0} sets waiting to be saved": "सहेजे जाने के इंतज़ार में सेट: {0}",
   "My coach may log my workouts": "मेरे ट्रेनर मेरे वर्कआउट लॉग कर सकते हैं",
+  "Send a programme": "प्रोग्राम भेजें",
+  "Send to a client": "किसी क्लाइंट को भेजें",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "पहले अपने प्लान में प्रोग्राम बनाएं। यह अपने रूटीन की कॉपी के साथ जाता है, आपके रूटीन आपके ही रहते हैं।",
+  "It lands in their Programmes, not started. They start it when they are ready.": "यह उनके प्रोग्राम में पहुंचता है, शुरू किए बिना। तैयार होने पर वे इसे शुरू करते हैं।",
+  "New programme: {0}": "नया प्रोग्राम: {0}",
+  "Programme updated: {0}": "प्रोग्राम अपडेट हुआ: {0}",
+  "That programme is running. End it first, then undo.": "यह प्रोग्राम चल रहा है। पहले इसे खत्म करें, फिर पूर्ववत करें।",
+  "That programme is too big to send.": "यह प्रोग्राम भेजने के लिए बहुत बड़ा है।",
 }

@@ -6205,4 +6205,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "Твои подходы на экране пользователя {0} будут сохраняться в твою историю, пока эта тренировка не закончится.",
   "{0} sets waiting to be saved": "Подходы, ожидающие сохранения: {0}",
   "My coach may log my workouts": "Мой тренер может записывать мои тренировки",
+  "Send a programme": "Отправить программу",
+  "Send to a client": "Отправить клиенту",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Сначала создайте программу в своём Плане. Она уходит с копиями своих тренировок, ваши остаются вашими.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "Она появится в их Программах, не запущенной. Они запустят её, когда будут готовы.",
+  "New programme: {0}": "Новая программа: {0}",
+  "Programme updated: {0}": "Программа обновлена: {0}",
+  "That programme is running. End it first, then undo.": "Эта программа идёт. Сначала завершите её, потом отмените.",
+  "That programme is too big to send.": "Эта программа слишком большая для отправки.",
 }

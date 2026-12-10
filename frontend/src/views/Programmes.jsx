@@ -7,6 +7,8 @@ import { useUI } from '../store/useUI.js'
 import { t, tn } from '../lib/i18n.js'
 import { DAYS, exerciseNameText, fmtNum, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { confirmSheet, exportProgrammeFile } from '../sheets.jsx'
+import { trainerRoles } from '../lib/trainer-api.js'
+import { SendProgrammeSheet } from '../components/TrainerSheets.jsx'
 import Icon from '../components/Icon.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { Button, NumberField, Row, Section, Stepper, Switch } from '../components/ui.jsx'
@@ -231,6 +233,7 @@ export function ProgrammeEdit() {
   const { id } = useParams()
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
+  const config = useStore(s => s.config)
   const p = programmeById(S, id)
   if (!p) return <div className="narrow"><div className="hdr">
     <button className="iconbtn" data-back="/plan/programmes" onClick={() => nav('/plan/programmes')} aria-label={t('Programmes')}><Icon name="chevronLeft" /></button>
@@ -274,6 +277,8 @@ export function ProgrammeEdit() {
     <div className="prog-actions col">
       {!running && <Button variant="primary" icon="play" disabled={!summary} onClick={() => confirmStart(p)}>{t('Start programme')}</Button>}
       <Button variant="tinted" icon="share" onClick={() => exportProgrammeFile(id)}>{t('Share programme')}</Button>
+      {trainerRoles(config).trainer && <Button variant="tinted" icon="person" disabled={!programmeRoutineIds(S, p).length}
+        onClick={() => useUI.getState().openSheet(close => <SendProgrammeSheet programmeId={id} close={close} />)}>{t('Send to a client')}</Button>}
       <Button variant="danger" icon="trash" onClick={remove}>{t('Delete programme')}</Button>
     </div>
   </div>

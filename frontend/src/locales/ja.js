@@ -6133,4 +6133,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "{0}の画面でのあなたのセットは、このセッションが終わるまであなたの履歴に保存されます。",
   "{0} sets waiting to be saved": "保存待ちのセット: {0}",
   "My coach may log my workouts": "トレーナーが私のトレーニングを記録できる",
+  "Send a programme": "プログラムを送る",
+  "Send to a client": "クライアントに送る",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "まず自分のプランでプログラムを作ってください。ルーティンのコピーと一緒に送られ、あなたのものはそのまま残ります。",
+  "It lands in their Programmes, not started. They start it when they are ready.": "相手のプログラムに届きますが、開始はされません。準備ができたら相手が開始します。",
+  "New programme: {0}": "新しいプログラム: {0}",
+  "Programme updated: {0}": "プログラムを更新: {0}",
+  "That programme is running. End it first, then undo.": "このプログラムは実行中です。終了してから元に戻してください。",
+  "That programme is too big to send.": "このプログラムは大きすぎて送れません。",
 }

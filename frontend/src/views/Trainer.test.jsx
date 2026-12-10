@@ -18,7 +18,8 @@ vi.mock('../lib/api.js', () => ({
   }
 }))
 vi.mock('../store/useStore.js', () => {
-  const snap = () => ({ user: { id: 'u_marco', name: 'Marco' }, config: mocks.config, S: { lang: 'en', routines: [{ id: 'm1', name: 'Strong 5x5', ex: [{ id: '0025' }] }] } })
+  const snap = () => ({ user: { id: 'u_marco', name: 'Marco' }, config: mocks.config, S: { lang: 'en', routines: [{ id: 'm1', name: 'Strong 5x5', ex: [{ id: '0025' }] }],
+    programmes: { p1: { id: 'p1', name: 'Strength block', at: 1, weeks: [{}, { deload: true }], days: { 1: ['m1'] } } } } })
   const useStore = selector => selector ? selector(snap()) : snap()
   useStore.getState = snap
   return { useStore }
@@ -116,6 +117,29 @@ describe('the trainer list', () => {
     expect(mocks.posts.find(p => p[0] === '/api/trainer/assign')[1]).toMatchObject({ routineId: 'm1' })
     expect(mocks.posts.find(p => p[0] === '/api/trainer/assign')[1].memberIds.sort()).toEqual(['u_jo', 'u_lea', 'u_tim'])
   })
+  it('sends a programme to several at once, each told how it lands', async () => {
+    mocks.answers['POST /api/trainer/assign-programme'] = { ok: true, applied: 1, suggested: 1, skipped: 1, results: [] }
+    const host = render(<TrainerPage />)
+    await settle()
+    await click(byText(host, 'Select'))
+    for (const b of host.querySelectorAll('.tr-row .chk')) await click(b)
+    await click(byText(host, 'Send a programme'))
+    expect(mocks.sheets.length).toBe(1)
+    const sheet = render(mocks.sheets[0](() => {}))
+    expect(sheet.textContent).toContain('Send a programme')
+    expect(sheet.textContent).toContain('not started')
+    expect(sheet.textContent).toContain('Strength block')
+    expect(sheet.textContent).toContain('Added directly')
+    expect(sheet.textContent).toContain('As a suggestion')
+    expect(sheet.textContent).toContain('Skipped, plans not shared')
+    await click(byText(sheet, 'Send to 2'))
+    await settle()
+    const post = mocks.posts.find(p => p[0] === '/api/trainer/assign-programme')[1]
+    expect(post.programmeId).toBe('p1')
+    expect(post.memberIds.sort()).toEqual(['u_jo', 'u_lea', 'u_tim'])
+    expect(mocks.posts.some(p => p[0] === '/api/trainer/assign')).toBe(false)
+    expect(mocks.toasts.at(-1)).toContain('1 added directly')
+  })
   it('nobody else: no roles, no dashboard', async () => {
     mocks.config = { trainers: { on: true, roles: { trainer: false, lead: false } } }
     render(<TrainerPage />)
@@ -138,6 +162,19 @@ describe('one member', () => {
     await click(byText(host, 'Plan'))
     expect(host.textContent).toContain('from Marco')
     expect(host.textContent).toContain('Assign a routine')
+    // Beside it, the programme: to this one member.
+    await click(byText(host, 'Send a programme'))
+    const sheet = render(mocks.sheets.at(-1)(() => {}))
+    await click(byText(sheet, 'Send to 1'))
+    expect(mocks.posts.find(p => p[0] === '/api/trainer/assign-programme')[1]).toMatchObject({ programmeId: 'p1', memberIds: ['u_lea'] })
+  })
+  it('no "Send a programme" where plans are only for looking at', async () => {
+    mocks.params = { id: 'u_lea' }
+    mocks.answers['/api/trainer/member'] = { ...mocks.answers['/api/trainer/member'], levels: lv({ plans: 'view' }) }
+    const host = render(<TrainerPage />)
+    await settle()
+    await click(byText(host, 'Plan'))
+    expect(byText(host, 'Send a programme')).toBeUndefined()
   })
   it('corrects a workout, logs one and a check-in, each as the member allows', async () => {
     mocks.params = { id: 'u_lea' }

@@ -6167,4 +6167,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "Tvoje série na obrazovce uživatele {0} se budou ukládat do tvé historie, dokud tento trénink neskončí.",
   "{0} sets waiting to be saved": "Série čekající na uložení: {0}",
   "My coach may log my workouts": "Můj trenér smí zapisovat moje tréninky",
+  "Send a programme": "Poslat program",
+  "Send to a client": "Poslat klientovi",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Nejdřív si program vytvoř ve vlastním Plánu. Odejde s kopiemi svých rutin, tvoje zůstanou tvoje.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "Objeví se v jejich Programech, nespuštěný. Spustí ho, až budou připraveni.",
+  "New programme: {0}": "Nový program: {0}",
+  "Programme updated: {0}": "Program aktualizován: {0}",
+  "That programme is running. End it first, then undo.": "Ten program běží. Nejdřív ho ukonči, pak vrať zpět.",
+  "That programme is too big to send.": "Ten program je příliš velký na odeslání.",
 }

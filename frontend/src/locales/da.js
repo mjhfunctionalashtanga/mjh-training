@@ -6141,4 +6141,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "Dine sæt på skærmen hos {0} gemmes i din historik, indtil denne træning slutter.",
   "{0} sets waiting to be saved": "Sæt, der venter på at blive gemt: {0}",
   "My coach may log my workouts": "Min træner må logge mine pas",
+  "Send a programme": "Send et program",
+  "Send to a client": "Send til en klient",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Lav først programmet i din egen Plan. Det sendes med kopier af dets rutiner, dine forbliver dine.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "Det lander i deres Programmer, ikke startet. De starter det, når de er klar.",
+  "New programme: {0}": "Nyt program: {0}",
+  "Programme updated: {0}": "Program opdateret: {0}",
+  "That programme is running. End it first, then undo.": "Det program kører. Afslut det først, og fortryd så.",
+  "That programme is too big to send.": "Det program er for stort til at sende.",
 }

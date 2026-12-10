@@ -6212,4 +6212,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "เซ็ตของคุณบนหน้าจอของ {0} จะบันทึกลงประวัติของคุณจนกว่าเซสชันนี้จะจบ",
   "{0} sets waiting to be saved": "เซ็ตที่รอบันทึก: {0}",
   "My coach may log my workouts": "เทรนเนอร์ของฉันบันทึกการออกกำลังกายของฉันได้",
+  "Send a programme": "ส่งโปรแกรม",
+  "Send to a client": "ส่งให้ลูกค้า",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "สร้างโปรแกรมในแผนของคุณเองก่อน โปรแกรมจะส่งไปพร้อมสำเนารูทีน ของคุณยังเป็นของคุณ",
+  "It lands in their Programmes, not started. They start it when they are ready.": "โปรแกรมจะไปอยู่ในโปรแกรมของเขา โดยยังไม่เริ่ม เขาเริ่มเองเมื่อพร้อม",
+  "New programme: {0}": "โปรแกรมใหม่: {0}",
+  "Programme updated: {0}": "อัปเดตโปรแกรมแล้ว: {0}",
+  "That programme is running. End it first, then undo.": "โปรแกรมนี้กำลังทำอยู่ จบก่อนแล้วค่อยเลิกทำ",
+  "That programme is too big to send.": "โปรแกรมนี้ใหญ่เกินกว่าจะส่งได้",
 }

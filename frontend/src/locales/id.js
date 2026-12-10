@@ -6166,4 +6166,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "Set-mu di layar {0} akan disimpan ke riwayatmu sampai sesi ini berakhir.",
   "{0} sets waiting to be saved": "{0} set menunggu disimpan",
   "My coach may log my workouts": "Pelatih saya boleh mencatat sesi latihan saya",
+  "Send a programme": "Kirim program",
+  "Send to a client": "Kirim ke klien",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Buat dulu programnya di Plan kamu sendiri. Program dikirim dengan salinan rutinnya, milikmu tetap milikmu.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "Masuk ke Program mereka, belum dimulai. Mereka memulainya saat siap.",
+  "New programme: {0}": "Program baru: {0}",
+  "Programme updated: {0}": "Program diperbarui: {0}",
+  "That programme is running. End it first, then undo.": "Program itu sedang berjalan. Akhiri dulu, lalu urungkan.",
+  "That programme is too big to send.": "Program itu terlalu besar untuk dikirim.",
 };

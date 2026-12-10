@@ -6197,4 +6197,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "Tavo serijos ekrane, kurį turi {0}, bus saugomos tavo istorijoje, kol ši treniruotė baigsis.",
   "{0} sets waiting to be saved": "Serijų, laukiančių išsaugojimo: {0}",
   "My coach may log my workouts": "Mano treneris gali įrašyti mano treniruotes",
+  "Send a programme": "Siųsti programą",
+  "Send to a client": "Siųsti klientui",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Pirmiausia sukurk programą savo Plane. Ji siunčiama su jos rutinų kopijomis, tavosios lieka tavo.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "Ji atsiduria jų Programose, nepradėta. Jie ją pradės, kai bus pasiruošę.",
+  "New programme: {0}": "Nauja programa: {0}",
+  "Programme updated: {0}": "Programa atnaujinta: {0}",
+  "That programme is running. End it first, then undo.": "Ši programa vykdoma. Pirma ją užbaik, tada atšauk.",
+  "That programme is too big to send.": "Ši programa per didelė siųsti.",
 }

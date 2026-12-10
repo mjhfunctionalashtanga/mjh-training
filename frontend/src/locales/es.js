@@ -6201,4 +6201,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "Tus series en la pantalla de {0} se guardarán en tu historial hasta que termine esta sesión.",
   "{0} sets waiting to be saved": "Series pendientes de guardar: {0}",
   "My coach may log my workouts": "Mi entrenador puede registrar mis entrenos",
+  "Send a programme": "Enviar un programa",
+  "Send to a client": "Enviar a un cliente",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Crea primero el programa en tu propio Plan. Se envía con copias de sus rutinas; las tuyas siguen siendo tuyas.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "Llega a sus Programas sin empezar. Lo empiezan cuando estén listos.",
+  "New programme: {0}": "Programa nuevo: {0}",
+  "Programme updated: {0}": "Programa actualizado: {0}",
+  "That programme is running. End it first, then undo.": "Ese programa está en curso. Termínalo primero y luego deshaz.",
+  "That programme is too big to send.": "Ese programa es demasiado grande para enviarlo.",
 }

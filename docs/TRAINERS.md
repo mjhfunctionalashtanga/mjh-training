@@ -207,6 +207,7 @@ in the store, localStorage or a file.
 | `GET /api/trainer/member/photo?id=&hash=` | trainer, gym lead | One progress photo (a still filed under a day or on a workout), only while `photos` is shared with this person, checked for every file. 403 `level` without the grant. Form videos, custom exercise pictures, sounds and the profile picture are never served. Logged like any other look. Budget `trainer.photo`. |
 | `POST /api/trainer/ops` | trainer | Changes, see below. Budget `trainer.ops`. |
 | `POST /api/trainer/assign` | trainer | One of the trainer's own routines to up to 50 members, optionally onto a weekday. Per member `applied`, `suggested` or `skipped` (with the reason). Each member spends one `trainer.ops`. |
+| `POST /api/trainer/assign-programme` | trainer | One of the trainer's own programmes, with copies of the routines it schedules, to up to 50 members. Same outcomes and budget as assign. See "Sending a programme" below. |
 | `POST /api/trainer/comment` | trainer | A comment on a workout (needs workouts at See). It goes to the member's inbox and a push, never into their data. Budget `trainer.comment`. |
 | `POST /api/trainer/leave-gym` | trainer | See above. |
 | `GET /api/gym?id=` | gym lead | The gym: trainers with member counts, every member who joined with their trainers, whether they share anything with the lead and, where the lead row shares key numbers, the same summary. |
@@ -250,6 +251,37 @@ adding a second one.
 member's sharing file. `POST /api/sharing/undo` puts it back as the member's own newest change, so
 it wins on every device. When the member changed one of those entries since, it answers 409
 `changed-since` and the app asks before sending it again with `force`.
+
+### Sending a programme (MJH Training fork)
+
+"Send a programme" sits beside "Assign a routine": in the dashboard's selection bar, on a member's
+Plan tab, and as "Send to a client" on a programme in Plan → Programmes (only for a trainer, who
+then picks one connected member). `POST /api/trainer/assign-programme` takes `{ memberIds,
+programmeId, message }` and nothing else: the programme and its routines are read from the trainer's
+own profile on the server.
+
+- **What goes.** The programme is checked against the app's caps (16 weeks, a loop of 64 steps, 200
+  targets a week; refused with 413 `too-big`, never cut), plus 8 routines a weekday, 32 routines and
+  400 KB for the whole send, then cleaned with the same `normalizeProgramme` / `cleanWeek` as the app
+  (`api/trainers/programme-shape.js`, a hand copy of `lib/programmes.js`, held to it by
+  `api/test/programme-shape-parity.test.js`). Only `name`, `weeks`, `days` or `sequence` travel; no
+  `src`, no run state. Malformed is 400 `bad-programme`. Each routine it schedules goes through the
+  same `routineCopy` as assign (80 exercises, 4000 bytes an exercise, 60000 a routine, no media),
+  with the custom exercises it needs.
+- **How it lands.** One set of ops through the same path as a routine: `custom.put`s, a
+  `routine.put` per routine (with `origin.sourceId`), then the server-only `programme.put`, which
+  maps the programme's routine ids to the copies just written, in `days`, `sequence` and the
+  `routineId:exerciseId` target keys, the way plan import does (`importedProgramme`). A routine the
+  trainer no longer has drops out. It is written into `S.programmes` (stamped `programmes.<id>`),
+  never `S.programme`, `S.week` or `S.rotation`: the member finds it in Programmes, not running,
+  and starts it themself. Same consent gates as assign: directly at "Change directly", a suggestion
+  at "Suggest" (the same ops, applied on their yes), skipped otherwise.
+- **Sending again** follows assign's rule: the same trainer's routine (`origin.id` + `sourceId`)
+  replaces its copy, and so does the programme, so nothing piles up. A copy the member is running
+  keeps running: its weeks and targets update, its schedule is the one applied when they started it.
+- **Undo** takes the programme (and the routine copies) back like any change, except a programme
+  the member is running: 409 `programme-running`, end it first.
+- There is no trainer tool in the MCP server (`mcp/`), so there is no programme equivalent either.
 
 ## The member's inbox and notices
 

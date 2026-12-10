@@ -6256,4 +6256,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "ستُحفظ مجموعاتك على شاشة {0} في سجلك حتى تنتهي هذه الجلسة.",
   "{0} sets waiting to be saved": "مجموعات تنتظر الحفظ: {0}",
   "My coach may log my workouts": "يمكن لمدربي تسجيل تماريني",
+  "Send a programme": "إرسال برنامج",
+  "Send to a client": "إرسال إلى عميل",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "أنشئ البرنامج أولًا في خطتك. يُرسل مع نسخ من روتيناته، وتبقى روتيناتك لك.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "يصل إلى برامجهم دون أن يبدأ. يبدؤونه عندما يكونون مستعدين.",
+  "New programme: {0}": "برنامج جديد: {0}",
+  "Programme updated: {0}": "تم تحديث البرنامج: {0}",
+  "That programme is running. End it first, then undo.": "هذا البرنامج قيد التشغيل. أنهِه أولًا ثم تراجع.",
+  "That programme is too big to send.": "هذا البرنامج أكبر من أن يُرسل.",
 }

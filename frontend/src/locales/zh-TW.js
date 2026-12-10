@@ -6194,4 +6194,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "你在 {0} 的螢幕上做的組會儲存到你的歷史中，直到這次訓練結束。",
   "{0} sets waiting to be saved": "{0} 組等待儲存",
   "My coach may log my workouts": "我的教練可以記錄我的訓練",
+  "Send a programme": "傳送課表",
+  "Send to a client": "傳送給學員",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "請先在你自己的計畫裡建立這份課表。它會連同其訓練組合的副本一起傳送，你的仍是你的。",
+  "It lands in their Programmes, not started. They start it when they are ready.": "它會出現在對方的課表清單裡，不會自動開始。對方準備好後自行開始。",
+  "New programme: {0}": "新課表：{0}",
+  "Programme updated: {0}": "課表已更新：{0}",
+  "That programme is running. End it first, then undo.": "這份課表正在進行。請先結束它，再復原。",
+  "That programme is too big to send.": "這份課表太大，無法傳送。",
 }

@@ -6201,4 +6201,12 @@ export default {
   "Your sets on {0}’s screen will be saved to your history until this session ends.": "{0} adlı kişinin ekranındaki setlerin, bu antrenman bitene kadar geçmişine kaydedilecek.",
   "{0} sets waiting to be saved": "Kaydedilmeyi bekleyen set: {0}",
   "My coach may log my workouts": "Antrenörüm antrenmanlarımı kaydedebilir",
+  "Send a programme": "Program gönder",
+  "Send to a client": "Bir danışana gönder",
+  "Make the programme in your own Plan first. It goes out with copies of its routines, yours stay yours.": "Programı önce kendi Planında oluştur. Rutinlerinin kopyalarıyla gider, seninkiler senin kalır.",
+  "It lands in their Programmes, not started. They start it when they are ready.": "Programlarına başlatılmadan düşer. Hazır olduklarında başlatırlar.",
+  "New programme: {0}": "Yeni program: {0}",
+  "Programme updated: {0}": "Program güncellendi: {0}",
+  "That programme is running. End it first, then undo.": "Bu program devam ediyor. Önce bitir, sonra geri al.",
+  "That programme is too big to send.": "Bu program göndermek için çok büyük.",
 }
