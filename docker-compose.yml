@@ -69,6 +69,12 @@ services:
       # the mcp service starts fine and /mcp answers that it is off.
       - MCP_BACKEND=${MCP_BACKEND:-mcp}
       - MCP_PORT=${MCP_PORT:-3100}
+    # Optional, off by default: extra static files served beside the app (docs/SELF_HOSTING.md,
+    # "Extra static files"). A folder mounted read-only under the web root is served at that path;
+    # for example class plan files at https://<your host>/classes/plans/<slug>.opengym-plan.json,
+    # which the app's class links (#/class/<slug>) fetch from this same server and nowhere else.
+    # volumes:
+    #   - ./static/classes:/usr/share/nginx/html/classes:ro
 
   # Optional: MCP over HTTPS, so an AI assistant that cannot start a local process (a hosted one,
   # a phone app) can use openGym's tools at https://<your host>/mcp with a scoped token from

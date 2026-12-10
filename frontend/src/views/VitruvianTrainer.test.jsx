@@ -410,6 +410,108 @@ describe('a group circuit', () => {
   })
 })
 
+describe('classes of several circuits (MJH Training)', () => {
+  const VIT = (mode, kg, reps) => ({ v: 1, mode, reps, kgPerCable: kg })
+  const part = (sg, after, machineId, vit, ids) => [
+    { id: machineId, reps: vit.reps, sg, sgName: `${sg} name`, sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3, after }, vitruvian: vit },
+    ...ids.map(id => ({ id, reps: 10, sg, sgName: `${sg} name`, sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3, after } })),
+  ]
+  const threeCircuits = (id, name, vits) => ({ id, name, ex: [
+    ...part('w', 285, '0861', vits[0], ['0001', '0002', '0003']),
+    ...part('s', 285, '0861', vits[1], ['0004', '0005']),
+    ...part('c', 15, '0861', vits[2], ['0006', '0007', '0008']),
+  ] })
+  const buttons = () => [...host.querySelectorAll('button, [role=button]')]
+  const classRows = () => buttons().filter(b => b.querySelector('.lrow-t')?.textContent.startsWith('Class '))
+  const stationsOf = id => [...host.querySelectorAll(`[data-station^="${id}:"]`)].map(b => b.textContent)
+  const type = async (el, value) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await tick(10)
+  }
+
+  it('a class loads circuit 1; Next circuit moves to 2 and 3, before and during the session, with only that circuit\'s stations', async () => {
+    useStore.getState().update(s => {
+      s.routines = [
+        threeCircuits('k1', 'Class 001 · Lower · Studio', [VIT('tut', 5, 10), VIT('oldSchool', 10, 8), VIT('pump', 7.5, 15)]),
+        // a home version: no machine slot, not a class
+        { id: 'h1', name: 'Class 001 · Lower · Home', ex: part('w', 285, '0009', {}, ['0001']).map(({ vitruvian: _v, ...e }) => e) },
+      ]
+    })
+    await connected()
+    expect(buttons().some(b => b.textContent.includes('Class 001 · Lower · Home'))).toBe(false)
+    const row = buttons().find(b => b.textContent.includes('Class 001 · Lower · Studio'))
+    expect(row.textContent).toContain('3 circuits')
+    await act(async () => row.click())
+    await tick(10)
+    expect($('[data-class-part]').textContent).toContain('Circuit 1 of 3')
+    expect(host.textContent).toContain('TUT')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('Circuit 2 of 3')
+    expect(host.textContent).toContain('Old School')
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    // circuit 2: its two stations, not the 8 of the whole routine, and the machine slot is not one
+    expect(stationsOf('u1')).toHaveLength(2)
+    expect($('[data-class-part]').textContent).toContain('Circuit 2 of 3')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('Circuit 3 of 3')
+    expect(stationsOf('u1')).toHaveLength(3)
+    expect($('[data-next-circuit]')).toBeNull()
+    // the people went on with it
+    expect(host.querySelectorAll('[data-station^="guest:"]').length).toBe(3)
+  })
+
+  it('your settings come from the tapped class, not from another class with the same machine exercise', async () => {
+    useStore.getState().update(s => {
+      s.routines = [
+        threeCircuits('k1', 'Class 001 · Lower · Studio', [VIT('oldSchool', 5, 6), VIT('oldSchool', 5, 6), VIT('oldSchool', 5, 6)]),
+        threeCircuits('k2', 'Class 002 · Upper · Studio', [VIT('pump', 5, 14), VIT('pump', 5, 14), VIT('pump', 5, 14)]),
+      ]
+    })
+    await connected()
+    await act(async () => buttons().find(b => b.textContent.includes('Class 002')).click())
+    await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    expect(host.textContent).toMatch(/14 × [\d.]+ kg\/cable, Pump/)
+    expect(host.textContent).not.toMatch(/6 × [\d.]+ kg\/cable, Old School/)
+  })
+
+  it('many classes: a search box and the class after the last one run', async () => {
+    useStore.getState().update(s => {
+      s.routines = Array.from({ length: 10 }, (_, i) => {
+        const n = String(i + 1).padStart(3, '0')
+        return { id: `k${n}`, name: `Class ${n} · ${i % 2 ? 'Upper' : 'Lower'} · Studio`, ex: part('g', 0, '0861', VIT('oldSchool', 5, 10), ['0001']) }
+      })
+    })
+    localStorage.setItem('vt_last_class_v1', 'k004')
+    await connected()
+    expect($('[data-class-search]')).not.toBeNull()
+    expect($('.vt-next-class').textContent).toContain('Next class: Class 005 · Lower · Studio')
+    // not the whole list until you search
+    expect(classRows()).toHaveLength(0)
+    await type($('[data-class-search]'), '7')
+    expect(classRows().map(b => b.querySelector('.lrow-t').textContent)).toEqual(['Class 007 · Lower · Studio'])
+    await type($('[data-class-search]'), 'upper')
+    expect(classRows()).toHaveLength(5)
+    await type($('[data-class-search]'), 'nothing like it')
+    expect(host.textContent).toContain('No class matches that.')
+    // running a class moves the pointer on
+    await type($('[data-class-search]'), '9')
+    await act(async () => classRows().find(b => b.textContent.includes('Class 009')).click())
+    await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    expect(localStorage.getItem('vt_last_class_v1')).toBe('k009')
+  })
+})
+
 describe('training together on one machine', () => {
   it('two people take turns: up next, each set goes to its own place, a guest\'s is not saved', async () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))

@@ -35,6 +35,7 @@ import {
 } from '../lib/machine-rotation.ts'
 import { Button, Row, Section, Segmented, Stepper } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
+import { classesOf, nextClass, findClasses, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { useVitruvianPass, useVitruvianMachine, RangeBar, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import {
   saveCap, passIsAdmin, coachTools, partnerTools,
@@ -49,6 +50,11 @@ const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentri
 const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
 /** Set ends that log on their own; the safety stops offer a button instead. */
 const AUTO_LOG = new Set(['complete', 'user', 'stall'])
+/** From this many classes on, the list gets a search box and a "Next class" row instead of every class. */
+const CLASS_SEARCH_FROM = 9
+const CLASS_LIST_MAX = 12
+const readLastClass = () => { try { return localStorage.getItem(LAST_CLASS_KEY) } catch { return null } }
+const writeLastClass = id => { try { localStorage.setItem(LAST_CLASS_KEY, id) } catch { /* the pointer just does not move */ } }
 
 /** The gate: renders nothing until the server says so, and nothing ever otherwise. */
 export default function VitruvianTrainer() {
@@ -58,6 +64,16 @@ export default function VitruvianTrainer() {
 }
 
 const secs = ms => (Math.round(ms / 100) / 10).toFixed(1)
+
+/** Where a class is: "Circuit 2 of 3", its name, and Next circuit (null while a set runs). */
+function ClassPartBar({ cls, part, onNext }) {
+  const p = cls.parts[part]
+  const more = part + 1 < cls.parts.length
+  return <div className="vt-part" data-class-part={part + 1}>
+    <div><b>{t('Circuit {0} of {1}', part + 1, cls.parts.length)}</b>{p?.name ? <span className="sub"> · {p.name}</span> : null}</div>
+    {more && <Button size="small" onClick={onNext || undefined} disabled={!onNext} data-next-circuit>{t('Next circuit')}</Button>}
+  </div>
+}
 const newId = () => `vt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
@@ -114,6 +130,10 @@ function Trainer({ pass, onGateLost }) {
   const [pattern, setPattern] = useState('partner')
   const [setsEach, setSetsEach] = useState(3)
   const [circuitId, setCircuitId] = useState('')
+  /** The class loaded with one tap, and which of its circuits: { id, part }. */
+  const [classSel, setClassSel] = useState(null)
+  const [classQuery, setClassQuery] = useState('')
+  const [lastClass, setLastClass] = useState(readLastClass)
   const [setupProblem, setSetupProblem] = useState('')
   const [lines, setLines] = useState([])
   const [waiting, setWaiting] = useState(0)
@@ -312,20 +332,49 @@ function Trainer({ pass, onGateLost }) {
     ...guests,
   ]
   const circuits = (routines || []).filter(rt => (rt?.ex || []).some(e => cleanCircuit(e?.sgCircuit))).map(rt => ({ id: rt.id, name: rt.name || '' }))
-  // Classes: a routine that is ONE circuit from first slot to last (a client's routine with a
-  // warm-up block and a circuit is not a class), with exactly one machine slot.
-  const oneCircuit = rt => {
-    const ex = rt?.ex || []
-    return ex.length > 1 && ex.every(e => e?.sg && e.sg === ex[0].sg && cleanCircuit(e.sgCircuit)?.mode === 'circuit')
+  // Classes (lib/trainer-classes.ts): routines made only of circuits, one after the other, each
+  // with exactly one machine slot. A client's routine with a warm-up block is not a class.
+  const isMachineSlot = e => !!cleanVitruvianSettings(e?.vitruvian) && TRAINER_MODES.includes(e.vitruvian.mode) && !e.vitruvian.justLift
+  const classes = classesOf(routines, isMachineSlot)
+  const selClass = classSel ? classes.find(c => c.id === classSel.id) || null : null
+  const selPart = selClass ? selClass.parts[classSel.part] || null : null
+  /** The machine settings of a class circuit's machine slot, as a person's starting point. */
+  const partBase = (cls, part) => {
+    const rt = (routines || []).find(r => r?.id === cls.id)
+    const p = cls.parts[part]
+    const v = cleanVitruvianSettings(rt?.ex?.[p.slot]?.vitruvian)
+    return { exId: p.exId, v, routineId: cls.id, slot: p.slot }
   }
-  const classes = (routines || []).filter(oneCircuit).map(rt => planned.filter(x => x.rt.id === rt.id)).filter(xs => xs.length === 1).map(xs => xs[0])
-  const useClass = x => {
-    usePlanned(x)
+  /** One tap: the machine exercise and settings of circuit `part`, Group circuit, its stations and rounds. */
+  const useClass = (cls, part = 0) => {
+    const rt = (routines || []).find(r => r?.id === cls.id)
+    const p = cls.parts[part]
+    if (!rt || !p) return
+    usePlanned({ rt, e: rt.ex[p.slot], i: p.slot })
     setPattern('group')
-    setCircuitId(x.rt.id)
-    const c = cleanCircuit(x.e?.sgCircuit)
-    if (c?.mode === 'circuit' && c.rounds) setSetsEach(c.rounds)
+    setCircuitId(cls.id)
+    setSetsEach(p.rounds)
+    setClassSel({ id: cls.id, part })
   }
+  /** Next circuit of the class: before the start it just loads; during a group session the same people go on. */
+  const nextCircuit = () => {
+    if (!selClass || classSel.part + 1 >= selClass.parts.length) return
+    const part = classSel.part + 1
+    useClass(selClass, part)
+    const r0 = rotRef.current
+    if (!r0) return
+    const p = selClass.parts[part]
+    const base = partBase(selClass, part)
+    try {
+      setRot(newRotation({ pattern: r0.pattern, people: r0.people.map(c => ({ id: c.id, name: c.name, kind: c.kind, unit: c.unit, choice: choiceFor(c, base) })), setsEach: p.rounds, stations: p.stations }))
+      stationLogged.current = new Set()
+      setLast(null)
+    } catch (e) { setSetupProblem(e?.message || String(e)) }
+  }
+  const upcoming = nextClass(classes, lastClass)
+  const manyClasses = classes.length >= CLASS_SEARCH_FROM
+  const shownClasses = manyClasses ? (classQuery.trim() ? findClasses(classes, classQuery).slice(0, CLASS_LIST_MAX) : []) : classes
+  const classSubtitle = c => [exerciseNameText(exOr(c.parts[0].exId)), c.parts.length > 1 ? t('{0} circuits', c.parts.length) : ''].filter(Boolean).join(' · ')
 
   const loadMembers = async () => {
     if (!coach) return
@@ -368,14 +417,17 @@ function Trainer({ pass, onGateLost }) {
   const toggle = id => setPicked(ids => (ids.includes(id) ? ids.filter(x => x !== id) : ids.length < 6 ? [...ids, id] : ids))
 
   /** A person's starting settings for `exId`: their own routine slot, else their last top weight, else 5 kg; within their cap. */
-  const choiceFor = c => {
+  // `base`: a class circuit's machine slot (partBase). Your own settings then come from THAT slot,
+  // never from the first routine that happens to have the same exercise (another class).
+  const choiceFor = (c, base = null) => {
+    const ex0 = base ? base.exId : exId
     const data = c.kind === 'me' ? { routines, workouts: null } : peopleData.current.get(c.id) || {}
-    const own = slotSettings(data.routines, exId)
-    const top = c.kind === 'me' ? ownTopW(useStore.getState().S.workouts, exId) : lastTopW(data.workouts, exId)
-    const v = own?.v
+    const own = c.kind === 'me' && base?.v ? { v: base.v, routineId: base.routineId, slot: base.slot } : slotSettings(data.routines, ex0)
+    const top = c.kind === 'me' ? ownTopW(useStore.getState().S.workouts, ex0) : lastTopW(data.workouts, ex0)
+    const v = own?.v || base?.v
     const kgStart = startingKg({ slotKg: v?.kgPerCable ?? null, lastTopW: top, unit: c.unit, cap: machine.capFor(c.id) })
     return {
-      exId, mode: v ? v.mode : mode, reps: v?.reps ?? reps, kgPerCable: kgStart, echoLevel: v?.echoLevel ?? echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v?.eccentricPct ?? ecc),
+      exId: ex0, mode: v ? v.mode : mode, reps: v?.reps ?? reps, kgPerCable: kgStart, echoLevel: v?.echoLevel ?? echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v?.eccentricPct ?? ecc),
       // Only your own slot is ever a place to save to.
       routineId: c.kind === 'me' ? own?.routineId ?? null : null, slot: c.kind === 'me' ? own?.slot ?? null : null,
     }
@@ -392,11 +444,16 @@ function Trainer({ pass, onGateLost }) {
       const rt = (routines || []).find(r => r?.id === circuitId) || (routines || []).find(r => r?.id === circuits[0]?.id)
       if (!rt) { setSetupProblem(t('A group circuit takes its other stations from one of your circuit routines. Make one first.')); return }
       circuitName = rt.name || ''
-      stations = (rt.ex || []).filter(e => e?.id != null && String(e.id) !== String(exId)).map(e => ({ id: String(e.id), reps: Number(e.reps) || Number(e.repsMax) || Number(e.repsMin) || 0, sec: Number(e.sec) || 0 }))
+      // A class's circuit: only that circuit's stations (its machine slot by place, not by id).
+      const cls = selClass && selClass.id === rt.id && selPart && String(selPart.exId) === String(exId) ? selClass : null
+      stations = cls ? selPart.stations
+        : (rt.ex || []).filter(e => e?.id != null && String(e.id) !== String(exId)).map(e => ({ id: String(e.id), reps: Number(e.reps) || Number(e.repsMax) || Number(e.repsMin) || 0, sec: Number(e.sec) || 0 }))
       peopleData.current.set('__circuit', { name: circuitName, routineId: rt.id })
+      if (cls) { writeLastClass(cls.id); setLastClass(cls.id) }
     }
+    const base = pat === 'group' && selClass && selClass.id === circuitId && selPart && String(selPart.exId) === String(exId) ? partBase(selClass, classSel.part) : null
     try {
-      setRot(newRotation({ pattern: pat, people: people.map(c => ({ id: c.id, name: c.name, kind: c.kind, unit: c.unit, choice: choiceFor(c) })), setsEach, stations }))
+      setRot(newRotation({ pattern: pat, people: people.map(c => ({ id: c.id, name: c.name, kind: c.kind, unit: c.unit, choice: choiceFor(c, base) })), setsEach, stations }))
       stationLogged.current = new Set()
     } catch (e) { setSetupProblem(e?.message || String(e)) }
   }
@@ -485,6 +542,8 @@ function Trainer({ pass, onGateLost }) {
       waitingText={!cur && !finished(rot) ? t('Nobody can take the machine yet: finish your stations.') : ''}
     />}
 
+    {rot && selClass && selClass.parts.length > 1 && circuitId === selClass.id && <ClassPartBar cls={selClass} part={classSel.part} onNext={running || countdown !== null ? null : nextCircuit} />}
+
     {running ? <div className="vt-live" data-live>
       {cur && <div className="vt-live-who">{cur.name}</div>}
       <div className="vt-reps" aria-live="polite">
@@ -518,8 +577,14 @@ function Trainer({ pass, onGateLost }) {
           machine's exercise and settings from that slot, and the routine's other exercises as the
           group circuit's stations with its rounds; then people are added and Start training. */}
       {!rot && classes.length > 0 && <Section title={t('Classes')} footer={t('One tap loads the machine exercise and the stations. Then add people and tap Start training.')}>
-        {classes.map(x => <Row key={`class-${x.rt.id}`} icon="list" title={x.rt.name} subtitle={exerciseNameText(exOr(x.e.id))} onClick={() => useClass(x)} accessory="chevron" />)}
+        {manyClasses && <div className="vt-pad">
+          <input className="input" type="search" value={classQuery} onChange={e => setClassQuery(e.target.value)} placeholder={t('Search classes: number, focus or level')} aria-label={t('Search classes: number, focus or level')} data-class-search />
+        </div>}
+        {manyClasses && upcoming && !classQuery.trim() && <Row key="class-next" icon="list" title={t('Next class: {0}', upcoming.name)} subtitle={classSubtitle(upcoming)} onClick={() => useClass(upcoming)} accessory="chevron" className="vt-next-class" />}
+        {shownClasses.map(c => <Row key={`class-${c.id}`} icon="list" title={c.name} subtitle={classSubtitle(c)} onClick={() => useClass(c)} accessory="chevron" />)}
+        {manyClasses && classQuery.trim() && !shownClasses.length && <div className="vt-pad sub">{t('No class matches that.')}</div>}
       </Section>}
+      {!rot && selClass && selClass.parts.length > 1 && <ClassPartBar cls={selClass} part={classSel.part} onNext={nextCircuit} />}
 
       {(!rot || cur) && <Section title={cur ? t('Set for {0}', cur.name) : t('Set')}>
         {!together && <Row icon="dumbbell" iconTint="var(--acc)" title={t('Exercise')} value={exName} accessory="chevron" onClick={pickExercise} />}
@@ -588,6 +653,8 @@ const CSS = `
 .vt-line.bad { color: var(--red, #c00); }
 .vt-mono { font-family: ui-monospace, Menlo, monospace; }
 .vt-pad { padding: 10px 14px; }
+.vt-pad .input { width: 100%; box-sizing: border-box; }
+.vt-part { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 14px; padding: 10px 14px; margin: 8px 0; background: color-mix(in srgb, var(--acc) 12%, transparent); font-size: 17px; }
 .vt-center { text-align: center; }
 .vt-count { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: color-mix(in srgb, var(--bg, #000) 88%, transparent); }
 .vt-count-n { font-size: 160px; font-weight: 800; color: var(--acc); line-height: 1; font-variant-numeric: tabular-nums; }

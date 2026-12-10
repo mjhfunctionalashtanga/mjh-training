@@ -8,7 +8,7 @@ import { t } from '../lib/i18n.js'
 import { scanCode, webScanner, MODULE_MISSING } from '../lib/scan.js'
 import { routeScannedText, shownText } from '../lib/scan-route.js'
 import { openRoutinePayload } from './RoutineShare.jsx'
-import { openLibraryLink } from './LibraryLink.jsx'
+import { openLibraryLink, openClassLink } from './LibraryLink.jsx'
 import { handleTagLink } from './Nfc.jsx'
 import CameraScan from './CameraScan.jsx'
 
@@ -24,6 +24,7 @@ export async function handleScannedText(text, { indexAddress: at } = {}) {
   if (route.kind === 'routine-link') await openRoutinePayload(route.payload)
   else if (route.kind === 'library') await openLibraryLink(route.link)
   else if (route.kind === 'tag') handleTagLink(route.url)
+  else if (route.kind === 'class') await openClassLink(route.slug)
   else ui().toast(t('That’s not an openGym code: {0}', shownText(route.text) || '?'))
   return route
 }

@@ -8,6 +8,7 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { nativeFetch } from '../lib/capacitor-fetch.js'
 import { fetchLibraryRoutine, authorFromEntries } from '../lib/library-link.js'
+import { classFetchLink } from '../lib/class-link.ts'
 import { confirmSheet, planImportSheet } from '../sheets.jsx'
 
 const ui = () => useUI.getState()
@@ -57,6 +58,32 @@ export async function openLibraryLink(link, { fetchImpl = nativeFetch, now = Dat
       confirmText: t('Open in browser'),
       onConfirm: () => openInBrowser(link.browserUrl),
     })
+    return false
+  }
+}
+
+const CLASS_ERRORS = {
+  offline: () => t('Couldn’t reach the server. Try again in a moment.'),
+  missing: () => t('That class isn’t on this server.'),
+  'bad-file': () => t('That class came back scrambled.'),
+}
+
+/**
+ * A class card's QR (lib/class-link.ts): the class's plan file from this app's own server, in the
+ * usual import sheet. Resolves true when the sheet opened. `deps` is for tests.
+ */
+export async function openClassLink(slug, { fetchImpl = (...a) => fetch(...a), now = Date.now(), loc } = {}) {
+  const link = classFetchLink(slug, loc)
+  if (!link) return false
+  if (last.key === link.planUrl && now - last.at < 5000) return false
+  last = { key: link.planUrl, at: now }
+  ui().toast(t('Fetching the class…'))
+  try {
+    const bundle = await fetchLibraryRoutine(link, { fetchImpl, unit: useStore.getState().S?.unit || 'kg' })
+    planImportSheet(bundle)
+    return true
+  } catch (e) {
+    ui().toast((CLASS_ERRORS[e?.code] || CLASS_ERRORS.offline)())
     return false
   }
 }

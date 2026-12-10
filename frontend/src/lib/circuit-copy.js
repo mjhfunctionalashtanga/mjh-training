@@ -76,6 +76,6 @@ export const cueWords = {
     return step?.r === 0 || step?.m !== 0 ? t('Go! {0}', nm) : t('Round {0}. Go! {1}', step.r + 1, nm)
   },
   // Between the sides of a hold: the same station again, the other side.
-  rest: (name, step) => (step?.warm ? t('Warm-up walk. Easy does it.') : step?.side ? t('Switch sides') : step?.round ? t('Round done. Breathe. {0} is next', name) : t('Rest. {0} is next', name)),
+  rest: (name, step) => (step?.warm ? t('Warm-up walk. Easy does it.') : step?.after ? t('Rest') : step?.side ? t('Switch sides') : step?.round ? t('Round done. Breathe. {0} is next', name) : t('Rest. {0} is next', name)),
   end: () => t('Time! That’s the circuit.'),
 }

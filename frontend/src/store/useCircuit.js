@@ -12,7 +12,7 @@ import { useStore } from './useStore.js'
 import { useUI } from './useUI.js'
 import {
   startRun, tickRun, doneStep, skipStep, pauseRun, resumeRun, stopRun, runStep, stepEndsAt, leftOf,
-  logStation, trimUnlogged, runResult, circuitOf, stationsOf, lockCues, programAdvance, stationNow,
+  logStation, trimUnlogged, runResult, circuitOf, stationsOf, lockCues, programAdvance, stationNow, chainedUnit, stepAt,
 } from '../lib/circuit.js'
 import { cueWords } from '../lib/circuit-copy.js'
 import { supersetMeta } from '../lib/superset-meta.js'
@@ -159,7 +159,7 @@ export const useCircuit = create((set, get) => ({
         // The station the clock caught you in: its reps are asked for before the result is kept.
         const p = run.partial
         if (p && run.stations[p.m]?.mode === 'reps' && (run.cfg.mode === 'amrap' || end.reason === 'stopped')) set({ ask: { m: p.m } })
-        else get().finish()
+        else { get().finish(); get().chain(end.at ?? now, now) }
       }
     }
   },
@@ -247,6 +247,32 @@ export const useCircuit = create((set, get) => ({
     save(null)
   },
 
+  /**
+   * A circuit that finished with a rest after its last round (a class: 4:30 between circuits) goes
+   * straight on into the session's next circuit, starting when that rest ended, with no get ready
+   * (lib/circuit.js chainedUnit). Anything else ends on the result screen, as always.
+   */
+  chain(at, now = Date.now()) {
+    const prev = get().run
+    const A = S()?.active
+    if (!prev || !A || (prev.wid != null && A.id !== prev.wid)) return false
+    const next = chainedUnit(prev, supersetUnits(A.entries), u => circuitOf(A.entries, u, { onTarget: true }))
+    if (!next) return false
+    const g = circuitUnitAt(A, next[0])
+    if (!g) return false
+    const stations = stationsOf(A.entries, g.unit, cfg => modeOf(cfg))
+    const run = startRun({ wid: A.id ?? null, sg: g.sg, unit: g.unit, cfg: g.cfg, stations, roundRest: g.roundRest, prep: false }, at)
+    set({ run, open: get().open, ask: null, result: null, pending: null })
+    save(run)
+    // Its first "Go", then the clock catches up to now (the rest may have ended while the phone slept).
+    const first = stepAt(run.cfg, run.stations, run.i)
+    if (first) { writeEvents(run, [{ type: 'step', step: first, i: run.i, at }]); feedback(run, [{ type: 'step', step: first, i: run.i, at }], now) }
+    bookLock(run)
+    get().loop()
+    get().tick(now)
+    return true
+  },
+
   /** The workout is being finished with the clock still going: it stops, and what was done is kept. */
   wrapUp() {
     const run = get().run
@@ -266,7 +292,7 @@ export function restoreCircuit() {
   if (!run || !A || (run.wid != null && A.id !== run.wid)) { if (run) save(null); return false }
   useCircuit.setState({ run })
   // It ended while the page was gone (the reps of the last station were never asked): keep what was done.
-  if (run.ended) { useCircuit.getState().finish(0); return true }
+  if (run.ended) { useCircuit.getState().finish(0); useCircuit.getState().chain(run.endedAt ?? Date.now()); return true }
   useCircuit.getState().loop()
   useCircuit.getState().tick()
   return true

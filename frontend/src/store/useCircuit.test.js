@@ -124,4 +124,42 @@ describe('the circuit player\'s clock', () => {
     expect(A.circuits[0]).toMatchObject({ rounds: 1, ended: 'stopped' })
     expect(A.entries[0].sets.length).toBe(1)
   })
+
+  it('a class runs its circuits on one clock: the rest after a circuit leads straight into the next', () => {
+    const c1 = { mode: 'intervals', work: 45, rest: 15, rounds: 2, after: 60 }
+    const c2 = { mode: 'intervals', work: 45, rest: 15, rounds: 2, after: 15 }
+    seed(c1, [entry('a', 'g1', c1, rows(2)), entry('b', 'g1', c1, rows(2), { mode: 'time', sec: 45 }), entry('c', 'g2', c2, rows(2)), entry('d', 'g2', c2, rows(2))])
+    useCircuit.getState().openAt(0); useCircuit.getState().start()
+    const t0 = 1_000_000 + PREP_SEC * 1000
+    // circuit 1: 4 × 45 + 3 × 15 = 225 s, then its 60 s rest; circuit 2 starts at 285 s with no get ready
+    vi.setSystemTime(t0 + 285_000 + 5_000)
+    useCircuit.getState().tick()
+    let st = useCircuit.getState()
+    expect(st.run.sg).toBe('g2')
+    expect(st.run.i).toBe(1)
+    expect(st.run.at).toBe(t0 + 285_000)
+    expect(st.result).toBe(null)
+    let A = useStore.getState().S.active
+    expect(A.circuits).toHaveLength(1)
+    expect(A.circuits[0]).toMatchObject({ sg: 'g1', ended: 'done', rounds: 2 })
+    expect(A.entries[0].sets.every(s => s.done && s.r === 10)).toBe(true)
+    // circuit 2 runs out (225 s + 15 s) and ends on the result screen: nothing after it
+    vi.setSystemTime(t0 + 285_000 + 240_000 + 1)
+    useCircuit.getState().tick()
+    st = useCircuit.getState()
+    A = useStore.getState().S.active
+    expect(A.circuits.map(x => x.sg)).toEqual(['g1', 'g2'])
+    expect(st.result).toMatchObject({ sg: 'g2', ended: 'done' })
+    expect(A.entries[3].sets.every(s => s.done)).toBe(true)
+  })
+
+  it('a circuit stopped early does not roll on into the next', () => {
+    const c1 = { mode: 'intervals', work: 45, rest: 15, rounds: 1, after: 60 }
+    seed(c1, [entry('a', 'g1', c1, rows(1)), entry('c', 'g2', c1, rows(1))])
+    useCircuit.getState().openAt(0); useCircuit.getState().start()
+    vi.setSystemTime(1_000_000 + PREP_SEC * 1000 + 10_000)
+    useCircuit.getState().stop()
+    expect(useCircuit.getState().run.sg).toBe('g1')
+    expect(useCircuit.getState().run.ended).toBe('stopped')
+  })
 })

@@ -123,3 +123,27 @@ describe('opening a library link', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('a class card (MJH Training)', () => {
+  const at = { origin: 'https://gym.example', pathname: '/' }
+  it('fetches the class from this server into the import sheet', async () => {
+    const { openClassLink } = await import('./LibraryLink.jsx')
+    const asked = []
+    const fetchImpl = async url => { asked.push(url); return { ok: true, status: 200, text: async () => JSON.stringify({ ...plan, name: 'Class 001 · Lower', routines: [{ id: 'r0', name: 'Class 001 · Lower', ex: [{ id: '0025', sets: 3, reps: 8 }] }] }) } }
+    expect(await openClassLink('class-001', { fetchImpl, loc: at })).toBe(true)
+    expect(asked).toEqual(['https://gym.example/classes/plans/class-001.opengym-plan.json'])
+    expect(m.imports[0].routines[0].name).toBe('Class 001 · Lower')
+  })
+  it('a class the server does not have says so', async () => {
+    const { openClassLink } = await import('./LibraryLink.jsx')
+    expect(await openClassLink('class-404', { fetchImpl: async () => ({ ok: false, status: 404 }), loc: at })).toBe(false)
+    expect(m.imports).toEqual([])
+    expect(m.toasts.at(-1)).toBe('That class isn’t on this server.')
+  })
+  it('never fetches a slug that is not one', async () => {
+    const { openClassLink } = await import('./LibraryLink.jsx')
+    let asked = 0
+    expect(await openClassLink('../../etc/passwd', { fetchImpl: async () => { asked++ }, loc: at })).toBe(false)
+    expect(asked).toBe(0)
+  })
+})
