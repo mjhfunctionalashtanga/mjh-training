@@ -2694,6 +2694,63 @@ paths:
                   wid: { type: string, description: 'The write id (`_wid`) of the stored document; absent before its first write.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /api/workouts/append:
+    post:
+      tags: [data]
+      operationId: appendWorkoutSet
+      summary: File one finished Vitruvian set as a workout (MJH fork, the Apple TV app)
+      description: |
+        For a device that never holds the whole profile (the Apple TV app, docs/dev/mjh-tvos.md).
+        The server reads the stored document, files the set as one more workout and commits it the
+        way `PUT /api/data` over that same document would, with nothing in between: no other
+        record changes. The workout is the one the web's Vitruvian trainer files for the same set:
+        named "Vitruvian", one entry, one done set of the working reps at kg per cable x 2 (0 for
+        Echo) in the profile's unit, the row marked `src: "vitruvian"` with the settings as `vit`.
+        No PR badges and no confirmed-weight update (the API has no exercise library). Idempotent
+        by `id`: a set already filed answers `added: false`. At most 120 sets per profile per hour.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, d, start, end, exercise, reps, vit]
+              properties:
+                id: { type: string, pattern: '^[A-Za-z0-9_-]{6,64}$', description: 'The set id the device made; the workout id.' }
+                d: { type: string, format: date, description: "The set's day in the device's calendar." }
+                start: { type: integer, description: 'Start, ms since the epoch.' }
+                end: { type: integer, description: 'End, ms since the epoch; at most 6 h after start.' }
+                exercise: { type: string, description: 'Exercise id (catalogue or custom).' }
+                reps: { type: integer, minimum: 1, maximum: 100, description: 'Working reps (warm-ups not counted).' }
+                kgPerCable: { type: number, minimum: 0, maximum: 100, description: 'Every mode but Echo.' }
+                vit:
+                  type: object
+                  description: 'The shared Vitruvian settings shape (v, mode, reps or justLift, kgPerCable, echoLevel, eccentricPct, progressionKg).'
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Filed (`added` true, with the new revision), or already there (`added` false).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  added: { type: boolean }
+                  id: { type: string }
+                  rev: { type: integer }
+                  wid: { type: string }
+                  ts: { type: integer, nullable: true }
+        '400':
+          description: The set is not one (a field missing or out of range; `error` says which).
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: The profile has no synced document yet (`code` no-state); nothing is created from one set.
+        '429':
+          description: More than 120 sets this hour.
+        '503':
+          description: The stored document cannot be read.
+
   /api/nudge-check:
     get:
       tags: [data]

@@ -39,6 +39,7 @@ import { startAdminSocket } from './admin-socket.js';
 import { createMediaStore, mediaLimits, mediaConfig, MediaError, HASH_RE } from './media.js';
 import { effectiveRoutineId } from './queue.js';
 import { stampPut, highestStamp } from './sync-stamps.js';
+import { buildSetWorkout, appendSet } from './workout-append.js';
 import { atomicWrite as durableWrite } from './durable.js';
 import { ipv6Groups, guardedLookup, pushEndpointError, MAX_PUSH_ENDPOINT, outboundLookup } from './net-guard.js';
 import { createIntegrations } from './integrations/index.js';
@@ -1346,6 +1347,8 @@ const MCP_ON = /^(1|true|yes|on)$/i.test(process.env.MCP || '');
 // since 256 random bits are nothing to guess, and the MCP container sends every client's request
 // from one address (only the audit of failures is throttled, auditFail).
 const TOKEN_READS = createWindow({ max: Math.max(1, +(process.env.TOKEN_READS_PER_MIN || 120) || 120), windowMs: 60000 });
+// MJH fork: sets a device files through POST /api/workouts/append, per profile per hour.
+const WORKOUT_APPENDS = createWindow({ max: 120, windowMs: 3600000 });
 const TOKEN_WRITES = createWindow({ max: Math.max(1, +(process.env.TOKEN_WRITES_PER_HOUR || 60) || 60), windowMs: 3600000 });
 setInterval(() => { TOKEN_READS.sweep(); TOKEN_WRITES.sweep(); }, 60000).unref();
 const tokenActor = row => ({ kind: 'token', id: row.id, name: row.name });
@@ -3421,6 +3424,33 @@ const routes = {
     }
     const done = commitState(user.id, cur, body.state, { overRead: body.baseRev != null && body.baseRev === curRev, stamped: body.stamped === true });
     json(res, done.status, done.body);
+  },
+
+  // MJH fork (docs/dev/mjh-tvos.md, "Saving sets"): one finished Vitruvian set from a device that
+  // never holds the whole profile (the Apple TV app), filed server-side as one more workout
+  // (workout-append.js). The document is read, the workout appended and the result committed
+  // through commitState exactly as a PUT over that same document would be, with nothing awaited in
+  // between, so no other device's write can land in the middle and nothing else in it changes.
+  // Idempotent by the set's id: a retry of a saved set answers `added: false`. A profile with no
+  // synced document is refused (409), never created from one set.
+  'POST /api/workouts/append': async (req, res) => {
+    const user = readSession(req);
+    if (!user) return json(res, 401, { error: 'not signed in' });
+    const body = await readBody(req);
+    if (readSession(req) !== user) return json(res, 401, { error: 'not signed in' });
+    const wait = WORKOUT_APPENDS.take(user.id);
+    if (wait) return json(res, 429, { error: 'too many sets saved this hour' }, { 'Retry-After': String(wait) });
+    const cur = readStateStrict(user.id);
+    if (cur === UNREADABLE) { console.error('state file unreadable for', user.id); return json(res, 503, { error: 'state unreadable' }); }
+    if (!cur || typeof cur !== 'object') return json(res, 409, { error: 'no synced profile yet', code: 'no-state' });
+    const doc = forClient(cur);
+    const built = buildSetWorkout(body, { unit: doc.unit === 'lb' ? 'lb' : 'kg' });
+    if (built.error) return json(res, 400, { error: built.error });
+    const filed = appendSet(doc, built.workout);
+    if (filed.duplicate) return json(res, 200, { ok: true, added: false, id: built.workout.id, rev: cur._rev || 0 });
+    const done = commitState(user.id, cur, filed.state, { overRead: true });
+    if (done.status !== 200) return json(res, done.status, done.body);
+    json(res, 200, { ...done.body, added: true, id: built.workout.id });
   },
 
   'GET /api/push/public-key': async (req, res) => json(res, 200, { key: vapid.publicKey }),

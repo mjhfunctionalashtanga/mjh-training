@@ -1,0 +1,14 @@
+// MJH Training on Apple TV (fork-only): the identifiers in one place (docs/dev/mjh-tvos.md).
+//
+// The default is the iPhone app's own bundle id, yoga.mjh.training: one App Store record for the
+// iPhone and the Apple TV app ("universal purchase"), so a purchase or a subscription covers both
+// and the TV app appears under the same name. The alternative is a separate record with
+// yoga.mjh.training.tv. Change it here only, before the first upload of a TV build: once App Store
+// Connect has a tvOS build on a record, that pairing is for good.
+MJH_TV_BUNDLE_ID = yoga.mjh.training
+
+// Michael's Apple developer team.
+DEVELOPMENT_TEAM = 44L5J9BK78
+
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1
