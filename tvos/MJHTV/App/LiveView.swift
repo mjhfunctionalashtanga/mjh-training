@@ -59,12 +59,10 @@ struct LiveView: View {
         .focused($focused)
         .onAppear { focused = true }
         .onPlayPauseCommand {
-            if case .countdown = session.phase { session.cancelCountdown() }
-            session.stop(.userStop)
+            RemoteStop.playPause(session)       // the same handler as Vertical TV
         }
         .onExitCommand {
-            session.stop(.leftScreen)
-            session.reset()
+            RemoteStop.leave(session)
             dismiss()
         }
     }

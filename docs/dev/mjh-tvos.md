@@ -113,6 +113,45 @@ member's unit; the per-cable settings and the peak ride in the set's `vitruvian`
 The TV reads only ids, first names, units, the consent and the plan: no measurements, photos, notes
 or e-mails are kept or shown, whatever the server sends.
 
+## Vertical TV
+
+For a TV hung in portrait. An Apple TV only sends a landscape picture, so with **Settings, Screen,
+Vertical TV** on, the app lays out its own portrait screens on a 1080 x 1920 canvas (the landscape
+frame with its sides swapped) and turns the whole picture a quarter turn: **Rotate left** for a TV
+turned clockwise (the default), **Rotate right** for one turned counter-clockwise. If the picture
+comes out upside down, pick the other. Off by default; off, the app is exactly as before (one branch
+in `RootView`, nothing wrapped). The setting is kept in UserDefaults under its own keys
+(`mjhtv.verticalTV`, `mjhtv.verticalTurn`), not in `TVSettings`, so it is still on after a restart
+(Single App Mode wakes into it) and settings saved by older builds decode unchanged.
+
+- **Screens.** Home is one tall list: machine, member (coach mode), mode, weight per cable, target,
+  reps, progression, Start, Routines, History, Settings. Members is a list of first names, then that
+  member's routines. The live screen stacks a rep count as wide as the screen, the weight under it,
+  tempo, peak, time and the two handles as horizontal bars. The countdown and the summary are drawn
+  the same way. Files: `tvos/MJHTV/App/VerticalRoot.swift`, `VerticalScreens.swift`,
+  `tvos/MJHTV/Core/VerticalTV.swift`.
+- **The remote.** Under a rotated picture the system focus engine would look for the next button in
+  the panel's own landscape space, so "up" would jump sideways on the wall. Vertical mode therefore
+  has **one focusable view** (the whole screen) and draws its own highlight: `onMoveCommand` (clicks
+  and swipes) steps through the rows (`VerticalFocus`), up/down between rows, left/right change the
+  value of a row with arrows. The rows are laid out in the portrait screen the person sees and the
+  remote's directions are the person's, so "up" is the row drawn above in either turn and no
+  direction is swapped. Select runs the highlighted row. `RemoteRouter` is the table for every press,
+  in both modes.
+- **STOP.** Play/Pause is STOP on every vertical screen (the one focused view always receives it),
+  through `RemoteStop.playPause`, the same handler the landscape live screen uses: a countdown is
+  cancelled and the stop frame goes out first. Menu on the live screen is STOP and leave; elsewhere it
+  goes back one screen, and from Home it leaves the app as tvOS expects.
+- **Not in vertical mode:** pairing (the tvOS keyboard and alerts are not rotated). Pair with Vertical
+  TV off, then turn it on.
+- **Tests:** `VerticalTVTests` (older settings keep their values, the setting survives a restart,
+  rotation and canvas, the landscape routing unchanged, "up" is the row above in both turns,
+  left/right only on value rows, Menu, and Play/Pause STOP in idle, countdown, running and finished,
+  in landscape and both turns, against the fake link).
+- **On the real TV, with it on:** Play/Pause once during the countdown and once during a set before
+  trusting it (the tests prove the handler, only the TV proves the press arrives), and that swipes
+  move the highlight up and down as you see it.
+
 ## Bundle id
 
 `tvos/MJHTV.xcconfig`: `MJH_TV_BUNDLE_ID = yoga.mjh.training`, team `44L5J9BK78`.
@@ -133,6 +172,8 @@ or e-mails are kept or shown, whatever the server sends.
    during the set before trusting it.
 4. Watch the first set end on its own at the target and check the machine releases the load.
 5. Only then: higher weights, other modes, Just Lift, then Echo.
+6. With Vertical TV on (a TV hung in portrait): repeat 3 on the vertical screens, Play/Pause in the
+   countdown and during the set, before trusting it.
 
 ## One-time Apple setup
 
@@ -170,4 +211,5 @@ or e-mails are kept or shown, whatever the server sends.
 
 `tvos/project.yml` (XcodeGen), `tvos/MJHTV.xcconfig`, `tvos/MJHTV/` (app), `tvos/MJHTVTests/`
 (golden, session and logic tests), `tvos/golden/dump-frames.mjs`, `tvos/make-brand-assets.sh`,
-`scripts/tvos/mjh-tvos-export.sh`, `.github/workflows/mjh-tvos.yml`, `api/workout-append.js`.
+`scripts/tvos/mjh-tvos-export.sh`, `.github/workflows/mjh-tvos.yml`, `api/workout-append.js`; Vertical TV in
+`tvos/MJHTV/Core/VerticalTV.swift`, `tvos/MJHTV/App/VerticalRoot.swift`, `tvos/MJHTV/App/VerticalScreens.swift`.

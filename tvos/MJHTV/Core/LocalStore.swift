@@ -74,6 +74,12 @@ final class LocalStore {
         get { load("mjhtv.pending", [PendingSave]()) }
         set { save("mjhtv.pending", Array(newValue.suffix(Self.pendingCap))) }
     }
+    /// Vertical TV (VerticalTV.swift): its own keys, so it survives a restart (Single App Mode
+    /// wakes straight into it) and older saved settings are untouched.
+    var screen: ScreenSetup {
+        get { ScreenSetup(defaults: defaults) }
+        set { newValue.save(to: defaults) }
+    }
     var pairedUser: PairedUser? {
         get { load("mjhtv.user", PairedUser?.none) }
         set { save("mjhtv.user", newValue) }

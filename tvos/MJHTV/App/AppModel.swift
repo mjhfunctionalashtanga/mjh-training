@@ -28,6 +28,10 @@ final class AppModel: ObservableObject, SetSaver {
         }
     }
     @Published var plan: SetPlan
+    /// Vertical TV, off by default (docs/dev/mjh-tvos.md).
+    @Published var screen: ScreenSetup {
+        didSet { store.screen = screen }
+    }
     @Published private(set) var history: [HistoryRow]
     @Published private(set) var pendingCount: Int
     @Published var user: PairedUser?
@@ -44,6 +48,7 @@ final class AppModel: ObservableObject, SetSaver {
         let s = store.settings
         self.settings = s
         self.plan = s.plan.plan
+        self.screen = store.screen
         self.history = store.history
         self.pendingCount = store.pending.count
         self.user = store.pairedUser

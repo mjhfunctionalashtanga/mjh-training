@@ -53,6 +53,15 @@ struct SettingsView: View {
                 Text("The first set on a machine is at most \(Fmt.kg(model.settings.limits.firstSetCapKg)) kg per cable; between sets the weight rises at most \(Fmt.kg(model.settings.limits.maxStepUpKg)) kg per press.")
                     .font(.system(size: 26)).foregroundColor(.secondary)
                 Divider()
+                Text("Screen").font(.system(size: 44, weight: .bold))
+                HStack(spacing: 24) {
+                    Chip(title: "Vertical TV", selected: model.screen.vertical) { model.screen.vertical.toggle() }
+                    Chip(title: "Rotate left", selected: model.screen.turn == .left) { model.screen.turn = .left }
+                    Chip(title: "Rotate right", selected: model.screen.turn == .right) { model.screen.turn = .right }
+                }
+                Text("For a TV hung on its side. Rotate left for a TV turned clockwise, rotate right for one turned counter-clockwise; if the picture comes out upside down, pick the other. Pair before turning it on: pairing needs the keyboard.")
+                    .font(.system(size: 26)).foregroundColor(.secondary)
+                Divider()
                 Text("Account").font(.system(size: 44, weight: .bold))
                 if let u = model.user {
                     Text("Paired as \(u.name.isEmpty ? "your account" : u.name) on \(model.settings.server)").font(.system(size: 32))

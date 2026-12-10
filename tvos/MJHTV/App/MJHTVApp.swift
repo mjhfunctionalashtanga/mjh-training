@@ -34,11 +34,18 @@ struct RootView: View {
     @EnvironmentObject var ble: VitruvianBLE
 
     var body: some View {
-        NavigationStack {
-            HomeView()
-        }
-        .fullScreenCover(isPresented: $model.showLive) {
-            LiveView()
+        Group {
+            // Vertical TV (VerticalRoot.swift): its own portrait screens. Off, the app is as before.
+            if model.screen.vertical {
+                VerticalRoot()
+            } else {
+                NavigationStack {
+                    HomeView()
+                }
+                .fullScreenCover(isPresented: $model.showLive) {
+                    LiveView()
+                }
+            }
         }
         .onChange(of: ble.status) { _, s in
             // No screensaver while a machine is connected: it would background the app mid-set.
