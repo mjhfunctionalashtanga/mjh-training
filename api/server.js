@@ -1482,7 +1482,93 @@ const acctKey = u => 'acct:' + u.id;
 const passkeyCount = u => db.creds.filter(c => c.userId === u.id).length;
 // `vitruvian` (MJH Training fork, docs/dev/vitruvian.md): an admin let this person drive the
 // Vitruvian cable machine. Only when on, like `owner`; the app reads `user.vitruvian === true`.
-const publicUser = u => ({ id: u.id, name: u.name, admin: isAdmin(u), ...(isOwner(u) ? { owner: true } : {}), ...(oidcWayIn(u) ? { oidc: true } : {}), ...(tycApi && u.tyc ? { tyc: true } : {}), ...(u.vitruvian === true ? { vitruvian: true } : {}) });
+const publicUser = u => ({ id: u.id, name: u.name, admin: isAdmin(u), ...(isOwner(u) ? { owner: true } : {}), ...(oidcWayIn(u) ? { oidc: true } : {}), ...(tycApi && u.tyc ? { tyc: true } : {}), ...(u.vitruvian === true ? { vitruvian: true } : {}), ...(u.welcome ? { welcome: true } : {}) });
+
+/* ---------- invites: one use, many uses, and the welcome they may carry ---------- */
+// An invite row in db.json: { code, note, createdBy, created } plus, all optional (MJH Training
+// fork): `expires` (ISO), `maxUses`/`uses` for a code many people sign up with (the studio's
+// front-desk QR; a row without `maxUses` is the single-use code it always was, burned by
+// `usedBy`), and `welcome` { id, kind: 'client'|'studio', name?, routines?, trainer, codeId? }.
+// What the welcome hands the new account (the plan file, the trainer code in plain text) is
+// not in db.json: it is DATA_DIR/welcome/<id>.json, which GET /api/admin/invites never reads.
+const WELCOME_DIR = path.join(DATA, 'welcome');
+const WELCOME_PLAN_MAX = 1024 * 1024;
+const WELCOME_MAX_USES = 200;
+const INVITE_DAYS = 30;
+const multiUse = i => Number(i.maxUses) > 1;
+const inviteSpent = i => (multiUse(i) ? (Number(i.uses) || 0) >= i.maxUses : !!i.usedBy);
+const inviteExpired = (i, now = Date.now()) => !!i.expires && Date.parse(i.expires) <= now;
+const inviteLive = i => !!i && !i.revoked && !inviteSpent(i) && !inviteExpired(i);
+/** The invite a typed code stands for, while it can still be used. Exact compare, as before. */
+const liveInvite = code => (code ? db.invites.find(i => i.code === code && inviteLive(i)) || null : null);
+/** Burn one use for `user` (no await between the caller's liveInvite and this: nothing else runs). */
+function burnInvite(inv, user) {
+  user.invitedBy = inv.code;
+  if (multiUse(inv)) { inv.uses = (Number(inv.uses) || 0) + 1; inv.lastUsedAt = user.created; }
+  else { inv.usedBy = user.id; inv.usedAt = user.created; }
+  if (inv.welcome?.id) user.welcome = inv.welcome.id;
+}
+/** Which invite a sign-up burns: on an invite-only instance the one it needs; on an open one only
+ *  a welcome invite (the link a trainer sent), so a plain code there still only records. */
+const inviteToBurn = code => { const inv = liveInvite(code); return INVITE_ONLY || inv?.welcome ? inv : null; };
+const welcomeFile = id => path.join(WELCOME_DIR, String(id).replace(/[^A-Za-z0-9_-]/g, '') + '.json');
+function readWelcome(id) {
+  try { return JSON.parse(fs.readFileSync(welcomeFile(id), 'utf8')); } catch { return null; }
+}
+function writeWelcome(id, data) {
+  fs.mkdirSync(WELCOME_DIR, { recursive: true, mode: 0o700 });
+  atomicWrite(welcomeFile(id), JSON.stringify(data), 0o600);
+}
+function dropWelcome(id) { if (id) { try { fs.unlinkSync(welcomeFile(id)); } catch { /* gone already */ } } }
+// Still waiting for an account that has not opened the app since: a client link's welcome
+// belongs to that account until it is read; a studio code's is shared by everyone it let in.
+const welcomeOwed = id => db.users.some(u => u.welcome === id);
+/** Expired invites that carry a welcome go, with their file, unless an account still waits on it. */
+function sweepWelcomeInvites() {
+  const now = Date.now();
+  let changed = false;
+  db.invites = db.invites.filter(i => {
+    if (!i.welcome || !inviteExpired(i, now)) return true;
+    if (!welcomeOwed(i.welcome.id)) dropWelcome(i.welcome.id);
+    // A used client invite stays listed (joined); an unused or a studio one has nothing left to do.
+    if (!multiUse(i) && i.usedBy) return true;
+    if (multiUse(i) && (Number(i.uses) || 0) > 0) return true;
+    changed = true;
+    return false;
+  });
+  return changed;
+}
+/** Admin list view: counts and the first name only, never the plan, the file id or the code id. */
+function inviteView(i) {
+  const { welcome, ...rest } = i;
+  return {
+    ...rest,
+    ...(welcome ? { welcome: { kind: welcome.kind, ...(welcome.name ? { name: welcome.name } : {}), routines: welcome.routines || 0, trainer: !!welcome.trainer }, link: inviteLink(i.code) } : {}),
+    usedByName: i.usedBy ? (db.users.find(u => u.id === i.usedBy) || {}).name || null : null
+  };
+}
+const inviteLink = code => `${ORIGIN.replace(/\/+$/, '')}/#/join?invite=${encodeURIComponent(code)}`;
+function newInviteCode() {
+  let code;
+  do { code = crypto.randomBytes(8).toString('hex').toUpperCase(); } while (db.invites.some(i => i.code === code));
+  return code;
+}
+// A private-client trainer code for the admin, when they may take private clients (TRAINERS on,
+// a free trainer): null otherwise, and the welcome simply has no trainer step.
+function welcomeTrainerCode(admin, uses) {
+  if (!TRAINERS || !perms.can(admin, 'trainer:invite', { gymId: null }).ok) return null;
+  const { code, row } = org.createCode({ ownerId: admin.id, gymId: null, maxUses: uses, days: INVITE_DAYS });
+  return { code, codeId: row.id };
+}
+/** The shape a plan file has to have before it is kept for a client (the app's parsePlan reads it
+ *  properly at import time): an object with opengym_plan and 1 to 64 routines, at most 1 MB. */
+function welcomePlan(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !raw.opengym_plan || !Array.isArray(raw.routines)) return { error: 'not-plan' };
+  const routines = raw.routines.filter(r => r && typeof r === 'object' && Array.isArray(r.ex));
+  if (!routines.length || raw.routines.length > 64) return { error: 'not-plan' };
+  if (Buffer.byteLength(JSON.stringify(raw)) > WELCOME_PLAN_MAX) return { error: 'too-big' };
+  return { plan: raw, routines: routines.length };
+}
 // A linked provider identity is a way in while the provider is configured (and the same issuer).
 const oidcWayIn = u => !!(OIDC.enabled && u?.oidc && String(u.oidc.iss || '').replace(/\/+$/, '') === OIDC.issuer);
 // The ways in besides passkeys, for "never remove the last one".
@@ -1637,6 +1723,8 @@ async function removeEmail(req, res, user, body) {
 // credential and their photos and videos. The admin's delete and the account's own both end here.
 function removeAccount(u) {
   db.users = db.users.filter(x => x.id !== u.id);
+  // A client's welcome (their plan) that was never opened goes with them; a studio's is shared.
+  if (u.welcome && !welcomeOwed(u.welcome) && !db.invites.some(i => i.welcome?.id === u.welcome && i.welcome.kind === 'studio' && inviteLive(i))) dropWelcome(u.welcome);
   db.creds = (db.creds || []).filter(c => c.userId !== u.id);
   db.subs = (db.subs || []).filter(x => x.userId !== u.id);
   dropDeviceLinks(db, u.id);
@@ -1719,7 +1807,7 @@ const passwordRoutes = {
     const name = text(body.name).trim().slice(0, 40);
     if (!name) return json(res, 400, { error: 'name required', code: 'missing' });
     const code = text(body.code).trim().toUpperCase();
-    const invite = () => db.invites.find(i => i.code === code && !i.usedBy && !i.revoked);
+    const invite = () => liveInvite(code);
     if (INVITE_ONLY && addressPaused(req, res, 'signup')) return;
     if (INVITE_ONLY && !invite()) {
       audit(req, 'auth.register.denied', { ok: false, name, msg: 'invite-rejected' });
@@ -1750,13 +1838,10 @@ const passwordRoutes = {
     };
     if (email && addressPaused(req, res, 'email')) return;
     const h = await hashPassword(body.password);
-    let inv = null;
-    if (INVITE_ONLY) {
-      inv = invite();
-      if (!inv) {
-        audit(req, 'auth.register.fail', { ok: false, name, msg: 'invite-invalid' });
-        return json(res, 403, { error: 'invite code is no longer valid, ask for a new one', code: 'invite' });
-      }
+    const inv = inviteToBurn(code);
+    if (INVITE_ONLY && !inv) {
+      audit(req, 'auth.register.fail', { ok: false, name, msg: 'invite-invalid' });
+      return json(res, 403, { error: 'invite code is no longer valid, ask for a new one', code: 'invite' });
     }
     if (nameTaken(name)) {
       // No name in the row: it is an address, and the log keeps none (maskEmail is for owners).
@@ -1767,7 +1852,7 @@ const passwordRoutes = {
     if (email && emailTaken(email)) return emailRefused();
     const created = new Date().toISOString();
     const user = { id: crypto.randomBytes(12).toString('base64url'), name, created, pw: { h, set: created }, ...(email ? { email } : {}) };
-    if (inv) { user.invitedBy = inv.code; inv.usedBy = user.id; inv.usedAt = created; }
+    if (inv) burnInvite(inv, user);
     claimFirstAdmin(req, user);
     db.users.push(user);
     saveDb();
@@ -2726,7 +2811,7 @@ const routes = {
     const name = text(body.name).trim().slice(0, 40);
     if (!name) return json(res, 400, { error: 'name required' });
     const code = text(body.code).trim().toUpperCase();
-    if (INVITE_ONLY && !db.invites.some(i => i.code === code && !i.usedBy && !i.revoked)) {
+    if (INVITE_ONLY && !liveInvite(code)) {
       // The rejected code itself is never recorded — a near-miss guess in the log is a liability.
       audit(req, 'auth.register.denied', { ok: false, name, msg: 'invite-rejected' });
       return json(res, 403, { error: 'a valid invite code is required', code: 'invite' });
@@ -2774,16 +2859,13 @@ const routes = {
       return json(res, 409, { error: 'credential already registered' });
     }
     // Re-check the invite at the last moment (it may have been used/revoked since options), then burn it.
-    let invite = null;
-    if (INVITE_ONLY) {
-      invite = db.invites.find(i => i.code === c.code && !i.usedBy && !i.revoked);
-      if (!invite) {
-        audit(req, 'auth.register.fail', { ok: false, name: c.name, msg: 'invite-invalid' });
-        return json(res, 403, { error: 'invite code is no longer valid, ask for a new one', code: 'invite' });
-      }
+    const invite = inviteToBurn(c.code);
+    if (INVITE_ONLY && !invite) {
+      audit(req, 'auth.register.fail', { ok: false, name: c.name, msg: 'invite-invalid' });
+      return json(res, 403, { error: 'invite code is no longer valid, ask for a new one', code: 'invite' });
     }
     const user = { id: c.uid, name: c.name, created: new Date().toISOString() };
-    if (invite) { user.invitedBy = invite.code; invite.usedBy = user.id; invite.usedAt = user.created; }
+    if (invite) burnInvite(invite, user);
     claimFirstAdmin(req, user);
     db.users.push(user);
     db.creds.push({
@@ -3659,13 +3741,99 @@ const routes = {
     json(res, 200, { ok: true, id: u.id });
   },
 
+  // What a new account was invited with (MJH Training fork): the trainer's name, the trainer code
+  // to connect with, and for a client link the plan, until the app says it is done. Only the
+  // account's own session; nobody else's welcome is ever reachable (it is keyed by the session).
+  'GET /api/welcome': async (req, res) => {
+    const user = readSession(req);
+    if (!user) return json(res, 401, { error: 'not signed in' });
+    const wait = budgets.take('welcome', user.id);
+    if (wait) return json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: wait }, { 'Retry-After': String(wait) });
+    if (!user.welcome) return json(res, 200, { welcome: null });
+    const inv = db.invites.find(i => i.welcome?.id === user.welcome);
+    const w = readWelcome(user.welcome) || {};
+    const from = inv ? (db.users.find(u => u.id === inv.createdBy) || {}).name || null : null;
+    json(res, 200, { welcome: { kind: w.kind || inv?.welcome?.kind || 'client', from, trainerCode: w.trainerCode || null, plan: w.plan || null } });
+  },
+
+  // Read and imported: the account's pointer goes, and a client's plan file with it.
+  'POST /api/welcome/done': async (req, res) => {
+    const user = readSession(req);
+    if (!user) return json(res, 401, { error: 'not signed in' });
+    const wait = budgets.take('welcome', user.id);
+    if (wait) return json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: wait }, { 'Retry-After': String(wait) });
+    const id = user.welcome;
+    if (!id) return json(res, 200, { ok: true });
+    delete user.welcome;
+    const inv = db.invites.find(i => i.welcome?.id === id);
+    // A studio's file serves everyone the code lets in, while it can; a client's is theirs alone.
+    const shared = inv && inv.welcome.kind === 'studio' && inviteLive(inv);
+    if (!shared && !welcomeOwed(id)) dropWelcome(id);
+    saveDb();
+    json(res, 200, { ok: true });
+  },
+
   'GET /api/admin/invites': async (req, res) => {
     if (!requireAdmin(req, res)) return;
-    // resolve usedBy uid → name for display
-    const invites = db.invites.map(i => ({
-      ...i, usedByName: i.usedBy ? (db.users.find(u => u.id === i.usedBy) || {}).name || null : null
-    }));
-    json(res, 200, { invites, invite_only: INVITE_ONLY });
+    if (sweepWelcomeInvites()) saveDb();
+    // usedBy uid → name for display; a welcome shows as counts and a first name, never the plan
+    json(res, 200, { invites: db.invites.map(inviteView), invite_only: INVITE_ONLY });
+  },
+
+  // A new client's one link (MJH Training fork): a single-use invite, valid 30 days, carrying
+  // their plan (an .opengym-plan.json, imported once into the new account) and, when the admin
+  // takes private clients, a trainer code so the account lands on "connect with your trainer".
+  // `name` is the admin's own label for the list; the client never sees it.
+  'POST /api/admin/invites/client': async (req, res) => {
+    const admin = requireAdmin(req, res); if (!admin) return;
+    const wait = budgets.take('admin.welcome', admin.id);
+    if (wait) return json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: wait }, { 'Retry-After': String(wait) });
+    const body = await readBody(req);
+    const name = text(body.name).trim().slice(0, 40);
+    if (!name) return json(res, 400, { error: 'a first name is needed', code: 'name' });
+    const checked = welcomePlan(body.plan);
+    if (checked.error === 'too-big') return json(res, 413, { error: 'that plan is too big (1 MB at most)', code: 'too-big' });
+    if (checked.error) return json(res, 400, { error: 'that is not a plan file', code: 'not-plan' });
+    sweepWelcomeInvites();
+    const tr = welcomeTrainerCode(admin, 1);
+    const id = 'w_' + crypto.randomBytes(12).toString('base64url');
+    writeWelcome(id, { kind: 'client', plan: checked.plan, ...(tr ? { trainerCode: tr.code } : {}) });
+    const code = newInviteCode();
+    const created = new Date();
+    const invite = { code, note: '', createdBy: admin.id, created: created.toISOString(),
+      expires: new Date(created.getTime() + INVITE_DAYS * 86400000).toISOString(),
+      welcome: { id, kind: 'client', name, routines: checked.routines, trainer: !!tr, ...(tr ? { codeId: tr.codeId } : {}) } };
+    db.invites.push(invite);
+    saveDb();
+    // The client's name stays out of the log: the code is enough to find the row.
+    audit(req, 'admin.invite.create', { user: admin, msg: code + ' · client' });
+    json(res, 200, { invite: inviteView(invite), link: inviteLink(code), trainer: !!tr });
+  },
+
+  // The studio's front-desk QR (MJH Training fork): one invite for up to `uses` sign-ups (1-200,
+  // default 20), valid 30 days, no plan; everyone it lets in lands on the trainer step, with a
+  // trainer code good for the same number of people.
+  'POST /api/admin/invites/studio': async (req, res) => {
+    const admin = requireAdmin(req, res); if (!admin) return;
+    const wait = budgets.take('admin.welcome', admin.id);
+    if (wait) return json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: wait }, { 'Retry-After': String(wait) });
+    const body = await readBody(req);
+    const n = body.uses == null ? 20 : Math.floor(Number(body.uses));
+    if (!Number.isFinite(n) || n < 1 || n > WELCOME_MAX_USES) return json(res, 400, { error: 'between 1 and 200 people', code: 'uses' });
+    sweepWelcomeInvites();
+    const tr = welcomeTrainerCode(admin, n);
+    const id = 'w_' + crypto.randomBytes(12).toString('base64url');
+    if (tr) writeWelcome(id, { kind: 'studio', trainerCode: tr.code });
+    const code = newInviteCode();
+    const created = new Date();
+    const invite = { code, note: '', createdBy: admin.id, created: created.toISOString(),
+      expires: new Date(created.getTime() + INVITE_DAYS * 86400000).toISOString(),
+      ...(n > 1 ? { maxUses: n, uses: 0 } : {}),
+      welcome: { id, kind: 'studio', trainer: !!tr, ...(tr ? { codeId: tr.codeId } : {}) } };
+    db.invites.push(invite);
+    saveDb();
+    audit(req, 'admin.invite.create', { user: admin, msg: code + ' · studio ' + n });
+    json(res, 200, { invite: inviteView(invite), link: inviteLink(code), trainer: !!tr });
   },
 
   'POST /api/admin/invites/new': async (req, res) => {
@@ -3689,8 +3857,17 @@ const routes = {
     const body = await readBody(req);
     const inv = db.invites.find(i => i.code === text(body.code).toUpperCase());
     if (!inv) return json(res, 404, { error: 'no such code' });
-    if (inv.usedBy) return json(res, 400, { error: 'already used, cannot revoke' });
-    db.invites = db.invites.filter(i => i.code !== inv.code);
+    if (!multiUse(inv) && inv.usedBy) return json(res, 400, { error: 'already used, cannot revoke' });
+    // The plan, the trainer code behind it and, for a code nobody used yet, the row itself go.
+    // A studio code some people already joined with stays listed as stopped, so "3 of 20" and
+    // who came in with it (invitedBy) keep meaning something; an account still waiting on its
+    // trainer step keeps the file until it has read it.
+    if (inv.welcome) {
+      if (inv.welcome.codeId) { try { org.revokeCode(inv.createdBy, inv.welcome.codeId); } catch { /* gone already */ } }
+      if (!welcomeOwed(inv.welcome.id)) dropWelcome(inv.welcome.id);
+    }
+    if (multiUse(inv) && (Number(inv.uses) || 0) > 0) inv.revoked = true;
+    else db.invites = db.invites.filter(i => i.code !== inv.code);
     saveDb();
     audit(req, 'admin.invite.revoke', { user: admin, msg: inv.code });
     json(res, 200, { ok: true });

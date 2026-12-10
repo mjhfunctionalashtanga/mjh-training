@@ -17,6 +17,7 @@ import { askAddDeviceData } from '../sheets.jsx'
 import { Row, Button } from './ui.jsx'
 import { MOBILE } from '../lib/mobile.js'
 import { oidcOn, oidcLabel, startWebSignIn } from '../lib/oidc.js'
+import { holdWelcome, afterSignUp, releaseWelcome, leaveJoin } from './Welcome.jsx'
 
 // The server's floor (api/password.js MIN_LENGTH), checked here first so the common mistake is
 // answered without a round trip. The server still decides.
@@ -157,7 +158,7 @@ export const openPasswordSignIn = onPasskey => ui().openSheet(close => <Password
 
 /* The password half of creating a profile. Name and invite code are the caller's state, so
    switching between passkey and password on the sign-up sheet keeps what was typed. */
-export function PasswordRegisterForm({ close, inviteOnly, name, setName, code, setCode }) {
+export function PasswordRegisterForm({ close, inviteOnly, name, setName, code, setCode, fromLink = false }) {
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
   const [again, setAgain] = useState('')
@@ -176,13 +177,19 @@ export function PasswordRegisterForm({ close, inviteOnly, name, setName, code, s
       : null
     if (bad) { setErr(bad); return }
     setBusy(true); setErr(null)
+    // A trainer's welcome (components/Welcome.jsx) waits until the account's data is settled.
+    holdWelcome()
     try {
       const u = await passwordRegister(n, pw, code.trim(), mail)
       const st = useStore.getState()
-      st.setUser(u); close()
+      leaveJoin(); st.setUser(u); close()
       if (hasData(useStore.getState().S)) { await st.pushState(); toast(t('Profile created, and this device’s data moved into it')) }
       else { await st.pullState(); toast(t('Welcome, {0}', u.name)) }
-    } catch (e) { setErr(passwordError(e)) }
+      afterSignUp()
+    } catch (e) {
+      releaseWelcome()
+      setErr(fromLink && e?.data?.code === 'invite' ? t('This link was already used. If that was you, sign in instead.') : passwordError(e))
+    }
     finally { setBusy(false) }
   }
   return <form onSubmit={submit} noValidate>

@@ -337,7 +337,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.6</span>
-    <span>196 endpoints</span>
+    <span>200 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -447,6 +447,66 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <h2>Auth</h2>
   <p class="sub">Passkey (WebAuthn) registration and login, sessions</p>
   <div class="eps">
+
+<details class="ep" id="op-welcomeGet">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/welcome</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">What this new account was invited with</span>
+  </summary>
+  <div class="ep-body">
+<p>MJH Training fork. For an account made with a client link or a studio code: the inviting admin's name, the trainer code to connect with and, for a client link, the plan file to import once. <code>welcome</code> is null when there is nothing (left). Only ever the session's own account. /api/me's user carries <code>welcome: true</code> while one is waiting.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The welcome, or null.<span class="r-sig">{ welcome: null | object }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Paused by the sign-in throttle (see <i>Throttling</i> in the description). The request was not looked at; try again after <code>Retry-After</code> seconds.<span class="r-sig"><code>{&quot;error&quot;:&quot;too many attempts, try again later&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-welcomeDone">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/welcome/done</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">The welcome is imported</span>
+  </summary>
+  <div class="ep-body">
+<p>MJH Training fork. Clears the account's welcome; a client link's plan file is deleted from the server. Harmless to repeat.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Done.<span class="r-sig"><a href="#schema-Ok">Ok</a></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Paused by the sign-in throttle (see <i>Throttling</i> in the description). The request was not looked at; try again after <code>Retry-After</code> seconds.<span class="r-sig"><code>{&quot;error&quot;:&quot;too many attempts, try again later&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
 
 <details class="ep" id="op-getMe">
   <summary>
@@ -7611,6 +7671,103 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
+<details class="ep" id="op-adminInviteClient">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/admin/invites/client</code><span class="ep-chip admin">admin</span></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">One link for a new client, with their plan</span>
+  </summary>
+  <div class="ep-body">
+<p>MJH Training fork. A single-use invite valid 30 days that carries a plan file (.opengym-plan.json, 1 to 64 routines, at most 1 MB) and, when the admin may take private clients, a single-use trainer code. The plan and the trainer code are kept in DATA_DIR/welcome/, never in db.json and never in GET /api/admin/invites. The account that signs up with the code reads them once (GET /api/welcome). <code>name</code> is the admin's own label for the list. 100 a day per admin.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Admin only: a signed-in session whose user is an admin (<code>ADMIN_UIDS</code> or <code>admin:true</code>), as the session cookie or a Bearer token.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 40 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">plan<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc">An openGym plan file (opengym_plan</span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The invite (list view), the link to send and whether a trainer step is in it.<span class="r-sig">{ invite: <a href="#schema-Invite">Invite</a>, link: string, trainer: boolean }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">No name, or not a plan file.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">Signed in, but not an admin. The attempt is recorded in the audit log.<span class="r-sig"><code>{&quot;error&quot;:&quot;forbidden&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">413</span>
+    <span class="p-desc">The plan is bigger than 1 MB.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Paused by the sign-in throttle (see <i>Throttling</i> in the description). The request was not looked at; try again after <code>Retry-After</code> seconds.<span class="r-sig"><code>{&quot;error&quot;:&quot;too many attempts, try again later&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-adminInviteStudio">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/admin/invites/studio</code><span class="ep-chip admin">admin</span></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">A studio sign-up code for many people</span>
+  </summary>
+  <div class="ep-body">
+<p>MJH Training fork. One invite for up to <code>uses</code> sign-ups (1 to 200, default 20), valid 30 days, revocable, with no plan. Each account it lets in gets the admin's trainer code (made for the same number of uses) through GET /api/welcome. Revoking a code some people already used keeps the row, marked revoked.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Admin only: a signed-in session whose user is an admin (<code>ADMIN_UIDS</code> or <code>admin:true</code>), as the session cookie or a Bearer token.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span> <span class="p-hint">(optional)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">uses</span>
+    <span class="p-type">integer <span class="p-hint">(1&ndash;200)</span></span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The invite (list view), the link and whether a trainer step is in it.<span class="r-sig">{ invite: <a href="#schema-Invite">Invite</a>, link: string, trainer: boolean }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">Uses out of range.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">Signed in, but not an admin. The attempt is recorded in the audit log.<span class="r-sig"><code>{&quot;error&quot;:&quot;forbidden&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Paused by the sign-in throttle (see <i>Throttling</i> in the description). The request was not looked at; try again after <code>Retry-After</code> seconds.<span class="r-sig"><code>{&quot;error&quot;:&quot;too many attempts, try again later&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
 <details class="ep" id="op-adminAudit">
   <summary>
     <span class="m get">GET</span>
@@ -10303,6 +10460,51 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-name">usedByName</span>
     <span class="p-type">string | null</span>
     <span class="p-desc">Resolved display name (only in GET /api/admin/invites).</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">expires</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">ISO timestamp; absent on codes that never expire.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">maxUses</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Present on a code for several sign-ups (absent = single use).</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">uses</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Sign-ups so far</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">revoked</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">A used multi-use code that was stopped.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">welcome</span>
+    <span class="p-type">object</span>
+    <span class="p-desc">A client link or studio code. Counts and the first name only, never the plan.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">welcome.kind</span>
+    <span class="p-type">&quot;client&quot; | &quot;studio&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">welcome.name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">welcome.routines</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">welcome.trainer</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
   </div>
 </div>
   </div>

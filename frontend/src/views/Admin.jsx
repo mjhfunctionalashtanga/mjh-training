@@ -15,6 +15,7 @@ import { adminT } from '../lib/admin-i18n.js'
 import AdminCoach from './AdminCoach.jsx'
 import AdminCommunity from './AdminCommunity.jsx'
 import AdminOidc from '../components/AdminOidc.jsx'
+import { NewClientSheet, StudioSheet, ClientResult, StudioResult } from '../components/AdminNewClient.jsx'
 import '../admin.css'
 
 // Admin-only operator dashboard (owner passkey + admin flag; guarded again server-side).
@@ -342,9 +343,16 @@ function GymNewSheet({ close, done }) {
 function InvitesCard({ invites, reload, inviteOnly }) {
   useLang()
   const toast = useUI(s => s.toast)
+  const openSheet = useUI(s => s.openSheet)
   const gen = () => api('/api/admin/invites/new', { method: 'POST', body: '{}' })
     .then(({ invite }) => { navigator.clipboard?.writeText(invite.code).catch(() => {}); toast(adminT('Code {0} created & copied', invite.code)); reload() })
     .catch(e => toast(e.message))
+  // A client's link and a studio code (MJH Training fork, components/AdminNewClient.jsx).
+  const newClient = () => openSheet(close => <NewClientSheet close={close} done={reload} />, { locked: true })
+  const newStudio = () => openSheet(close => <StudioSheet close={close} done={reload} />, { locked: true })
+  const show = i => openSheet(close => i.welcome.kind === 'studio'
+    ? <StudioResult link={i.link} code={i.code} uses={i.uses} maxUses={i.maxUses || 1} trainer={i.welcome.trainer} close={close} />
+    : <ClientResult name={i.welcome.name || ''} link={i.link} code={i.code} trainer={i.welcome.trainer} close={close} />)
   const revoke = code => confirmSheet({
     title: adminT('Revoke code {0}?', code), message: adminT('Anyone who has it can no longer use it. People who already signed up with it are not affected.'),
     confirmText: adminT('Revoke'), danger: true,
@@ -352,8 +360,18 @@ function InvitesCard({ invites, reload, inviteOnly }) {
       .then(() => { toast(adminT('Code revoked')); reload() }).catch(e => toast(e.message))
   })
   const copy = code => { navigator.clipboard?.writeText(code).catch(() => {}); toast(adminT('Copied {0}', code)) }
-  const open = (invites || []).filter(i => !i.usedBy)
-  const used = (invites || []).filter(i => i.usedBy)
+  const now = Date.now()
+  const expired = i => !!i.expires && Date.parse(i.expires) <= now
+  const welcomes = (invites || []).filter(i => i.welcome)
+  const open = (invites || []).filter(i => !i.welcome && !i.usedBy)
+  const used = (invites || []).filter(i => !i.welcome && i.usedBy)
+  // "Sam · plan of 4 routines · waiting", "Studio sign-up · 3 of 20 used"
+  const line = i => {
+    const w = i.welcome
+    if (w.kind === 'studio') return [adminT('Studio sign-up'), adminT('{0} of {1} used', i.uses || 0, i.maxUses || 1), i.revoked ? adminT('stopped') : expired(i) ? adminT('expired') : ''].filter(Boolean).join(' · ')
+    return [w.name || adminT('Client'), adminT('plan of {0} routines', w.routines || 0), i.usedBy ? adminT('joined') : expired(i) ? adminT('expired') : adminT('waiting')].join(' · ')
+  }
+  const canStop = i => !i.revoked && !expired(i) && (i.welcome.kind === 'studio' || !i.usedBy)
   return <div className="card">
     <div className="row between"><h2 style={{ margin: 0 }}>{adminT('Invite codes')}</h2>
       <Button variant="primary" size="sm" onClick={gen} icon="plus">{adminT('New code')}</Button></div>
@@ -362,8 +380,20 @@ function InvitesCard({ invites, reload, inviteOnly }) {
         ? adminT('Sign-up is invite-only: someone needs one of these codes to create a profile. Each code works once.')
         : adminT('Sign-up is open, so codes are optional here. They only record who invited whom.')}
     </div>
+    <div className="row" style={{ gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+      <Button size="sm" variant="tinted" icon="person" onClick={newClient}>{adminT('New client')}</Button>
+      <Button size="sm" variant="tinted" icon="qr" onClick={newStudio}>{adminT('Studio sign-up')}</Button>
+    </div>
+    {welcomes.length ? <>
+      <div className="adm-group-t">{adminT('Clients and studio · tap to show')}</div>
+      {welcomes.map(i => <div key={i.code} className="row between" style={{ padding: '6px 0', borderBottom: 'var(--hair) solid var(--sep)', gap: 8 }}>
+        <button className="grow" style={{ textAlign: 'start', background: 'none', border: 0, color: 'inherit', font: 'inherit', padding: '6px 0', opacity: canStop(i) ? 1 : 0.6 }}
+          onClick={() => show(i)} aria-label={adminT('show {0}', line(i))}>{line(i)}</button>
+        {canStop(i) && <button className="iconbtn adm-iconbtn" style={{ color: 'var(--red)' }} onClick={() => revoke(i.code)} aria-label={adminT('revoke')}><Icon name="trash" /></button>}
+      </div>)}
+    </> : null}
     {open.length ? <>
-      <div className="adm-group-t">{adminT('Unused · tap to copy')}</div>
+      <div className="adm-group-t" style={{ marginTop: welcomes.length ? 12 : 0 }}>{adminT('Unused · tap to copy')}</div>
       {open.map(i => <div key={i.code} className="row between" style={{ padding: '6px 0', borderBottom: 'var(--hair) solid var(--sep)' }}>
         <button className="adm-code" onClick={() => copy(i.code)} aria-label={adminT('copy {0}', i.code)}>{i.code}</button>
         <div className="row" style={{ gap: 4 }}>
@@ -373,12 +403,12 @@ function InvitesCard({ invites, reload, inviteOnly }) {
       </div>)}
     </> : null}
     {used.length ? <>
-      <div className="adm-group-t" style={{ marginTop: open.length ? 12 : 0 }}>{adminT('Already used')}</div>
+      <div className="adm-group-t" style={{ marginTop: open.length || welcomes.length ? 12 : 0 }}>{adminT('Already used')}</div>
       {used.map(i => <div key={i.code} className="row between dim" style={{ padding: '6px 0', fontSize: 'var(--fs-footnote)' }}>
         <span style={{ fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', letterSpacing: '.06em' }}>{i.code}</span><span>→ {i.usedByName || adminT('used')}</span>
       </div>)}
     </> : null}
-    {!open.length && !used.length && <div className="adm-empty">{adminT('No codes yet. "New code" makes one and copies it to your clipboard.')}</div>}
+    {!open.length && !used.length && !welcomes.length && <div className="adm-empty">{adminT('No codes yet. "New code" makes one and copies it to your clipboard.')}</div>}
   </div>
 }
 

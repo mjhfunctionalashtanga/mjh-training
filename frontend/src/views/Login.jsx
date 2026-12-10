@@ -16,12 +16,18 @@ import { openLostAccess } from '../components/LostAccess.jsx'
 import { oidcOn, oidcOnly, oidcLabel, startWebSignIn, oidcArrival, clearOidcArrival, oidcErrorText } from '../lib/oidc.js'
 import { MOBILE } from '../lib/mobile.js'
 import { tycOn, tycLabel, startTycSignIn, tycArrival, clearTycArrival, tycErrorText } from '../lib/tyc.ts'
+import { joinInvite } from '../lib/welcome.js'
+import { holdWelcome, afterSignUp, releaseWelcome, leaveJoin } from '../components/Welcome.jsx'
 
-function RegisterSheet({ close }) {
+// A trainer's link (#/join?invite=CODE, lib/welcome.js) opens sign-up with the code filled in.
+// The code is sent even before the instance's config says whether it needs one.
+const USED_LINK = () => t('This link was already used. If that was you, sign in instead.')
+
+function RegisterSheet({ close, linkCode = '' }) {
   const { setUser, pushState, pullState, loadConfig } = useStore()
   const config = useStore(s => s.config)
   const [name, setName] = useState('')
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(linkCode)
   const inviteOnly = !!config?.invite_only
   // A password is offered only where the instance allows it (#118), and is the only choice in a
   // browser that cannot make a passkey. Where both work, the passkey stays the first one.
@@ -36,12 +42,17 @@ function RegisterSheet({ close }) {
     const n = name.trim()
     if (!n) { useUI.getState().toast(t('Enter a name')); return }
     if (inviteOnly && !code.trim()) { useUI.getState().toast(t('An invite code is required')); return }
+    holdWelcome()
     try {
       const u = await passkeyRegister(n, code.trim())
-      setUser(u); close()
+      leaveJoin(); setUser(u); close()
       if (hasData(useStore.getState().S)) { await pushState(); useUI.getState().toast(t('Profile created, and this device’s data moved into it')) }
       else { await pullState(); useUI.getState().toast(t('Welcome, {0}', u.name)) }
-    } catch (e) { if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') useUI.getState().toast(passkeyError(e, t('Registration failed'))) }
+      afterSignUp()
+    } catch (e) {
+      releaseWelcome()
+      if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') useUI.getState().toast(linkCode && e?.data?.code === 'invite' ? USED_LINK() : passkeyError(e, t('Registration failed')))
+    }
   }
   const choose = pwOn && webauthnOK() && <>
     <Segmented options={[{ value: 'passkey', label: t('Passkey'), icon: 'fingerprint' }, { value: 'password', label: t('Password'), icon: 'key' }]}
@@ -52,7 +63,7 @@ function RegisterSheet({ close }) {
     <h3>{t('Create your profile')}</h3>
     {choose}
     <div className="muted small" style={{ marginBottom: 14 }}>{t('Pick a name and a password. You sign in with both.')}</div>
-    <PasswordRegisterForm close={close} inviteOnly={inviteOnly} name={name} setName={setName} code={code} setCode={setCode} />
+    <PasswordRegisterForm close={close} inviteOnly={inviteOnly} name={name} setName={setName} code={code} setCode={setCode} fromLink={!!linkCode} />
   </>
   return <>
     <h3>{t('Create your profile')}</h3>
@@ -75,7 +86,10 @@ export default function Login() {
   const config = useStore(s => s.config)
   const canGuest = guestAllowed(config)
   const pwOn = passwordOn(config)
-  const register = () => useUI.getState().openSheet(close => <RegisterSheet close={close} />)
+  // Opened from a trainer's link: sign-up comes up at once, the code already in it.
+  const [linkCode] = useState(() => joinInvite(globalThis.location?.hash))
+  const register = () => useUI.getState().openSheet(close => <RegisterSheet close={close} linkCode={linkCode} />)
+  useEffect(() => { if (linkCode && !DEMO) register() }, [])
   // Sign in with the identity provider (OIDC): first where the server offers it, the only button
   // with OIDC_ONLY, where passkeys are left for admins one tap further down.
   const sso = oidcOn(config)

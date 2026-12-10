@@ -389,6 +389,54 @@ paths:
                 passwordLogin: { value: { invite_only: true, allow_guest: false, password_login: true } }
                 media: { value: { invite_only: false, allow_guest: true, media: { imageMB: 2, gifMB: 8, videoMB: 100, videoSec: 60, audioMB: 2, quotaMB: 200, workouts: true, sounds: true, avatar: true } } }
 
+  /api/welcome:
+    get:
+      tags: [auth]
+      operationId: welcomeGet
+      summary: What this new account was invited with
+      description: >-
+        MJH Training fork. For an account made with a client link or a studio code: the
+        inviting admin's name, the trainer code to connect with and, for a client link,
+        the plan file to import once. `welcome` is null when there is nothing (left).
+        Only ever the session's own account. /api/me's user carries `welcome: true` while
+        one is waiting.
+      responses:
+        '200':
+          description: The welcome, or null.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  welcome:
+                    oneOf:
+                      - { type: 'null' }
+                      - type: object
+                        properties:
+                          kind: { type: string, enum: [client, studio] }
+                          from: { oneOf: [{ type: string }, { type: 'null' }] }
+                          trainerCode: { oneOf: [{ type: string }, { type: 'null' }] }
+                          plan: { oneOf: [{ type: object }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/welcome/done:
+    post:
+      tags: [auth]
+      operationId: welcomeDone
+      summary: The welcome is imported
+      description: >-
+        MJH Training fork. Clears the account's welcome; a client link's plan file is
+        deleted from the server. Harmless to repeat.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   /api/me:
     get:
       tags: [auth]
@@ -4209,6 +4257,91 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: "no such code" }
 
+  /api/admin/invites/client:
+    post:
+      tags: [admin]
+      operationId: adminInviteClient
+      summary: 'Admin: one link for a new client, with their plan'
+      description: >-
+        MJH Training fork. A single-use invite valid 30 days that carries a plan file
+        (.opengym-plan.json, 1 to 64 routines, at most 1 MB) and, when the admin may take
+        private clients, a single-use trainer code. The plan and the trainer code are kept
+        in DATA_DIR/welcome/, never in db.json and never in GET /api/admin/invites. The
+        account that signs up with the code reads them once (GET /api/welcome). `name` is
+        the admin's own label for the list. 100 a day per admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, plan]
+              properties:
+                name: { type: string, maxLength: 40 }
+                plan: { type: object, description: An openGym plan file (opengym_plan, routines, week...). }
+      responses:
+        '200':
+          description: The invite (list view), the link to send and whether a trainer step is in it.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invite: { $ref: '#/components/schemas/Invite' }
+                  link: { type: string, description: '<origin>/#/join?invite=CODE' }
+                  trainer: { type: boolean }
+        '400':
+          description: No name, or not a plan file.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413':
+          description: The plan is bigger than 1 MB.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/admin/invites/studio:
+    post:
+      tags: [admin]
+      operationId: adminInviteStudio
+      summary: 'Admin: a studio sign-up code for many people'
+      description: >-
+        MJH Training fork. One invite for up to `uses` sign-ups (1 to 200, default 20),
+        valid 30 days, revocable, with no plan. Each account it lets in gets the admin's
+        trainer code (made for the same number of uses) through GET /api/welcome.
+        Revoking a code some people already used keeps the row, marked revoked.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                uses: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        '200':
+          description: The invite (list view), the link and whether a trainer step is in it.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invite: { $ref: '#/components/schemas/Invite' }
+                  link: { type: string }
+                  trainer: { type: boolean }
+        '400':
+          description: Uses out of range.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   /api/admin/audit:
     get:
       tags: [admin]
@@ -7644,6 +7777,18 @@ components:
         usedByName:
           oneOf: [{ type: string }, { type: 'null' }]
           description: Resolved display name (only in GET /api/admin/invites).
+        expires: { type: string, description: ISO timestamp; absent on codes that never expire. }
+        maxUses: { type: integer, description: Present on a code for several sign-ups (absent = single use). }
+        uses: { type: integer, description: Sign-ups so far, with maxUses. }
+        revoked: { type: boolean, description: A used multi-use code that was stopped. }
+        welcome:
+          type: object
+          description: A client link or studio code. Counts and the first name only, never the plan.
+          properties:
+            kind: { type: string, enum: [client, studio] }
+            name: { type: string }
+            routines: { type: integer }
+            trainer: { type: boolean }
       additionalProperties: true
 
     AuditEvent:

@@ -71,6 +71,7 @@ import { openDeviceLinkRedeem } from './components/Passkeys.jsx'
 import { useAnimPacksBoot, useAnimOffer } from './components/Animations.jsx'
 import { useNfcTagLinks } from './components/Nfc.jsx'
 import { useRoutineLinks } from './components/RoutineShare.jsx'
+import { useWelcome, JoinSignedIn } from './components/Welcome.jsx'
 import Login from './views/Login.jsx'
 import MobileOnboarding from './views/MobileOnboarding.jsx'
 import PermissionSteps from './views/PermissionSteps.jsx'
@@ -410,6 +411,8 @@ function Shell() {
   useNfcTagLinks(setupDone)
   // A friend's routine link (components/RoutineShare.jsx): the same wait for the setup.
   useRoutineLinks(setupDone)
+  // A trainer's welcome (MJH Training fork): the plan from the invite link, once, then the trainer page.
+  useWelcome(setupDone)
   useTourOffer(setupDone, loadTour)
   // The boot screen in index.html covers the start; it goes once there is something to show.
   useEffect(() => { if (ready || authed) hideBoot() }, [ready, authed])
@@ -464,6 +467,8 @@ function Shell() {
       {user && <Route path="/partner/:code" element={<Suspense fallback={null}><PartnerJoin /></Suspense>} />}
       {user && <Route path="/trainer" element={<Trainer />} />}
       {user && <Route path="/trainer/m/:id" element={<Trainer />} />}
+      {/* A trainer's invite link opened while signed in: a friendly note, nothing else. */}
+      <Route path="/join" element={<JoinSignedIn />} />
       <Route path="*" element={<Navigate to="/home" replace />} />
     </Routes>
   ))

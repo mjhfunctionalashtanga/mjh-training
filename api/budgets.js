@@ -29,6 +29,9 @@ export const BUDGETS = {
   'partner.host': { max: 30, windowMs: H },           // sessions started
   'partner.join': { max: 60, windowMs: H },           // join attempts (wrong codes also back off)
   'partner.log': { max: 300, windowMs: H },           // sets saved into a friend's history
+  // Welcome invites (MJH Training fork): a client's link with their plan, a studio's front-desk code
+  'admin.welcome': { max: 100, windowMs: 24 * H },    // new client / studio invites per admin per day
+  'welcome': { max: 120, windowMs: H },               // a new account reading or finishing its welcome
 };
 
 /** One window per budget. `take(name, key)` is 0 within budget, else the seconds to wait. */
