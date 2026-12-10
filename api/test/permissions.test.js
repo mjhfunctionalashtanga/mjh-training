@@ -262,3 +262,36 @@ test('library: instance items for everyone, studio items for that studio, modera
   w.flags.sharing = false;
   assert.equal(w.can(w.u('lea'), 'library:read', { item: open }).ok, false);
 });
+
+test('door code (MJH Training fork): a Training Pass membership counts while the pass holds', () => {
+  const users = [{ id: 'mike', name: 'Mike' }, { id: 'pat', name: 'Pat' }, { id: 'adam', name: 'Adam', admin: true }];
+  const pass = { pat: true };
+  const org = createOrgStore({ file: null });
+  const byId = id => users.find(u => u.id === id) || null;
+  // The same rule api/tyc/accounts.js tycHeld applies: a 'tyc' row holds only while the pass does.
+  const held = g => (g?.source === 'tyc' && pass[g.memberId] !== true ? 'pass-ended' : null);
+  const { can } = createPermissions({ org, userById: byId, isAdmin: u => !!u?.admin, flags: () => ({ trainers: true }), held });
+  const studio = org.createGym({ name: 'Studio' });
+  org.setStaff(studio.id, 'mike', 'trainer', true);
+  const door = uid => can(byId(uid), 'gym:door', { gymId: studio.id });
+
+  // The pass brings only the membership (source 'tyc'): it counts while the pass holds.
+  org.syncClaimRoles('pat', { staff: [], freeTrainer: false, memberOf: [studio.id] }, 'tyc');
+  assert.equal(door('pat').via, 'member');
+  pass.pat = false;
+  assert.equal(door('pat').ok, false);
+  pass.pat = true;
+  // Connect through the pass: pending for a moment (the trainer row decides), then auto-accepted.
+  const ticket = { ownerId: 'mike', gymId: studio.id, uses: 0 };
+  const { grant } = org.connect({ memberId: 'pat', code: ticket, scopes: { metrics: 'view' }, source: 'tyc' });
+  assert.equal(door('pat').ok, false);
+  org.answer('mike', grant.id, true);
+  assert.equal(door('pat').via, 'member');
+  // The pass ends: the grant is held, and the membership alone no longer opens the door.
+  pass.pat = false;
+  assert.equal(door('pat').ok, false);
+  assert.equal(door('mike').via, 'staff');
+  assert.equal(door('adam').via, 'admin');
+  assert.equal(can(byId('mike'), 'gym:door-set', { gymId: studio.id }).ok, false);
+  assert.equal(can(byId('adam'), 'gym:door-set', { gymId: studio.id }).ok, true);
+});

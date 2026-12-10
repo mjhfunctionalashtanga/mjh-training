@@ -118,7 +118,9 @@ export function DoorCodes() {
   const on = useStore(s => !!s.config?.trainers?.on)
   const [doors, setDoors] = useState(() => (on ? cachedDoors(uid) : []))
   useEffect(() => {
-    if (!uid || !on) { setDoors([]); return }
+    // The server config normally arrives at boot; ask once more if it has not yet (cached after).
+    if (uid && !on) { useStore.getState().loadConfig?.(); setDoors([]); return }
+    if (!uid) { setDoors([]); return }
     let live = true
     loadDoors(uid).then(d => { if (live) setDoors(d) })
     return () => { live = false }
@@ -127,7 +129,7 @@ export function DoorCodes() {
   return <div className="ci-doors">
     {doors.map(d => <section key={d.gymId} className="ci-door" aria-label={t('Door code') + ', ' + d.gymName}>
       <div className="ci-door-hd"><Icon name="key" /><span className="ci-door-t">{t('Door code')}</span><span className="ci-door-g">{d.gymName}</span></div>
-      <div className={'ci-door-code' + (d.code.length > 8 ? ' long' : '')} aria-label={d.code.split('').join(' ')}>{spacedCode(d.code)}</div>
+      <div className={'ci-door-code' + (d.code.length > 6 ? ' long' : '')} aria-label={d.code.split('').join(' ')}>{spacedCode(d.code)}</div>
       {d.note && <div className="ci-door-note">{d.note}</div>}
     </section>)}
   </div>

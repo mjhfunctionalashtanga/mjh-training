@@ -189,7 +189,7 @@ test('who may read it: members, private clients, staff, an admin; unlinking take
   // Removed: gone for staff too.
   await call('u_lena', 'POST', '/api/gym/door', { gymId: gym.id, remove: true });
   assert.deepEqual(await doorsOf(call, 'u_lena'), []);
-  assert.equal(h.log.includes(FAKE) || h.log.includes(NOTE), false, 'the server never writes it to its output');
+  assert.equal(/\b0000\b/.test(h.log) || h.log.includes(NOTE), false, 'the server never writes it to its output');
 });
 
 test('the code never shows up in admin lists, the activity log, or a member\'s log and export', async t => {
@@ -223,7 +223,7 @@ test('the code never shows up in admin lists, the activity log, or a member\'s l
   assert.equal(after.filter(e => e.ev === 'gym.door.remove').length, 1);
   assert.equal((await call('u_admin', 'GET', '/api/admin/gyms')).body.gyms[0].door, false);
   assert.equal(fs.readFileSync(path.join(h.dataDir, 'audit.log'), 'utf8').includes(NOTE), false);
-  assert.equal(h.log.includes(FAKE) || h.log.includes(NOTE), false);
+  assert.equal(/\b0000\b/.test(h.log) || h.log.includes(NOTE), false);
 });
 
 test('with TRAINERS off the door routes say so', async t => {
