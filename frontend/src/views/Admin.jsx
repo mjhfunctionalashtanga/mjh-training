@@ -16,6 +16,7 @@ import AdminCoach from './AdminCoach.jsx'
 import AdminCommunity from './AdminCommunity.jsx'
 import AdminOidc from '../components/AdminOidc.jsx'
 import { NewClientSheet, StudioSheet, ClientResult, StudioResult } from '../components/AdminNewClient.jsx'
+import { DoorCodeSheet } from '../components/TrainerSheets.jsx'
 import '../admin.css'
 
 // Admin-only operator dashboard (owner passkey + admin flag; guarded again server-side).
@@ -316,6 +317,7 @@ function GymsCard({ users, tick }) {
         <button className="btn xs" onClick={() => assign(g, 'lead')}>{adminT("Add lead")}</button>
         <button className="btn xs" onClick={() => assign(g, 'trainer')}>{adminT("Add trainer")}</button>
         <button className="btn xs" onClick={() => toggle(g)}>{g.disabled ? adminT("Switch on") : adminT("Pause")}</button>
+        <button className="btn xs" onClick={() => openSheet(close => <DoorCodeSheet gym={g} close={close} done={load} />)}>{g.door ? adminT("Door code (set)") : adminT("Door code")}</button>
       </div>
     </div>)}
     {d?.freeTrainers?.length > 0 && <div className="adm-hint" style={{ marginTop: 10 }}>{adminT("Free trainers:")}{' '}{d.freeTrainers.map(f => f.name).join(', ')}</div>}

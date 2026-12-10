@@ -282,11 +282,12 @@ export function trainerRoutes({ json, readBody, readSession, requireAdmin, userB
 
     /* ---------- the admin: gyms and roles ---------- */
     // Counts and names, never content: an admin runs the place, they do not read its members.
+    // `door` only says whether a door code is set; the code itself is GET /api/gym/door.
     'GET /api/admin/gyms': adminGuard('admin.gyms', async (req, res) => {
       const o = org.get();
       json(res, 200, {
         leadMode: org.leadMode,
-        gyms: o.gyms.map(g => ({ ...g, counts: org.gymCounts(g.id),
+        gyms: o.gyms.map(g => ({ ...g, counts: org.gymCounts(g.id), door: !!org.door(g.id),
           staff: o.staff.filter(s => s.gymId === g.id && !s.until).map(s => ({ userId: s.userId, name: nameOf(s.userId), role: s.role, since: s.since, ...(s.source ? { source: s.source } : {}) })) })),
         freeTrainers: o.trainers.filter(t => !t.until).map(t => ({ ...person(t.userId), since: t.since })),
         grants: o.grants.filter(g => g.status === 'active').length

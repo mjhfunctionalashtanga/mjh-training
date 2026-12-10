@@ -34,6 +34,10 @@ export const leaveGymAsTrainer = gymId => post('/api/trainer/leave-gym', { gymId
 export const getGym = id => api('/api/gym?' + q({ id, today: todayISO() }))
 export const makeGymCode = gymId => post('/api/gym/code', { gymId })
 export const setGymTrainer = (gymId, user, on) => post('/api/gym/staff', { gymId, user, on })
+/** The studio door's keypad code (MJH Training fork): read by the gym's people, set by its lead or an admin. */
+export const getGymDoor = id => api('/api/gym/door?' + q({ id }))
+export const setGymDoor = (gymId, code, note) => post('/api/gym/door', { gymId, code, note })
+export const removeGymDoor = gymId => post('/api/gym/door', { gymId, remove: true })
 
 /* ---------- the member ---------- */
 export const getInbox = () => api('/api/sharing/inbox')
@@ -140,6 +144,7 @@ export function trainerError(e) {
   if (code === 'changed-since') return t('You changed it since. Undo anyway?')
   if (code === 'expired' || code === 'not-open') return t('That one is not open any more.')
   if (code === 'no-user') return t('No account with that id.')
+  if (code === 'door-code') return t('Use digits only, up to 12.')
   if (code === 'programme-running') return t('That programme is running. End it first, then undo.')
   if (code === 'not-free') return t('They can’t train people privately on this server, so there’s nothing to keep.')
   return e?.message || t('Something went wrong.')

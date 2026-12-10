@@ -19,6 +19,9 @@
  *   gym:members              the gym's leads (the names of members who joined)
  *   gym:invite               the gym's leads (a join code, GY-…)
  *   trainer:invite           a free trainer (no gymId), or a trainer of subject.gymId
+ *   gym:door                 reading the studio door's keypad code (MJH Training fork): an admin, the
+ *                            gym's lead or trainers, and its people (doorVia below). `via` says which.
+ *   gym:door-set             setting or removing it: an admin, or the gym's lead
  *   library:read             any account; a studio item only for that studio's people
  *   library:import           as read, and the item must be live
  *   library:publish          any account not banned from sharing; into a studio only its people
@@ -114,6 +117,30 @@ export function createPermissions({ org, userById, isAdmin, isOwner = () => fals
     return NO('unknown-action', 400);
   }
 
+  /** Why a non-staff profile may read gym `gid`'s door code, read fresh like everything here, or null.
+   *  'member': an active grant tied to this gym that holds right now (a confirmed studio trainer
+   *  still working there, or the lead row of a live membership), or a live membership that no trainer
+   *  connection of this gym ever came with (a GY- join): connecting through a studio trainer adds the
+   *  membership while the trainer has yet to confirm, so there the trainer row decides. 'client': an active private
+   *  grant to a free trainer who is this gym's trainer or lead. Pending, declined, ended, paused
+   *  (Training Pass) or disabled never count, so unlinking someone stops it on the next request. */
+  function doorVia(gid, uid) {
+    const staffHere = id => o().staff.some(s => s.gymId === gid && s.userId === id && live(s));
+    let rows = false;
+    for (const g of o().grants) {
+      if (g.memberId !== uid) continue;
+      if (g.gymId === gid && g.kind === 'trainer') rows = true;
+      if (g.status !== 'active' || held(g)) continue;
+      if (g.gymId === gid) {
+        if (g.kind === 'lead' && isMember(gid, uid)) return 'member';
+        if (g.kind === 'trainer' && usable(userById(g.granteeId)) && staffHere(g.granteeId)) return 'member';
+      } else if (!g.gymId && g.kind === 'trainer' && usable(userById(g.granteeId)) && freeTrainer(g.granteeId) && staffHere(g.granteeId)) return 'client';
+    }
+    if (rows) return null;
+    const m = o().memberships.find(x => x.gymId === gid && x.userId === uid && live(x));
+    return m && !held({ source: m.source, memberId: uid, gymId: gid }) ? 'member' : null;
+  }
+
   /** can(actor, action, subject, category): see the header. `actor` is a db.users record. */
   function can(actor, action, subject = {}, category) {
     if (!actor) return NO('signed-out', 401);
@@ -151,6 +178,19 @@ export function createPermissions({ org, userById, isAdmin, isOwner = () => fals
         // A gym's join code (GY-…) comes from its leads: joining is between the member and the gym.
         if (!f.trainers) return NO('off', 404);
         return hasStaff(subject?.gymId, actor.id, 'lead') ? YES('apply', 'lead') : NO('not-lead');
+      case 'gym:door': {
+        if (!f.trainers) return NO('off', 404);
+        const gid = subject?.gymId;
+        if (isAdmin(actor) && o().gyms.some(g => g.id === gid)) return YES('view', 'admin');
+        if (!activeGym(gid)) return NO('not-found', 404);
+        if (o().staff.some(s => s.gymId === gid && s.userId === actor.id && live(s))) return YES('view', 'staff');
+        const via = doorVia(gid, actor.id);
+        return via ? YES('view', via) : NO('not-found', 404);
+      }
+      case 'gym:door-set':
+        if (!f.trainers) return NO('off', 404);
+        if (isAdmin(actor) && o().gyms.some(g => g.id === subject?.gymId)) return YES('apply', 'admin');
+        return hasStaff(subject?.gymId, actor.id, 'lead') ? YES('apply', 'lead') : NO('not-found', 404);
       case 'trainer:invite': {
         if (!f.trainers) return NO('off', 404);
         const gid = subject?.gymId || null;

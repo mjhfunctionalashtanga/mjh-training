@@ -6270,6 +6270,136 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/gym/door:
+    get:
+      tags: [trainers]
+      operationId: gymDoor
+      summary: 'The studio door code (one gym)'
+      description: >-
+        MJH Training fork. The gym's keypad code and its one-line instruction, for the gym's settings sheet.
+        Answered to an admin, the gym's lead and trainers, members whose connection to the gym is active and
+        confirmed, and private clients of the gym's trainers or lead; anyone else gets 404. `canSet` says
+        whether this session may change it. Never logged or written to the activity log.
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string }, description: 'Gym id' }
+      responses:
+        '200':
+          description: Done. `door` is null when none is set.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gym: { type: object }
+                  door:
+                    nullable: true
+                    type: object
+                    properties:
+                      code: { type: string, pattern: '^[0-9]{1,12}$' }
+                      note: { type: string, maxLength: 80 }
+                      updated: { type: integer, description: 'Epoch ms' }
+                  canSet: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Not found, or `trainers-off`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Over the account budget (`rate-limited`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    post:
+      tags: [trainers]
+      operationId: gymDoorSet
+      summary: 'The gym lead or an admin: set or remove the door code'
+      description: >-
+        `code` is digits only, 1 to 12, sent as a string (spaces are dropped, leading zeros kept); `note`
+        is one line, 80 characters at most. `remove: true` takes it away. The activity log gets the gym's
+        name only. Anyone but the gym's lead or an admin gets 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gymId]
+              properties:
+                gymId: { type: string }
+                code: { type: string, pattern: '^[0-9 ]{1,24}$' }
+                note: { type: string, maxLength: 80 }
+                remove: { type: boolean }
+      responses:
+        '200':
+          description: Done. `door` is the stored code, or null after a remove.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  door:
+                    nullable: true
+                    type: object
+                    properties:
+                      code: { type: string, pattern: '^[0-9]{1,12}$' }
+                      note: { type: string, maxLength: 80 }
+                      updated: { type: integer, description: 'Epoch ms' }
+        '400':
+          description: The code is not 1 to 12 digits (`door-code`), or the note is not one short line (`door-note`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Not found, or `trainers-off`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Over the account budget (`rate-limited`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/sharing/doors:
+    get:
+      tags: [trainers]
+      operationId: sharingDoors
+      summary: 'The member: door codes for Check in'
+      description: >-
+        MJH Training fork. The door code of every active gym this session is connected to (same rule as
+        `GET /api/gym/door`, minus the admin's view of every gym). Unlinking stops it on the next request.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  doors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        gym: { type: object, properties: { id: { type: string }, name: { type: string } } }
+                        code: { type: string }
+                        note: { type: string }
+                        updated: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Not found, or `trainers-off`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Over the account budget (`rate-limited`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/sharing/inbox:
     get:
       tags: [trainers]

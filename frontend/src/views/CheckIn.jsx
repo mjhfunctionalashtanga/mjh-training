@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -9,6 +9,7 @@ import { canRenderFmt, normalizeFmt } from '../lib/qr.js'
 import { encodeBars } from '../lib/barcode.js'
 import { TYPED_FMTS, checkTyped, hasCheckDigit } from '../lib/checkin-typed.js'
 import { scanCode, importCodeFromImage, webScanner, MODULE_MISSING } from '../lib/scan.js'
+import { cachedDoors, loadDoors, spacedCode } from '../lib/door-codes.js'
 import Icon from '../components/Icon.jsx'
 import QrCanvas from '../components/QrCanvas.jsx'
 import CameraScan from '../components/CameraScan.jsx'
@@ -81,6 +82,8 @@ export default function CheckIn() {
       </div>
     </div>
 
+    <DoorCodes />
+
     <div className="ci-rail" ref={railRef} onScroll={onScroll}>
       {cards.map((card, i) => <CardFace
         key={card.id}
@@ -103,6 +106,30 @@ export default function CheckIn() {
     {!cards.length && <div className="muted small" style={{ textAlign: 'center', marginTop: 18, lineHeight: 1.5 }}>
       {t('Import a photo of your membership card or scan it with the camera. No extra app needed at the gym, just open this screen.')}
     </div>}
+  </div>
+}
+
+// The studio door's keypad code (MJH Training fork), one card per gym this account is connected to,
+// above the membership cards. Fetched each time the screen opens and held in memory only
+// (lib/door-codes.js): never in the profile, so it never syncs, lands in a backup or gets exported.
+// Signed out, or on a server without trainers, there is nothing to ask for and nothing shows.
+export function DoorCodes() {
+  const uid = useStore(s => s.user?.id) || null
+  const on = useStore(s => !!s.config?.trainers?.on)
+  const [doors, setDoors] = useState(() => (on ? cachedDoors(uid) : []))
+  useEffect(() => {
+    if (!uid || !on) { setDoors([]); return }
+    let live = true
+    loadDoors(uid).then(d => { if (live) setDoors(d) })
+    return () => { live = false }
+  }, [uid, on])
+  if (!doors.length) return null
+  return <div className="ci-doors">
+    {doors.map(d => <section key={d.gymId} className="ci-door" aria-label={t('Door code') + ', ' + d.gymName}>
+      <div className="ci-door-hd"><Icon name="key" /><span className="ci-door-t">{t('Door code')}</span><span className="ci-door-g">{d.gymName}</span></div>
+      <div className={'ci-door-code' + (d.code.length > 8 ? ' long' : '')} aria-label={d.code.split('').join(' ')}>{spacedCode(d.code)}</div>
+      {d.note && <div className="ci-door-note">{d.note}</div>}
+    </section>)}
   </div>
 }
 

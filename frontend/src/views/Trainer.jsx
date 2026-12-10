@@ -21,7 +21,7 @@ import { confirmSheet } from '../sheets.jsx'
 import { Section, Row, Button, SearchField, Segmented, Check, TextField, openSelectSheet } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 import TrainerMember, { Avatar, FlagPill } from '../components/TrainerMember.jsx'
-import { InviteSheet, GymCodeSheet, AssignSheet, SendProgrammeSheet, CommentSheet, WeighSheet, WorkoutEditSheet, WorkoutAddSheet, MeasureSheet } from '../components/TrainerSheets.jsx'
+import { InviteSheet, GymCodeSheet, DoorCodeSheet, AssignSheet, SendProgrammeSheet, CommentSheet, WeighSheet, WorkoutEditSheet, WorkoutAddSheet, MeasureSheet } from '../components/TrainerSheets.jsx'
 
 // Held for this visit of the dashboard only (never stored): going from the list to a member and
 // back does not fetch the list again for a few seconds.
@@ -183,7 +183,10 @@ function GymView({ gymId, openMember }) {
   return <div className="tr-list">
     <div className="hdr">
       <div><h1>{g.gym.name}</h1><div className="sub">{t('Members: {0} · Trainers: {1}', g.members.length, g.trainers.length)}</div></div>
-      <div className="hdr-actions"><button className="iconbtn" onClick={() => openSheet(close => <GymCodeSheet gym={g.gym} close={close} />)} aria-label={t('Gym join code')}><Icon name="qr" /></button></div>
+      <div className="hdr-actions">
+        <button className="iconbtn" onClick={() => openSheet(close => <DoorCodeSheet gym={g.gym} close={close} />)} aria-label={t('Door code')}><Icon name="key" /></button>
+        <button className="iconbtn" onClick={() => openSheet(close => <GymCodeSheet gym={g.gym} close={close} />)} aria-label={t('Gym join code')}><Icon name="qr" /></button>
+      </div>
     </div>
     <Section title={t('Trainers')} footer={t('Add a trainer by the account id from their Settings. Members still decide what each trainer sees.')}>
       {g.trainers.map(tr => <Row key={tr.id} icon="personCircle" iconTint="var(--acc)" title={tr.name} subtitle={t('Members: {0}', tr.members)}>

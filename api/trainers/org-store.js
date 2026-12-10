@@ -13,6 +13,8 @@
  *                    pairId?, consentId, created, updated, endedAt?, endedBy? }
  *   consents[]     consent.js records
  *   codes[]        { id, hash, kind: 'trainer'|'gym', ownerId, gymId, uses, maxUses, expires, created, revokedAt }
+ *   doors[]        { gymId, code, note, updated }   the studio door's keypad code (MJH Training fork). Kept
+ *                  apart from gyms[] so nothing that lists gyms can carry it; permissions.js 'gym:door' reads it.
  *
  * A studio grant whose trainer left the gym carries `offerUntil`: until then the member can keep the
  * trainer privately (stayPrivate), after it expireOffers() ends the grant.
@@ -28,7 +30,7 @@ import { consentRecord } from '../consent.js';
 
 const DAY = 86400000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 symbols, no 0/O/1/I
-const empty = () => ({ v: 1, gyms: [], staff: [], trainers: [], memberships: [], grants: [], consents: [], codes: [] });
+const empty = () => ({ v: 1, gyms: [], staff: [], trainers: [], memberships: [], grants: [], consents: [], codes: [], doors: [] });
 const id = prefix => prefix + crypto.randomBytes(9).toString('base64url');
 const LISTS = Object.keys(empty()).filter(k => k !== 'v');
 
@@ -159,6 +161,27 @@ export function createOrgStore({ file, now = Date.now, leadMode = 'row' } = {}) 
         trainers: org.staff.filter(s => s.gymId === gid && s.role === 'trainer' && live(s)).length,
         members: org.memberships.filter(m => m.gymId === gid && live(m)).length
       };
+    },
+
+    /* ---------- the door code (MJH Training fork) ---------- */
+    /** The gym's keypad code and its one-line instruction, or null. Who may read it is permissions.js. */
+    door: gid => { const d = org.doors.find(x => x.gymId === gid); return d ? { ...d } : null; },
+    setDoor(gid, { code, note }) {
+      return mutate(o => {
+        if (!gym(gid)) throw new OrgError(404, 'no-gym', 'no such gym');
+        o.doors = o.doors.filter(x => x.gymId !== gid);
+        const d = { gymId: gid, code, note: note || '', updated: now() };
+        o.doors.push(d);
+        return { ...d };
+      });
+    },
+    clearDoor(gid) {
+      return mutate(o => {
+        if (!gym(gid)) throw new OrgError(404, 'no-gym', 'no such gym');
+        const had = o.doors.some(x => x.gymId === gid);
+        o.doors = o.doors.filter(x => x.gymId !== gid);
+        return had;
+      });
     },
 
     /* ---------- trainer codes ---------- */

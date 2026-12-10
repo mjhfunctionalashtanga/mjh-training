@@ -14,11 +14,14 @@
  *   lead      GET  /api/gym                  the gym: its trainers, its members, who shares what
  *             POST /api/gym/code             a join code for the gym (GY-…)
  *             POST /api/gym/staff            add or remove a trainer of the gym
+ *             GET  /api/gym/door             the studio door's keypad code (also its trainers, members, an admin)
+ *             POST /api/gym/door             set or remove it (the lead or an admin)
  *   member    GET  /api/sharing/inbox        suggestions, comments, notices, offers, and what trainers changed
  *             POST /api/sharing/inbox/answer take or leave a suggestion or an offer, dismiss a notice
  *             POST /api/sharing/inbox/seen   mark as seen
  *             POST /api/sharing/undo         undo one change a trainer made
  *             GET  /api/sharing/preview      exactly what one connection sees of me
+ *             GET  /api/sharing/doors        the door codes of the gyms I am connected to (Check in)
  *
  * Reads are projections (projections.js), writes are whitelisted ops (ops.js) written through the
  * server's own sync path (`state.write`, the stamps of PUT /api/data). Every check is permissions.js,
@@ -34,6 +37,7 @@ import { sendableProgramme, scheduledIds, SEND_MAX_BYTES } from './programme-sha
 const DAY = 86400000;
 const isISO = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z'));
 const UNDO_DAYS = 30;
+const DOOR_NOTE_MAX = 80;
 
 export function dashboardRoutes({ json, readBody, userById, audit, org, perms, log, budgets, notify, nutrition, state, origin, helpers, media = null }) {
   const { guard, nameOf, person, gymCard, pausedWhy, consentBody, text, idOf } = helpers;
@@ -49,6 +53,8 @@ export function dashboardRoutes({ json, readBody, userById, audit, org, perms, l
   const query = req => new URL(req.url, 'http://x').searchParams;
   const actorOf = (user, viaGrant) => ({ kind: org.grant(viaGrant)?.kind === 'lead' ? 'lead' : 'trainer', id: user.id, name: user.name });
   const label = user => ({ kind: 'trainer', id: user.id, name: user.name });
+  // The door code as a reader gets it: the code, its line, when it last changed.
+  const doorOut = gid => { const d = org.door(gid); return d ? { code: d.code, note: d.note || '', updated: d.updated } : null; };
 
   /** What `actor` may see of a member per category, and through which grant: read fresh. */
   function access(actor, memberId) {
@@ -483,7 +489,51 @@ export function dashboardRoutes({ json, readBody, userById, audit, org, perms, l
       json(res, 200, { ok: true, trainer: person(target.id), on });
     }),
 
+    // The studio door's keypad code (MJH Training fork). One gym's, for its settings sheet: whoever
+    // permissions.js 'gym:door' lets in, anyone else a plain 404. The code is never logged or audited.
+    'GET /api/gym/door': guard('sharing.read', async (req, res, user) => {
+      const gid = idOf(query(req).get('id'));
+      const may = gid ? perms.can(user, 'gym:door', { gymId: gid }) : null;
+      if (!may?.ok) return json(res, 404, { error: 'no such gym', code: 'not-found' });
+      json(res, 200, { gym: gymCard(gid), door: doorOut(gid), canSet: perms.can(user, 'gym:door-set', { gymId: gid }).ok });
+    }),
+
+    // Sets it ({ gymId, code, note }) or takes it away ({ gymId, remove: true }). The code is digits only,
+    // kept as typed (leading zeros too); the note is one short line, "then press Unlock".
+    'POST /api/gym/door': guard('trainer.answer', async (req, res, user) => {
+      const body = await readBody(req);
+      const gid = idOf(body.gymId);
+      const may = gid ? perms.can(user, 'gym:door-set', { gymId: gid }) : null;
+      if (!may?.ok) return json(res, 404, { error: 'no such gym', code: 'not-found' });
+      const gName = org.gym(gid)?.name || gid;
+      if (body.remove === true) {
+        const had = org.clearDoor(gid);
+        if (had) audit(req, 'gym.door.remove', { user, msg: gName });
+        return json(res, 200, { ok: true, door: null });
+      }
+      const code = typeof body.code === 'string' ? body.code.replace(/\s+/g, '') : null;
+      if (!code || !/^\d{1,12}$/.test(code)) return json(res, 400, { error: 'the door code is digits only, up to 12', code: 'door-code' });
+      if (body.note != null && typeof body.note !== 'string') return json(res, 400, { error: 'the instruction is one line of text', code: 'door-note' });
+      const note = text(String(body.note || '').replace(/[\r\n\t]+/g, ' '), 200);
+      if (note.length > DOOR_NOTE_MAX) return json(res, 400, { error: `the instruction is ${DOOR_NOTE_MAX} characters at most`, code: 'door-note' });
+      org.setDoor(gid, { code, note });
+      audit(req, 'gym.door.set', { user, msg: gName });
+      json(res, 200, { ok: true, door: doorOut(gid) });
+    }),
+
     /* ---------- the member ---------- */
+    // Check in's door cards: every gym I am connected to that has a code. An admin's own gyms only,
+    // not every gym on the server (that one reads GET /api/gym/door).
+    'GET /api/sharing/doors': guard('sharing.read', async (req, res, user) => {
+      const doors = [];
+      for (const d of org.get().doors) {
+        const may = perms.can(user, 'gym:door', { gymId: d.gymId });
+        if (!may.ok || may.via === 'admin' || !org.activeGym(d.gymId)) continue;
+        doors.push({ gym: { id: d.gymId, name: org.gym(d.gymId)?.name || '' }, ...doorOut(d.gymId) });
+      }
+      json(res, 200, { doors });
+    }),
+
     'GET /api/sharing/inbox': guard('sharing.read', async (req, res, user) => {
       // Offers nobody answered in time end here as anywhere: whichever request comes first.
       org.expireOffers();

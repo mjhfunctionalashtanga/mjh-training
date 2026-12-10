@@ -8,7 +8,9 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { fmtDate, todayISO, weekOrder, weekStartOf } from '../lib/format.js'
 import { renderQrToCanvas } from '../lib/qr.js'
-import { assignRoutine, assignProgramme, assignOutcome, assignResult, commentOn, getOverview, makeCode, makeGymCode, sendOps, trainerError, weekdayName, exName } from '../lib/trainer-api.js'
+import { assignRoutine, assignProgramme, assignOutcome, assignResult, commentOn, getOverview, makeCode, makeGymCode, sendOps, trainerError, weekdayName, exName, getGymDoor, setGymDoor, removeGymDoor } from '../lib/trainer-api.js'
+import { confirmSheet } from '../sheets.jsx'
+import { forgetDoors } from '../lib/door-codes.js'
 import { programmesOf, programmeRoutineIds } from '../lib/programmes.js'
 import { MEASUREMENT_FIELDS } from '../lib/measurements.js'
 import { CATALOGUE, searchExercises } from '../lib/exercises.js'
@@ -81,6 +83,51 @@ export function GymCodeSheet({ gym, close }) {
     <p className="intg-lead">{t('Put it on the front desk. Whoever scans it joins the gym and chooses what you see.')}</p>
     {made ? <CodeCard code={made.code} link={made.link} expires={made.expires} uses={made.maxUses} /> : <p className="muted small">{t('Loading…')}</p>}
     <Button onClick={close}>{t('Done')}</Button>
+  </>
+}
+
+/** The studio door's keypad code (MJH Training fork), opened by the gym lead (Trainer, the gym's
+ *  view) and by an admin (Admin, Gyms). The code is read from the server each time and kept in this
+ *  sheet's state only. Digits only, up to 12; one line under it, "then press Unlock". */
+export function DoorCodeSheet({ gym, close, done }) {
+  const toast = useUI(s => s.toast)
+  const [loaded, setLoaded] = useState(false)
+  const [had, setHad] = useState(false)
+  const [code, setCode] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    getGymDoor(gym.id).then(r => {
+      setHad(!!r.door); setCode(r.door?.code || ''); setNote(r.door?.note || ''); setLoaded(true)
+    }).catch(e => { toast(trainerError(e)); close() })
+  }, [])
+  const digits = code.replace(/\s+/g, '')
+  const ok = /^\d{1,12}$/.test(digits)
+  const after = msg => { forgetDoors(); toast(msg); done?.(); close() }
+  const save = () => {
+    if (!ok) { toast(t('Use digits only, up to 12.')); return }
+    setBusy(true)
+    setGymDoor(gym.id, digits, note.trim()).then(() => after(t('Door code saved')))
+      .catch(e => { setBusy(false); toast(trainerError(e)) })
+  }
+  const remove = () => confirmSheet({
+    title: t('Remove the door code?'),
+    message: t('Members stop seeing it on Check in.'),
+    confirmText: t('Remove'), danger: true,
+    onConfirm: () => removeGymDoor(gym.id).then(() => after(t('Door code removed'))).catch(e => toast(trainerError(e))),
+  })
+  return <>
+    <h3>{t('Door code')}</h3>
+    <p className="intg-lead">{gym.name ? gym.name + '. ' : ''}{t('Members connected to this gym see it on Check in.')}</p>
+    {!loaded ? <p className="muted small">{t('Loading…')}</p> : <>
+      <label className="sect-t" htmlFor="door-code-in">{t('Code')}</label>
+      <TextField id="door-code-in" className="ci-typed-in" value={code} onChange={e => setCode(e.target.value.replace(/[^\d\s]/g, ''))} inputMode="numeric"
+        autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={16} placeholder={t('Digits only')} style={{ marginBottom: 14 }} />
+      <label className="sect-t" htmlFor="door-note-in">{t('Instruction')}</label>
+      <TextField id="door-note-in" value={note} onChange={e => setNote(e.target.value)} maxLength={80} placeholder={t('e.g. then press Unlock')} style={{ marginBottom: 16 }} />
+      <Button variant="primary" disabled={busy || !ok} onClick={save}>{t('Save')}</Button>
+      {had && <Button variant="plain" className="tr-danger" disabled={busy} onClick={remove} style={{ marginTop: 8 }}>{t('Remove door code')}</Button>}
+    </>}
   </>
 }
 

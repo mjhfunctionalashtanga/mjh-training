@@ -332,4 +332,8 @@ export default {
   'waiting': 'in attesa',
   'Clients and studio · tap to show': 'Clienti e studio · tocca per mostrare',
   'show {0}': 'mostra {0}',
+  'Door code': 'Codice della porta',
+  'Door code (set)': 'Codice della porta (impostato)',
+  'Set a studio door code': 'Codice della porta dello studio impostato',
+  'Removed a studio door code': 'Codice della porta dello studio rimosso',
 }

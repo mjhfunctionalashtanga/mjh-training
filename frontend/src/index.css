@@ -3518,6 +3518,16 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 /* Mobile-only feature (views/CheckIn.jsx): saved membership codes shown as QR, swiped
    through horizontally. The rail is a scroll-snap track — one card per viewport, no JS
    carousel — with a trailing "+" card to add another. */
+/* The studio door's keypad code (MJH Training fork): digits big enough to read at arm's length
+   while typing them in, above the membership cards. */
+.ci-doors{display:flex;flex-direction:column;gap:12px;margin:0 0 16px}
+.ci-door{background:var(--surface);border-radius:var(--r-xl);padding:16px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.ci-door-hd{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;font-size:var(--fs-subhead);color:var(--label-2)}
+.ci-door-hd .ci-door-t{font-weight:600;color:var(--label)}
+.ci-door-hd .ci-door-g{overflow-wrap:anywhere}
+.ci-door-code{font-size:clamp(2.75rem,15vw,4.5rem);line-height:1.05;font-weight:700;letter-spacing:.08em;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap;color:var(--label)}
+.ci-door-code.long{font-size:clamp(2rem,9.5vw,3.25rem);letter-spacing:.04em}
+.ci-door-note{font-size:var(--fs-body);color:var(--label-2);line-height:var(--lh-small);overflow-wrap:anywhere}
 .ci-rail{
   display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;
   -webkit-overflow-scrolling:touch;scrollbar-width:none;

@@ -4625,6 +4625,18 @@ export const PT_BR_OVERRIDES = {
   "Programme updated: {0}": "Programa atualizado: {0}",
   "That programme is running. End it first, then undo.": "Esse programa está rodando. Encerre primeiro e depois desfaça.",
   "That programme is too big to send.": "Esse programa é grande demais para enviar.",
+  "Door code": "Código da porta",
+  "Use digits only, up to 12.": "Só números, até 12.",
+  "Door code saved": "Código da porta salvo",
+  "Door code removed": "Código da porta removido",
+  "Remove the door code?": "Remover o código da porta?",
+  "Members stop seeing it on Check in.": "Os membros deixam de vê-lo no Check-in.",
+  "Members connected to this gym see it on Check in.": "Os membros conectados a esta academia veem no Check-in.",
+  "Code": "Código",
+  "Digits only": "Só números",
+  "Instruction": "Instrução",
+  "e.g. then press Unlock": "ex.: depois aperte Unlock",
+  "Remove door code": "Remover código da porta",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }
