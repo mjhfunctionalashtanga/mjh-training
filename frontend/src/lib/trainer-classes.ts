@@ -12,6 +12,8 @@
 // machine slots (A1, A2, ...), no other station. One machine, one lifter: its parts are its sets in
 // the order they are done, A1 round 1, A2 round 1, A1 round 2, ..., each loaded with one tap of
 // Next, each started with a tap as always. Such a part has no stations and one set (`rounds` 1).
+// Read only on the Vitruvian only shelf, so no other routine of machine-only groups (his own
+// "Michael · Vitruvian · Day n" plans) turns into a class by it.
 //
 // Shelves: a routine whose name starts "Vitruvian · " is on the Vitruvian only shelf, every other
 // class on the classes shelf. The name, because a plan import keeps only a routine's id, name,
@@ -36,6 +38,7 @@ interface Slot { id?: unknown, sg?: unknown, sgName?: unknown, sgCircuit?: unkno
 interface RoutineLike { id?: unknown, name?: unknown, ex?: unknown }
 
 const CLOCK = new Set(['circuit', 'intervals'])
+export const VITRUVIAN_SHELF_PREFIX = 'Vitruvian · '
 
 /** One routine as a class, or null when it is not one. `isMachine` says which slot the machine runs. */
 export function classOf(rt: RoutineLike | null | undefined, isMachine: (e: Slot) => boolean): TrainerClass | null {
@@ -52,13 +55,14 @@ export function classOf(rt: RoutineLike | null | undefined, isMachine: (e: Slot)
     else groups.push({ sg: e.sg, idx: [i] })
   }
   const parts: ClassPart[] = []
+  const shelf = typeof rt.name === 'string' && rt.name.startsWith(VITRUVIAN_SHELF_PREFIX)
   let letter = 0
   for (const g of groups) {
     const machine = g.idx.filter(i => isMachine(ex[i] as Slot))
     const first = ex[g.idx[0] as number] as Slot
     const cfg = cleanCircuit(first.sgCircuit) as { rounds: number }
     const name = typeof first.sgName === 'string' ? first.sgName : ''
-    if (machine.length >= 2 && machine.length === g.idx.length) {
+    if (shelf && machine.length >= 2 && machine.length === g.idx.length) {
       const L = String.fromCharCode(65 + (letter++ % 26))
       for (let r = 1; r <= cfg.rounds; r++) {
         machine.forEach((slot, k) => parts.push({ sg: g.sg, name, slot, exId: String((ex[slot] as Slot).id), rounds: 1, stations: [], superset: { tag: `${L}${k + 1}`, round: r, rounds: cfg.rounds } }))
@@ -113,7 +117,6 @@ export function supersetCount(c: TrainerClass): number {
 }
 
 export type Shelf = 'classes' | 'vitruvian'
-export const VITRUVIAN_SHELF_PREFIX = 'Vitruvian · '
 export const shelfOf = (c: TrainerClass): Shelf => (c.name.startsWith(VITRUVIAN_SHELF_PREFIX) ? 'vitruvian' : 'classes')
 
 /** The classes on their shelves, each in the routines' order: classes first, then Vitruvian only; empty shelves left out. */

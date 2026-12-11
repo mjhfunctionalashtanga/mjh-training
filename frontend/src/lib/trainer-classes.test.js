@@ -65,8 +65,9 @@ describe('trainer classes', () => {
     expect(supersetCount(k)).toBe(0)
     expect(k.parts[0].superset).toBeUndefined()
   })
-  it('a lone machine slot is still not a class (a superset needs two)', () => {
-    expect(classOf({ id: 'x', ex: [pair('a', '', SS(), '6544', '6552')[0]] }, machine)).toBe(null)
+  it('a lone machine slot is still not a class (a superset needs two); machine-only groups count only on the shelf', () => {
+    expect(classOf({ id: 'x', name: 'Vitruvian · x', ex: [pair('a', '', SS(), '6544', '6552')[0]] }, machine)).toBe(null)
+    expect(classOf({ id: 'm', name: 'Michael · Vitruvian · Day 1', ex: pair('a', '', SS(), '6544', '6552') }, machine)).toBe(null)
   })
   it('shelves: names starting "Vitruvian · " are on the Vitruvian only shelf, after the classes; empty shelves left out', () => {
     const v = n => ({ id: `v${n}`, name: `Vitruvian · Upper Pull · 30 min · ${n}`, ex: pair('a', '', SS(), '0861', '3859') })

@@ -1293,6 +1293,32 @@ describe('the Vitruvian only shelf: machine supersets (MJH Training)', () => {
     expect($('[data-class-part]').textContent).toContain('Glutes')
   })
 
+  it('on your own: a set lifted, Next set; A1 round 2 comes back at the weight you set on A1, not the slot\'s', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+    useStore.getState().update(s => { s.routines = [supersets('v1', 'Vitruvian · Lower · 20 min · 1')] })
+    await connected()
+    await click('[data-view="classes"]')
+    await act(async () => buttons().find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
+    await tick(10)
+    expect($('[data-kg]').textContent).toBe('7.5')
+    await click('[aria-label="More weight"]')
+    await click('[aria-label="More weight"]')
+    expect($('[data-kg]').textContent).toBe('8.5')
+    await liftASet(); await tick(50)
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('A2 · Round 1 of 3')
+    expect($('[data-kg]').textContent).toBe('6')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('A1 · Round 2 of 3')
+    expect($('[data-kg]').textContent).toBe('8.5')
+    expect(host.textContent).toContain('Old School')
+    // a new pick of the class starts from the slots again
+    await click('[data-class-list]')
+    await act(async () => buttons().find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
+    await tick(10)
+    expect($('[data-kg]').textContent).toBe('7.5')
+  }, 30_000)
+
   it('two people on a superset take turns on each set (no stations needed), and go on together to the next set', async () => {
     useStore.getState().update(s => { s.routines = [supersets('v1', 'Vitruvian · Lower · 20 min · 1')] })
     await connected()

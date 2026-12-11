@@ -393,12 +393,17 @@ function Trainer({ pass, onGateLost }) {
     const v = cleanVitruvianSettings(rt?.ex?.[p.slot]?.vitruvian)
     return { exId: p.exId, v, routineId: cls.id, slot: p.slot }
   }
+  /** A machine superset on your own: the dial you last set on each of its slots, so A1 round 2
+   *  comes back at A1 round 1's weight, not the slot's (Foundation) one. Emptied with a new class. */
+  const supersetDial = useRef(new Map())
   /** One tap: the machine exercise and settings of circuit `part`, Group circuit, its stations and rounds. */
   const useClass = (cls, part = 0) => {
     const rt = (routines || []).find(r => r?.id === cls.id)
     const p = cls.parts[part]
     if (!rt || !p) return
     usePlanned({ rt, e: rt.ex[p.slot], i: p.slot })
+    const kept = p.superset && !rotRef.current ? supersetDial.current.get(`${cls.id}|${p.slot}`) : null
+    if (kept) patch(kept)
     // A machine superset's set has no stations: people together take turns on it (partner).
     setPattern(p.stations.length ? 'group' : 'partner')
     setCircuitId(cls.id)
@@ -406,10 +411,12 @@ function Trainer({ pass, onGateLost }) {
     setClassSel({ id: cls.id, part })
   }
   /** A class picked from the list: loaded, and back to the lift view with it. */
-  const pickClass = cls => { useClass(cls); setView('lift') }
+  const pickClass = cls => { supersetDial.current.clear(); useClass(cls); setView('lift') }
   /** Next circuit of the class: before the start it just loads; during a group session the same people go on. */
   const nextCircuit = () => {
     if (!selClass || classSel.part + 1 >= selClass.parts.length) return
+    const was = selClass.parts[classSel.part]
+    if (was?.superset && !rotRef.current) supersetDial.current.set(`${selClass.id}|${was.slot}`, mode === 'echo' ? { mode, reps, echoLevel, eccentricPct: ecc } : { mode, reps, kgPerCable: kg })
     const part = classSel.part + 1
     useClass(selClass, part)
     const r0 = rotRef.current
