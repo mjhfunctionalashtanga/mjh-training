@@ -39,7 +39,17 @@ export function useTogether({ api, meId }) {
   const channel = useRef(null)
   const lastStudio = useRef('')
   const queue = useRef(null)
-  if (!queue.current) queue.current = createResultQueue({ storageKey: `${QUEUE_KEY}:${meId}`, send: q => tg.current.result(q.sid, q.key, q.result) })
+  // A studio person's key is looked up when the result goes (the snapshot may not be in yet, after
+  // a reopen during an outage); not known yet: it waits like any other result that did not get there.
+  const keyFor = q => (q.host ? (snapRef.current?.id === q.sid ? keyOfRef(snapRef.current, q.ref) : null) : null)
+  if (!queue.current) queue.current = createResultQueue({
+    storageKey: `${QUEUE_KEY}:${meId}`,
+    send: q => {
+      const key = q.key ?? keyFor(q)
+      if (q.host && !key) return Promise.reject(Object.assign(new Error('not known yet'), { status: 0 }))
+      return tg.current.result(q.sid, key, q.result)
+    },
+  })
   const sender = useRef(null)
   if (!sender.current) sender.current = createLiveSender(x => (x.sid ? tg.current.live(x.sid, x.key, x.live) : Promise.resolve()))
 
@@ -137,11 +147,12 @@ export function useTogether({ api, meId }) {
     },
     /** A finished set on this device's machine: queued, sent, sent again until the session has it. */
     addResult(ref, result) {
-      const s = snapRef.current
-      if (!s || s.ended) return
-      const key = s.role === 'host' ? keyOfRef(s, ref) : null
-      if (s.role === 'host' && !key) return
-      void queue.current.add({ sid: s.id, key, result })
+      const j = joinedRef.current
+      if (!j || snapRef.current?.ended) return
+      const host = j.role === 'host'
+      // Only the phone that started it files studio sets (the host's other devices run no machine).
+      if (host && !j.owner) return
+      void queue.current.add({ sid: j.id, ...(host ? { host: true, ref } : { key: null }), result })
     },
   }
 }

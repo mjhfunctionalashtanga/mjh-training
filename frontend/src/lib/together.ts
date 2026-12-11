@@ -12,7 +12,7 @@
 // The shapes (api/together.js)
 
 export type Where = 'studio' | 'remote'
-export interface TogetherPerson { key: string, name: string, where: Where, status?: string, station?: string, gone?: boolean, ref?: string }
+export interface TogetherPerson { key: string, name: string, where: Where, status?: string, station?: string, stationIndex?: number, gone?: boolean, ref?: string }
 export interface TogetherLive { phase: 'countdown' | 'calibrating' | 'working', reps: number, of?: number, warmup?: boolean, kgPerCable?: number, mode?: string, bpm?: number, zone?: number }
 export interface TogetherResult { id: string, at: number, reps: number, loadKg?: number, mode: string, echoPeakKg?: number, bpm?: number, zone?: number, sec?: number }
 export interface BoardRow { key: string, name: string, where: Where, rank: number, points: number, sets: number, reps: number, movedKg: number, echoPeakKg: number, heartPoints: number }
@@ -22,7 +22,7 @@ export interface Snapshot {
   code?: string, url?: string, people: TogetherPerson[], order: string[], turn: string | null, turnAt: number,
   cls: TogetherClass | null, live: Record<string, TogetherLive>, board: BoardRow[],
 }
-export interface StudioPerson { ref: string, name: string, status?: string, station?: string }
+export interface StudioPerson { ref: string, name: string, status?: string, station?: string, stationIndex?: number }
 
 type ApiFn = (path: string, opts?: { method?: string, body?: string, timeout?: number }) => Promise<unknown>
 
@@ -56,11 +56,16 @@ export function togetherApi(api: ApiFn) {
 }
 export type TogetherApi = ReturnType<typeof togetherApi>
 
-const statusOf = (e: unknown): number => Number((e as { status?: unknown })?.status) || 0
 const codeOf = (e: unknown): string => String((e as { data?: { code?: unknown } })?.data?.code ?? '')
 
-/** The session is over for this device: ended, gone, or this person is no longer let in. */
-export const sessionGone = (e: unknown): boolean => [401, 404].includes(statusOf(e)) || codeOf(e) === 'ended'
+/**
+ * The session is over for this device: only our own server's words for it (`no-session`, `ended`).
+ * A bare 401, 404 or 403 may be a proxy's page or Cloudflare Access mid-redeploy (commit 07cf71ba8):
+ * that is "ask again later", never "forget the session".
+ */
+export const sessionGone = (e: unknown): boolean => ['no-session', 'ended'].includes(codeOf(e))
+/** Our server's words for a result it will never take. Anything else: keep it and send it again. */
+const NEVER = new Set(['no-session', 'ended', 'not-yours', 'bad-result', 'full', 'not-host'])
 
 // ---------------------------------------------------------------------------------------------
 // The channel: one long poll after another. Never touches anything but the snapshot it hands on.
@@ -118,7 +123,8 @@ export function createChannel(o: {
 // time, so the server keeps it once). Like the trainer's outbox (commit 07cf71ba8): a server that
 // cannot be reached never touches a set; the result goes again later.
 
-export interface QueuedResult { sid: string, key: string | null, result: TogetherResult }
+/** `ref` with `host`: the studio person, whose key is looked up when it is sent (it may not be known yet). */
+export interface QueuedResult { sid: string, key?: string | null, ref?: string | null, host?: boolean, result: TogetherResult }
 interface StorageLike { getItem(k: string): string | null, setItem(k: string, v: string): void, removeItem(k: string): void }
 
 export function createResultQueue(o: { storageKey: string, send: (q: QueuedResult) => Promise<unknown>, storage?: StorageLike | null }) {
@@ -137,10 +143,9 @@ export function createResultQueue(o: { storageKey: string, send: (q: QueuedResul
           await o.send(q)
           items = items.filter(x => x !== q)
         } catch (e) {
-          const s = statusOf(e)
-          // The session is over, or the result is one it will never take: dropped. Anything else
-          // (no answer, 5xx, a proxy's page, 429) waits for the next flush.
-          if (sessionGone(e) || s === 400 || s === 403 || s === 409) items = items.filter(x => x !== q)
+          // The session is over, or the result is one it will never take (our server said so):
+          // dropped. Anything else (no answer, 5xx, a proxy's page, 401, 429) waits for the next flush.
+          if (NEVER.has(codeOf(e))) items = items.filter(x => x !== q)
         }
       }
       keep()
@@ -206,9 +211,12 @@ export function resultOf(r: PlainSet, o: { id: string, bpm?: number | null, zone
 }
 
 /** The rotation board (lib/machine-rotation.ts board()) as the studio people for the session. */
-export function studioOf(rows: Array<{ id: string, name: string, status: string }> | null, me: { id: string, name: string }): StudioPerson[] {
+export function studioOf<R extends { id: string, name: string, status: string }>(rows: R[] | null, me: { id: string, name: string }, stationOf?: (r: R) => { index: number, name: string } | null): StudioPerson[] {
   if (!rows || !rows.length) return [{ ref: me.id, name: me.name }]
-  return rows.map(r => ({ ref: r.id, name: r.name, status: r.status }))
+  return rows.map(r => {
+    const st = stationOf ? stationOf(r) : null
+    return { ref: r.id, name: r.name, status: r.status, ...(st ? { station: st.name, stationIndex: st.index } : {}) }
+  })
 }
 
 // ---------------------------------------------------------------------------------------------

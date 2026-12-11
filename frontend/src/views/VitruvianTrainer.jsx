@@ -1044,7 +1044,7 @@ function Trainer({ pass, onGateLost }) {
   } : null
   const sessionLiveKey = JSON.stringify(sessionLive)
   useEffect(() => { sess.pushLive(lifterId, sessionLive) }, [sessionLiveKey, lifterId, sess.snap?.id])
-  const tvTogetherState = useMemo(() => tvTogether(sess.snap, { localLifting: running || countdown !== null, coach: String(user?.name || '').trim().split(/\s+/)[0] || t('Coach') }, {
+  const tvTogetherState = useMemo(() => tvTogether(sess.snap, { localLifting: running || countdown !== null, coach: sess.snap?.role === 'remote' ? sess.snap.host : String(user?.name || '').trim().split(/\s+/)[0] || t('Coach') }, {
     t, fmtLoad: kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`, fmtPerCable: kgv => `${fmtWeight(kgv, myUnit)} ${myUnit === 'lb' ? t('lb per cable') : t('kg per cable')}`,
     modeName: m => MODE_NAMES[m] || '', zoneColor: z => ZONE_COLORS[z] ?? null,
   }), [sess.snap, running || countdown !== null, myUnit, user?.name])
@@ -1085,7 +1085,14 @@ function Trainer({ pass, onGateLost }) {
 
   // The live session, the host's side: the studio people (the rotation, or just you) and the class
   // on, and the turn following this machine unless someone at home has it. Data out only.
-  const studioNow = studioOf(rot ? board(rot) : null, { id: meId, name: user?.name || t('Me') })
+  // Where each studio person is: at a station, the first one they have not ticked this round.
+  const stationOf = r => {
+    if (r.status !== 'stations' || !rot) return null
+    const p = rot.people.find(x => x.id === r.id)
+    const i = rot.stations.findIndex((_, k) => !(p?.stationsDone || []).includes(k))
+    return i >= 0 ? { index: i, name: nameOf(rot.stations[i].id, null) } : null
+  }
+  const studioNow = studioOf(rot ? board(rot) : null, { id: meId, name: user?.name || t('Me') }, stationOf)
   const clsNow = rot && selClass && circuitId === selClass.id ? {
     name: selClass.name, part: classSel.part + 1, parts: selClass.parts.length,
     round: rot.pattern === 'group' ? Math.min(rot.setsEach, Math.min(...rot.people.map(p => p.rounds)) + 1) : 0, rounds: rot.setsEach,

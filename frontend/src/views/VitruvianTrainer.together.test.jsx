@@ -269,7 +269,10 @@ describe('safety: nothing from the channel reaches the machine', () => {
     { people: [{ key: 's1', ref: 'u1', name: 'Michael', where: 'studio', start: true }], order: ['s1'], turn: 's1', cls: { name: 'X', part: 9, parts: 1, round: 1, rounds: 1, stations: [] } },
     { board: [{ key: 's1', name: 'Michael', rank: 1, points: 1e9, sets: 1, reps: 1e6, movedKg: 1e9, echoPeakKg: 1e9, heartPoints: 1e9 }] },
   ]
-  const failures = [err(502), err(401), err(404, 'no-session'), Object.assign(new Error('offline'), { code: 'offline' })]
+  // Failures a live channel survives (a redeploy's 502, a proxy's bare 401 or 404, no answer); the
+  // last one is our server saying the session is gone, which stops the channel and nothing else.
+  const survivable = [err(502), err(401), err(404), Object.assign(new Error('offline'), { code: 'offline' })]
+  const polls = () => server.posts.filter(p => p.method === 'GET').length
 
   async function hostWithSession() {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
@@ -279,13 +282,26 @@ describe('safety: nothing from the channel reaches the machine', () => {
     await tick(50)
     return landed
   }
+  /** One failure to the poll that is waiting right now; `pass` moves the time past the 2 s back-off. */
+  async function fail(e, pass) {
+    expect(server.waiters).toHaveLength(1) // a live channel is waiting
+    const n = polls()
+    await server.failPoll(e)
+    await pass()
+    expect(polls()).toBeGreaterThan(n) // it asked again
+    await server.publish({}) // and the next answer gets through (the back-off starts over)
+  }
 
   it('idle: no message and no failure writes a frame, and the screen and link stay', async () => {
     const landed = await hostWithSession()
     const before = landed.slice()
     for (const m of hostile) await server.publish(m)
-    await server.publish({ ended: true })
-    for (const e of failures) { server.snap = { ...server.snap, ended: false }; await server.failPoll(e); await tick(31_000) }
+    for (const e of survivable) await fail(e, () => tick(2100))
+    expect(server.waiters).toHaveLength(1)
+    await server.failPoll(err(404, 'no-session'))
+    await tick(31_000)
+    expect(server.waiters).toHaveLength(0) // stopped
+    expect($('[data-together-ended]')).not.toBeNull()
     expect(landed).toEqual(before)
     expect($('[data-vitruvian-trainer]')).not.toBeNull()
     expect($('[data-connect]')).toBeNull() // still connected
@@ -297,16 +313,14 @@ describe('safety: nothing from the channel reaches the machine', () => {
     await click('[data-start]')
     await tick(3100)
     const during = landed.slice()
-    for (const m of hostile) { await server.publish(m); await rep() }
+    for (const m of hostile) await server.publish(m)
     // Polls failing while the handles keep moving (a still handle would end the set by the stall rule).
-    server.fail = err(502)
-    await server.failPoll(err(502))
-    await rep(); await rep()
-    await server.failPoll(err(401))
+    for (const e of survivable) await fail(e, async () => { await rep(); await rep(); await tick(100) })
+    await server.failPoll(err(404, 'no-session'))
     expect(landed).toEqual(during) // not one write: no stop, no weight, no start
     expect($('[data-live]')).not.toBeNull()
     const target = Number($('[data-rep-target]').dataset.repTarget)
-    for (let i = 0; i < target; i++) await rep()
+    for (let i = 0; i < target - 5; i++) await rep()
     await tick(50)
     expect($('[data-live]')).toBeNull()
     expect(useStore.getState().S.active.entries[0].sets[0]).toMatchObject({ done: true, src: 'vitruvian' })

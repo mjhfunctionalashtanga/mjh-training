@@ -111,10 +111,11 @@ test('who may post for whom: the host for the studio, a remote person for themse
   const tim = (await call('u_tim', 'POST', '/api/together/join', { code, confirm: true })).body.you;
   // Only the host sets the studio people.
   assert.equal((await call('u_lea', 'POST', S(id) + '/people', { studio: [] })).status, 403);
-  const p = await call('u_host', 'POST', S(id) + '/people', { studio: [{ ref: 'u_host', name: 'Hana Host', status: 'on' }, { ref: 'guest:1', name: 'Guest 1', status: 'next' }] });
+  const p = await call('u_host', 'POST', S(id) + '/people', { studio: [{ ref: 'u_host', name: 'Hana Host', status: 'on' }, { ref: 'guest:1', name: 'Guest 1', status: 'stations', station: 'Rower', stationIndex: 1 }] });
   assert.equal(p.status, 200);
   const [hana, guest] = p.body.people.filter(x => x.where === 'studio')
   assert.deepEqual([hana.name, hana.ref, guest.name, guest.ref], ['Hana', 'u_host', 'Guest 1', 'guest:1']);
+  assert.deepEqual([guest.status, guest.station, guest.stationIndex], ['stations', 'Rower', 1]);
   // Studio people go in before the remote ones.
   assert.deepEqual(p.body.order, [hana.key, guest.key, lea, tim]);
   // The remote view has no refs.

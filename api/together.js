@@ -157,7 +157,7 @@ export function togetherRoutes({
   const view = (s, who) => {
     const host = userById(s.hostId);
     const isHost = who === 'host';
-    const people = s.people.map(p => ({ key: p.key, name: p.name, where: p.where, ...(p.status ? { status: p.status } : {}), ...(p.station ? { station: p.station } : {}), ...(p.gone ? { gone: true } : {}), ...(isHost && p.ref ? { ref: p.ref } : {}) }));
+    const people = s.people.map(p => ({ key: p.key, name: p.name, where: p.where, ...(p.status ? { status: p.status } : {}), ...(p.station ? { station: p.station } : {}), ...(Number.isInteger(p.stationIndex) ? { stationIndex: p.stationIndex } : {}), ...(p.gone ? { gone: true } : {}), ...(isHost && p.ref ? { ref: p.ref } : {}) }));
     return {
       id: s.id, rev: s.rev, ended: !live(s), expires: s.expires, host: firstName(host?.name),
       role: isHost ? 'host' : 'remote', you: isHost ? null : who,
@@ -276,6 +276,7 @@ export function togetherRoutes({
           kept.push({
             key: had ? had.key : keyOf(s, 's'), ref, name, where: 'studio',
             ...(STATUS.has(p.status) ? { status: p.status } : {}), ...(text(p.station) ? { station: text(p.station) } : {}),
+            ...(bounded(p.stationIndex, 0, 11, { int: true }) !== null ? { stationIndex: bounded(p.stationIndex, 0, 11, { int: true }) } : {}),
           });
         }
         // A studio person taken off the list leaves the order; their sets stay on the board.

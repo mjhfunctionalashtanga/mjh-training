@@ -37,12 +37,12 @@ describe('the channel', () => {
     ch.stop()
   })
 
-  it('backs off on no answer or a 5xx and keeps going; stops on 401 or 404', async () => {
+  it('backs off on no answer, a 5xx or a proxy\'s bare 401/404 and keeps going; stops only when our server says the session is gone', async () => {
     vi.useFakeTimers()
     try {
       const timers = []
       let n = 0
-      const get = vi.fn(() => (++n <= 2 ? Promise.reject(err(502)) : Promise.reject(err(404, 'no-session'))))
+      const get = vi.fn(() => (++n === 1 ? Promise.reject(err(502)) : n === 2 ? Promise.reject(err(404)) : Promise.reject(err(404, 'no-session'))))
       const onEnd = vi.fn()
       createChannel({ get, onSnap: () => {}, onEnd, setTimer: (fn, ms) => { timers.push(ms); return setTimeout(fn, ms) }, clearTimer: h => clearTimeout(h) })
       await vi.advanceTimersByTimeAsync(10)
@@ -53,7 +53,9 @@ describe('the channel', () => {
       expect(onEnd).toHaveBeenCalledWith('gone')
       expect(get).toHaveBeenCalledTimes(3)
     } finally { vi.useRealTimers() }
-    expect(sessionGone(err(401))).toBe(true)
+    expect(sessionGone(err(401))).toBe(false)
+    expect(sessionGone(err(404))).toBe(false)
+    expect(sessionGone(err(404, 'no-session'))).toBe(true)
     expect(sessionGone(err(403, 'ended'))).toBe(true)
     expect(sessionGone(err(502))).toBe(false)
     expect(sessionGone(new Error('offline'))).toBe(false)
@@ -79,10 +81,14 @@ describe('the result queue', () => {
     expect(storage.getItem('k')).toBeNull()
   })
 
-  it('drops a result the session will never take: ended, gone, refused', async () => {
-    for (const e of [err(403, 'ended'), err(404, 'no-session'), err(401), err(400)]) {
+  it('drops a result only when our server says it will never take it; a proxy\'s answer keeps it', async () => {
+    for (const e of [err(403, 'ended'), err(404, 'no-session'), err(403, 'not-yours'), err(400, 'bad-result'), err(409, 'full')]) {
       const q = createResultQueue({ storageKey: 'k', send: () => Promise.reject(e), storage: mem() })
       expect(await q.add(q1)).toBe(0)
+    }
+    for (const e of [err(401), err(404), err(403), err(400), err(429, 'rate-limited')]) {
+      const q = createResultQueue({ storageKey: 'k', send: () => Promise.reject(e), storage: mem() })
+      expect(await q.add(q1)).toBe(1)
     }
     const q = createResultQueue({ storageKey: 'k', send: () => Promise.reject(err(502)), storage: mem() })
     await q.add(q1)

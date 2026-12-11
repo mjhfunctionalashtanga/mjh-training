@@ -7153,7 +7153,7 @@ paths:
       summary: 'Together session: studio people, order, class (the host)'
       description: >-
         `studio`: the people at the studio machine, as the host's device has them (`ref`, `name`, `status` on,
-        next, stations, rest, done; `station`), at most 6; `order`: every person's key once; `cls`: the class
+        next, stations, rest, done; `station` and `stationIndex`, where a person at the stations is), at most 6; `order`: every person's key once; `cls`: the class
         on (name, part of parts, round of rounds, station names). Budget `together.host.update`.
       parameters:
         - name: id
@@ -7646,6 +7646,7 @@ components:
               where: { type: string, enum: [studio, remote] }
               status: { type: string }
               station: { type: string }
+              stationIndex: { type: integer }
               gone: { type: boolean }
               ref: { type: string, description: The host only. }
         order: { type: array, items: { type: string } }

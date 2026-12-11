@@ -26,8 +26,8 @@ Code: `api/together.js`, `api/together-score.js`, `frontend/src/lib/together.ts`
    the machine, never in its path. A video stream that stalls, a camera that is busy, a decoder that
    heats the phone: none of them may delay a BLE write or cover STOP (phase 2 adds thermal rules).
 4. **A server or network drop never affects a set** (commit 07cf71ba8's rule). A failed poll backs
-   off and asks again; a 401 or a vanished session stops the channel only, never the screen and
-   never the link (no `onGateLost`). A set's result that cannot be sent waits on the device and goes
+   off and asks again; only our server saying the session is gone (`no-session`, `ended`) stops the
+   channel, and then the channel only, never the screen and never the link (no `onGateLost`). A set's result that cannot be sent waits on the device and goes
    again with the same id.
 5. **Video is only between participants and never recorded.** Recording stays the separate opt-in
    "Record to my Photos", for one's own set, on one's own device.
@@ -72,8 +72,10 @@ session) and every kind of failed poll (502, 401, 404, offline), idle and mid-se
 class has about 4) plus up to 4 at home, plus camera devices. 120 sets a person a session.
 
 **People, stations and the turn.** Each person is `{ key, name, where: studio|remote, status,
-station }`. For the studio, `status` is the rotation board's (`on`, `next`, `stations`, `rest`,
-`done`), published by the host after every change. The **order** is every person's key once: the
+station, stationIndex }`. For the studio, `status` is the rotation board's (`on`, `next`, `stations`,
+`rest`, `done`) and, at the stations, which one (the first not ticked this round, by index and
+name), published by the host after every change. People at home have no station in phase 1 (their
+live count says when they are at the machine); phase 1b adds theirs with the shared clock. The **order** is every person's key once: the
 studio people in rotation order first, then the people at home in the order they joined; the host
 can move anyone up. **The turn** is one key in the order: whose turn it is at the Vitruvian.
 
@@ -116,8 +118,9 @@ from `setStart` the same way); a remote person's station card follows it.
 So the channel is `GET /api/together/sessions/{id}?since=<rev>&wait=20`: the server answers at once
 when the revision is newer, else holds the request until something changes (any post bumps the
 revision and answers every waiting request) or 20 s pass. The client asks again at once; on no
-answer, a 5xx or a proxy's page it backs off 2, 4, 8, 16, 30 s; on 401 or 404 it stops (the session
-is over for this device). Nothing to change on deploy.
+answer, a 5xx, a proxy's page or a bare 401/403/404 (Cloudflare Access or a proxy mid-redeploy can
+answer those) it backs off 2, 4, 8, 16, 30 s and asks again; it stops only on our server's own
+`no-session` or `ended`. Nothing to change on deploy.
 
 What it costs: one open request per device in the session (at most about 15), each answered at most
 every 20 s when nothing happens, and on every change: a rep is one change, so about one round of
@@ -167,8 +170,10 @@ A finished set on a machine in the session (studio: on the host's phone; remote:
    id being the set's own workout id. It is queued in `localStorage` per signed-in person
    (`mjh_together_results_v1:<uid>`, separate from the trainer's outbox so neither drops the other's
    kinds) and sent; the server keeps it once by id (`duplicate: true` on a resend). No answer, a
-   5xx, a proxy page, 429: it waits and goes again every 15 s and when the screen comes back. Ended,
-   gone (401/404), refused (400/403/409): dropped.
+   5xx, a proxy page, a bare 401/403/404, 429: it waits and goes again every 15 s. Dropped only on
+   our server's own words: `no-session`, `ended`, `not-yours`, `bad-result`, `full`. A studio
+   person's key is looked up when it is sent, so a set filed before the snapshot is in (the trainer
+   reopened during an outage) waits instead of being lost.
 
 A failure anywhere in step 2 cannot reach step 1 or the machine (wrapped, after the log).
 
@@ -299,7 +304,8 @@ log-file=stdout
 | The server restarts mid-class | The session, people, order and results come back from `together.json`; live counts are gone until the next rep; every device's poll fails once, backs off 2 s, and carries on. Sets never notice. |
 | No network on a remote phone | Their machine and sets go on; results queue on the phone and go when it is back; the TV shows them as a tile without a live count. |
 | A poll answers 502 / a proxy page / nothing | Back off 2 to 30 s, ask again. |
-| 401 (signed out) or 404 (ended, removed, never a member) | The channel stops; the panel says "The session has ended."; the queue drops that session's results. The trainer, the link and any set are untouched. |
+| Our server says `no-session` or `ended` | The channel stops; the panel says "The session has ended."; the queue drops that session's results. The trainer, the link and any set are untouched. |
+| A bare 401/403/404 (a proxy, Cloudflare Access, signed out) | Treated as no answer: back off, ask again. A real sign-out is the trainer's own gate's business (`/api/me`), not the session's. |
 | The host's phone dies | The session lives on the server; the host reopens the trainer (the session is kept per device) or ends it from another device signed in as the host. Remote people keep lifting on their own machines. |
 | A remote person leaves | Out of the order; their sets stay on the board until the end. |
 | Two people lift at once | Both live counts show; the turn holder is big, the other a tile. |
