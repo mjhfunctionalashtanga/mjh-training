@@ -21,6 +21,7 @@ import { webBluetoothControlTransport, type WebBluetoothControlTransport } from 
 import { capacitorBleTransport, nativeVitruvianBle, type CapacitorControlTransport, type VitruvianBlePlugin } from './capacitor-transport.ts'
 import { navigatorBluetooth, type BluetoothLike, type LinkEvent } from './transport.ts'
 import type { SetPlan } from './safety.ts'
+import { clampWarmupReps } from './safety.ts'
 import { setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, DEFAULT_EXERCISE_ID, type LogInput, type RemoteWorkout, type LogOutcome } from './log-set.ts'
 import { cleanVitruvianSettings, type VitruvianSettings } from './settings-shape.ts'
 
@@ -38,8 +39,14 @@ export type ControlLink = WebBluetoothControlTransport | CapacitorControlTranspo
  * matches as well but is not offered yet.
  */
 export const TRAINER_MODES: readonly Mode[] = Object.freeze(['oldSchool', 'pump', 'tut', 'eccentricOnly', 'echo'])
-/** Warm-up reps: workoutmachineappfree always sends 3 (app.js:1261, 1350). Pinned. */
+/** Warm-up reps by default: workoutmachineappfree always sends 3 (app.js:1261, 1350). The owner's
+ *  setting (S.vitWarmupReps, synced) picks 1, 2 or 3; safety.ts clamps whatever comes to 1..3. */
 export const WARMUP_REPS = 3
+export const WARMUP_CHOICES: readonly number[] = Object.freeze([1, 2, 3])
+/** The profile's warm-up reps, 1..3, or 3. */
+export function warmupRepsOf(S: { vitWarmupReps?: unknown } | null | undefined): number {
+  return typeof S?.vitWarmupReps === 'number' ? clampWarmupReps(S.vitWarmupReps) : WARMUP_REPS
+}
 /** The admin cap's default, kg per cable. */
 export const DEFAULT_CAP_KG = 15
 /** A person's first set EVER on a machine (as this browser knows it) carries at most this, kg per cable. */
@@ -271,17 +278,19 @@ export interface TrainerChoice {
   kgPerCable: number
   echoLevel: EchoLevel
   eccentricPct: number
+  /** 1, 2 or 3 (the owner's setting); left out: 3. Clamped to 1..3. */
+  warmupReps?: number
 }
 
 /**
- * The SetPlan for a choice on the screen, warm-up pinned to 3 and progression to 0, or the reasons
+ * The SetPlan for a choice on the screen, warm-up from the setting (3 by default) and progression 0, or the reasons
  * it may not run. `settings` as effectiveSettings() gives them for the pass. Echo carries no weight,
  * so neither the cap nor the 5 kg first-set rule can bound it: Echo is refused as a person's first
  * set ever on a machine.
  */
 export function trainerPlan(choice: TrainerChoice, settings: TrainerSettings, device: string): { plan: SetPlan } | { errors: string[] } {
   if (!TRAINER_MODES.includes(choice.mode)) return { errors: [`mode ${String(choice.mode)} is not offered`] }
-  const base = { lifterId: choice.lifterId, lifterName: choice.lifterName, mode: choice.mode, reps: choice.reps, warmupReps: WARMUP_REPS, progressionKg: 0 }
+  const base = { lifterId: choice.lifterId, lifterName: choice.lifterName, mode: choice.mode, reps: choice.reps, warmupReps: choice.warmupReps === undefined ? WARMUP_REPS : clampWarmupReps(choice.warmupReps), progressionKg: 0 }
   if (choice.mode === 'echo') {
     if (!lifterHasRun(settings, device, choice.lifterId)) return { errors: ['echo-first-set'] }
     return { plan: { ...base, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct } }

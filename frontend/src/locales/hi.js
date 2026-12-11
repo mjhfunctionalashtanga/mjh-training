@@ -6244,4 +6244,6 @@ export default {
   "Tones": "टोन",
   "Two more": "दो और",
   "Last one": "आख़िरी",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "वार्म-अप रेप",
 }

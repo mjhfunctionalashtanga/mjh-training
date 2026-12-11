@@ -6237,4 +6237,6 @@ export default {
   "Tones": "提示音",
   "Two more": "再兩下",
   "Last one": "最後一下",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "熱身次數",
 }

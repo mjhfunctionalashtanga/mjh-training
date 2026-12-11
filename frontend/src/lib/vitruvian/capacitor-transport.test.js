@@ -327,3 +327,28 @@ describe('leaving: backgrounded, hidden, a drop; no resume', () => {
     expect(t.link.connected).toBe(true)
   })
 })
+
+// Warm-up reps are a setting (1, 2 or 3). On the iPhone the frame goes through the native plugin,
+// which checks nothing of it but the length; the session counts the chosen warm-up before the
+// working reps.
+describe('warm-up reps on the iPhone', () => {
+  const rep = async t => { for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { t.box.pos = p; await vi.advanceTimersByTimeAsync(110) } }
+  for (const w of [1, 2]) {
+    it(`${w}: the frame carries ${w}, and the set completes after ${w} warm-up and 3 working reps`, async () => {
+      const t = await trainer()
+      const counts = []; t.s.on('reps', r => counts.push(r))
+      const c = await go(t, { warmupReps: w })
+      expect(c.warmupReps).toBe(w)
+      expect(t.ble.landed.at(-1)).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: w, kgPerCable: 5 })))
+      for (let i = 0; i < w + 3; i++) await rep(t)
+      await vi.advanceTimersByTimeAsync(50)
+      expect(t.finished[0]).toMatchObject({ reason: 'complete', working: 3 })
+      expect(counts.at(-1)).toMatchObject({ warmup: w, working: 3 })
+    })
+  }
+  it('out of range is clamped before the plugin sees it', async () => {
+    const t = await trainer()
+    await go(t, { warmupReps: 9 })
+    expect(t.ble.landed.at(-1)).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 5 })))
+  })
+})

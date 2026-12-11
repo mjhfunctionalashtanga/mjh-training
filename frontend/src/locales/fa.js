@@ -6210,4 +6210,6 @@ export default {
   "Tones": "بوق",
   "Two more": "دو تای دیگر",
   "Last one": "آخری",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "تکرارهای گرم‌کردن",
 }

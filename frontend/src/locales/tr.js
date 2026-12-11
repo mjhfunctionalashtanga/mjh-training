@@ -6244,4 +6244,6 @@ export default {
   "Tones": "Bip sesleri",
   "Two more": "İki tane daha",
   "Last one": "Son bir tane",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "Isınma tekrarları",
 }

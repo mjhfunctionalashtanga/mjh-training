@@ -6255,4 +6255,6 @@ export default {
   "Tones": "เสียงบี๊บ",
   "Two more": "อีกสองครั้ง",
   "Last one": "ครั้งสุดท้าย",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "จำนวนครั้งวอร์มอัป",
 }

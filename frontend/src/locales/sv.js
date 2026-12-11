@@ -6291,4 +6291,6 @@ export default {
   "Tones": "Toner",
   "Two more": "Två till",
   "Last one": "Sista",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "Uppvärmningsrepetitioner",
 }

@@ -6210,4 +6210,6 @@ export default {
   "Tones": "Tóny",
   "Two more": "Ještě dvě",
   "Last one": "Poslední",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "Zahřívací opakování",
 }

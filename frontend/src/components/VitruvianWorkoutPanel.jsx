@@ -240,7 +240,7 @@ function MachineDock({ pass, onGateLost, onFill }) {
         <span className="vt-reps-n" data-vit-reps>{count.working}</span>
         <span className="vt-reps-of">/ {target}</span>
       </div>
-      <div className="sub vt-center">{count.warmup < 3 ? t('Warm-up {0} of {1}', count.warmup, 3) : t('Working reps')}</div>
+      <div className="sub vt-center">{count.warmup < machine.warmupTarget ? t('Warm-up {0} of {1}', count.warmup, machine.warmupTarget) : t('Working reps')}</div>
       {loadedKg !== null && <div className="vt-kg">
         <button className="vt-kg-b" onClick={() => machine.changeLive(Math.max(KG_STEP, loadedKg - LIVE_STEP_KG))} disabled={!inWarmup} aria-label={t('Less weight')}>−</button>
         <div className="vt-kg-v"><b>{fmtKg(loadedKg)}</b><span className="sub">{t('kg per cable')}</span></div>

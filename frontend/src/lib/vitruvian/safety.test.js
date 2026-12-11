@@ -121,3 +121,26 @@ describe('StallDetector (Cable FailureDetector, every-set rule)', () => {
     expect(d.shouldStop).toBe(false)
   })
 })
+
+// Warm-up reps are a setting (1, 2 or 3): the frame carries the chosen count, anything else clamps.
+describe('checkPlan: warm-up reps', () => {
+  const L = resolveLimits({ maxKgPerCable: 40, firstSetMaxKg: 20 })
+  const frameWith = w => toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: w, kgPerCable: 10 }))
+  it('1, 2 or 3 goes into the frame as chosen', () => {
+    for (const w of [1, 2, 3]) {
+      const r = checkPlan(plan({ warmupReps: w }), L, null)
+      expect(r.ok).toBe(true)
+      expect(r.warmupReps).toBe(w)
+      expect(toHex(r.frame)).toBe(frameWith(w))
+    }
+  })
+  it('out of range clamps to 1..3; not a number is 3', () => {
+    expect(checkPlan(plan({ warmupReps: 0 }), L, null).warmupReps).toBe(1)
+    expect(checkPlan(plan({ warmupReps: -4 }), L, null).warmupReps).toBe(1)
+    expect(toHex(checkPlan(plan({ warmupReps: 9 }), L, null).frame)).toBe(frameWith(3))
+    expect(checkPlan(plan({ warmupReps: 2.4 }), L, null).warmupReps).toBe(2)
+    expect(checkPlan(plan({ warmupReps: NaN }), L, null).warmupReps).toBe(3)
+    expect(checkPlan(plan({ warmupReps: '2' }), L, null).warmupReps).toBe(3)
+    expect(checkPlan(plan(), L, null).warmupReps).toBe(3)
+  })
+})

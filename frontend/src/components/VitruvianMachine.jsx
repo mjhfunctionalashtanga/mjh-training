@@ -25,7 +25,7 @@ import { speak, voiceOpts, speechLang, voiceSpeaks } from '../lib/speech.js'
 import { MOBILE } from '../lib/mobile.js'
 import { useStore } from '../store/useStore.js'
 import {
-  repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES,
+  repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, warmupRepsOf, WARMUP_REPS,
   controlGate, gateStillHolds, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
   loadTrainerSettings, recordLoadedSet, setCapFor, lifterHasRun, effectiveSettings, vitruvianEnabled, bluetoothAvailable,
 } from '../lib/vitruvian/control.ts'
@@ -110,6 +110,8 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   const [alarm, setAlarm] = useState(null)
   const [countdown, setCountdown] = useState(null)
   const [count, setCount] = useState({ warmup: 0, working: 0, target: 0, source: 'position' })
+  /** The warm-up reps of the set running (the setting when it started, as the machine got it). */
+  const [warmupTarget, setWarmupTarget] = useState(WARMUP_REPS)
   const [live, setLive] = useState(null)
   const [loadedKg, setLoadedKg] = useState(null)
   const [problem, setProblem] = useState('')
@@ -284,7 +286,11 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     const s = sessionRef.current
     if (!s || !connected || running || countdownRef.current) return false
     setAlarm(null)
-    const r = trainerPlan({ lifterId: lifter.id, lifterName: lifter.name, mode: choice.mode, reps: choice.reps, kgPerCable: choice.kgPerCable, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct }, eff, device)
+    // The warm-up reps: the owner's setting (1, 2 or 3), for every set this hook starts (plain sets,
+    // routine slots, circuits and class steps all come through here).
+    let warmupReps = WARMUP_REPS
+    try { warmupReps = warmupRepsOf(useStore.getState().S) } catch { /* the default */ }
+    const r = trainerPlan({ lifterId: lifter.id, lifterName: lifter.name, mode: choice.mode, reps: choice.reps, kgPerCable: choice.kgPerCable, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct, warmupReps }, eff, device)
     if (r.errors) {
       setProblem(r.errors[0] === 'echo-first-set' ? t('The first set on a machine is Old School at 5 kg per cable or less. Echo comes after.')
         : t('That is over the limit for this set: {0} kg per cable.', fmtKg(capFor(lifter.id))))
@@ -307,7 +313,8 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
       setCountdown(null)
       if (!s.confirm(c)) { setProblem(t('The set was cancelled.')); cb.current.onCancelled?.(); return }
       setCount({ warmup: 0, working: 0, target: c.reps, source: 'position' })
-      cueRef.current = { prev: { warmup: 0, working: 0, target: c.reps }, warmup: c.warmupReps ?? 3, target: c.reps, done: false }
+      cueRef.current = { prev: { warmup: 0, working: 0, target: c.reps }, warmup: c.warmupReps ?? WARMUP_REPS, target: c.reps, done: false }
+      setWarmupTarget(c.warmupReps ?? WARMUP_REPS)
       setLive(null)
       setLoadedKg(c.kgPerCable)
       s.startSet(c).then(() => {
@@ -328,7 +335,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   const inWarmup = running && !!sessionRef.current?.inWarmup
 
   return {
-    connected, linkState, device, busy, state, running, alarm, setAlarm, countdown, count, live, loadedKg, inWarmup,
+    connected, linkState, device, busy, state, running, alarm, setAlarm, countdown, count, live, loadedKg, inWarmup, warmupTarget,
     problem, setProblem, settings, setSettings, eff, capFor, firstSetFor, canStart,
     connect, disconnect, stop, start, changeLive,
   }

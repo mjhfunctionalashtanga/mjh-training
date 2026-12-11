@@ -6240,4 +6240,6 @@ export default {
   "Tones": "Signalai",
   "Two more": "Dar du",
   "Last one": "Paskutinis",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "Apšilimo pakartojimai",
 }

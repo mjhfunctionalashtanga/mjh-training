@@ -6247,4 +6247,6 @@ export default {
   "Tones": "Hangjelzés",
   "Two more": "Még kettő",
   "Last one": "Az utolsó",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "Bemelegítő ismétlések",
 }

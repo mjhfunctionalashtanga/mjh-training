@@ -97,13 +97,21 @@ export type PlanCheck =
  * Checks a plan against the limits and, if it passes, builds the exact frame that would be sent.
  * `previousKg` is this lifter's last started weight on the session, or null for their first set.
  */
+/** Warm-up reps clamped to the protocol's 1..3; not a number: 3 (workoutmachineappfree's). */
+export function clampWarmupReps(v: unknown): number {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 3
+  return Math.min(3, Math.max(1, n))
+}
+
 export function checkPlan(plan: SetPlan, limits: SafetyLimits, previousKg: number | null): PlanCheck {
   const errors: string[] = []
   if (!plan || typeof plan !== 'object') return { ok: false, errors: ['no plan'] }
   if (typeof plan.lifterId !== 'string' || !plan.lifterId) errors.push('lifterId is required')
   if (typeof plan.lifterName !== 'string' || !plan.lifterName.trim()) errors.push('lifterName is required')
   if (!(plan.mode in MODE_LABELS)) errors.push(`unknown mode ${String(plan.mode)}`)
-  const warmupReps = plan.warmupReps ?? 3
+  // Warm-up reps are a setting now (1, 2 or 3): anything else is clamped into 1..3 here, so
+  // nothing out of range ever reaches the machine (the frame builders would refuse it anyway).
+  const warmupReps = clampWarmupReps(plan.warmupReps)
   if (plan.progressionKg !== undefined && plan.progressionKg !== 0) errors.push('progression is not allowed yet (UNVERIFIED semantics)')
 
   let kg: number | null = null

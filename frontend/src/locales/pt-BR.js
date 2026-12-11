@@ -4652,6 +4652,8 @@ export const PT_BR_OVERRIDES = {
   "Tones": "Bipes",
   "Two more": "Mais duas",
   "Last one": "A última",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "Repetições de aquecimento",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

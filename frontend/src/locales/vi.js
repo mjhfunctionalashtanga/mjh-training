@@ -6210,4 +6210,6 @@ export default {
   "Tones": "Tiếng bíp",
   "Two more": "Thêm hai lần",
   "Last one": "Lần cuối",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "Số lần khởi động",
 };

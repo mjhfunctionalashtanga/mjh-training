@@ -43,7 +43,7 @@ import {
   saveCap, passIsAdmin, coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
   cleanVitruvianSettings,
-  REP_SOUNDS, repSoundsOf,
+  REP_SOUNDS, repSoundsOf, WARMUP_CHOICES, warmupRepsOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX,
 } from '../lib/vitruvian/control.ts'
 
@@ -156,6 +156,7 @@ function Trainer({ pass, onGateLost }) {
 
   const user = useStore(s => s.user)
   const repSounds = useStore(s => repSoundsOf(s.S))
+  const warmupReps = useStore(s => warmupRepsOf(s.S))
   const meId = user?.id || 'me'
   const cur = rot ? onMachine(rot) : null
   const lifterId = cur ? cur.id : meId
@@ -572,7 +573,7 @@ function Trainer({ pass, onGateLost }) {
         <span className="vt-reps-of">/ {target}</span>
       </div>
       <div className="sub vt-center">
-        {count.warmup < 3 ? t('Warm-up {0} of {1}', count.warmup, 3) : t('Working reps')}
+        {count.warmup < machine.warmupTarget ? t('Warm-up {0} of {1}', count.warmup, machine.warmupTarget) : t('Working reps')}
         {' · '}{count.source === 'machine' ? t('counted by the machine') : t('counted from the handles')}
       </div>
       <RangeBar label={t('Left')} fraction={live?.rangeA ?? null} />
@@ -651,6 +652,12 @@ function Trainer({ pass, onGateLost }) {
       <Section title={t('Rep sounds')}>
         <div className="vt-pad" data-rep-sounds>
           <Segmented options={REP_SOUNDS.map(m => ({ value: m, label: SOUND_NAMES[m]() }))} value={repSounds} onChange={m => update(s => { s.vitRepSounds = m })} />
+        </div>
+      </Section>
+      {/* Warm-up reps before the working reps: 1, 2 or 3 (3 by default), in the synced profile. */}
+      <Section title={t('Warm-up reps')}>
+        <div className="vt-pad" data-warmup-reps>
+          <Segmented options={WARMUP_CHOICES.map(n => ({ value: n, label: String(n) }))} value={warmupReps} onChange={n => update(s => { s.vitWarmupReps = n })} />
         </div>
       </Section>
 

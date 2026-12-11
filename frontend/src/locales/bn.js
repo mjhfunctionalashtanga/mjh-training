@@ -6323,4 +6323,6 @@ export default {
   "Tones": "টোন",
   "Two more": "আর দুটো",
   "Last one": "শেষটা",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "ওয়ার্ম-আপ রেপ",
 }

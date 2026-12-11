@@ -6248,4 +6248,6 @@ export default {
   "Tones": "Сигналы",
   "Two more": "Ещё два",
   "Last one": "Последний",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "Разминочные повторения",
 }

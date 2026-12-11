@@ -411,6 +411,24 @@ describe('rep sounds', () => {
     expect(ours()).toEqual([])
   }, 30_000)
 
+  it('Voice follows the chosen warm-up: with 2, Go comes after the second warm-up rep', async () => {
+    session(plain())
+    useStore.getState().update(s => { s.vitRepSounds = 'voice'; s.vitWarmupReps = 2 })
+    await mount()
+    const landed = await connect()
+    speak.mockClear()
+    await click('[data-vit-start]')
+    await tick(3100)
+    expect(landed[landed.length - 1]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 2, kgPerCable: 5 })))
+    await lift(2)
+    await tick(50)
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!'])
+    await lift(4)
+    await tick(50)
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!', '1', 'Two more', 'One more', 'Done'])
+    expect(entries()[0].sets[0]).toMatchObject({ r: 4, done: true })
+  }, 30_000)
+
   it('Off: nothing', async () => {
     await runSet('off')
     expect(ours()).toEqual([])

@@ -666,3 +666,25 @@ describe('the way out', () => {
     expect($('[data-board]')).toBeNull()
   }, 60_000)
 })
+
+describe('warm-up reps (a setting: 1, 2 or 3)', () => {
+  it('3 by default; picking 1 sends a frame with 1 warm-up rep and counts it so', async () => {
+    const landed = await connected()
+    const seg = $('[data-warmup-reps]')
+    expect(seg).not.toBeNull()
+    const one = [...seg.querySelectorAll('button')].find(b => b.textContent === '1')
+    await act(async () => { one.click() }); await tick(10)
+    expect(useStore.getState().S.vitWarmupReps).toBe(1)
+    await click('[data-start]')
+    await tick(3100)
+    expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 1, kgPerCable: 5 })))
+    expect(host.textContent).toContain('Warm-up 0 of 1')
+  })
+  it('a stored value out of range is clamped before anything is sent', async () => {
+    useStore.getState().update(s => { s.vitWarmupReps = 7 })
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
+    expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
+  })
+})

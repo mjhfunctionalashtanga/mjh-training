@@ -6209,4 +6209,6 @@ export default {
   "Tones": "Nada",
   "Two more": "Dua lagi",
   "Last one": "Yang terakhir",
+  // --- Vitruvian warm-up reps (MJH Training fork) ---
+  "Warm-up reps": "Repetisi pemanasan",
 };
