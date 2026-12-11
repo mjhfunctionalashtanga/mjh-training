@@ -1,3 +1,4 @@
 "NSCameraUsageDescription" = "Serve per scansionare il QR code della tua tessera in palestra, per scattare le foto dei progressi, per fotografare o registrare gli esercizi che aggiungi tu e per filmare una serie e controllare la tecnica.";
-"NSMicrophoneUsageDescription" = "Serve per registrare l’audio dei video che fai degli esercizi che aggiungi tu o delle serie che filmi, e le clip vocali che registri per il timer di recupero.";
+"NSMicrophoneUsageDescription" = "Serve per registrare l’audio dei video che fai degli esercizi che aggiungi tu o delle serie che filmi, le clip vocali che registri per il timer di recupero e ciò che dici al microfono del trainer Vitruvian.";
 "NSPhotoLibraryAddUsageDescription" = "Serve per salvare in Foto le immagini che crei in MJH Training, come la scheda dell'allenamento o un confronto dei progressi. MJH Training può solo aggiungere immagini, mai vedere la tua libreria.";
+"NSSpeechRecognitionUsageDescription" = "Serve per trasformare ciò che dici al trainer Vitruvian in un peso o in un esercizio. Dove l’iPhone può, avviene sul telefono e la tua voce non lo lascia mai.";

@@ -106,7 +106,9 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Used to save the pictures you make in MJH Training, like your workout card or a progress comparison, to Photos. MJH Training can only add pictures, never see your library.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Used to record the sound of a video you take of an exercise you add yourself or of a set you film, and the voice clips you record for the rest timer.</string>
+	<string>Used to record the sound of a video you take of an exercise you add yourself or of a set you film, the voice clips you record for the rest timer, and what you say to the Vitruvian trainer’s mic.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Used to turn what you say to the Vitruvian trainer into a weight or an exercise. Where your iPhone can, this happens on the phone and your voice never leaves it.</string>
 		<!-- MJH: the App Group (MJH_APP_GROUP in MJH.xcconfig), read by OpenGymGroup / WidgetState. -->
 	<key>MJHAppGroup</key>
 	<string>$(MJH_APP_GROUP)</string>

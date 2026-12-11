@@ -28,7 +28,10 @@ import { t } from '../lib/i18n.js'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { exerciseNameText } from '../lib/format.js'
-import { exOr } from '../lib/exercises.js'
+import { exOr, allExercises, searchExercises } from '../lib/exercises.js'
+import { cableExercises, cableExerciseFinder } from '../lib/cable-exercises.ts'
+import { speechInputKind, createSpeechListener, speechLeavesDevice } from '../lib/speech-input.ts'
+import { speechLang } from '../lib/speech.js'
 import { cleanCircuit } from '../lib/circuit.js'
 import { buildLoggedWorkout, appendLoggedWorkout } from '../lib/log-workout.js'
 import {
@@ -46,7 +49,7 @@ import {
   cleanVitruvianSettings,
   REP_SOUNDS, repSoundsOf, WARMUP_CHOICES, warmupRepsOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX,
-  JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise,
+  JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, parseVoiceEntry, clampKgPerCable,
 } from '../lib/vitruvian/control.ts'
 
 const PARTNER_POLL_MS = 4000
@@ -59,6 +62,10 @@ const AUTO_LOG = new Set(['complete', 'user', 'stall'])
 /** From this many classes on, the list gets a search box and a "Next class" row instead of every class. */
 const CLASS_SEARCH_FROM = 9
 const CLASS_LIST_MAX = 12
+/** The one-line note that what is said leaves the device: shown the first time only. */
+const VOICE_NOTE_KEY = 'mjh_vitruvian_voice_note_v1'
+const voiceNoteSeen = () => { try { return localStorage.getItem(VOICE_NOTE_KEY) === '1' } catch { return false } }
+const markVoiceNoteSeen = () => { try { localStorage.setItem(VOICE_NOTE_KEY, '1') } catch { /* shown again next time */ } }
 const readLastClass = () => { try { return localStorage.getItem(LAST_CLASS_KEY) } catch { return null } }
 const writeLastClass = id => { try { localStorage.setItem(LAST_CLASS_KEY, id) } catch { /* the pointer just does not move */ } }
 
@@ -519,6 +526,75 @@ function Trainer({ pass, onGateLost }) {
 
   // ---------------------------------------------------------------------------------------------
 
+  // ---------------------------------------------------------------------------------------------
+  // Voice entry (owner, 2026-12-11): the mic fills in the weight and/or the exercise of the IDLE lift
+  // view, nothing more. It never starts, stops or changes a set: it is off while a set or its
+  // countdown runs, a result that arrives then is dropped, the weight goes through the set's cap
+  // (clampKgPerCable, safety.ts) and the plan check still runs at Start, which is still a tap.
+
+  const voiceKind = useMemo(() => speechInputKind(), [])
+  const [micOn, setMicOn] = useState(false)
+  const [heardNow, setHeardNow] = useState('')
+  const [heard, setHeard] = useState(null)
+  const [voiceNote, setVoiceNote] = useState('')
+  const micRef = useRef(null)
+  const inSet = running || countdown !== null
+  const voiceNow = useRef({})
+  voiceNow.current = { inSet, cap, val, fromSlot, together: !!rot && rot.pattern !== 'single' }
+  const customEx = useStore(s => s.S.customEx)
+  const exMerged = useStore(s => s.S.exMerged)
+  const findCable = useMemo(() => cableExerciseFinder(cableExercises(allExercises({ customEx, exMerged })), searchExercises), [customEx, exMerged])
+
+  /** What was heard, put on the screen: the weight capped, the exercise from the picker's list. */
+  const applyHeard = text => {
+    const now = voiceNow.current
+    if (now.inSet) return
+    const r = parseVoiceEntry(text, { lang: speechLang(), findExercise: now.together ? null : findCable })
+    const p = {}
+    let clamped = false
+    if (r.kgPerCable !== undefined) {
+      const c = clampKgPerCable(r.kgPerCable, now.cap, KG_STEP)
+      if (c) { p.kgPerCable = c.kg; clamped = c.clamped }
+    }
+    if (r.exerciseId && !now.together) p.exId = r.exerciseId
+    const prev = { exId: now.val.exId, kgPerCable: now.val.kgPerCable, fromSlot: now.fromSlot }
+    if ('kgPerCable' in p || 'exId' in p) patch(p)
+    setHeard({ text, kg: p.kgPerCable ?? null, exId: p.exId ?? null, clamped, prev: 'kgPerCable' in p || 'exId' in p ? prev : null })
+  }
+  const undoHeard = () => {
+    if (!heard?.prev || voiceNow.current.inSet) return
+    const { exId: x, kgPerCable: k, fromSlot: fs } = heard.prev
+    patch({ exId: x, kgPerCable: k, ...(fs ? { routineId: fs.routineId, slot: fs.slot } : { routineId: null }) })
+    setHeard(null)
+  }
+  const stopMic = () => { const l = micRef.current; micRef.current = null; l?.stop(); setMicOn(false) }
+  const tapMic = async () => {
+    if (micRef.current) { stopMic(); return }
+    if (!voiceKind || voiceNow.current.inSet) return
+    const lang = speechLang()
+    setHeardNow('')
+    let done = false
+    const l = createSpeechListener(voiceKind, {
+      lang,
+      onResult: (text, final) => {
+        if (micRef.current !== l || done) return
+        setHeardNow(text)
+        if (final && text) { done = true; stopMic(); applyHeard(text) }
+      },
+      onState: on => { if (micRef.current === l) { setMicOn(on); if (!on) micRef.current = null } },
+      onError: e => { if (e === 'not-allowed') setProblem(t('Voice needs the microphone and speech recognition. Allow them in Settings, then try again.')) },
+    })
+    micRef.current = l
+    try { await l.start() } catch { if (micRef.current === l) stopMic() }
+    if (!voiceNoteSeen() && await speechLeavesDevice(voiceKind, lang)) {
+      markVoiceNoteSeen()
+      setVoiceNote(voiceKind === 'web' ? t('Your browser sends this to its speech service.') : t('Your iPhone sends this to Apple’s speech service.'))
+    }
+  }
+  // A set or its countdown begins: the mic stops, and nothing it hears after counts.
+  useEffect(() => { if (inSet) stopMic() }, [inSet])
+  useEffect(() => () => { micRef.current?.stop(); micRef.current = null }, [])
+
   const exName = nameOf(val.exId)
   const inWarmup = machine.inWarmup
   const stateText = connected ? t('Connected') : linkState === 'connecting' ? t('Connecting…') : t('Not connected')
@@ -642,6 +718,21 @@ function Trainer({ pass, onGateLost }) {
           <span className="sub">{t('No exercise: the weight, mode and reps below.')}</span>
         </div>}
         {together && <div className="vt-pad sub">{exName}</div>}
+        {/* Voice entry: says a weight and/or an exercise into the idle screen; never starts a set. */}
+        {voiceKind && <div className="vt-pad vt-voice" data-voice>
+          <Button variant={micOn ? 'primary' : 'tinted'} icon="mic" onClick={tapMic} disabled={inSet} aria-pressed={micOn} data-mic>
+            {micOn ? t('Listening…') : t('Say a weight or an exercise')}
+          </Button>
+          {micOn && heardNow && <span className="sub" data-heard-now>“{heardNow}”</span>}
+          {voiceNote && <p className="sub" data-voice-note>{voiceNote}</p>}
+          {heard && !micOn && <div className="vt-heard" role="status" data-heard>
+            <span>{t('Heard: “{0}”', heard.text)}{heard.prev ? ' → ' : ''}
+              {[heard.exId ? nameOf(heard.exId) : '', heard.kg !== null ? `${fmtKg(heard.kg)} ${t('kg per cable')}` : ''].filter(Boolean).join(', ')}</span>
+            {heard.clamped && <span className="sub" data-heard-clamped>{t('That is the limit for this set.')}</span>}
+            {!heard.prev && <span className="sub">{t('Nothing to set from that.')}</span>}
+            {heard.prev && <Button size="small" onClick={undoHeard} disabled={inSet} data-heard-undo>{t('Undo')}</Button>}
+          </div>}
+        </div>}
         <div className="vt-pad">
           <Segmented options={TRAINER_MODES.map(m => ({ value: m, label: MODE_NAMES[m] }))} value={val.mode} onChange={m => patch({ mode: m })} />
         </div>
@@ -745,6 +836,9 @@ const CSS = `
 .vt-kg-v { display: flex; flex-direction: column; align-items: center; min-width: 120px; }
 .vt-kg-v b { font-size: 48px; font-variant-numeric: tabular-nums; }
 .vt-start { width: 100%; min-height: 56px; font-size: 19px; }
+.vt-voice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.vt-voice .btn { min-height: 48px; font-size: 17px; }
+.vt-heard { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-radius: 12px; padding: 8px 12px; background: color-mix(in srgb, var(--acc) 12%, transparent); font-size: 17px; }
 .vt-just { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .vt-just .btn { min-height: 48px; font-size: 17px; font-weight: 700; }
 .vt-last { border-radius: 16px; padding: 12px 14px; margin: 8px 0; background: color-mix(in srgb, var(--acc) 12%, transparent); }

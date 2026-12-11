@@ -226,6 +226,121 @@ describe('Just Lift: a set with only weight, mode and reps, no exercise', () => 
   })
 })
 
+/** A browser recogniser: the test says what was heard (lib/speech-input.ts, web path). */
+function fakeRecognition() {
+  const made = []
+  class Rec {
+    constructor() { this.aborted = false; made.push(this) }
+    start() { queueMicrotask(() => this.onstart?.()) }
+    stop() { this.onend?.() }
+    abort() { this.aborted = true; this.onend?.() }
+  }
+  const say = async (text, final = true) => {
+    const r = made.at(-1)
+    await act(async () => { r.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: final })] }) })
+    await tick(10)
+  }
+  return { Rec, made, say }
+}
+
+describe('voice entry: the mic fills in the idle lift view, never starts or changes a set', () => {
+  let rec
+  beforeEach(() => { rec = fakeRecognition(); globalThis.SpeechRecognition = rec.Rec })
+  afterEach(() => { delete globalThis.SpeechRecognition })
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const exerciseText = () => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === 'Exercise').textContent
+  const listen = async () => { await click('[data-mic]'); expect($('[data-mic]').getAttribute('aria-pressed')).toBe('true') }
+
+  it('no recogniser in this browser: no mic', async () => {
+    delete globalThis.SpeechRecognition
+    await mount()
+    expect($('[data-mic]')).toBeNull()
+  })
+
+  it('"twenty kilos" on a first set: held to the 5 kg cap and said so; nothing is sent, no countdown', async () => {
+    const landed = await connected()
+    await listen()
+    await rec.say('twenty kilos')
+    expect($('[data-kg]').textContent).toBe('5')
+    expect($('[data-heard]').textContent).toContain('Heard: “twenty kilos” → 5 kg per cable')
+    expect($('[data-heard-clamped]')).not.toBeNull()
+    expect($('[data-countdown]')).toBeNull()
+    expect(landed).toHaveLength(2)
+  })
+
+  it('"cable curl, 12 kilos" sets both under the admin cap; Undo puts both back', async () => {
+    known()
+    await connected()
+    await listen()
+    await rec.say('cable curl, 12 kilos')
+    expect($('[data-kg]').textContent).toBe('12')
+    expect(exerciseText()).toMatch(/cable curl/i)
+    await click('[data-heard-undo]')
+    expect($('[data-kg]').textContent).toBe('5')
+    expect(exerciseText()).toMatch(/cable seated row/i)
+  })
+
+  it('an interim result sets nothing; only what was finally heard does', async () => {
+    known()
+    await connected()
+    await listen()
+    await rec.say('ten', false)
+    expect($('[data-kg]').textContent).toBe('5')
+    expect($('[data-heard-now]').textContent).toContain('ten')
+    await rec.say('ten kilos')
+    expect($('[data-kg]').textContent).toBe('10')
+  })
+
+  it('the mic is off during the countdown and the set, and what it hears then is dropped', async () => {
+    known()
+    const landed = await connected()
+    await listen()
+    const r = rec.made.at(-1)
+    await click('[data-start]')
+    expect(r.aborted).toBe(true)
+    expect($('[data-mic]').disabled).toBe(true)
+    await act(async () => { r.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'fifteen kilos' }], { isFinal: true })] }) })
+    await tick(3100)
+    expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
+    expect($('[data-live]')).not.toBeNull()
+    expect($('[data-mic]')).toBeNull()
+  })
+
+  it('voice never starts a set: "start set" and "go" fill in nothing and send nothing', async () => {
+    known()
+    const landed = await connected()
+    for (const words of ['start set', 'go', 'start the set now']) {
+      await listen()
+      await rec.say(words)
+      expect($('[data-countdown]')).toBeNull()
+      expect($('[data-heard]').textContent).toContain('Nothing to set from that.')
+    }
+    await tick(5000)
+    expect(landed).toHaveLength(2)
+    expect($('[data-live]')).toBeNull()
+  })
+
+  it('the first time, one line says the browser sends it to its speech service; not again', async () => {
+    await mount()
+    await listen()
+    await tick(10)
+    expect($('[data-voice-note]').textContent).toBe('Your browser sends this to its speech service.')
+    for (const r of roots.splice(0)) await act(async () => r.unmount())
+    await mount()
+    await listen()
+    await tick(10)
+    expect($('[data-voice-note]')).toBeNull()
+  })
+
+  it('leaving the screen stops the mic', async () => {
+    await mount()
+    await listen()
+    const r = rec.made.at(-1)
+    for (const root of roots.splice(0)) await act(async () => root.unmount())
+    expect(r.aborted).toBe(true)
+  })
+})
+
 describe('settings on a routine slot: only ever the one slot', () => {
   // One account often holds several clients' routines that share an exercise (cable RDL in four of them).
   // r1 is a class (one circuit with the machine slot), so Load a Class loads its slot (the list of

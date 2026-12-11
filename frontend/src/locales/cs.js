@@ -6228,4 +6228,13 @@ export default {
   // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
   "Just Lift": "Jen zvedat",
   "No exercise: the weight, mode and reps below.": "Bez cviku: váha, režim a opakování níže.",
+  // --- Vitruvian trainer: voice entry (MJH Training fork) ---
+  "Say a weight or an exercise": "Řekněte váhu nebo cvik",
+  "Listening…": "Poslouchám…",
+  "Heard: “{0}”": "Slyšeno: „{0}“",
+  "That is the limit for this set.": "To je limit pro tuto sérii.",
+  "Nothing to set from that.": "Z toho se nedá nic nastavit.",
+  "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "Hlas potřebuje mikrofon a rozpoznávání řeči. Povolte je v Nastavení a zkuste to znovu.",
+  "Your browser sends this to its speech service.": "Váš prohlížeč to posílá své službě pro rozpoznávání řeči.",
+  "Your iPhone sends this to Apple’s speech service.": "Váš iPhone to posílá službě Apple pro rozpoznávání řeči.",
 }

@@ -6262,4 +6262,13 @@ export default {
   // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
   "Just Lift": "Sadece kaldır",
   "No exercise: the weight, mode and reps below.": "Egzersiz yok: aşağıdaki ağırlık, mod ve tekrarlar.",
+  // --- Vitruvian trainer: voice entry (MJH Training fork) ---
+  "Say a weight or an exercise": "Bir ağırlık ya da egzersiz söyle",
+  "Listening…": "Dinliyor…",
+  "Heard: “{0}”": "Duyulan: “{0}”",
+  "That is the limit for this set.": "Bu set için sınır bu.",
+  "Nothing to set from that.": "Bundan ayarlanacak bir şey yok.",
+  "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "Ses için mikrofon ve konuşma tanıma gerekir. Ayarlar'dan izin ver, sonra tekrar dene.",
+  "Your browser sends this to its speech service.": "Tarayıcın bunu kendi konuşma hizmetine gönderir.",
+  "Your iPhone sends this to Apple’s speech service.": "iPhone'un bunu Apple'ın konuşma hizmetine gönderir.",
 }

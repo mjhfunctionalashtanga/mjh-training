@@ -6262,4 +6262,13 @@ export default {
   // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
   "Just Lift": "Só levantar",
   "No exercise: the weight, mode and reps below.": "Sem exercício: o peso, o modo e as repetições abaixo.",
+  // --- Vitruvian trainer: voice entry (MJH Training fork) ---
+  "Say a weight or an exercise": "Diga um peso ou um exercício",
+  "Listening…": "A ouvir…",
+  "Heard: “{0}”": "Ouvido: «{0}»",
+  "That is the limit for this set.": "É o limite para esta série.",
+  "Nothing to set from that.": "Nada a definir com isso.",
+  "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "A voz precisa do microfone e do reconhecimento de fala. Permita-os nas Definições e tente de novo.",
+  "Your browser sends this to its speech service.": "O seu navegador envia isto para o serviço de voz dele.",
+  "Your iPhone sends this to Apple’s speech service.": "O seu iPhone envia isto para o serviço de voz da Apple.",
 }

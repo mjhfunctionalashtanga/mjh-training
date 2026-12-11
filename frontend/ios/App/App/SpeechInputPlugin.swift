@@ -1,0 +1,323 @@
+import AVFoundation
+import Capacitor
+import Foundation
+import Speech
+import UIKit
+
+/**
+ * Speech recognition for the Vitruvian trainer's mic (MJH Training fork; lib/speech-input.ts, docs/dev/vitruvian.md
+ * "Voice"). WKWebView has no reliable SpeechRecognition, so the page asks this plugin instead. It hears and hands
+ * back text; it decides nothing. What the words mean (a weight, an exercise, "start set", "stop") is read on the
+ * page, and every rule about sets stays there.
+ *
+ * - SFSpeechRecognizer with requiresOnDeviceRecognition wherever the phone can recognise the language itself, so
+ *   the audio stays on the phone. Where it cannot, Apple's service hears it; `available` and `start` say which
+ *   (`onDevice`), and the page says so once.
+ * - The music keeps playing. The session is .playAndRecord with:
+ *     .mixWithOthers       never interrupts another app's audio (without it, activating the session stops Spotify
+ *                          or Apple Music);
+ *     .defaultToSpeaker    our own sounds (rep tones, the voice) come out of the speaker, not the earpiece that
+ *                          .playAndRecord picks by default;
+ *     .allowBluetoothA2DP  headphones stay on their music profile (A2DP) and the iPhone's own mic listens. NOT
+ *                          .allowBluetooth (hands-free): that would take the AirPods' mic and drop them into the
+ *                          call profile, which turns the music into mono phone-call sound for as long as we listen.
+ *   When it stops, the session is let go with .notifyOthersOnDeactivation and goes back to the app's resting
+ *   .ambient (RestAlertPlugin.mixWithMusic()). While it listens, RestAlertPlugin leaves the session alone
+ *   (`holdsAudio`): a rep cue then plays in this mixing session instead of switching the category away, which
+ *   would cut the mic off mid-set.
+ * - Stops by itself when the app resigns active or goes to the background (the page may be asleep by then), and
+ *   on an audio interruption (a call, Siri). The page gets `state { listening: false, reason }` every time.
+ *
+ * Usage from JS (lib/speech-input.ts):
+ *   const S = registerPlugin('SpeechInput')
+ *   await S.available({ lang })                                  // { available, onDevice }
+ *   await S.start({ lang, continuous, silenceMs, maxMs })         // { onDevice }; asks for speech + mic the first time
+ *   await S.stop()
+ *   S.addListener('result', ({ text, final }) => …)               // the current utterance; final after a pause
+ *   S.addListener('state', ({ listening, reason }) => …)          // reason: 'stopped' | 'done' | 'backgrounded' | 'interrupted' | 'failed'
+ * `continuous`: after each final utterance a new one starts on the same running microphone; otherwise it ends
+ * after the first. `silenceMs`: a pause this long after some words ends the utterance. `maxMs` (one-shot): the
+ * most it listens, 0 for no limit.
+ */
+@objc(SpeechInputPlugin)
+public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "SpeechInputPlugin"
+    public let jsName = "SpeechInput"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "available", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
+    ]
+
+    /// True while the mic holds the audio session (main thread). RestAlertPlugin then plays its cues in it and
+    /// does not change the category or deactivate it.
+    static private(set) var holdsAudio = false
+
+    /// The request the microphone tap feeds; swapped between utterances, read on the audio thread.
+    private final class RequestBox {
+        private let lock = NSLock()
+        private var request: SFSpeechAudioBufferRecognitionRequest?
+        func set(_ r: SFSpeechAudioBufferRecognitionRequest?) { lock.lock(); request = r; lock.unlock() }
+        func append(_ b: AVAudioPCMBuffer) { lock.lock(); let r = request; lock.unlock(); r?.append(b) }
+    }
+
+    private let engine = AVAudioEngine()
+    private let box = RequestBox()
+    private var recognizer: SFSpeechRecognizer?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var continuous = false
+    private var silenceMs = 1000
+    private var silenceTimer: DispatchWorkItem?
+    private var finalTimer: DispatchWorkItem?
+    private var maxTimer: DispatchWorkItem?
+    private var lastText = ""
+    private var sentFinal = false
+    /// Bumped by every stop and every new utterance: a late callback of an older one is ignored.
+    private var generation = 0
+    private var listening = false
+    private var quickErrors = 0
+    private var onDevice = false
+
+    override public func load() {
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(resignActive), name: UIApplication.willResignActiveNotification, object: nil)
+        nc.addObserver(self, selector: #selector(resignActive), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(audioInterrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
+        nc.addObserver(self, selector: #selector(engineChanged), name: .AVAudioEngineConfigurationChange, object: engine)
+    }
+
+    deinit { NotificationCenter.default.removeObserver(self) }
+
+    // MARK: the calls
+
+    @objc func available(_ call: CAPPluginCall) {
+        let r = SFSpeechRecognizer(locale: Locale(identifier: call.getString("lang") ?? "en-US"))
+        call.resolve(["available": r?.isAvailable ?? false, "onDevice": r?.supportsOnDeviceRecognition ?? false])
+    }
+
+    @objc func stop(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.finish(reason: "stopped")
+            call.resolve()
+        }
+    }
+
+    @objc func start(_ call: CAPPluginCall) {
+        let lang = call.getString("lang") ?? "en-US"
+        let continuous = call.getBool("continuous") ?? false
+        let silence = max(400, min(5000, call.getInt("silenceMs") ?? 1000))
+        let maxMs = max(0, min(60_000, call.getInt("maxMs") ?? 8000))
+        askSpeech { speechOK in
+            guard speechOK else { call.reject("Speech recognition is not allowed", "not-allowed"); return }
+            self.askMicrophone { micOK in
+                guard micOK else { call.reject("The microphone is not allowed", "not-allowed"); return }
+                DispatchQueue.main.async {
+                    self.finish(reason: "stopped")
+                    do {
+                        try self.begin(lang: lang, continuous: continuous, silenceMs: silence, maxMs: maxMs)
+                        call.resolve(["onDevice": self.onDevice])
+                    } catch let e as StartError {
+                        self.finish(reason: "failed")
+                        call.reject(e.message, e.code)
+                    } catch {
+                        self.finish(reason: "failed")
+                        call.reject("Could not start listening: \(error.localizedDescription)", "failed")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: permissions (each asked once by iOS; after a "no" only Settings can change it)
+
+    private func askSpeech(_ done: @escaping (Bool) -> Void) {
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .authorized: done(true)
+        case .notDetermined: SFSpeechRecognizer.requestAuthorization { done($0 == .authorized) }
+        default: done(false)
+        }
+    }
+
+    private func askMicrophone(_ done: @escaping (Bool) -> Void) {
+        if #available(iOS 17.0, *) {
+            switch AVAudioApplication.shared.recordPermission {
+            case .granted: done(true)
+            case .undetermined: AVAudioApplication.requestRecordPermission { done($0) }
+            default: done(false)
+            }
+        } else {
+            let s = AVAudioSession.sharedInstance()
+            switch s.recordPermission {
+            case .granted: done(true)
+            case .undetermined: s.requestRecordPermission { done($0) }
+            default: done(false)
+            }
+        }
+    }
+
+    // MARK: listening
+
+    private struct StartError: Error { let code: String; let message: String }
+
+    private func begin(lang: String, continuous: Bool, silenceMs: Int, maxMs: Int) throws {
+        guard let r = SFSpeechRecognizer(locale: Locale(identifier: lang)) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
+              r.isAvailable else {
+            throw StartError(code: "unavailable", message: "Speech recognition is not available right now")
+        }
+        recognizer = r
+        onDevice = r.supportsOnDeviceRecognition
+        self.continuous = continuous
+        self.silenceMs = silenceMs
+        quickErrors = 0
+
+        let session = AVAudioSession.sharedInstance()
+        SpeechInputPlugin.holdsAudio = true
+        try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+        try session.setActive(true)
+
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            throw StartError(code: "unavailable", message: "No microphone input")
+        }
+        input.removeTap(onBus: 0)
+        let box = self.box
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in box.append(buffer) }
+        engine.prepare()
+        try engine.start()
+        listening = true
+        newUtterance()
+        notifyListeners("state", data: ["listening": true])
+        if maxMs > 0 && !continuous {
+            let w = DispatchWorkItem { [weak self] in self?.endUtterance() }
+            maxTimer = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(maxMs), execute: w)
+        }
+    }
+
+    /// A fresh request and task on the running microphone.
+    private func newUtterance() {
+        guard listening, let recognizer = recognizer else { return }
+        generation += 1
+        let gen = generation
+        task?.cancel()
+        request?.endAudio()
+        let req = SFSpeechAudioBufferRecognitionRequest()
+        req.shouldReportPartialResults = true
+        if recognizer.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
+        request = req
+        box.set(req)
+        lastText = ""
+        sentFinal = false
+        cancelTimers(keepMax: true)
+        task = recognizer.recognitionTask(with: req) { [weak self] result, error in
+            DispatchQueue.main.async { self?.handle(result: result, error: error, gen: gen) }
+        }
+    }
+
+    private func handle(result: SFSpeechRecognitionResult?, error: Error?, gen: Int) {
+        guard gen == generation, listening else { return }
+        if let result = result {
+            quickErrors = 0
+            let text = result.bestTranscription.formattedString
+            if text != lastText || result.isFinal {
+                lastText = text
+                if !text.isEmpty { notifyListeners("result", data: ["text": text, "final": result.isFinal]) }
+                if result.isFinal { sentFinal = !text.isEmpty }
+            }
+            if result.isFinal { utteranceDone(); return }
+            if !text.isEmpty { armSilence() }
+            return
+        }
+        if error != nil {
+            // "No speech" and the like end a task; in continuous mode a new one starts, unless they come
+            // one after another (then the page re-arms later, with its own backoff).
+            if !lastText.isEmpty && !sentFinal { notifyListeners("result", data: ["text": lastText, "final": true]); sentFinal = true }
+            quickErrors += 1
+            if continuous && quickErrors < 5 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(300 * quickErrors)) { [weak self] in
+                    guard let self = self, gen == self.generation, self.listening else { return }
+                    self.newUtterance()
+                }
+            } else {
+                finish(reason: continuous ? "failed" : "done")
+            }
+        }
+    }
+
+    /// A pause after some words: the utterance is over. Ask for the final text, and take what was heard if
+    /// the recogniser never sends it.
+    private func armSilence() {
+        silenceTimer?.cancel()
+        let gen = generation
+        let w = DispatchWorkItem { [weak self] in
+            guard let self = self, gen == self.generation else { return }
+            self.endUtterance()
+        }
+        silenceTimer = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(silenceMs), execute: w)
+    }
+
+    private func endUtterance() {
+        let gen = generation
+        request?.endAudio()
+        finalTimer?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            guard let self = self, gen == self.generation, self.listening else { return }
+            if !self.lastText.isEmpty && !self.sentFinal { self.notifyListeners("result", data: ["text": self.lastText, "final": true]) }
+            self.sentFinal = true
+            self.utteranceDone()
+        }
+        finalTimer = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: w)
+    }
+
+    private func utteranceDone() {
+        if continuous { newUtterance() } else { finish(reason: "done") }
+    }
+
+    private func cancelTimers(keepMax: Bool = false) {
+        silenceTimer?.cancel(); silenceTimer = nil
+        finalTimer?.cancel(); finalTimer = nil
+        if !keepMax { maxTimer?.cancel(); maxTimer = nil }
+    }
+
+    /// Stops everything and gives the audio back; tells the page if it was listening. Safe to call any time.
+    private func finish(reason: String) {
+        generation += 1
+        cancelTimers()
+        task?.cancel(); task = nil
+        request?.endAudio(); request = nil
+        box.set(nil)
+        if engine.isRunning { engine.stop() }
+        engine.inputNode.removeTap(onBus: 0)
+        let was = listening
+        listening = false
+        if SpeechInputPlugin.holdsAudio {
+            SpeechInputPlugin.holdsAudio = false
+            // Mixed all along, so nobody's music was stopped; let go and go back to the resting .ambient.
+            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+            RestAlertPlugin.mixWithMusic()
+        }
+        if was { notifyListeners("state", data: ["listening": false, "reason": reason]) }
+    }
+
+    // MARK: the app and the audio around it
+
+    @objc private func resignActive() {
+        DispatchQueue.main.async { if self.listening { self.finish(reason: "backgrounded") } }
+    }
+
+    @objc private func audioInterrupted(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
+        DispatchQueue.main.async { if self.listening { self.finish(reason: "interrupted") } }
+    }
+
+    /// The route or format changed under the engine (headphones in or out): it has stopped; so do we, and the
+    /// page starts again if it still wants to.
+    @objc private func engineChanged() {
+        DispatchQueue.main.async { if self.listening && !self.engine.isRunning { self.finish(reason: "interrupted") } }
+    }
+}

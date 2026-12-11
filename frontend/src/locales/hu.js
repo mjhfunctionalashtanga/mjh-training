@@ -6265,4 +6265,13 @@ export default {
   // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
   "Just Lift": "Csak emelés",
   "No exercise: the weight, mode and reps below.": "Gyakorlat nélkül: a lenti súly, mód és ismétlés.",
+  // --- Vitruvian trainer: voice entry (MJH Training fork) ---
+  "Say a weight or an exercise": "Mondj egy súlyt vagy egy gyakorlatot",
+  "Listening…": "Figyelek…",
+  "Heard: “{0}”": "Hallott: „{0}”",
+  "That is the limit for this set.": "Ez a sorozat határa.",
+  "Nothing to set from that.": "Ebből nincs mit beállítani.",
+  "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "A hanghoz mikrofon és beszédfelismerés kell. Engedélyezd őket a Beállításokban, majd próbáld újra.",
+  "Your browser sends this to its speech service.": "A böngésződ ezt elküldi a beszédszolgáltatásának.",
+  "Your iPhone sends this to Apple’s speech service.": "Az iPhone-od ezt elküldi az Apple beszédszolgáltatásának.",
 }

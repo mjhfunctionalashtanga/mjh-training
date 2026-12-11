@@ -315,10 +315,13 @@ upload on, or `--build 83.1`.
 | `frontend/ios/App/*/*.entitlements` (5) | App Group → `$(MJH_APP_GROUP)`; App: associated domains removed | low |
 | `frontend/ios/App/App/Info.plist` | display name, URL schemes, `MJHAppGroup`, `BAAppGroupID`, 6 permission texts (the Bluetooth two name the Vitruvian too) | medium (upstream adds keys here) |
 | `frontend/ios/App/App/VitruvianBLEPlugin.swift` | new: the Vitruvian BLE plugin | none (fork-only) |
-| `frontend/ios/App/App/MainViewController.swift` | one `registerPluginInstance(VitruvianBLEPlugin())` line | low |
-| `frontend/ios/App/App.xcodeproj/project.pbxproj` | the plugin's four lines (build file, file reference, group, Sources; ids `AA7B1E…`) | medium, as above |
+| `frontend/ios/App/App/SpeechInputPlugin.swift` | new: the trainer's mic (SFSpeechRecognizer, on the phone where it can, a mixing audio session) | none (fork-only) |
+| `frontend/ios/App/App/MainViewController.swift` | `registerPluginInstance(VitruvianBLEPlugin())` and `registerPluginInstance(SpeechInputPlugin())` | low |
+| `frontend/ios/App/App.xcodeproj/project.pbxproj` | each plugin's four lines (build file, file reference, group, Sources; ids `AA7B1E…` and `AA7B1F…`) | medium, as above |
+| `frontend/ios/App/App/RestAlertPlugin.swift` | two `SpeechInputPlugin.holdsAudio` guards (apply's activation, letGo): no category change or deactivation while the mic listens | low |
+| `frontend/ios/App/App/Info.plist`, `{en,it}.lproj/InfoPlist.strings`, `frontend/scripts/check-native-localizations.mjs` | the microphone text names the trainer's mic; `NSSpeechRecognitionUsageDescription` added (and to the checked keys) | low |
 | `frontend/ios/App/{Watch,WatchWidgets,OpenGymWidgets,AnimationPacksDownloader}/Info.plist` | display name, companion id, `MJHAppGroup`, `BAAppGroupID` | low |
-| `frontend/ios/App/App/{en,it}.lproj/InfoPlist.strings` | "openGym" → "MJH Training" in the photo-library text | low |
+| `frontend/ios/App/App/{en,it}.lproj/InfoPlist.strings` | "openGym" → "MJH Training" in the photo-library text; the mic and speech texts above | low |
 | `frontend/ios/App/App/WidgetViews.swift` | `GymLink.scheme`, the links built from it | low |
 | `frontend/ios/App/App/VoiceIntents.swift` | the Start link uses `GymLink.scheme` | low |
 | `frontend/ios/App/App/WorkoutActivity.swift`, `Watch/WidgetState.swift` | App Group from `MJHAppGroup` | low |

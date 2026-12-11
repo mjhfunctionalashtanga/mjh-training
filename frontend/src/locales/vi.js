@@ -6228,4 +6228,13 @@ export default {
   // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
   "Just Lift": "Chỉ nâng",
   "No exercise: the weight, mode and reps below.": "Không chọn bài tập: mức tạ, chế độ và số lần bên dưới.",
+  // --- Vitruvian trainer: voice entry (MJH Training fork) ---
+  "Say a weight or an exercise": "Nói mức tạ hoặc tên bài tập",
+  "Listening…": "Đang nghe…",
+  "Heard: “{0}”": "Đã nghe: “{0}”",
+  "That is the limit for this set.": "Đó là giới hạn cho hiệp này.",
+  "Nothing to set from that.": "Không có gì để đặt từ câu đó.",
+  "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "Giọng nói cần micrô và nhận dạng giọng nói. Hãy cho phép trong Cài đặt rồi thử lại.",
+  "Your browser sends this to its speech service.": "Trình duyệt của bạn gửi nội dung này tới dịch vụ giọng nói của nó.",
+  "Your iPhone sends this to Apple’s speech service.": "iPhone của bạn gửi nội dung này tới dịch vụ giọng nói của Apple.",
 };

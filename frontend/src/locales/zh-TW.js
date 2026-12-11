@@ -6255,4 +6255,13 @@ export default {
   // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
   "Just Lift": "直接舉",
   "No exercise: the weight, mode and reps below.": "不選動作：用下方的重量、模式和次數。",
+  // --- Vitruvian trainer: voice entry (MJH Training fork) ---
+  "Say a weight or an exercise": "說出重量或動作",
+  "Listening…": "正在聆聽…",
+  "Heard: “{0}”": "聽到：「{0}」",
+  "That is the limit for this set.": "這是這組的上限。",
+  "Nothing to set from that.": "這句話沒有可設定的內容。",
+  "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "語音需要麥克風與語音辨識。請在設定中允許後再試一次。",
+  "Your browser sends this to its speech service.": "你的瀏覽器會把這段語音傳到它的語音服務。",
+  "Your iPhone sends this to Apple’s speech service.": "你的 iPhone 會把這段語音傳到 Apple 的語音服務。",
 }

@@ -6341,4 +6341,13 @@ export default {
   // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
   "Just Lift": "শুধু তুলুন",
   "No exercise: the weight, mode and reps below.": "কোনো ব্যায়াম নয়: নিচের ওজন, মোড আর রেপ।",
+  // --- Vitruvian trainer: voice entry (MJH Training fork) ---
+  "Say a weight or an exercise": "একটি ওজন বা ব্যায়ামের নাম বলুন",
+  "Listening…": "শুনছে…",
+  "Heard: “{0}”": "শোনা গেল: “{0}”",
+  "That is the limit for this set.": "এই সেটের জন্য এটাই সীমা।",
+  "Nothing to set from that.": "এ থেকে কিছু সেট করার নেই।",
+  "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "ভয়েসের জন্য মাইক্রোফোন ও স্পিচ রিকগনিশন লাগে। সেটিংসে অনুমতি দিন, তারপর আবার চেষ্টা করুন।",
+  "Your browser sends this to its speech service.": "আপনার ব্রাউজার এটি তার স্পিচ সার্ভিসে পাঠায়।",
+  "Your iPhone sends this to Apple’s speech service.": "আপনার iPhone এটি Apple-এর স্পিচ সার্ভিসে পাঠায়।",
 }

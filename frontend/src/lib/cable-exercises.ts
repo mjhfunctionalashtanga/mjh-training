@@ -204,3 +204,18 @@ export function groupCable<E extends CableSource>(items: readonly CableExercise<
   }
   return order.filter(k => groups.has(k)).map(k => ({ key: k, items: groups.get(k) || [] }))
 }
+
+/**
+ * The exercise a spoken name means (voice entry, lib/vitruvian/voice-entry.ts): the first hit of the
+ * app's own exercise search (lib/exercises.js searchExercises, passed in) over the picker's list, so
+ * voice can only ever pick what the picker offers. Null when nothing matches.
+ */
+export function cableExerciseFinder<E extends CableSource>(items: readonly CableExercise<E>[], search: (list: E[], query: string) => E[]): (query: string) => string | null {
+  const list = items.map(x => x.ex)
+  return query => {
+    const q = String(query ?? '').trim()
+    if (!q) return null
+    const hit = search(list, q)[0]
+    return hit ? String(hit.id) : null
+  }
+}

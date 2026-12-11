@@ -53,6 +53,22 @@ export const DEFAULT_LIMITS: Readonly<SafetyLimits> = Object.freeze({
   maxLiveStepKg: 2.5,
 })
 
+/**
+ * A weight from outside the screen's own steppers (voice entry, lib/vitruvian/voice-entry.ts) made
+ * into one the screen could have set: snapped to `step` (0.5 kg), at least one step, at most `capKg`
+ * (the set's cap: 5 kg on a person's first set on a machine, the admin cap after) and never over the
+ * protocol's 100 kg. `clamped` says it was held down (or up) to fit, so the screen can say so.
+ * Null for anything that is not a positive finite number. The plan check still runs at Start.
+ */
+export function clampKgPerCable(kg: number, capKg: number, step = 0.5): { kg: number, clamped: boolean } | null {
+  if (typeof kg !== 'number' || !Number.isFinite(kg) || kg <= 0) return null
+  const top = Math.min(Number.isFinite(capKg) ? capKg : step, PROTOCOL_LIMITS.maxKgPerCable)
+  const ceil = Math.max(step, Math.floor(top / step + 1e-9) * step)
+  const snapped = Math.max(step, Math.round(kg / step) * step)
+  const out = Math.min(ceil, snapped)
+  return { kg: Math.round(out * 100) / 100, clamped: out !== snapped || kg < step / 2 }
+}
+
 /** Defaults overridden by `partial`, each checked against its ceiling. Throws RangeError. */
 export function resolveLimits(partial: Partial<SafetyLimits> = {}): Readonly<SafetyLimits> {
   const out = { ...DEFAULT_LIMITS, ...partial }

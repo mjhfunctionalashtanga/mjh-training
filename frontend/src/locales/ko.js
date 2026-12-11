@@ -6262,4 +6262,13 @@ export default {
   // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
   "Just Lift": "그냥 들기",
   "No exercise: the weight, mode and reps below.": "운동 없이: 아래 무게, 모드, 횟수로.",
+  // --- Vitruvian trainer: voice entry (MJH Training fork) ---
+  "Say a weight or an exercise": "무게나 운동을 말하세요",
+  "Listening…": "듣는 중…",
+  "Heard: “{0}”": "들은 말: “{0}”",
+  "That is the limit for this set.": "이 세트의 한도입니다.",
+  "Nothing to set from that.": "그 말로는 설정할 것이 없습니다.",
+  "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "음성 입력에는 마이크와 음성 인식이 필요합니다. 설정에서 허용한 뒤 다시 시도하세요.",
+  "Your browser sends this to its speech service.": "브라우저가 이것을 자체 음성 서비스로 보냅니다.",
+  "Your iPhone sends this to Apple’s speech service.": "iPhone이 이것을 Apple 음성 서비스로 보냅니다.",
 }

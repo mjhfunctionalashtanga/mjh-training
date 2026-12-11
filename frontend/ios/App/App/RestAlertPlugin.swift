@@ -285,6 +285,10 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         case .none:
             return
         case .activate(let shape):
+            // While the trainer's mic listens (SpeechInputPlugin), its session already mixes with the music
+            // and plays our sounds; switching the category would cut the mic off. Played as it is, without
+            // the duck, as for a failed activation.
+            if SpeechInputPlugin.holdsAudio { ledger.didFailActivation(); return }
             let session = AVAudioSession.sharedInstance()
             do {
                 try session.setCategory(shape.avCategory, mode: shape.avMode, options: shape.avOptions)
@@ -307,6 +311,8 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
     /// ours sounds, retried while the system still calls it busy, then back to the resting kind.
     private func letGo(attempt: Int) {
         guard ledger.isIdle, ledger.holdsSession else { return }
+        // The mic's session is not ours to let go; it gives it back itself when it stops.
+        if SpeechInputPlugin.holdsAudio { ledger.didDeactivate(); return }
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         } catch {

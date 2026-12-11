@@ -214,6 +214,44 @@ Only for one's own history: coached members and partner-session friends do not h
 the button is not offered while a rotation runs. "Save these settings" still names the exercise
 picked on the row (Just Lift does not change it).
 
+## Voice
+
+**Voice entry** (owner, 2026-12-11). A mic button on the lift view ("Say a weight or an exercise"):
+"twenty kilos", "fifteen", "15 kg per cable", "40 pounds", "belt squat", "seated row, twelve kilos".
+
+- `lib/vitruvian/voice-entry.ts` `parseVoiceEntry` (pure, `voice-entry.test.js`): number words and
+  digits ("twelve and a half", "12,5", "15kg"), kilos and pounds (converted), "per cable" (dropped)
+  and "total" (halved). A number with no unit is the weight only at the end of what was said or on
+  its own, so "one arm row" stays an exercise. The other words, fillers dropped, are searched with
+  the app's exercise search over the cable picker's own list (`cable-exercises.ts`
+  `cableExerciseFinder`), so voice only ever picks what the picker offers. English is the one table
+  (`VOICE_LANGS`); another language is another table, the parsing is shared.
+- **It only fills in the idle lift view.** The weight goes through `clampKgPerCable` (`safety.ts`):
+  snapped to 0.5 kg and held to the set's cap (5 kg on a person's first set on a machine); held means
+  said ("That is the limit for this set."). The plan check still runs at Start, and Start is still a
+  tap. The mic is off while a set or its countdown runs (starting one stops it), and a result that
+  arrives then is dropped. The screen shows what was heard and what was set, with Undo.
+- Recognition (`lib/speech-input.ts`): in the iPhone app the `SpeechInput` plugin
+  (`ios/App/App/SpeechInputPlugin.swift`, SFSpeechRecognizer with `requiresOnDeviceRecognition`
+  where the phone supports the language, so the audio stays on the phone); in a browser
+  `SpeechRecognition` / `webkitSpeechRecognition`, which in Chrome sends the audio to Google. Either
+  way, the first time the audio leaves the device, one line says so. No mic where neither exists
+  (Firefox, the Android app).
+- **The music keeps playing** (iPhone). The plugin's session is `.playAndRecord` with
+  `.mixWithOthers` (activating it does not stop another app's audio), `.defaultToSpeaker` (our sounds
+  from the speaker, not the earpiece) and `.allowBluetoothA2DP` (headphones keep their music
+  profile; the iPhone's own mic listens). Not `.allowBluetooth`: hands-free would take the AirPods'
+  mic and turn the music into mono call audio while listening. When it stops it deactivates with
+  `.notifyOthersOnDeactivation` and returns to the app's resting `.ambient`. While it listens,
+  `RestAlertPlugin` leaves the session alone (`holdsAudio`), so a rep cue plays in it without the
+  duck instead of switching the category and cutting the mic off. This is reasoned from Apple's
+  documentation, not yet heard on the phone.
+- The plugin stops by itself when the app resigns active or goes to the background, on an audio
+  interruption (a call, Siri) and on a route change (headphones in or out).
+- On the phone, the first use asks twice: **Speech Recognition** ("Used to turn what you say to the
+  Vitruvian trainer into a weight or an exercise…") and the **Microphone**. Both are needed; after a
+  "Don't Allow", only Settings → MJH Training can turn them on, and the screen says so.
+
 ## In the workout
 
 The same machine, inside the normal workout player, so a routine with Vitruvian slots runs as one

@@ -6258,4 +6258,13 @@ export default {
   // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
   "Just Lift": "Tiesiog kelti",
   "No exercise: the weight, mode and reps below.": "Be pratimo: svoris, režimas ir kartojimai žemiau.",
+  // --- Vitruvian trainer: voice entry (MJH Training fork) ---
+  "Say a weight or an exercise": "Pasakykite svorį arba pratimą",
+  "Listening…": "Klausausi…",
+  "Heard: “{0}”": "Išgirsta: „{0}“",
+  "That is the limit for this set.": "Tai šios serijos riba.",
+  "Nothing to set from that.": "Iš to nėra ką nustatyti.",
+  "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "Balsui reikia mikrofono ir kalbos atpažinimo. Leiskite juos nustatymuose ir bandykite dar kartą.",
+  "Your browser sends this to its speech service.": "Jūsų naršyklė tai siunčia savo kalbos paslaugai.",
+  "Your iPhone sends this to Apple’s speech service.": "Jūsų iPhone tai siunčia Apple kalbos paslaugai.",
 }

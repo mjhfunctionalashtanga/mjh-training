@@ -21,13 +21,17 @@ import { webBluetoothControlTransport, type WebBluetoothControlTransport } from 
 import { capacitorBleTransport, nativeVitruvianBle, type CapacitorControlTransport, type VitruvianBlePlugin } from './capacitor-transport.ts'
 import { navigatorBluetooth, type BluetoothLike, type LinkEvent } from './transport.ts'
 import type { SetPlan } from './safety.ts'
-import { clampWarmupReps } from './safety.ts'
+import { clampWarmupReps, clampKgPerCable } from './safety.ts'
 import { setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, DEFAULT_EXERCISE_ID, type LogInput, type RemoteWorkout, type LogOutcome } from './log-set.ts'
 import { cleanVitruvianSettings, type VitruvianSettings } from './settings-shape.ts'
 import { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise } from './just-lift.ts'
 
 // Rep sounds (pure: what to play or say for a rep; the hook plays it). No machine access.
 export { repEvents, toneFor, phraseFor, repSoundsOf, REP_SOUNDS, FINISH_TONES, type RepSounds } from './rep-cues.ts'
+// Voice entry (voice-entry.ts): a transcript as a weight and/or an exercise; the weight then through
+// clampKgPerCable (safety.ts). Fills in the idle screen only; nothing here can start a set.
+export { parseVoiceEntry, voiceLangFor, type VoiceEntry } from './voice-entry.ts'
+export { clampKgPerCable }
 // Just Lift (just-lift.ts): a set with no exercise picked, filed under the profile's own "Vitruvian lift".
 export { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise }
 export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }
