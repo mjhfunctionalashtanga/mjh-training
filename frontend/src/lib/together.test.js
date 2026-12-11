@@ -1,0 +1,196 @@
+// lib/together.ts: the channel, the result queue, the live sender, the set's result, what a snapshot
+// says and the TV's together part; and that none of the together files can reach a machine.
+import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import {
+  createChannel, createResultQueue, createLiveSender, resultOf, studioOf, yourTurn, lifting, keyOfRef, tvTogether, classLine, sessionGone,
+} from './together.ts'
+import { createTvPusher } from './lift-camera.ts'
+
+const SRC = fileURLToPath(new URL('..', import.meta.url))
+const flush = () => new Promise(r => setTimeout(r, 0))
+const err = (status, code) => Object.assign(new Error('x'), { status, data: code ? { code } : {} })
+const snap = (o = {}) => ({ id: 'ts_1', rev: 1, ended: false, expires: 0, host: 'Michael', role: 'host', you: null, people: [], order: [], turn: null, turnAt: 0, cls: null, live: {}, board: [], ...o })
+const words = {
+  t: (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => String(a[Number(i)])),
+  fmtLoad: kg => `${kg} kg`, fmtPerCable: kg => `${kg} kg per cable`, modeName: m => (m === 'echo' ? 'Echo' : 'Old School'), zoneColor: z => (z === 4 ? '#ff9f0a' : null),
+}
+
+describe('the channel', () => {
+  it('asks, hands on each new revision once, then waits with since; stops on ended', async () => {
+    const calls = []
+    let answer = snap({ rev: 1 })
+    let hold = null
+    const get = vi.fn((since, wait) => { calls.push([since, wait]); if (since === answer.rev) return new Promise(r => { hold = r }); return Promise.resolve(answer) })
+    const onSnap = vi.fn(), onEnd = vi.fn()
+    const ch = createChannel({ get, onSnap, onEnd, wait: 20 })
+    await flush(); await flush()
+    expect(calls).toEqual([[undefined, 0], [1, 20]])
+    expect(onSnap).toHaveBeenCalledTimes(1)
+    answer = snap({ rev: 2, turn: 'r1' }); hold(answer)
+    await flush(); await flush()
+    expect(onSnap).toHaveBeenLastCalledWith(answer)
+    answer = snap({ rev: 3, ended: true }); hold(answer)
+    await flush(); await flush()
+    expect(onEnd).toHaveBeenCalledWith('ended')
+    ch.stop()
+  })
+
+  it('backs off on no answer or a 5xx and keeps going; stops on 401 or 404', async () => {
+    vi.useFakeTimers()
+    try {
+      const timers = []
+      let n = 0
+      const get = vi.fn(() => (++n <= 2 ? Promise.reject(err(502)) : Promise.reject(err(404, 'no-session'))))
+      const onEnd = vi.fn()
+      createChannel({ get, onSnap: () => {}, onEnd, setTimer: (fn, ms) => { timers.push(ms); return setTimeout(fn, ms) }, clearTimer: h => clearTimeout(h) })
+      await vi.advanceTimersByTimeAsync(10)
+      expect(timers).toEqual([2000])
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(timers).toEqual([2000, 4000])
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(onEnd).toHaveBeenCalledWith('gone')
+      expect(get).toHaveBeenCalledTimes(3)
+    } finally { vi.useRealTimers() }
+    expect(sessionGone(err(401))).toBe(true)
+    expect(sessionGone(err(403, 'ended'))).toBe(true)
+    expect(sessionGone(err(502))).toBe(false)
+    expect(sessionGone(new Error('offline'))).toBe(false)
+  })
+})
+
+describe('the result queue', () => {
+  const mem = () => { const m = new Map(); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) } }
+  const q1 = { sid: 'ts_1', key: null, result: { id: 'vt_1', at: 1, reps: 8, mode: 'oldSchool' } }
+
+  it('keeps what did not get there, on the device, and sends it again with the same id', async () => {
+    const storage = mem()
+    const send = vi.fn().mockRejectedValueOnce(err(502)).mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ ok: true })
+    const q = createResultQueue({ storageKey: 'k', send, storage })
+    expect(await q.add(q1)).toBe(1)
+    expect(JSON.parse(storage.getItem('k'))).toEqual([q1])
+    // A new screen (the app closed in between) picks it up.
+    const again = createResultQueue({ storageKey: 'k', send, storage })
+    expect(again.size).toBe(1)
+    expect(await again.flush()).toBe(1)
+    expect(await again.flush()).toBe(0)
+    expect(send.mock.calls.map(c => c[0].result.id)).toEqual(['vt_1', 'vt_1', 'vt_1'])
+    expect(storage.getItem('k')).toBeNull()
+  })
+
+  it('drops a result the session will never take: ended, gone, refused', async () => {
+    for (const e of [err(403, 'ended'), err(404, 'no-session'), err(401), err(400)]) {
+      const q = createResultQueue({ storageKey: 'k', send: () => Promise.reject(e), storage: mem() })
+      expect(await q.add(q1)).toBe(0)
+    }
+    const q = createResultQueue({ storageKey: 'k', send: () => Promise.reject(err(502)), storage: mem() })
+    await q.add(q1)
+    await q.add(q1) // the same set twice is queued once
+    expect(q.size).toBe(1)
+    q.dropSession('ts_1')
+    expect(q.size).toBe(0)
+  })
+})
+
+describe('the live sender', () => {
+  it('one in flight, the newest wins, the same count is not sent twice, an error is a missed frame', async () => {
+    const sent = []
+    let done = []
+    const s = createLiveSender(l => { sent.push(l); return new Promise((res, rej) => done.push(l?.reps === 2 ? rej : res)) })
+    s.push({ reps: 1 }); s.push({ reps: 1 }); s.push({ reps: 2 }); s.push({ reps: 3 })
+    expect(sent).toEqual([{ reps: 1 }])
+    done.shift()(); await flush(); await flush()
+    expect(sent).toEqual([{ reps: 1 }, { reps: 3 }])
+    s.push(null)
+    done.shift()(); await flush(); await flush()
+    expect(sent).toEqual([{ reps: 1 }, { reps: 3 }, null])
+  })
+})
+
+describe('a finished set as a result', () => {
+  it('kg internally, both cables; Echo by its measured load and peak; the heart only when live', () => {
+    expect(resultOf({ mode: 'oldSchool', kgPerCable: 12.5, working: 10, target: 10, startedAt: 1000, endedAt: 61000 }, { id: 'vt_a', bpm: 140, zone: 3 }))
+      .toEqual({ id: 'vt_a', at: 61000, reps: 10, loadKg: 25, mode: 'oldSchool', bpm: 140, zone: 3, sec: 60 })
+    expect(resultOf({ mode: 'echo', kgPerCable: null, working: 6, startedAt: 0, endedAt: 30000, peakKg: 21, avgKg: 15.5 }, { id: 'vt_b' }))
+      .toEqual({ id: 'vt_b', at: 30000, reps: 6, loadKg: 31, mode: 'echo', echoPeakKg: 42, sec: 30 })
+    expect(resultOf({ mode: 'pump', kgPerCable: 5, working: 12, target: null, startedAt: 0, endedAt: 1 }, { id: 'vt_c', bpm: null }).mode).toBe('justLift')
+  })
+  it('the studio people: the rotation board, or just you', () => {
+    expect(studioOf(null, { id: 'u1', name: 'Michael' })).toEqual([{ ref: 'u1', name: 'Michael' }])
+    expect(studioOf([{ id: 'u1', name: 'Michael', status: 'on' }, { id: 'guest:1', name: 'Guest 1', status: 'next' }], { id: 'u1', name: 'M' }))
+      .toEqual([{ ref: 'u1', name: 'Michael', status: 'on' }, { ref: 'guest:1', name: 'Guest 1', status: 'next' }])
+  })
+})
+
+describe('what a snapshot says', () => {
+  const people = [{ key: 's1', ref: 'u1', name: 'Michael', where: 'studio' }, { key: 'r1', name: 'Lea', where: 'remote' }, { key: 'r2', name: 'Tim', where: 'remote' }]
+  it('your turn only for the remote person whose turn it is, never after the end', () => {
+    expect(yourTurn(snap({ role: 'remote', you: 'r1', turn: 'r1' }))).toBe(true)
+    expect(yourTurn(snap({ role: 'remote', you: 'r1', turn: 's1' }))).toBe(false)
+    expect(yourTurn(snap({ role: 'host', you: null, turn: null }))).toBe(false)
+    expect(yourTurn(snap({ role: 'remote', you: 'r1', turn: 'r1', ended: true }))).toBe(false)
+    expect(keyOfRef(snap({ people }), 'u1')).toBe('s1')
+    expect(keyOfRef(snap({ people }), 'r1')).toBeNull()
+  })
+  it('who lifts: the turn holder first', () => {
+    const s = snap({ people, turn: 'r2', live: { r1: { phase: 'working', reps: 2 }, r2: { phase: 'working', reps: 5 } } })
+    expect(lifting(s).person.name).toBe('Tim')
+    expect(lifting(snap({ people }))).toBeNull()
+  })
+  it('the class line', () => {
+    expect(classLine({ name: 'Class 12', part: 2, parts: 3, round: 1, rounds: 3, stations: [] }, words.t)).toBe('Class 12 · Circuit 2 of 3 · Round 1 of 3')
+    expect(classLine(null, words.t)).toBe('')
+  })
+})
+
+describe('the TV payload', () => {
+  const people = [{ key: 's1', ref: 'u1', name: 'Michael', where: 'studio' }, { key: 'r1', name: 'Lea', where: 'remote' }, { key: 'r2', name: 'Tim', where: 'remote' }, { key: 'r3', name: 'Old', where: 'remote', gone: true }]
+  const board = [{ key: 'r1', name: 'Lea', where: 'remote', rank: 1, points: 21, sets: 1, reps: 8, movedKg: 240, echoPeakKg: 42, heartPoints: 6 }]
+  it('between sets: the leaderboard, the coach tile always, the people at home as tiles', () => {
+    const tv = tvTogether(snap({ people, turn: 'r1', board }), { localLifting: false, coach: 'Michael' }, words)
+    expect(tv).toMatchObject({ view: 'board', title: 'Leaderboard', sub: 'Up next: Lea', turn: null })
+    expect(tv.tiles).toEqual([{ role: 'coach', name: 'Michael', note: 'Coach' }, { role: 'partner', name: 'Lea', note: 'Up next' }, { role: 'partner', name: 'Tim', note: 'At home' }])
+    expect(tv.board).toEqual([{ rank: '1', name: 'Lea', points: '21', reps: '8', moved: '240 kg', echo: '42 kg', heart: '6', home: true }])
+  })
+  it('someone at home lifts: their turn big (a placeholder where the video goes), the others small', () => {
+    const tv = tvTogether(snap({ people, turn: 'r1', live: { r1: { phase: 'working', reps: 4, of: 10, kgPerCable: 12.5, mode: 'oldSchool', bpm: 141, zone: 4 } } }), { localLifting: false, coach: 'Michael' }, words)
+    expect(tv.view).toBe('turn')
+    expect(tv.title).toBe('{0}’s turn'.replace('{0}', 'Lea'))
+    expect(tv.turn).toEqual({ name: 'Lea', big: '4', of: '/ 10', line: 'Reps', kg: '12.5 kg per cable · Old School', heart: { text: '♥ 141', color: '#ff9f0a' } })
+    expect(tv.tiles.map(x => [x.role, x.name])).toEqual([['lifter', 'Lea'], ['coach', 'Michael'], ['partner', 'Tim']])
+  })
+  it('a set on this machine: the TV’s own panel is the lifter, the tiles stay', () => {
+    const tv = tvTogether(snap({ people, live: { r1: { phase: 'working', reps: 1 } } }), { localLifting: true, coach: 'Michael' }, words)
+    expect(tv.view).toBe('lift')
+    expect(tv.tiles[0]).toEqual({ role: 'coach', name: 'Michael', note: 'Coach' })
+    expect(tv.tiles[1]).toEqual({ role: 'partner', name: 'Lea', note: 'Reps 1' })
+  })
+  it('no session, or an ended one: nothing, and the TV draws as before', () => {
+    expect(tvTogether(null, { localLifting: false, coach: 'M' }, words)).toBeNull()
+    expect(tvTogether(snap({ ended: true }), { localLifting: false, coach: 'M' }, words)).toBeNull()
+  })
+  it('the TV pusher sends a rebuilt but equal together part once', () => {
+    const send = vi.fn()
+    const p = createTvPusher(send)
+    const base = { active: true, camera: false, facing: 'user', rotation: 'off', big: '0', of: '', line: '', kg: '', mode: '', who: '', phase: 'idle', color: '#fff', setStart: 0, heart: null }
+    const make = () => ({ ...base, together: tvTogether(snap({ people, board }), { localLifting: false, coach: 'Michael' }, words) })
+    p.push(make()); p.push(make()); p.push(make())
+    expect(send).toHaveBeenCalledTimes(1)
+    p.push({ ...base, together: null })
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the together files cannot reach a machine', () => {
+  // Beside gate.test.js (no lib/vitruvian import): not the machine hook either, nor the rotation's
+  // set functions. What they hear is drawn; what happens on a machine is handed to them.
+  for (const f of ['lib/together.ts', 'components/TogetherSession.jsx', 'views/TogetherJoin.jsx']) {
+    it(f, () => {
+      const src = readFileSync(SRC + f, 'utf8')
+      const specs = [...src.matchAll(/from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]/g)].map(m => m[1] || m[2])
+      expect(specs.filter(s => /vitruvian|VitruvianMachine|machine-rotation|trainer-tv/i.test(s))).toEqual([])
+      expect(src).not.toMatch(/\b(startSet|setStarted|setFinished|changeLive|prepareSet|useVitruvianMachine|navigator\.bluetooth)\b|machine\.(start|stop)|\bconfirm\(/)
+    })
+  }
+})

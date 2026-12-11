@@ -290,12 +290,13 @@ export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach
   const remoteNow = now && now.person.where === 'remote' ? now : null
   const view: TvTogether['view'] = o.localLifting ? 'lift' : remoteNow ? 'turn' : 'board'
   const up = personOf(s, s.turn)
-  const homeTiles: TvTile[] = s.people.filter(p => p.where === 'remote' && !p.gone && p.key !== remoteNow?.person.key).map(p => {
+  const big = view === 'turn' ? remoteNow?.person.key : null
+  const homeTiles: TvTile[] = s.people.filter(p => p.where === 'remote' && !p.gone && p.key !== big).map(p => {
     const l = s.live[p.key]
     return { role: 'partner', name: p.name, note: l ? t('Reps {0}', l.reps) : s.turn === p.key ? t('Up next') : t('At home') }
   })
   let turn: TvTogether['turn'] = null
-  if (remoteNow) {
+  if (remoteNow && view === 'turn') {
     const l = remoteNow.live
     const color = l.zone ? w.zoneColor(l.zone) : null
     turn = {

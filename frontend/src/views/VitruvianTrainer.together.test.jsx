@@ -1,0 +1,314 @@
+// @vitest-environment happy-dom
+// The live together session on the trainer (docs/dev/partner-session.md), over the fake
+// navigator.bluetooth and a fake session server: the host starts one and the studio people go up,
+// someone at home sees "Your turn" and starts their own set, each finished set goes to the session
+// (and waits out a server that cannot be reached), the leaderboard on the lift view and the TV's
+// together part. And the safety rule: nothing the channel brings, or fails to bring, ever reaches the
+// machine. Every write to it is in fake.command.landed.
+import { act } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRoot } from 'react-dom/client'
+import { fakeBluetooth } from '../lib/vitruvian/fake-bluetooth.test-helper.js'
+import { SETTINGS_KEY } from '../lib/vitruvian/control.ts'
+
+vi.mock('../lib/api.js', () => ({ api: vi.fn() }))
+const { api } = await import('../lib/api.js')
+const { useStore } = await import('../store/useStore.js')
+const { useUI } = await import('../store/useUI.js')
+const { default: VitruvianTrainer } = await import('./VitruvianTrainer.jsx')
+const { setTrainerTVPlugin } = await import('../lib/trainer-tv.ts')
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+const HOST = { id: 'u1', name: 'Michael Hall', admin: true }
+const LEA = { id: 'u2', name: 'Lea Schmidt', vitruvian: true }
+const SID = 'ts_AAAAAAAAAAAAAAAA'
+const setBluetooth = bt => Object.defineProperty(navigator, 'bluetooth', { value: bt, configurable: true, writable: true })
+const sampleBytes = pos => { const b = new Uint8Array(26); const v = new DataView(b.buffer); v.setInt16(4, pos * 10, true); v.setInt16(10, pos * 10, true); v.setUint16(8, 250, true); v.setUint16(14, 250, true); return b }
+
+const roots = []
+let host, fake, box, me, server
+const tick = ms => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+const $ = sel => host.querySelector(sel)
+const click = async sel => { await act(async () => { $(sel).click() }); await tick(10) }
+async function mount() {
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  roots.push(root)
+  await act(async () => { root.render(<VitruvianTrainer />) })
+  await tick(10)
+}
+async function connected() { await mount(); await click('[data-connect]'); await tick(100); return fake.command.landed }
+const rep = async () => { for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+const known = uid => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { [`Vee_TEST1\n${uid}`]: { sets: 1, lastAt: 1 } } }))
+
+/** The session server, as far as these tests need it: the long poll waits until `publish`. */
+function fakeServer() {
+  const s = { snap: null, waiters: [], posts: [], fail: null, failPosts: null }
+  s.base = (o = {}) => ({ id: SID, rev: 1, ended: false, expires: Date.now() + 3 * 3600000, host: 'Michael', role: 'host', you: null, code: 'ABC234', url: 'http://x/#/together/ABC234', people: [], order: [], turn: null, turnAt: 0, cls: null, live: {}, board: [], ...o })
+  s.handle = (path, opts = {}) => {
+    const method = opts.method || 'GET'
+    const body = opts.body ? JSON.parse(opts.body) : null
+    s.posts.push({ path, method, body })
+    if (method === 'GET') {
+      if (s.fail) return Promise.reject(s.fail)
+      const m = /since=(\d+)/.exec(path)
+      if (m && Number(m[1]) === s.snap?.rev) return new Promise((res, rej) => s.waiters.push({ res, rej }))
+      return Promise.resolve(s.snap)
+    }
+    if (s.failPosts) return Promise.reject(s.failPosts)
+    if (path === '/api/together/sessions') { s.snap = s.base(); return Promise.resolve(s.snap) }
+    if (path.endsWith('/people') && body?.studio) {
+      const people = body.studio.map((p, i) => ({ key: `s${i + 1}`, ref: p.ref, name: p.name.split(' ')[0], where: 'studio' }))
+      s.snap = { ...s.snap, rev: s.snap.rev + 1, people: [...people, ...s.snap.people.filter(p => p.where === 'remote')], order: [...people.map(p => p.key), ...s.snap.order.filter(k => k.startsWith('r'))] }
+      return Promise.resolve(s.snap)
+    }
+    if (path.endsWith('/people') || path.endsWith('/turn')) return Promise.resolve(s.snap)
+    return Promise.resolve({ ok: true })
+  }
+  s.publish = async next => { s.snap = { ...s.snap, ...next, rev: (s.snap?.rev || 0) + 1 }; for (const w of s.waiters.splice(0)) w.res(s.snap); await tick(10) }
+  s.failPoll = async e => { for (const w of s.waiters.splice(0)) w.rej(e); await tick(10) }
+  s.posted = end => s.posts.filter(p => p.method === 'POST' && p.path.endsWith(end))
+  return s
+}
+const err = (status, code) => Object.assign(new Error('HTTP ' + status), { status, code: code || 'http', data: code ? { code } : {} })
+
+function fakeTV() {
+  return {
+    status: vi.fn(async () => ({ supported: true, connected: true })),
+    update: vi.fn(async () => {}),
+    camera: vi.fn(async o => ({ on: !!o.on })),
+    startRecording: vi.fn(), stopRecording: vi.fn(), saveRecording: vi.fn(),
+    addListener: vi.fn(() => ({ remove: vi.fn() })),
+  }
+}
+
+beforeEach(() => {
+  vi.stubEnv('VITE_VITRUVIAN', '1')
+  vi.useFakeTimers()
+  box = { pos: 0 }
+  fake = fakeBluetooth({ name: 'Vee_TEST1', strict: true, sample: () => sampleBytes(box.pos) })
+  setBluetooth(fake.bluetooth)
+  me = HOST
+  server = fakeServer()
+  api.mockReset()
+  api.mockImplementation((path, opts) => (String(path).startsWith('/api/together') ? server.handle(path, opts) : Promise.resolve({ user: me })))
+  localStorage.clear()
+  useStore.setState({ user: HOST })
+  useStore.getState().update(s => { s.workouts = []; s.routines = []; s.active = null; s.unit = 'kg' })
+  useUI.setState({ sheets: [] })
+  document.body.innerHTML = ''
+})
+afterEach(async () => {
+  for (const r of roots.splice(0)) await act(async () => r.unmount())
+  setTrainerTVPlugin(null)
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+  setBluetooth(undefined)
+})
+
+describe('the host', () => {
+  it('starts a session in Group: the code, the studio people go up, the board on the lift view and the TV', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    known('u1')
+    const tv = fakeTV()
+    setTrainerTVPlugin(tv)
+    await connected()
+    await click('[data-together-start-session]')
+    await tick(50)
+    expect(server.posted('/api/together/sessions')).toHaveLength(1)
+    expect($('[data-together-code]').dataset.togetherCode).toBe('ABC234')
+    // You are the studio: one person, your own ref.
+    expect(server.posted('/people')[0].body.studio).toEqual([{ ref: 'u1', name: 'Michael Hall' }])
+    // Lea joins from home and lifts once; the board comes with the snapshot.
+    await server.publish({
+      people: [...server.snap.people, { key: 'r1', name: 'Lea', where: 'remote' }], order: ['s1', 'r1'], turn: 'r1',
+      board: [{ key: 'r1', name: 'Lea', where: 'remote', rank: 1, points: 21, sets: 1, reps: 8, movedKg: 240, echoPeakKg: 42, heartPoints: 6 },
+        { key: 's1', name: 'Michael', where: 'studio', rank: 2, points: 0, sets: 0, reps: 0, movedKg: 0, echoPeakKg: 0, heartPoints: 0 }],
+    })
+    expect($('[data-together-board] [data-board-key="r1"] [data-points]').textContent).toBe('21')
+    expect($('[data-turn="r1"]').textContent).toBe('Lea’s turn, at home')
+    const last = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
+    // Between sets: the leaderboard, the coach tile, Lea's tile.
+    expect(last().together).toMatchObject({ view: 'board', title: 'Leaderboard', sub: 'Up next: Lea' })
+    expect(last().together.tiles.map(x => [x.role, x.name])).toEqual([['coach', 'Michael'], ['partner', 'Lea']])
+    expect(last().together.board[0]).toMatchObject({ rank: '1', name: 'Lea', points: '21', moved: '240 kg', home: true })
+    // Lea lifts at home: her turn big on the TV, from the channel, with the lifter tile's placeholder.
+    await server.publish({ live: { r1: { phase: 'working', reps: 4, of: 10, kgPerCable: 12.5, mode: 'oldSchool', bpm: 141, zone: 4 } } })
+    expect(last().together).toMatchObject({ view: 'turn', title: 'Lea’s turn', turn: { name: 'Lea', big: '4', of: '/ 10', kg: '12.5 kg per cable · Old School', heart: { text: '♥ 141', color: '#ff9f0a' } } })
+    expect(last().together.tiles.map(x => x.role)).toEqual(['lifter', 'coach'])
+    // The same snapshot again pushes nothing new to the TV.
+    const n = tv.update.mock.calls.length
+    await server.publish({})
+    expect(tv.update.mock.calls.length).toBe(n)
+  }, 20_000)
+
+  it('a set on the studio machine: the live count goes up, then the result (kg internally), and the TV shows the set itself', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    known('u1')
+    const tv = fakeTV()
+    setTrainerTVPlugin(tv)
+    await connected()
+    await click('[data-together-start-session]')
+    await tick(50)
+    await click('[data-start]')
+    await tick(3100)
+    const liveSent = server.posted('/live')
+    expect(liveSent.length).toBeGreaterThan(0)
+    expect(liveSent[liveSent.length - 1].body).toMatchObject({ key: 's1', live: { phase: 'calibrating', warmup: true, of: 3, kgPerCable: 5, mode: 'oldSchool' } })
+    const last = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
+    expect(last().together.view).toBe('lift')
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target; i++) await rep()
+    await tick(50)
+    const res = server.posted('/results')
+    expect(res).toHaveLength(1)
+    expect(res[0].body).toMatchObject({ key: 's1', result: { reps: target, loadKg: 10, mode: 'oldSchool' } })
+    expect(res[0].body.result.id).toMatch(/^vt_/)
+    expect(server.posted('/live').pop().body.live).toBeNull()
+  }, 30_000)
+})
+
+describe('someone at home', () => {
+  it('joins with a code in Group: whose session and what others see first, then in', async () => {
+    me = LEA
+    useStore.setState({ user: LEA })
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    await mount()
+    const input = $('[data-together-code]')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'abc 234')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    server.snap = server.base({ role: 'remote', you: 'r1', code: undefined, url: undefined, people: [{ key: 'r1', name: 'Lea', where: 'remote' }], order: ['r1'], turn: 'r1' })
+    const joinAnswers = [{ ok: true, joined: false, host: 'Michael' }, { ok: true, joined: true, id: SID, you: 'r1', host: 'Michael' }]
+    const handle = server.handle
+    server.handle = (path, opts) => (path === '/api/together/join' ? (server.posts.push({ path, method: 'POST', body: JSON.parse(opts.body) }), Promise.resolve(joinAnswers.shift())) : handle(path, opts))
+    await click('[data-together-check]')
+    expect($('[data-together-consent]').textContent).toContain('Your first name, your sets and your live count show to everyone in Michael’s session')
+    expect(server.posted('/join').map(p => p.body)).toEqual([{ code: 'ABC234' }])
+    await click('[data-together-join]')
+    await tick(50)
+    expect(server.posted('/join')[1].body).toEqual({ code: 'ABC234', confirm: true })
+    expect(JSON.parse(localStorage.getItem('mjh_together_joined_v1:u2'))).toEqual({ id: SID, role: 'remote' })
+    expect($('[data-together-session="remote"]')).not.toBeNull()
+    expect($('[data-your-turn]')).not.toBeNull()
+    // Leaving: out of the session on the server and on this device.
+    await click('[data-together-leave]')
+    expect(server.posted('/leave')).toHaveLength(1)
+    expect(localStorage.getItem('mjh_together_joined_v1:u2')).toBeNull()
+    expect($('[data-your-turn]')).toBeNull()
+  }, 20_000)
+
+  const joinedAsLea = () => {
+    me = LEA
+    useStore.setState({ user: LEA })
+    known('u2')
+    localStorage.setItem('mjh_together_joined_v1:u2', JSON.stringify({ id: SID, role: 'remote' }))
+    server.snap = server.base({ role: 'remote', you: 'r1', code: undefined, url: undefined, people: [{ key: 's1', name: 'Michael', where: 'studio' }, { key: 'r1', name: 'Lea', where: 'remote' }], order: ['s1', 'r1'], turn: 's1' })
+  }
+
+  it('sees whose turn it is, then "Your turn", and starts the set herself; nothing is sent to the machine before that', async () => {
+    joinedAsLea()
+    const landed = await connected()
+    const atConnect = landed.length
+    expect($('[data-turn="s1"]').textContent).toBe('Michael’s turn')
+    expect($('[data-your-turn]')).toBeNull()
+    await server.publish({ turn: 'r1' })
+    expect($('[data-your-turn]').textContent).toContain('Your turn')
+    // No sheet over STOP, no countdown, no frame: the prompt is words.
+    expect(useUI.getState().sheets).toHaveLength(0)
+    expect($('[data-countdown]')).toBeNull()
+    await tick(10_000)
+    expect(landed).toHaveLength(atConnect)
+    // Her own tap starts her own set on her own machine, through the full flow.
+    await click('[data-start]')
+    await tick(3100)
+    expect(landed.length).toBeGreaterThan(atConnect)
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target; i++) await rep()
+    await tick(50)
+    const res = server.posted('/results')
+    expect(res).toHaveLength(1)
+    expect(res[0].body.key).toBeUndefined() // posted as herself; the server decides the key
+    expect(res[0].body.result).toMatchObject({ reps: target, loadKg: 10 })
+    // And into her own history as always.
+    const A = useStore.getState().S.active
+    expect(A.entries[0].sets[0]).toMatchObject({ r: target, done: true })
+  }, 30_000)
+
+  it('a result that cannot be sent waits on this device and goes again with the same id', async () => {
+    joinedAsLea()
+    await connected()
+    server.failPosts = err(502)
+    await click('[data-start]')
+    await tick(3100)
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target; i++) await rep()
+    await tick(50)
+    const first = server.posted('/results')
+    expect(first.length).toBeGreaterThan(0)
+    const kept = JSON.parse(localStorage.getItem('mjh_together_results_v1:u2'))
+    expect(kept).toHaveLength(1)
+    // The set itself is logged regardless.
+    expect(useStore.getState().S.active.entries[0].sets).toHaveLength(1)
+    server.failPosts = null
+    await tick(16_000)
+    const all = server.posted('/results')
+    expect(new Set(all.map(p => p.body.result.id)).size).toBe(1)
+    expect(localStorage.getItem('mjh_together_results_v1:u2')).toBeNull()
+  }, 30_000)
+})
+
+describe('safety: nothing from the channel reaches the machine', () => {
+  // What a hostile or broken channel could bring: commands that do not exist, someone else's turn,
+  // a live count with a heavy weight, an ended session; and every way a poll can fail.
+  const hostile = [
+    { turn: 's1', command: 'start', start: true, stop: true, kgPerCable: 100, mode: 'echo' },
+    { turn: 'r1', live: { s1: { phase: 'working', reps: 99, kgPerCable: 100, mode: 'echo' }, r1: { phase: 'countdown', reps: 0 } } },
+    { people: [{ key: 's1', ref: 'u1', name: 'Michael', where: 'studio', start: true }], order: ['s1'], turn: 's1', cls: { name: 'X', part: 9, parts: 1, round: 1, rounds: 1, stations: [] } },
+    { board: [{ key: 's1', name: 'Michael', rank: 1, points: 1e9, sets: 1, reps: 1e6, movedKg: 1e9, echoPeakKg: 1e9, heartPoints: 1e9 }] },
+  ]
+  const failures = [err(502), err(401), err(404, 'no-session'), Object.assign(new Error('offline'), { code: 'offline' })]
+
+  async function hostWithSession() {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    known('u1')
+    const landed = await connected()
+    await click('[data-together-start-session]')
+    await tick(50)
+    return landed
+  }
+
+  it('idle: no message and no failure writes a frame, and the screen and link stay', async () => {
+    const landed = await hostWithSession()
+    const before = landed.slice()
+    for (const m of hostile) await server.publish(m)
+    await server.publish({ ended: true })
+    for (const e of failures) { server.snap = { ...server.snap, ended: false }; await server.failPoll(e); await tick(31_000) }
+    expect(landed).toEqual(before)
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
+    expect($('[data-connect]')).toBeNull() // still connected
+    expect($('[data-countdown]')).toBeNull()
+  }, 60_000)
+
+  it('mid-set: the set runs on untouched, finishes and is logged, whatever the channel does', async () => {
+    const landed = await hostWithSession()
+    await click('[data-start]')
+    await tick(3100)
+    const during = landed.slice()
+    for (const m of hostile) { await server.publish(m); await rep() }
+    // Polls failing while the handles keep moving (a still handle would end the set by the stall rule).
+    server.fail = err(502)
+    await server.failPoll(err(502))
+    await rep(); await rep()
+    await server.failPoll(err(401))
+    expect(landed).toEqual(during) // not one write: no stop, no weight, no start
+    expect($('[data-live]')).not.toBeNull()
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < target; i++) await rep()
+    await tick(50)
+    expect($('[data-live]')).toBeNull()
+    expect(useStore.getState().S.active.entries[0].sets[0]).toMatchObject({ done: true, src: 'vitruvian' })
+  }, 60_000)
+})
