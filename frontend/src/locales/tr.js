@@ -6271,4 +6271,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "Ses için mikrofon ve konuşma tanıma gerekir. Ayarlar'dan izin ver, sonra tekrar dene.",
   "Your browser sends this to its speech service.": "Tarayıcın bunu kendi konuşma hizmetine gönderir.",
   "Your iPhone sends this to Apple’s speech service.": "iPhone'un bunu Apple'ın konuşma hizmetine gönderir.",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "Sesle başlat ve durdur",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "3-2-1'i başlatmak için “start set”, durdurmak için “stop” de (İngilizce). Ses yalnızca bir ek: STOP düğmesi, boşluk tuşu ve Escape her zaman durdurur ve kesin yol onlardır.",
+  "Listening for “start set” and “stop”": "“start set” ve “stop” için dinliyor",
+  "Not listening right now": "Şu anda dinlemiyor",
+  "Voice start and stop is not available here.": "Sesle başlatma ve durdurma burada kullanılamıyor.",
 }

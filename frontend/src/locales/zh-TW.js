@@ -6264,4 +6264,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "語音需要麥克風與語音辨識。請在設定中允許後再試一次。",
   "Your browser sends this to its speech service.": "你的瀏覽器會把這段語音傳到它的語音服務。",
   "Your iPhone sends this to Apple’s speech service.": "你的 iPhone 會把這段語音傳到 Apple 的語音服務。",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "語音開始與停止",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "說「start set」開始 3-2-1 倒數，說「stop」停止（請用英語）。語音只是輔助：STOP 按鈕、空白鍵和 Esc 一定能停止，才是可靠的方式。",
+  "Listening for “start set” and “stop”": "正在聆聽「start set」和「stop」",
+  "Not listening right now": "目前沒有在聆聽",
+  "Voice start and stop is not available here.": "這裡無法使用語音開始與停止。",
 }

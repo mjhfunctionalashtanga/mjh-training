@@ -172,7 +172,7 @@ screen's `VitruvianTrainer.test.jsx`):
 | STOP always works, at once | Huge button always on screen; space and Escape too (keydown captured, space never clicks a focused button while loaded). It goes through `writeUrgent`: not behind the queue, retried every 20 ms while Chrome says "operation already in progress", queued reads wait for it. A stop during a start is followed by a second release. | "STOP is a priority path" (program write held, sample read hung, strict per-characteristic busy), screen: button, space, Escape |
 | Weight cap per cable | Admin setting in the screen, default 15 kg, 1..100, this browser's localStorage. Anyone else gets 15 kg at most whatever is stored, and no setting (`capFor`, at the link and the session). Refused in `trainerPlan` and again in `prepareSet` before any frame is encoded; the link refuses a frame over the cap again. | "hard weight cap per cable" |
 | First set ever on a machine | 5 kg per cable at most (or the cap, if lower), Echo refused, for **each person on each machine**: recorded per machine name and person (`lifters`, keyed machine + person id) once a set actually started. Guests are never recorded, so every guest set is a first set. Unreadable storage = everyone is new. Records made before this (per machine only) do not count, so each person does one 5 kg set again. | same, "a known machine, a new person", the screen's + button |
-| Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. | screen: countdown, cancel |
+| Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. "Start set" said aloud (a setting, off by default, "Voice") goes through the same start, only when connected, idle and within the cap. | screen: countdown, cancel, "voice start and stop" |
 | Leaving | Page hidden (tab switch, lock), frozen, closed, or the screen left: stop if the link is up, then disconnect (`bindControlLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
 | Lost gate | `/api/me` asked again every 30 s and when the page comes back; an admin pass needs `admin` still, a "May use" pass needs `admin` or `vitruvian`; anything else (a network error too) stops, disconnects and empties the screen. | "the admin gate is asked again", "who may do what", screen |
 | Set to set | The next set for the same lifter may be at most 5 kg per cable heavier than the last (the session's `maxStepUpKg`); a reconnect starts fresh. After the first set the cap rises to the admin cap on the same connection. | "after the first set, the next one on the same connection may go up" |
@@ -249,8 +249,55 @@ picked on the row (Just Lift does not change it).
 - The plugin stops by itself when the app resigns active or goes to the background, on an audio
   interruption (a call, Siri) and on a route change (headphones in or out).
 - On the phone, the first use asks twice: **Speech Recognition** ("Used to turn what you say to the
-  Vitruvian trainer into a weight or an exercise…") and the **Microphone**. Both are needed; after a
-  "Don't Allow", only Settings → MJH Training can turn them on, and the screen says so.
+  Vitruvian trainer into a weight or an exercise, and, when you switch it on, into start and stop…")
+  and the **Microphone**. Both are needed; after a "Don't Allow", only Settings → MJH Training can
+  turn them on, and the screen says so.
+
+**Voice start and stop** (owner, 2026-12-11). A setting on the lift view, **off** unless switched on
+(`S.vitVoiceCommands === true`, synced with the profile like the rep sounds and warm-up reps).
+**Voice is an extra. The STOP button, the space bar and Escape are the sure way to stop**: they are
+untouched, never disabled and never wait on voice. A recogniser can mishear, miss a word over loud
+music, or be between two listens; never count on it to stop a set.
+
+- While it is on and the lift view shows, a recogniser listens on and on
+  (`lib/speech-input.ts` `keepListening`: continuous, interim results; re-armed after every end with a
+  backoff of 0.3 s doubling to 30 s, started over by anything heard or 10 s of listening). A refused
+  permission or no recogniser ends it and says why. The page hidden stops it (and on the iPhone the
+  plugin stops itself on resign active); visible again, it starts afresh. Leaving the screen, the
+  Load a Class list and "Turn off" stop it.
+- `voice-entry.ts` `parseVoiceCommand` says which command was said; the screen decides:
+  - **"stop"**: the word anywhere in what is said ("Stop!", "okay stop it"), interim results too, so
+    it reacts fast. During a countdown or a set it calls the same `stop()` as the STOP button.
+  - **"start set"** or **"start the set"**: the whole utterance and nothing more, final results only.
+    "start", "go", "let's go" or a sentence around it do nothing. Acted on only when connected and
+    idle (no countdown, no set) and the weight is within the set's cap (Echo has none); then it calls
+    the same `start()` as the Start button, so the plan check and the cancellable 3-2-1 run exactly as
+    for a tap. If both words are heard, stop wins.
+  - A "stop" is acted on once per utterance: the interim text grows as the person goes on talking,
+    so only a NEW "stop" (`stopWordsIn` going up) stops; an old one cannot cancel the next countdown.
+  - The commands are English, and the recogniser listens in English unless the app's language has
+    its own word table (`voiceRecognitionLang`). The rep voice's "Go!", "One more" and "Done" are
+    not commands.
+- iPhone: listening on and on runs only where the phone recognises speech itself (`onDeviceOnly`);
+  elsewhere it says it is not available. In continuous mode a pause ends the utterance with what was
+  heard and the next starts at once, so nothing said in between is lost. An end caused by the audio
+  around it changing ("interrupted") is re-armed at once, without growing the backoff. On the web,
+  the first listen shows the same one-time "sent to its speech service" note as the mic.
+- Limits: "start set" must be the whole utterance, so it needs a short quiet gap; music with vocals
+  near the phone can block it. A spoken start is not a tap, so on the iPhone the very first set's
+  page tones may stay silent until the screen has been touched once.
+- On screen: "Listening for "start set" and "stop"" only while the recogniser really listens, "Not
+  listening right now" otherwise, and **Turn off** in one tap. The mic button takes the recogniser
+  over while it is used, then gives it back.
+- iPhone audio: as for the mic above. The session mixes with the music the whole time it listens (a
+  set included), the rep cues play in it without the duck, and it is let go when listening stops.
+
+Tests: `voice-entry.test.js` (the commands, casing, punctuation, "start" and "go" alone, stop inside
+a sentence, the setting's reader), `speech-input.test.js` (the backoff, a refusal ends it, hidden and
+visible, stop), `VitruvianTrainer.test.jsx` "voice start and stop" (off by default; "start set" runs
+the button's start and countdown; not while disconnected, during a set, or over the cap; "stop"
+cancels the countdown and releases a set; the STOP button still works; re-armed after an end; Turn
+off and leaving tear it down; the mic takes over and gives back).
 
 ## In the workout
 

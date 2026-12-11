@@ -35,8 +35,10 @@ import UIKit
  *   await S.stop()
  *   S.addListener('result', ({ text, final }) => …)               // the current utterance; final after a pause
  *   S.addListener('state', ({ listening, reason }) => …)          // reason: 'stopped' | 'done' | 'backgrounded' | 'interrupted' | 'failed'
- * `continuous`: after each final utterance a new one starts on the same running microphone; otherwise it ends
- * after the first. `silenceMs`: a pause this long after some words ends the utterance. `maxMs` (one-shot): the
+ * `continuous`: a pause ends the utterance with what was heard (final) and the next one starts at once on the
+ * same running microphone; otherwise it waits for the recogniser's final text and ends. `onDeviceOnly`: refuse
+ * ('unavailable') where the phone cannot recognise the language itself (voice start and stop listens on and on,
+ * and only on the phone). `silenceMs`: a pause this long after some words ends the utterance. `maxMs` (one-shot): the
  * most it listens, 0 for no limit.
  */
 @objc(SpeechInputPlugin)
@@ -108,14 +110,17 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         let continuous = call.getBool("continuous") ?? false
         let silence = max(400, min(5000, call.getInt("silenceMs") ?? 1000))
         let maxMs = max(0, min(60_000, call.getInt("maxMs") ?? 8000))
+        let onDeviceOnly = call.getBool("onDeviceOnly") ?? false
         askSpeech { speechOK in
             guard speechOK else { call.reject("Speech recognition is not allowed", "not-allowed"); return }
             self.askMicrophone { micOK in
                 guard micOK else { call.reject("The microphone is not allowed", "not-allowed"); return }
                 DispatchQueue.main.async {
-                    self.finish(reason: "stopped")
+                    // A session still running is replaced quietly: its page listener has let go already,
+                    // and the new one must not hear the old one's "stopped".
+                    self.finish(reason: "replaced", notify: false)
                     do {
-                        try self.begin(lang: lang, continuous: continuous, silenceMs: silence, maxMs: maxMs)
+                        try self.begin(lang: lang, continuous: continuous, silenceMs: silence, maxMs: maxMs, onDeviceOnly: onDeviceOnly)
                         call.resolve(["onDevice": self.onDevice])
                     } catch let e as StartError {
                         self.finish(reason: "failed")
@@ -160,10 +165,14 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private struct StartError: Error { let code: String; let message: String }
 
-    private func begin(lang: String, continuous: Bool, silenceMs: Int, maxMs: Int) throws {
+    private func begin(lang: String, continuous: Bool, silenceMs: Int, maxMs: Int, onDeviceOnly: Bool) throws {
         guard let r = SFSpeechRecognizer(locale: Locale(identifier: lang)) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
               r.isAvailable else {
             throw StartError(code: "unavailable", message: "Speech recognition is not available right now")
+        }
+        // Listening on and on (voice start and stop) only where the audio stays on the phone.
+        if onDeviceOnly && !r.supportsOnDeviceRecognition {
+            throw StartError(code: "unavailable", message: "This iPhone cannot recognise speech on the phone")
         }
         recognizer = r
         onDevice = r.supportsOnDeviceRecognition
@@ -260,6 +269,14 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func endUtterance() {
+        // Continuous: what was heard is the utterance, at once, and the next one starts on the same
+        // microphone right away, so nothing said meanwhile falls into an ended request.
+        if continuous {
+            if !lastText.isEmpty && !sentFinal { notifyListeners("result", data: ["text": lastText, "final": true]) }
+            sentFinal = true
+            newUtterance()
+            return
+        }
         let gen = generation
         request?.endAudio()
         finalTimer?.cancel()
@@ -284,7 +301,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Stops everything and gives the audio back; tells the page if it was listening. Safe to call any time.
-    private func finish(reason: String) {
+    private func finish(reason: String, notify: Bool = true) {
         generation += 1
         cancelTimers()
         task?.cancel(); task = nil
@@ -300,7 +317,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
             RestAlertPlugin.mixWithMusic()
         }
-        if was { notifyListeners("state", data: ["listening": false, "reason": reason]) }
+        if was && notify { notifyListeners("state", data: ["listening": false, "reason": reason]) }
     }
 
     // MARK: the app and the audio around it

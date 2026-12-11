@@ -6274,4 +6274,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "A hanghoz mikrofon és beszédfelismerés kell. Engedélyezd őket a Beállításokban, majd próbáld újra.",
   "Your browser sends this to its speech service.": "A böngésződ ezt elküldi a beszédszolgáltatásának.",
   "Your iPhone sends this to Apple’s speech service.": "Az iPhone-od ezt elküldi az Apple beszédszolgáltatásának.",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "Indítás és leállítás hanggal",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Mondd, hogy „start set” a 3-2-1 indításához, vagy „stop” a leállításhoz (angolul). A hang csak kiegészítés: a STOP gomb, a szóköz és az Escape mindig leállít, és ez a biztos út.",
+  "Listening for “start set” and “stop”": "Figyeli: „start set” és „stop”",
+  "Not listening right now": "Most nem figyel",
+  "Voice start and stop is not available here.": "A hangos indítás és leállítás itt nem érhető el.",
 }

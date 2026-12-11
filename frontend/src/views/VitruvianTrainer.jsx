@@ -30,7 +30,7 @@ import { useUI } from '../store/useUI.js'
 import { exerciseNameText } from '../lib/format.js'
 import { exOr, allExercises, searchExercises } from '../lib/exercises.js'
 import { cableExercises, cableExerciseFinder } from '../lib/cable-exercises.ts'
-import { speechInputKind, createSpeechListener, speechLeavesDevice } from '../lib/speech-input.ts'
+import { speechInputKind, createSpeechListener, speechLeavesDevice, keepListening } from '../lib/speech-input.ts'
 import { speechLang } from '../lib/speech.js'
 import { cleanCircuit } from '../lib/circuit.js'
 import { buildLoggedWorkout, appendLoggedWorkout } from '../lib/log-workout.js'
@@ -50,6 +50,7 @@ import {
   REP_SOUNDS, repSoundsOf, WARMUP_CHOICES, warmupRepsOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, parseVoiceEntry, clampKgPerCable,
+  parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang,
 } from '../lib/vitruvian/control.ts'
 
 const PARTNER_POLL_MS = 4000
@@ -557,21 +558,35 @@ function Trainer({ pass, onGateLost }) {
       if (c) { p.kgPerCable = c.kg; clamped = c.clamped }
     }
     if (r.exerciseId && !now.together) p.exId = r.exerciseId
-    const prev = { exId: now.val.exId, kgPerCable: now.val.kgPerCable, fromSlot: now.fromSlot }
+    // Undo puts back only what voice changed (a weight alone keeps the exercise and its routine slot).
+    const prev = {}
+    if ('kgPerCable' in p) prev.kgPerCable = now.val.kgPerCable
+    if ('exId' in p) { prev.exId = now.val.exId; prev.fromSlot = now.fromSlot }
     if ('kgPerCable' in p || 'exId' in p) patch(p)
     setHeard({ text, kg: p.kgPerCable ?? null, exId: p.exId ?? null, clamped, prev: 'kgPerCable' in p || 'exId' in p ? prev : null })
   }
   const undoHeard = () => {
     if (!heard?.prev || voiceNow.current.inSet) return
     const { exId: x, kgPerCable: k, fromSlot: fs } = heard.prev
-    patch({ exId: x, kgPerCable: k, ...(fs ? { routineId: fs.routineId, slot: fs.slot } : { routineId: null }) })
+    patch({
+      ...(k !== undefined ? { kgPerCable: k } : {}),
+      ...(x !== undefined ? { exId: x, ...(fs ? { routineId: fs.routineId, slot: fs.slot } : { routineId: null }) } : {}),
+    })
     setHeard(null)
   }
-  const stopMic = () => { const l = micRef.current; micRef.current = null; l?.stop(); setMicOn(false) }
+  /** The mic button holds the recogniser (the voice commands give it up meanwhile). */
+  const [micHeld, setMicHeld] = useState(false)
+  const keeperRef = useRef(null)
+  const stopMic = () => { const l = micRef.current; micRef.current = null; l?.stop(); setMicOn(false); setMicHeld(false) }
   const tapMic = async () => {
     if (micRef.current) { stopMic(); return }
     if (!voiceKind || voiceNow.current.inSet) return
-    const lang = speechLang()
+    // One recogniser at a time: the voice commands let go first, at once (not on the next render).
+    const k = keeperRef.current
+    keeperRef.current = null
+    k?.stop()
+    setMicHeld(true)
+    const lang = voiceRecognitionLang(speechLang())
     setHeardNow('')
     let done = false
     const l = createSpeechListener(voiceKind, {
@@ -581,7 +596,7 @@ function Trainer({ pass, onGateLost }) {
         setHeardNow(text)
         if (final && text) { done = true; stopMic(); applyHeard(text) }
       },
-      onState: on => { if (micRef.current === l) { setMicOn(on); if (!on) micRef.current = null } },
+      onState: on => { if (micRef.current === l) { setMicOn(on); if (!on) { micRef.current = null; setMicHeld(false) } } },
       onError: e => { if (e === 'not-allowed') setProblem(t('Voice needs the microphone and speech recognition. Allow them in Settings, then try again.')) },
     })
     micRef.current = l
@@ -603,6 +618,54 @@ function Trainer({ pass, onGateLost }) {
   const next = rot ? upNext(rot) : null
   const shownView = rot || running || countdown !== null || !classes.length ? 'lift' : view
   const together = rot && rot.pattern !== 'single'
+
+  // ---------------------------------------------------------------------------------------------
+  // Voice start and stop (owner, 2026-12-11): a setting, off unless switched on (S.vitVoiceCommands,
+  // synced). While it is on and the lift view shows, a recogniser listens on and on (re-armed with a
+  // backoff, lib/speech-input.ts keepListening) for two things only:
+  //   "stop" anywhere in what is said, interim results too: during a countdown or a set, the same
+  //     stop() as the STOP button, at once. An EXTRA way to stop: the button, space and Escape are
+  //     untouched and never wait on voice.
+  //   "start set" / "start the set" as the whole utterance, final results only: when connected,
+  //     idle, and the weight is within the set's cap, the same start() as the Start button, so the
+  //     plan check and the 3-2-1 run as for a tap. "start" or "go" alone do nothing.
+  const commandsOn = useStore(s => voiceCommandsOf(s.S))
+  const [cmdListening, setCmdListening] = useState(false)
+  const [cmdProblem, setCmdProblem] = useState('')
+  const voiceMayStart = connected && machine.canStart && countdown === null && !running && (!rot || !!cur)
+    && (val.mode === 'echo' || (val.kgPerCable >= KG_STEP && val.kgPerCable <= cap))
+  const onCommand = useRef(null)
+  /** "stop"s already acted on in the utterance being heard: only a NEW one stops (stopWordsIn). */
+  const stopsHeard = useRef(0)
+  onCommand.current = (text, final) => {
+    const n = stopWordsIn(text)
+    const fresh = n > stopsHeard.current
+    stopsHeard.current = final ? 0 : n
+    const c = parseVoiceCommand(text)
+    if (c === 'stop') { if (fresh && (running || countdown !== null)) stop(); return }
+    if (c === 'start' && final && voiceMayStart) start()
+  }
+  useEffect(() => {
+    if (!commandsOn || !voiceKind || shownView !== 'lift' || micHeld) return
+    setCmdProblem('')
+    const k = keepListening(voiceKind, {
+      lang: voiceRecognitionLang(speechLang()),
+      onResult: (text, final) => onCommand.current?.(text, final),
+      onState: on => {
+        setCmdListening(on)
+        stopsHeard.current = 0
+        // The same one line as the mic's, the first time the audio leaves the device.
+        if (on && !voiceNoteSeen()) {
+          void speechLeavesDevice(voiceKind, voiceRecognitionLang(speechLang())).then(away => {
+            if (away && !voiceNoteSeen()) { markVoiceNoteSeen(); setVoiceNote(voiceKind === 'web' ? t('Your browser sends this to its speech service.') : t('Your iPhone sends this to Apple’s speech service.')) }
+          })
+        }
+      },
+      onError: e => setCmdProblem(e === 'not-allowed' ? t('Voice needs the microphone and speech recognition. Allow them in Settings, then try again.') : t('Voice start and stop is not available here.')),
+    })
+    keeperRef.current = k
+    return () => { if (keeperRef.current === k) keeperRef.current = null; k.stop(); setCmdListening(false) }
+  }, [commandsOn, voiceKind, shownView, micHeld])
 
   return <div className="narrow vt" data-vitruvian-trainer>
     <style>{CSS + TOGETHER_CSS}</style>
@@ -628,6 +691,14 @@ function Trainer({ pass, onGateLost }) {
         ? <Button size="small" onClick={disconnect} disabled={running}>{t('Disconnect')}</Button>
         : <Button variant="primary" size="small" onClick={connect} disabled={busy} data-connect>{busy ? t('Connecting…') : t('Connect')}</Button>}
     </div>
+
+    {/* Voice start and stop: what it is doing right now, never "listening" when it is not, and off in one tap. */}
+    {commandsOn && voiceKind && shownView === 'lift' && <div className={'vt-listen' + (cmdListening ? ' on' : '')} role="status" data-voice-commands={cmdListening ? 'listening' : 'off'}>
+      <Icon name="mic" />
+      <span className="vt-listen-t">{cmdProblem || (cmdListening ? t('Listening for “start set” and “stop”') : t('Not listening right now'))}
+        {voiceNote && <span className="sub" data-voice-note-commands> {voiceNote}</span>}</span>
+      <Button size="small" onClick={() => update(st => { st.vitVoiceCommands = false })} data-voice-commands-off>{t('Turn off')}</Button>
+    </div>}
 
     {alarm && <div role="alert" className="vt-alarm" data-alarm={alarm.kind}>
       <b>{alarmText(alarm)}</b>
@@ -782,6 +853,13 @@ function Trainer({ pass, onGateLost }) {
         </div>
       </Section>
 
+      {/* Voice start and stop: off unless switched on, in the synced profile. */}
+      {voiceKind && <Section title={t('Voice start and stop')} footer={t('Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.')}>
+        <div className="vt-pad" data-voice-commands-setting>
+          <Segmented options={[{ value: 'off', label: t('Off') }, { value: 'on', label: t('On') }]} value={commandsOn ? 'on' : 'off'} onChange={v => update(st => { st.vitVoiceCommands = v === 'on' })} />
+        </div>
+      </Section>}
+
       {isAdmin && <Section title={t('Admin limits')} footer={t('Saved in this browser. A person new to a machine starts at 5 kg per cable.')}>
         <Stepper label={t('Weight cap per cable')} unit="kg" value={settings.capKg} step={0.5} min={CAP_BOUNDS.min} max={CAP_BOUNDS.max} onChange={saveAdminCap} disabled={connected} />
         {connected && <p className="sub">{t('Disconnect to change the cap.')}</p>}
@@ -836,6 +914,9 @@ const CSS = `
 .vt-kg-v { display: flex; flex-direction: column; align-items: center; min-width: 120px; }
 .vt-kg-v b { font-size: 48px; font-variant-numeric: tabular-nums; }
 .vt-start { width: 100%; min-height: 56px; font-size: 19px; }
+.vt-listen { display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 8px 12px; margin: 6px 0; font-size: 16px; background: var(--card, rgba(127,127,127,.08)); opacity: .75; }
+.vt-listen.on { opacity: 1; color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, transparent); }
+.vt-listen-t { flex: 1; min-width: 0; }
 .vt-voice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .vt-voice .btn { min-height: 48px; font-size: 17px; }
 .vt-heard { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-radius: 12px; padding: 8px 12px; background: color-mix(in srgb, var(--acc) 12%, transparent); font-size: 17px; }

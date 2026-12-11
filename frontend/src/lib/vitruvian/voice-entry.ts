@@ -31,6 +31,10 @@ export interface VoiceLang {
   total: readonly string[]
   /** Words dropped before the rest is searched as an exercise. */
   fillers: readonly string[]
+  /** Voice commands (parseVoiceCommand): the whole utterance must be one of these to start. */
+  startSet: readonly string[]
+  /** Any of these words anywhere in an utterance is STOP. */
+  stop: readonly string[]
 }
 
 const EN_NUMBERS: Record<string, number> = {
@@ -54,6 +58,8 @@ export const VOICE_LANGS: Readonly<Record<string, VoiceLang>> = Object.freeze({
     fillers: ['set', 'sets', 'the', 'a', 'an', 'to', 'please', 'make', 'it', 'use', 'do', 'with', 'at', 'for', 'and', 'of', 'is',
       'um', 'uh', 'erm', 'okay', 'ok', 'change', 'exercise', 'weight', 'put', 'on', 'let', 'lets', "let's", 'me', 'i', 'want',
       'start', 'stop', 'go', 'now', 'then', 'next', 'switch', 'pick', 'choose'],
+    startSet: ['start set', 'start the set'],
+    stop: ['stop'],
   }),
 })
 
@@ -61,6 +67,15 @@ export const VOICE_LANGS: Readonly<Record<string, VoiceLang>> = Object.freeze({
 export function voiceLangFor(code: string | null | undefined): VoiceLang {
   const base = String(code || 'en').toLowerCase().split(/[-_]/)[0] || 'en'
   return VOICE_LANGS[base] ?? (VOICE_LANGS.en as VoiceLang)
+}
+
+/**
+ * The language to recognise in: the app's, where it has a table here, else English ('en-US'), since
+ * that is the only language the words are read in (a German recogniser would write "zwanzig").
+ */
+export function voiceRecognitionLang(appLang: string | null | undefined): string {
+  const base = String(appLang || '').toLowerCase().split(/[-_]/)[0] || ''
+  return base && Object.hasOwn(VOICE_LANGS, base) ? String(appLang) : 'en-US'
 }
 
 /** The recogniser's text as plain words: lower case, "15kg" split, "12,5" a decimal point, no punctuation. */
@@ -192,4 +207,44 @@ export function parseVoiceEntry(text: string, opts: VoiceEntryOptions = {}): Voi
     if (id) out.exerciseId = id
   }
   return out
+}
+
+// ---------------------------------------------------------------------------------------------
+// Voice commands (owner, 2026-12-11): a setting, "Voice start and stop", off unless switched on.
+// An EXTRA way to start and stop: the STOP button, the space bar and Escape stay exactly as they
+// are. The screen decides whether a command may act (connected, idle, a valid weight for "start
+// set"; a countdown or a set running for "stop") and then calls the same start and STOP the buttons
+// call; this only says which command was said.
+
+export type VoiceCommand = 'start' | 'stop'
+
+/**
+ * The command in an utterance, or null.
+ *   stop   the word "stop" anywhere ("stop", "Stop!", "okay stop it now"): acted on at once, interim
+ *          results included, so it reacts fast;
+ *   start  the whole utterance is "start set" or "start the set", nothing more: "start", "go",
+ *          "let's go", "start set five" or a sentence around it are not. Acted on a final result only.
+ * Stop wins over start.
+ */
+export function parseVoiceCommand(text: string, lang?: string): VoiceCommand | null {
+  const L = voiceLangFor(lang)
+  const w = voiceWords(text)
+  if (w.some(x => L.stop.includes(x))) return 'stop'
+  const said = w.join(' ')
+  return L.startSet.includes(said) ? 'start' : null
+}
+
+/** The setting, from the synced profile: on only when it is exactly true. */
+export function voiceCommandsOf(S: { vitVoiceCommands?: unknown } | null | undefined): boolean {
+  return S?.vitVoiceCommands === true
+}
+
+/**
+ * How many times "stop" is in an utterance. A recogniser's interim text grows as the person goes on
+ * talking, so the screen acts only when this goes UP: a "stop" heard once is not heard again with
+ * every word after it (and cannot cancel the next countdown).
+ */
+export function stopWordsIn(text: string, lang?: string): number {
+  const L = voiceLangFor(lang)
+  return voiceWords(text).filter(x => L.stop.includes(x)).length
 }

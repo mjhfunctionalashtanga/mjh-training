@@ -6236,4 +6236,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "Suara memerlukan mikrofon dan pengenalan ucapan. Izinkan di Pengaturan, lalu coba lagi.",
   "Your browser sends this to its speech service.": "Browser Anda mengirim ini ke layanan ucapannya.",
   "Your iPhone sends this to Apple’s speech service.": "iPhone Anda mengirim ini ke layanan ucapan Apple.",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "Mulai dan berhenti dengan suara",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Ucapkan “start set” untuk memulai 3-2-1, atau “stop” untuk berhenti (dalam bahasa Inggris). Suara hanya tambahan: tombol STOP, spasi, dan Escape selalu menghentikan, dan itulah cara yang pasti.",
+  "Listening for “start set” and “stop”": "Mendengarkan “start set” dan “stop”",
+  "Not listening right now": "Sedang tidak mendengarkan",
+  "Voice start and stop is not available here.": "Mulai dan berhenti dengan suara tidak tersedia di sini.",
 };

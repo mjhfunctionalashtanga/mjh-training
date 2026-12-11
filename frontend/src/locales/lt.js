@@ -6267,4 +6267,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "Balsui reikia mikrofono ir kalbos atpažinimo. Leiskite juos nustatymuose ir bandykite dar kartą.",
   "Your browser sends this to its speech service.": "Jūsų naršyklė tai siunčia savo kalbos paslaugai.",
   "Your iPhone sends this to Apple’s speech service.": "Jūsų iPhone tai siunčia Apple kalbos paslaugai.",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "Pradėti ir sustabdyti balsu",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Pasakykite „start set“, kad prasidėtų 3-2-1, arba „stop“, kad sustabdytumėte (angliškai). Balsas tik papildomas: mygtukas STOP, tarpo klavišas ir Escape visada sustabdo ir yra patikimas būdas.",
+  "Listening for “start set” and “stop”": "Klausausi „start set“ ir „stop“",
+  "Not listening right now": "Šiuo metu neklausau",
+  "Voice start and stop is not available here.": "Pradėti ir sustabdyti balsu čia negalima.",
 }

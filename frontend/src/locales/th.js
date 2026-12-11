@@ -6282,4 +6282,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "เสียงต้องใช้ไมโครโฟนและการรู้จำเสียงพูด อนุญาตในการตั้งค่า แล้วลองอีกครั้ง",
   "Your browser sends this to its speech service.": "เบราว์เซอร์ของคุณส่งเสียงนี้ไปยังบริการเสียงพูดของมัน",
   "Your iPhone sends this to Apple’s speech service.": "iPhone ของคุณส่งเสียงนี้ไปยังบริการเสียงพูดของ Apple",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "เริ่มและหยุดด้วยเสียง",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "พูด “start set” เพื่อเริ่มนับ 3-2-1 หรือ “stop” เพื่อหยุด (เป็นภาษาอังกฤษ) เสียงเป็นเพียงทางเสริม ปุ่ม STOP แป้นเว้นวรรค และ Escape หยุดได้เสมอ และเป็นวิธีที่แน่นอน",
+  "Listening for “start set” and “stop”": "กำลังฟัง “start set” และ “stop”",
+  "Not listening right now": "ตอนนี้ไม่ได้ฟัง",
+  "Voice start and stop is not available here.": "ที่นี่ใช้การเริ่มและหยุดด้วยเสียงไม่ได้",
 }

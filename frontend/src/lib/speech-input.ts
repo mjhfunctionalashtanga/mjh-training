@@ -21,8 +21,12 @@ export interface SpeechInputOptions {
   continuous?: boolean
   /** Every result: the words of the current utterance, and whether they are final. */
   onResult: (text: string, final: boolean) => void
-  /** Listening for real, or not (any reason). Never "listening" before the recogniser said so. */
-  onState?: (listening: boolean) => void
+  /** Listening for real, or not. Never "listening" before the recogniser said so. `reason` (iPhone):
+   *  'interrupted' when the audio around it changed (a call, a route change, another sound taking the
+   *  session), 'backgrounded', 'done', 'failed', 'stopped'. */
+  onState?: (listening: boolean, reason?: string) => void
+  /** iPhone: refuse ('unavailable') rather than send the audio to Apple's service. */
+  onDeviceOnly?: boolean
   onError?: (e: SpeechInputError) => void
 }
 
@@ -90,7 +94,7 @@ export function speechInputKind(): SpeechInputKind | null {
 interface PluginHandle { remove(): Promise<void> | void }
 export interface SpeechInputPlugin {
   available(o: { lang: string }): Promise<{ available: boolean, onDevice: boolean }>
-  start(o: { lang: string, continuous: boolean, silenceMs: number, maxMs: number }): Promise<{ onDevice: boolean }>
+  start(o: { lang: string, continuous: boolean, silenceMs: number, maxMs: number, onDeviceOnly: boolean }): Promise<{ onDevice: boolean }>
   stop(): Promise<void>
   addListener(ev: 'result', fn: (e: { text: string, final: boolean }) => void): Promise<PluginHandle> | PluginHandle
   addListener(ev: 'state', fn: (e: { listening: boolean, reason?: string }) => void): Promise<PluginHandle> | PluginHandle
@@ -128,11 +132,11 @@ function nativeListener(o: SpeechInputOptions): SpeechListener {
       handles.push(p.addListener('result', e => { if (live) o.onResult(String(e?.text ?? ''), e?.final === true) }))
       handles.push(p.addListener('state', e => {
         if (!live) return
-        o.onState?.(e?.listening === true)
+        o.onState?.(e?.listening === true, typeof e?.reason === 'string' ? e.reason : undefined)
         if (e?.listening !== true) { live = false; drop() }
       }))
       try {
-        await p.start({ lang: o.lang, continuous: !!o.continuous, silenceMs: o.continuous ? 900 : 1300, maxMs: o.continuous ? 0 : 8000 })
+        await p.start({ lang: o.lang, continuous: !!o.continuous, silenceMs: o.continuous ? 900 : 1300, maxMs: o.continuous ? 0 : 8000, onDeviceOnly: !!o.onDeviceOnly })
       } catch (e) {
         live = false; drop()
         o.onState?.(false)
@@ -145,7 +149,9 @@ function nativeListener(o: SpeechInputOptions): SpeechListener {
       const was = live
       live = false
       drop()
-      void Promise.resolve().then(() => nativePlugin().stop()).catch(() => {})
+      // Sent at once, not later: a listener started right after this (the mic button taking over from
+      // the voice commands) must reach the plugin after this stop, never before it.
+      try { void nativePlugin().stop().catch(() => {}) } catch { /* no plugin: nothing to stop */ }
       if (was) o.onState?.(false)
     },
   }
@@ -198,4 +204,86 @@ function webListener(o: SpeechInputOptions): SpeechListener {
 /** A recogniser for `kind` (speechInputKind()). */
 export function createSpeechListener(kind: SpeechInputKind, o: SpeechInputOptions): SpeechListener {
   return kind === 'native' ? nativeListener(o) : webListener(o)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Listening on and on (the trainer's voice commands): re-armed after every end, with a backoff
+
+/** How long to wait before listening again after the `n`-th end in a row (n from 1): 0.3 s, then doubling to 30 s. */
+export const rearmDelay = (n: number): number => Math.min(30_000, 300 * 2 ** Math.max(0, n - 1))
+/** Listening this long (or hearing anything) counts as working: the backoff starts over. */
+const SETTLED_MS = 10_000
+
+interface DocLike { readonly visibilityState?: string, addEventListener(t: string, f: () => void): void, removeEventListener(t: string, f: () => void): void }
+
+/**
+ * Keeps a continuous recogniser running: whenever it ends (silence, an error, the recogniser's own
+ * time limit, the iPhone plugin stopping on a call), it is started again after rearmDelay. A refused
+ * microphone or speech permission, or no recogniser at all, ends it for good (onError). The page
+ * hidden stops it; visible again, it starts afresh. `onState` is the recogniser's real state, so the
+ * screen never says "listening" while it is not. stop() ends everything.
+ */
+export function keepListening(kind: SpeechInputKind, o: Omit<SpeechInputOptions, 'continuous' | 'onDeviceOnly'>, doc: DocLike | null = typeof document !== 'undefined' ? document : null): { stop(): void } {
+  let stopped = false
+  let ends = 0
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let current: SpeechListener | null = null
+  let since = 0
+  const hidden = () => doc?.visibilityState === 'hidden'
+  const clear = () => { if (timer) { clearTimeout(timer); timer = null } }
+  const fatal = (e: SpeechInputError) => e === 'not-allowed' || e === 'unavailable'
+  /** `quick`: the audio around it changed (not the recogniser failing): back at once, no backoff. */
+  const later = (quick = false) => {
+    if (stopped || timer || hidden()) return
+    if (since && Date.now() - since >= SETTLED_MS) ends = 0
+    since = 0
+    if (quick) { timer = setTimeout(() => { timer = null; arm() }, rearmDelay(1)); return }
+    ends++
+    timer = setTimeout(() => { timer = null; arm() }, rearmDelay(ends))
+  }
+  const arm = () => {
+    if (stopped || hidden() || current) return
+    const l = createSpeechListener(kind, {
+      lang: o.lang,
+      continuous: true,
+      // Listening on and on: on the iPhone only where the audio stays on the phone.
+      onDeviceOnly: true,
+      onResult: (text, final) => { if (current === l) { ends = 0; o.onResult(text, final) } },
+      onState: (on, reason) => {
+        if (current !== l) return
+        o.onState?.(on, reason)
+        if (on) since = Date.now()
+        else { current = null; later(reason === 'interrupted') }
+      },
+      onError: e => {
+        if (current !== l) return
+        if (fatal(e)) { stopped = true; clear(); current = null; o.onState?.(false); o.onError?.(e) }
+      },
+    })
+    current = l
+    l.start().catch((e: unknown) => {
+      if (current !== l) return
+      current = null
+      if (fatal(e as SpeechInputError)) { if (!stopped) { stopped = true; o.onState?.(false); o.onError?.(e as SpeechInputError) } return }
+      later()
+    })
+  }
+  const onVisibility = () => {
+    if (stopped) return
+    if (hidden()) { clear(); const l = current; current = null; l?.stop(); o.onState?.(false) } else { ends = 0; arm() }
+  }
+  doc?.addEventListener('visibilitychange', onVisibility)
+  arm()
+  return {
+    stop() {
+      if (stopped && !current) { doc?.removeEventListener('visibilitychange', onVisibility); return }
+      stopped = true
+      clear()
+      doc?.removeEventListener('visibilitychange', onVisibility)
+      const l = current
+      current = null
+      l?.stop()
+      o.onState?.(false)
+    },
+  }
 }

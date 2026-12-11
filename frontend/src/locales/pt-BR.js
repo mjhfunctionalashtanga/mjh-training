@@ -4679,6 +4679,12 @@ export const PT_BR_OVERRIDES = {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "A voz precisa do microfone e do reconhecimento de fala. Permita nos Ajustes e tente de novo.",
   "Your browser sends this to its speech service.": "Seu navegador envia isto para o serviço de voz dele.",
   "Your iPhone sends this to Apple’s speech service.": "Seu iPhone envia isto para o serviço de voz da Apple.",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "Iniciar e parar por voz",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Diga “start set” para começar o 3-2-1, ou “stop” para parar (em inglês). A voz é um extra: o botão STOP, a barra de espaço e o Esc sempre param, e são o jeito seguro.",
+  "Listening for “start set” and “stop”": "Ouvindo “start set” e “stop”",
+  "Not listening right now": "Não está ouvindo agora",
+  "Voice start and stop is not available here.": "Iniciar e parar por voz não está disponível aqui.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

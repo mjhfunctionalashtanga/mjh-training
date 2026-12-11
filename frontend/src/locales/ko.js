@@ -6271,4 +6271,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "음성 입력에는 마이크와 음성 인식이 필요합니다. 설정에서 허용한 뒤 다시 시도하세요.",
   "Your browser sends this to its speech service.": "브라우저가 이것을 자체 음성 서비스로 보냅니다.",
   "Your iPhone sends this to Apple’s speech service.": "iPhone이 이것을 Apple 음성 서비스로 보냅니다.",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "음성으로 시작과 정지",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "“start set”이라고 말하면 3-2-1이 시작되고, “stop”이라고 말하면 멈춥니다(영어로). 음성은 보조 수단입니다. STOP 버튼, 스페이스 바, Esc는 항상 멈추며 확실한 방법입니다.",
+  "Listening for “start set” and “stop”": "“start set”과 “stop”을 듣는 중",
+  "Not listening right now": "지금은 듣고 있지 않음",
+  "Voice start and stop is not available here.": "여기서는 음성 시작과 정지를 쓸 수 없습니다.",
 }

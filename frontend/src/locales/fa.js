@@ -6237,4 +6237,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "صدا به میکروفون و تشخیص گفتار نیاز دارد. در تنظیمات اجازه بده و دوباره امتحان کن.",
   "Your browser sends this to its speech service.": "مرورگرت این را به سرویس گفتار خودش می‌فرستد.",
   "Your iPhone sends this to Apple’s speech service.": "آیفونت این را به سرویس گفتار Apple می‌فرستد.",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "شروع و توقف با صدا",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "برای شروع ۳-۲-۱ بگو «start set» و برای توقف «stop» (به انگلیسی). صدا فقط یک امکان اضافه است: دکمه STOP، کلید فاصله و Escape همیشه متوقف می‌کنند و راه مطمئن همین‌ها هستند.",
+  "Listening for “start set” and “stop”": "در حال گوش دادن برای «start set» و «stop»",
+  "Not listening right now": "الان گوش نمی‌دهد",
+  "Voice start and stop is not available here.": "شروع و توقف با صدا اینجا در دسترس نیست.",
 }

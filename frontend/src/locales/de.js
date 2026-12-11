@@ -6291,4 +6291,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "Sprache braucht das Mikrofon und die Spracherkennung. Erlaube beides in den Einstellungen und versuch es noch einmal.",
   "Your browser sends this to its speech service.": "Dein Browser schickt das an seinen Sprachdienst.",
   "Your iPhone sends this to Apple’s speech service.": "Dein iPhone schickt das an Apples Sprachdienst.",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "Start und Stopp per Sprache",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Sag „start set“, um das 3-2-1 zu starten, oder „stop“ zum Stoppen (auf Englisch). Die Stimme ist nur ein Extra: Die STOP-Taste, die Leertaste und Escape stoppen immer und sind der sichere Weg.",
+  "Listening for “start set” and “stop”": "Hört auf „start set“ und „stop“",
+  "Not listening right now": "Hört gerade nicht zu",
+  "Voice start and stop is not available here.": "Start und Stopp per Sprache gibt es hier nicht.",
 }

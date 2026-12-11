@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { speechInputKind, createSpeechListener, setSpeechInputPlugin, speechLeavesDevice } from './speech-input.ts'
+import { speechInputKind, createSpeechListener, setSpeechInputPlugin, speechLeavesDevice, keepListening, rearmDelay } from './speech-input.ts'
 
 const IOS = fileURLToPath(new URL('../../ios/App/', import.meta.url))
 const read = p => readFileSync(IOS + p, 'utf8')
@@ -144,5 +144,80 @@ describe('the Swift plugin and how the app builds it', () => {
     const plist = read('App/Info.plist')
     expect(plist).toMatch(/<key>NSSpeechRecognitionUsageDescription<\/key>\s*<string>[^<]*Vitruvian trainer[^<]*<\/string>/)
     expect(plist).toMatch(/<key>NSMicrophoneUsageDescription<\/key>\s*<string>[^<]*Vitruvian trainer[^<]*<\/string>/)
+  })
+})
+
+describe('listening on and on (keepListening)', () => {
+  const doc = () => {
+    const ls = new Set()
+    return { visibilityState: 'visible', addEventListener: (_, f) => ls.add(f), removeEventListener: (_, f) => ls.delete(f), fire() { for (const f of ls) f() }, ls }
+  }
+  afterEach(() => vi.useRealTimers())
+
+  it('the backoff: 0.3 s, doubling, at most 30 s', () => {
+    expect([1, 2, 3, 4, 10, 20].map(rearmDelay)).toEqual([300, 600, 1200, 2400, 30000, 30000])
+  })
+
+  it('re-arms after each end with a growing wait; a result starts the backoff over', async () => {
+    vi.useFakeTimers()
+    const f = fakeRec()
+    globalThis.SpeechRecognition = f.Rec
+    const states = [], seen = []
+    const k = keepListening('web', { lang: 'en', onResult: (t, fin) => seen.push([t, fin]), onState: s => states.push(s) }, doc())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(f.made).toHaveLength(1)
+    expect(f.made[0].continuous).toBe(true)
+    f.made[0].onend()
+    await vi.advanceTimersByTimeAsync(299)
+    expect(f.made).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(f.made).toHaveLength(2)
+    f.made[1].onend()
+    await vi.advanceTimersByTimeAsync(599)
+    expect(f.made).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(f.made).toHaveLength(3)
+    f.result(f.made[2], 'stop', false)
+    expect(seen).toEqual([['stop', false]])
+    f.made[2].onend()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(f.made).toHaveLength(4)
+    expect(states.filter(Boolean)).toHaveLength(4)
+    k.stop()
+    expect(f.made[3].aborted).toBe(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(f.made).toHaveLength(4)
+    expect(states.at(-1)).toBe(false)
+  })
+
+  it('a refused permission ends it for good and says so', async () => {
+    vi.useFakeTimers()
+    const f = fakeRec()
+    f.Rec.prototype.start = function () { queueMicrotask(() => { this.onerror?.({ error: 'not-allowed' }); this.onend?.() }) }
+    globalThis.SpeechRecognition = f.Rec
+    const errors = [], states = []
+    keepListening('web', { lang: 'en', onResult: () => {}, onError: e => errors.push(e), onState: s => states.push(s) }, doc())
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(f.made).toHaveLength(1)
+    expect(errors).toEqual(['not-allowed'])
+    expect(states).toEqual([false])
+  })
+
+  it('the page hidden stops it; visible again, it listens afresh; stop() lets go of the page', async () => {
+    vi.useFakeTimers()
+    const f = fakeRec()
+    globalThis.SpeechRecognition = f.Rec
+    const d = doc()
+    const k = keepListening('web', { lang: 'en', onResult: () => {} }, d)
+    await vi.advanceTimersByTimeAsync(0)
+    d.visibilityState = 'hidden'; d.fire()
+    expect(f.made[0].aborted).toBe(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(f.made).toHaveLength(1)
+    d.visibilityState = 'visible'; d.fire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(f.made).toHaveLength(2)
+    k.stop()
+    expect(d.ls.size).toBe(0)
   })
 })

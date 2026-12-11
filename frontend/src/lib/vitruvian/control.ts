@@ -30,7 +30,10 @@ import { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercis
 export { repEvents, toneFor, phraseFor, repSoundsOf, REP_SOUNDS, FINISH_TONES, type RepSounds } from './rep-cues.ts'
 // Voice entry (voice-entry.ts): a transcript as a weight and/or an exercise; the weight then through
 // clampKgPerCable (safety.ts). Fills in the idle screen only; nothing here can start a set.
-export { parseVoiceEntry, voiceLangFor, type VoiceEntry } from './voice-entry.ts'
+export { parseVoiceEntry, voiceLangFor, voiceRecognitionLang, type VoiceEntry } from './voice-entry.ts'
+// Voice commands (a setting, off by default): which command was said; the screen decides and calls
+// the same start and STOP as the buttons.
+export { parseVoiceCommand, voiceCommandsOf, stopWordsIn, type VoiceCommand } from './voice-entry.ts'
 export { clampKgPerCable }
 // Just Lift (just-lift.ts): a set with no exercise picked, filed under the profile's own "Vitruvian lift".
 export { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise }

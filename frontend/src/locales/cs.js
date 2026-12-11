@@ -6237,4 +6237,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "Hlas potřebuje mikrofon a rozpoznávání řeči. Povolte je v Nastavení a zkuste to znovu.",
   "Your browser sends this to its speech service.": "Váš prohlížeč to posílá své službě pro rozpoznávání řeči.",
   "Your iPhone sends this to Apple’s speech service.": "Váš iPhone to posílá službě Apple pro rozpoznávání řeči.",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "Spuštění a zastavení hlasem",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Řekněte „start set“ pro odpočet 3-2-1, nebo „stop“ pro zastavení (anglicky). Hlas je jen navíc: tlačítko STOP, mezerník a Escape zastaví vždy a jsou tou jistou cestou.",
+  "Listening for “start set” and “stop”": "Poslouchám „start set“ a „stop“",
+  "Not listening right now": "Teď neposlouchám",
+  "Voice start and stop is not available here.": "Spuštění a zastavení hlasem tu není k dispozici.",
 }

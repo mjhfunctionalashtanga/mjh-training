@@ -6271,4 +6271,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "आवाज़ के लिए माइक्रोफ़ोन और स्पीच रिकग्निशन चाहिए। सेटिंग्स में अनुमति दें, फिर दोबारा कोशिश करें।",
   "Your browser sends this to its speech service.": "आपका ब्राउज़र इसे अपनी स्पीच सेवा को भेजता है।",
   "Your iPhone sends this to Apple’s speech service.": "आपका iPhone इसे Apple की स्पीच सेवा को भेजता है।",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "आवाज़ से शुरू और रोकें",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "3-2-1 शुरू करने के लिए “start set” और रोकने के लिए “stop” बोलें (अंग्रेज़ी में)। आवाज़ सिर्फ़ एक अतिरिक्त तरीका है: STOP बटन, स्पेस बार और Escape हमेशा रोकते हैं, और वही पक्का तरीका हैं।",
+  "Listening for “start set” and “stop”": "“start set” और “stop” सुन रहा है",
+  "Not listening right now": "अभी नहीं सुन रहा",
+  "Voice start and stop is not available here.": "यहाँ आवाज़ से शुरू और रोकना उपलब्ध नहीं है।",
 }

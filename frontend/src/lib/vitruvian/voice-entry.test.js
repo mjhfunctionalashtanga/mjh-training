@@ -1,7 +1,7 @@
 // Voice entry: a transcript as { kgPerCable?, exerciseId? } (voice-entry.ts), the exercise found in
 // the cable picker's own list with the app's search, and the weight made to fit the set's cap.
 import { describe, it, expect } from 'vitest'
-import { parseVoiceEntry, voiceWords, voiceLangFor, VOICE_LANGS } from './voice-entry.ts'
+import { parseVoiceEntry, parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang, voiceWords, voiceLangFor, VOICE_LANGS } from './voice-entry.ts'
 import { clampKgPerCable } from './safety.ts'
 import { cableExercises, cableExerciseFinder } from '../cable-exercises.ts'
 import { allExercises, searchExercises } from '../exercises.js'
@@ -104,5 +104,51 @@ describe('languages', () => {
   it('words: lower case, units split from digits, punctuation gone', () => {
     expect(voiceWords('Seated row, 12kg!')).toEqual(['seated', 'row', '12', 'kg'])
     expect(voiceWords('12,5 KG.')).toEqual(['12.5', 'kg'])
+  })
+})
+
+describe('voice commands (parseVoiceCommand)', () => {
+  it.each([
+    ['start set', 'start'],
+    ['Start set.', 'start'],
+    ['START THE SET', 'start'],
+    ['start the set!', 'start'],
+    ['start', null],
+    ['go', null],
+    ["let's go", null],
+    ['start set five', null],
+    ['please start set', null],
+    ['set start', null],
+    ['stop', 'stop'],
+    ['STOP!', 'stop'],
+    ['okay stop it now', 'stop'],
+    ['start set stop', 'stop'],
+    ['stopwatch', null],
+    ['', null],
+  ])('%j → %s', (text, want) => {
+    expect(parseVoiceCommand(text, 'en')).toBe(want)
+  })
+
+  it('the setting is on only when it is exactly true', () => {
+    expect(voiceCommandsOf({})).toBe(false)
+    expect(voiceCommandsOf(null)).toBe(false)
+    expect(voiceCommandsOf({ vitVoiceCommands: 'true' })).toBe(false)
+    expect(voiceCommandsOf({ vitVoiceCommands: 1 })).toBe(false)
+    expect(voiceCommandsOf({ vitVoiceCommands: true })).toBe(true)
+  })
+})
+
+describe('stop words and the recognition language', () => {
+  it('counts every "stop", so a growing utterance only acts on a new one', () => {
+    expect(stopWordsIn('stop')).toBe(1)
+    expect(stopWordsIn('stop the music')).toBe(1)
+    expect(stopWordsIn('Stop! stop.')).toBe(2)
+    expect(stopWordsIn('stopwatch')).toBe(0)
+  })
+  it('listens in English unless the app language has its own word table', () => {
+    expect(voiceRecognitionLang('en-GB')).toBe('en-GB')
+    expect(voiceRecognitionLang('de')).toBe('en-US')
+    expect(voiceRecognitionLang('it-IT')).toBe('en-US')
+    expect(voiceRecognitionLang('')).toBe('en-US')
   })
 })

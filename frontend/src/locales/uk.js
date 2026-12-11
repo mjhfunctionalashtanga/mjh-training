@@ -6268,4 +6268,10 @@ export default {
   "Voice needs the microphone and speech recognition. Allow them in Settings, then try again.": "Для голосу потрібні мікрофон і розпізнавання мовлення. Дозвольте їх у Параметрах і спробуйте ще раз.",
   "Your browser sends this to its speech service.": "Ваш браузер надсилає це до свого мовленнєвого сервісу.",
   "Your iPhone sends this to Apple’s speech service.": "Ваш iPhone надсилає це до мовленнєвого сервісу Apple.",
+  // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
+  "Voice start and stop": "Старт і стоп голосом",
+  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Скажіть «start set», щоб почати відлік 3-2-1, або «stop», щоб зупинити (англійською). Голос лише додатковий: кнопка STOP, пробіл і Escape зупиняють завжди, і це надійний спосіб.",
+  "Listening for “start set” and “stop”": "Слухаю «start set» і «stop»",
+  "Not listening right now": "Зараз не слухаю",
+  "Voice start and stop is not available here.": "Старт і стоп голосом тут недоступні.",
 }
