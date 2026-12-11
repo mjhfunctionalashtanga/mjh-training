@@ -695,7 +695,9 @@ function Trainer({ pass, onGateLost }) {
     color: PHASE_COLORS[phase],
     heart: heart ? { text: heart.text, color: heart.color, live: heart.live } : null,
   }
-  const tv = useTrainerTV({ active: true, camera: cameraOn, facing, rotation: tvRotation, ...liftView, setStart })
+  // The camera shows only in the lift view (the same rule as shownView, below).
+  const liftShown = !!(rot || running || countdown !== null || !classes.length || view === 'lift')
+  const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, setStart })
   const overlay = { ...liftView, time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
   const pickTvRotation = v => { setTvRotation(v); writeTvRotation(v) }
 
