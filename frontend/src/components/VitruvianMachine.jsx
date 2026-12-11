@@ -25,7 +25,7 @@ import { speak, voiceOpts, speechLang, voiceSpeaks } from '../lib/speech.js'
 import { MOBILE } from '../lib/mobile.js'
 import { useStore } from '../store/useStore.js'
 import {
-  repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, WARMUP_REPS,
+  repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, FINISH_PHRASE, WARMUP_REPS,
   controlGate, gateStillHolds, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
   loadTrainerSettings, recordLoadedSet, setCapFor, lifterHasRun, effectiveSettings, vitruvianEnabled, bluetoothAvailable,
 } from '../lib/vitruvian/control.ts'
@@ -60,8 +60,31 @@ function sayCue(p) {
 }
 const playTones = tones => { for (const [f, d, w, peak] of tones) beep(true, f, d, w, peak) }
 const soundsNow = () => { try { return repSoundsOf(useStore.getState().S) } catch { return 'off' } }
-/** Set ends that get the finish sound (the safety stops have their own alarm). */
-const FINISH_REASONS = new Set(['complete', 'user', 'stall'])
+/** Set ends that get the finish sound (the safety stops have their own alarm). `rest`: an open set's end. */
+const FINISH_REASONS = new Set(['complete', 'user', 'stall', 'rest'])
+
+
+/**
+ * The live count, completed reps from 0: "Form check 0/3" through "3/3" during the calibration reps,
+ * then "Reps 0/10" through "10/10" (an open set: "Reps 7", no target). The big number is the count
+ * of the phase the lifter is in. `numAttr`: the data attribute on the number (each screen's own).
+ */
+export function RepCounter({ count, warmupTarget, numAttr }) {
+  const calibrating = count.warmup < warmupTarget
+  const target = typeof count.target === 'number' && count.target > 0 ? count.target : null
+  const big = calibrating ? count.warmup : count.working
+  const of = calibrating ? warmupTarget : target
+  return <>
+    <div className="vt-reps" aria-live="polite" data-rep-target={target ?? 'open'}>
+      <span className="vt-reps-n" {...{ [numAttr || 'data-reps']: true }}>{big}</span>
+      {of !== null && <span className="vt-reps-of">/ {of}</span>}
+    </div>
+    <div className="sub vt-center vt-count-line" data-count-line>
+      <span data-form-check>{t('Form check {0}/{1}', Math.min(count.warmup, warmupTarget), warmupTarget)}</span>
+      {!calibrating && <>{' · '}<b data-rep-count>{target !== null ? t('Reps {0}/{1}', count.working, target) : t('Reps {0}', count.working)}</b></>}
+    </div>
+  </>
+}
 
 /** The gate's pass, asked once on mount: null until (and unless) the server says so. */
 export function useVitruvianPass(enabled = true) {
@@ -181,8 +204,8 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     cb.current.onCancelled?.()
   }
 
-  // The rep sounds of the set running: the last count heard, its warm-up and target, Done said.
-  const cueRef = useRef({ prev: null, warmup: 3, target: null, done: false })
+  // The rep sounds of the set running: the last count heard, its warm-up and target.
+  const cueRef = useRef({ prev: null, warmup: 3, target: null })
   const repCue = r => {
     const c = cueRef.current
     const prev = c.prev
@@ -191,15 +214,15 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     if (mode === 'off') return
     for (const e of repEvents(prev, r, c.warmup)) {
       if (mode === 'tones') { const tn = toneFor(e); if (tn) playTones(tn) }
-      else { const p = phraseFor(e, c.target); if (p) { if ('text' in p && p.text === 'Done') c.done = true; sayCue(p) } }
+      else { const p = phraseFor(e, c.target); if (p) sayCue(p) }
     }
   }
+  // "Done" and the finish sound: only once the set ended and the release reached the machine.
   const finishCue = r => {
-    const c = cueRef.current
     const mode = soundsNow()
-    if (mode === 'off' || !FINISH_REASONS.has(r?.reason)) return
+    if (mode === 'off' || !FINISH_REASONS.has(r?.reason) || !r?.delivered) return
     if (mode === 'tones') playTones(FINISH_TONES)
-    else if (!c.done) sayCue({ text: 'Done' })
+    else sayCue({ text: FINISH_PHRASE })
   }
 
   const connect = async () => {
@@ -278,9 +301,9 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
 
   /**
    * Start tapped: checks the plan against every limit, then a cancellable 3-2-1; only its end
-   * confirms and sends. `lifter` {id, name}; `choice` {mode, reps, kgPerCable, echoLevel,
-   * eccentricPct}; `onArmed()` runs once the plan passed and the countdown begins. True when the
-   * countdown began.
+   * confirms and sends. `lifter` {id, name}; `choice` {mode, reps, open, kgPerCable, echoLevel,
+   * eccentricPct} (`open`: Just Lift with no rep target); `onArmed()` runs once the plan passed and
+   * the countdown begins. True when the countdown began.
    */
   const start = ({ lifter, choice, onArmed }) => {
     const s = sessionRef.current
@@ -288,7 +311,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     setAlarm(null)
     // The calibration reps are not a setting: the machine always does 3, so every frame carries 3
     // (safety.ts MACHINE_WARMUP_REPS). Build 5 sent the owner's 1 and a 10-rep set let go after 8.
-    const r = trainerPlan({ lifterId: lifter.id, lifterName: lifter.name, mode: choice.mode, reps: choice.reps, kgPerCable: choice.kgPerCable, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct }, eff, device)
+    const r = trainerPlan({ lifterId: lifter.id, lifterName: lifter.name, mode: choice.mode, reps: choice.reps, open: choice.open === true, kgPerCable: choice.kgPerCable, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct }, eff, device)
     if (r.errors) {
       setProblem(r.errors[0] === 'echo-first-set' ? t('The first set on a machine is Old School at 5 kg per cable or less. Echo comes after.')
         : t('That is over the limit for this set: {0} kg per cable.', fmtKg(capFor(lifter.id))))
@@ -311,7 +334,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
       setCountdown(null)
       if (!s.confirm(c)) { setProblem(t('The set was cancelled.')); cb.current.onCancelled?.(); return }
       setCount({ warmup: 0, working: 0, target: c.reps, source: 'position' })
-      cueRef.current = { prev: { warmup: 0, working: 0, target: c.reps }, warmup: c.warmupReps ?? WARMUP_REPS, target: c.reps, done: false }
+      cueRef.current = { prev: { warmup: 0, working: 0, target: c.reps }, warmup: c.warmupReps ?? WARMUP_REPS, target: c.reps }
       setWarmupTarget(c.warmupReps ?? WARMUP_REPS)
       setLive(null)
       setLoadedKg(c.kgPerCable)

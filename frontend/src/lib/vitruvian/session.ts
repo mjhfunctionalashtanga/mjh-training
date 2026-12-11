@@ -9,7 +9,20 @@
 //   not wait behind a start in progress (it uses the transport's priority lane, writeUrgent, when
 //   there is one). If the release cannot be delivered it says so loudly (an alarm).
 // - Every way a set ends goes through stop(): target reps reached, stall, a status warning bit,
-//   set too long, telemetry gone quiet, app backgrounded or locked, a write that failed mid-start.
+//   set too long, telemetry gone quiet, app backgrounded or locked, a write that failed mid-start,
+//   and for an open set (no rep target) the handles left at the bottom.
+// - Where in the rep a set ends on its own (owner field report, build 7: "the weight went off from
+//   the wrong part"): never at the top. A set that reached its target releases once the handles are
+//   back in the bottom band (5 % of the learned range, as workoutmachineappfree's bottom zone,
+//   app.js:919-930), or COMPLETE_GRACE_MS after the last rep counted, whichever comes first. The
+//   machine itself finishes a counted set at the bottom of the last rep ("the machine thinks the set
+//   isn't finished until the bottom of the final rep", workoutmachineappfree app.js:1063).
+// - Open sets (Just Lift with no limit, frame rep byte 0xFF): the machine never ends them, so the
+//   session does, only with the handles down: 5 s in the bottom band after the calibration reps
+//   (workoutmachineappfree app.js:898-968). No stall stop mid-range, and the time limit waits for
+//   the bottom too; only STOP, the faults (status bits, telemetry lost, link lost, backgrounded,
+//   a failed write) and the hard backstop (OPEN_HARD_LIMIT_FACTOR × the time limit) release
+//   anywhere else.
 // - Hard caps on weight, on the first set, on the step up between a lifter's sets and on a weight
 //   change during a set (safety.ts).
 // - A disconnect cannot release anything (the link is gone). It raises an alarm; what the
@@ -25,7 +38,7 @@
 // workoutmachineappfree does not have: reset, 50 ms, the new frame (WebTrainerGateway.kt:519).
 import { assertVitruvianEnabled } from './flag.ts'
 import { initPresetFrame, parseReps, parseSample, releaseFrame, resetFrame, toHex, type Mode, type Reps, type Sample } from './protocol.ts'
-import { StallDetector, checkLiveStep, checkPlan, confirmationSummary, resolveLimits, type SafetyLimits, type SetPlan } from './safety.ts'
+import { BottomRest, REST, StallDetector, checkLiveStep, checkPlan, confirmationSummary, resolveLimits, type SafetyLimits, type SetPlan } from './safety.ts'
 import { PositionRepCounter, type RepTempo } from './reps.ts'
 import type { VitruvianTransport } from './transport.ts'
 
@@ -34,6 +47,16 @@ export type SessionState = 'disconnected' | 'idle' | 'starting' | 'running' | 'f
 export type StopReason =
   | 'user' | 'complete' | 'stall' | 'deload' | 'status' | 'set-timeout' | 'telemetry-timeout'
   | 'backgrounded' | 'start-failed' | 'disconnect' | 'gate-lost'
+  /** An open set (no rep target) ended with the handles left at the bottom. */
+  | 'rest'
+
+/**
+ * After the last rep of a counted set: the longest the session waits for the handles to reach the
+ * bottom band before it releases anyway (a slow eccentric, or a range it never learned).
+ */
+export const COMPLETE_GRACE_MS = 3_000
+/** An open set past its time limit ends at the next bottom; past this many times the limit, anywhere. */
+export const OPEN_HARD_LIMIT_FACTOR = 2
 
 /** What the coach confirms. Frozen; only the object prepareSet() returned is accepted. */
 export interface Confirmation {
@@ -45,7 +68,8 @@ export interface Confirmation {
   readonly mode: Mode
   /** null for Echo, which carries no weight. */
   readonly kgPerCable: number | null
-  readonly reps: number
+  /** Working reps; null for an open set (no rep target). */
+  readonly reps: number | null
   readonly warmupReps: number
   /** Hex of the exact frame startSet() will send, for the log and for review. */
   readonly frameHex: string
@@ -103,7 +127,8 @@ export interface SetResult {
   kgPerCable: number | null
   warmup: number
   working: number
-  target: number
+  /** The rep target; null for an open set. */
+  target: number | null
   startedAt: number
   endedAt: number
   peakKg: number
@@ -118,7 +143,7 @@ export interface SessionEvents {
   state: (s: SessionState) => void
   alarm: (a: Alarm) => void
   command: (c: CommandLogEntry) => void
-  reps: (r: { warmup: number, working: number, target: number, source: 'machine' | 'position' }) => void
+  reps: (r: { warmup: number, working: number, target: number | null, source: 'machine' | 'position' }) => void
   sample: (s: Sample) => void
   live: (l: LiveStats) => void
   stopped: (r: StopResult) => void
@@ -159,7 +184,8 @@ interface RunningSet {
   kgPerCable: number | null
   /** The most this set may carry: the first-set cap on a lifter's first set, else the session cap. */
   capKg: number
-  target: number
+  /** null: an open set, no rep target. */
+  target: number | null
   warmupTarget: number
   warmup: number
   working: number
@@ -170,6 +196,12 @@ interface RunningSet {
   startedAt: number
   lastTelemetryAt: number
   stall: StallDetector
+  /** Open sets: the handles left at the bottom. */
+  rest: BottomRest
+  /** When the target was reached (the release waits for the bottom band); null before. */
+  endingAt: number | null
+  /** Open sets past the time limit: ends at the next bottom. */
+  overtime: boolean
   /** Set while a weight change is being sent, so a second one waits its turn. */
   changing: boolean
 }
@@ -334,7 +366,7 @@ export class VitruvianSession {
       machine: this.t.label,
       mode: plan.mode,
       kgPerCable: check.kgPerCable,
-      reps: plan.reps,
+      reps: plan.open === true ? null : plan.reps,
       warmupReps: check.warmupReps,
       frameHex: toHex(check.frame),
       createdAt: at,
@@ -406,7 +438,7 @@ export class VitruvianSession {
       capKg: firstSet ? this.firstSetCapFor(c.lifterId) : this.limits.maxKgPerCable,
       target: c.reps, warmupTarget: c.warmupReps, warmup: 0, working: 0,
       lastReps: null, machineReps: false, counter: new PositionRepCounter(), peakKg: 0,
-      startedAt: at, lastTelemetryAt: at, stall: new StallDetector(), changing: false,
+      startedAt: at, lastTelemetryAt: at, stall: new StallDetector(), rest: new BottomRest(), endingAt: null, overtime: false, changing: false,
     }
     this.setState('running')
     this.startWatchdog()
@@ -449,7 +481,7 @@ export class VitruvianSession {
     s.plan = { ...s.plan, kgPerCable }
     this.lastKgByLifter.set(s.lifterId, kgPerCable)
     s.warmup = 0; s.working = 0; s.lastReps = null; s.machineReps = false
-    s.counter = new PositionRepCounter(); s.stall.reset()
+    s.counter = new PositionRepCounter(); s.stall.reset(); s.rest.reset()
     s.lastTelemetryAt = this.now()
     this.emit('reps', { warmup: 0, working: 0, target: s.target, source: 'position' })
   }
@@ -558,17 +590,27 @@ export class VitruvianSession {
     s.lastTelemetryAt = this.now()
     // The machine counts: from now on its numbers win over the positions.
     if (!s.machineReps) { s.machineReps = true; s.lastReps = s.lastReps ?? null }
+    // The last rep is in: the counts stay where they are until the release.
+    if (s.endingAt !== null) { s.lastReps = r; return }
     if (r.isLegacy) {
-      // Legacy firmware: count top-counter steps, warm-ups first (Cable-W lift()).
-      const ups = Math.max(0, r.up - (s.lastReps?.up ?? r.up))
-      for (let i = 0; i < ups; i++) { if (s.warmup < s.warmupTarget) s.warmup++; else s.working++ }
+      // Legacy firmware: count the BOTTOM (rep complete) counter, warm-ups first, as
+      // workoutmachineappfree does (app.js:1070-1141, u16[2]). Cable counts the top counter
+      // (`up`), which put the count, the cue and the release at the top of the rep.
+      const prev = s.lastReps?.down ?? r.down
+      const downs = r.down >= prev ? r.down - prev : 0xffff - prev + r.down + 1
+      for (let i = 0; i < downs; i++) { if (s.warmup < s.warmupTarget) s.warmup++; else s.working++ }
     } else {
       s.warmup = Math.min(r.romCount, s.warmupTarget)
       s.working = r.setCount
     }
     s.lastReps = r
     this.emit('reps', { warmup: s.warmup, working: s.working, target: s.target, source: 'machine' })
-    if (s.working >= s.target) void this.stop('complete')
+    this.reachedTarget(s)
+  }
+
+  /** The target is in: mark the set as ending (the release waits for the bottom band, handleSample). */
+  private reachedTarget(s: RunningSet): void {
+    if (s.target !== null && s.endingAt === null && s.working >= s.target) s.endingAt = this.now()
   }
 
   /** One sample reading (the poll loop or the transport feeds this; exposed for tests). */
@@ -590,12 +632,27 @@ export class VitruvianSession {
     s.peakKg = Math.max(s.peakKg, sample.loadA, sample.loadB)
     const u = s.counter.update(sample.positionA, sample.positionB, at)
     const f = s.counter.fractions(sample.positionA, sample.positionB)
+    const bottom = s.counter.atBottom(sample.positionA, sample.positionB, REST.bottomFrac)
     this.emit('live', { rangeA: f.a, rangeB: f.b, tempo: s.counter.lastTempo, peakKg: s.peakKg, kgPerCable: s.kgPerCable })
-    if (u.rep && !s.machineReps) {
+    if (u.rep && !s.machineReps && s.endingAt === null) {
       if (s.warmup < s.warmupTarget) s.warmup++
       else s.working++
       this.emit('reps', { warmup: s.warmup, working: s.working, target: s.target, source: 'position' })
-      if (s.working >= s.target) { void this.stop('complete'); return }
+      this.reachedTarget(s)
+    }
+    // The target is in: release with the handles down, or after the grace whatever.
+    if (s.endingAt !== null) {
+      if (bottom || at - s.endingAt >= COMPLETE_GRACE_MS) void this.stop('complete')
+      return
+    }
+    if (s.target === null) {
+      // Open set: it ends only with the handles down (never mid-rep on its own).
+      if (s.overtime && bottom) { void this.stop('set-timeout'); return }
+      if (s.warmup >= s.warmupTarget) {
+        s.rest.update(bottom, at)
+        if (s.rest.shouldStop) void this.stop('rest')
+      }
+      return
     }
     if (s.warmup >= s.warmupTarget) {
       s.stall.update(Math.max(sample.positionA, sample.positionB), at)
@@ -634,11 +691,13 @@ export class VitruvianSession {
     const s = this.set
     if (!s || this._state !== 'running') return
     const at = this.now()
-    if (at - s.startedAt > this.limits.maxSetMs) void this.stop('set-timeout')
+    const over = at - s.startedAt > this.limits.maxSetMs
+    if (s.endingAt !== null && at - s.endingAt >= COMPLETE_GRACE_MS) void this.stop('complete')
+    else if (over && (s.target !== null || at - s.startedAt > this.limits.maxSetMs * OPEN_HARD_LIMIT_FACTOR)) void this.stop('set-timeout')
     else if (at - s.lastTelemetryAt > this.limits.telemetryTimeoutMs) {
       this.alarm('telemetry-lost', `No reading from the machine for ${Math.round((at - s.lastTelemetryAt) / 100) / 10} s while loaded. Stop sent.`)
       void this.stop('telemetry-timeout')
-    }
+    } else if (over) s.overtime = true
   }
 
   // -------------------------------------------------------------------------------------------

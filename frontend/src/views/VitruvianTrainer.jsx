@@ -42,7 +42,7 @@ import { Button, Row, Section, Segmented, Stepper } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { classesOf, nextClass, findClasses, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
-import { useVitruvianPass, useVitruvianMachine, RangeBar, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import {
   saveCap, passIsAdmin, coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
@@ -59,7 +59,7 @@ const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentri
 const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
 const SOUND_NAMES = { off: () => t('Off'), tones: () => t('Tones'), voice: () => t('Voice') }
 /** Set ends that log on their own; the safety stops offer a button instead. */
-const AUTO_LOG = new Set(['complete', 'user', 'stall'])
+const AUTO_LOG = new Set(['complete', 'user', 'stall', 'rest'])
 /** From this many classes on, the list gets a search box and a "Next class" row instead of every class. */
 const CLASS_SEARCH_FROM = 9
 const CLASS_LIST_MAX = 12
@@ -127,6 +127,8 @@ function Trainer({ pass, onGateLost }) {
   const [mode, setMode] = useState('oldSchool')
   const [kg, setKg] = useState(5)
   const [reps, setReps] = useState(10)
+  /** Just Lift's reps: "No limit" (the default, an open set) or the reps below. */
+  const [justLiftOpen, setJustLiftOpen] = useState(true)
   const [echoLevel, setEchoLevel] = useState('hard')
   const [ecc, setEcc] = useState(75)
   /** The routine slot your settings came from: the only slot "Save" writes to. */
@@ -206,7 +208,7 @@ function Trainer({ pass, onGateLost }) {
     const lifter = who ? { id: who.id, name: who.name } : { id: meId, name: user?.name || t('Me') }
     machine.start({
       lifter,
-      choice: { mode: val.mode, reps: val.reps, kgPerCable: val.kgPerCable, echoLevel: val.echoLevel, eccentricPct: val.eccentricPct },
+      choice: { mode: val.mode, reps: val.reps, open: justLift && justLiftOpen, kgPerCable: val.kgPerCable, echoLevel: val.echoLevel, eccentricPct: val.eccentricPct },
       onArmed: () => {
         // Who this set is for, and the id its workout keeps through every retry.
         pendingRef.current = {
@@ -612,7 +614,6 @@ function Trainer({ pass, onGateLost }) {
   const exName = nameOf(val.exId)
   const inWarmup = machine.inWarmup
   const stateText = connected ? t('Connected') : linkState === 'connecting' ? t('Connecting…') : t('Not connected')
-  const target = count.target || val.reps
   const describe = p => (p.choice.mode === 'echo' ? `${p.choice.reps} × ${MODE_NAMES.echo}` : `${p.choice.reps} × ${fmtKg(p.choice.kgPerCable)} kg/cable, ${MODE_NAMES[p.choice.mode] || p.choice.mode}`)
   const next = rot ? upNext(rot) : null
   const shownView = rot || running || countdown !== null || !classes.length ? 'lift' : view
@@ -738,13 +739,10 @@ function Trainer({ pass, onGateLost }) {
 
     {running ? <div className="vt-live" data-live>
       {cur && <div className="vt-live-who">{cur.name}</div>}
-      <div className="vt-reps" aria-live="polite">
-        <span className="vt-reps-n" data-reps>{count.working}</span>
-        <span className="vt-reps-of">/ {target}</span>
-      </div>
+      <RepCounter count={count} warmupTarget={machine.warmupTarget} numAttr="data-reps" />
       <div className="sub vt-center">
-        {count.warmup < machine.warmupTarget ? t('Form check · {0} of {1}', count.warmup + 1, machine.warmupTarget) : t('Working reps')}
-        {' · '}{count.source === 'machine' ? t('counted by the machine') : t('counted from the handles')}
+        {count.source === 'machine' ? t('counted by the machine') : t('counted from the handles')}
+        {count.target == null && <>{' · '}{t('Rest the handles at the bottom to finish.')}</>}
       </div>
       <RangeBar label={t('Left')} fraction={live?.rangeA ?? null} />
       <RangeBar label={t('Right')} fraction={live?.rangeB ?? null} />
@@ -785,7 +783,10 @@ function Trainer({ pass, onGateLost }) {
             exercise; logged as "Vitruvian lift". The same countdown, caps and STOP as Start. */}
         {!rot && <div className="vt-pad vt-just">
           <Button variant="tinted" icon="dumbbell" onClick={startJustLift} disabled={!connected || countdown !== null} data-just-lift>{t('Just Lift')}</Button>
-          <span className="sub">{t('No exercise: the weight, mode and reps below.')}</span>
+          <span className="sub">{justLiftOpen ? t('No exercise and no rep target: lift until you rest the handles at the bottom for 5 seconds, or press STOP.') : t('No exercise: the weight, mode and reps below.')}</span>
+          {/* Just Lift's reps: no limit (an open set, the default) or the number below. */}
+          <div data-just-lift-reps><Segmented options={[{ value: 'open', label: t('No limit') }, { value: 'reps', label: t('{0} reps', val.reps) }]}
+            value={justLiftOpen ? 'open' : 'reps'} onChange={v => setJustLiftOpen(v === 'open')} /></div>
         </div>}
         {together && <div className="vt-pad sub">{exName}</div>}
         {/* Voice entry: says a weight and/or an exercise into the idle screen; never starts a set. */}

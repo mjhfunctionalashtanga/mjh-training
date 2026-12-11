@@ -49,8 +49,9 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
    release follows it. "Delivered" only means the transport's write resolved; with
    write-without-response that proves the bytes left the phone, not that the cables let go.
 3. **Release at the end of every set.** Every way a set ends goes through `stop()`: target reps
-   reached, stall, deload flag, set too long (3 min), telemetry silent (3 s), app backgrounded, or a
-   write failing mid-start.
+   reached, stall, deload flag, set too long (3 min), telemetry silent (3 s), app backgrounded, a
+   write failing mid-start, and for an open Just Lift set the handles left at the bottom. A set
+   ending on its own never lets go at the top of a rep ("Where a set ends" below).
 4. **Auto-stop hooks.** `appBackgrounded()` stops a running set; `bindPageLifecycle(session)` calls it
    on `visibilitychange` (hidden), `pagehide` and `freeze`. On the iPhone the native plugin also
    writes the release itself when the app resigns active or goes to the background ("iPhone"
@@ -61,10 +62,11 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
    100 %. They can be configured per session but never above the ceilings (100 kg per cable, 150 %
    eccentric, +20 kg step). The protocol builders also refuse anything over 100 kg, NaN or Infinity,
    reps outside 1..30, warm-up outside 1..3, and a rep count that would wrap into 0xFF ("no limit").
-6. **Not allowed yet:** progression/regression (its meaning is unverified, see below), and the
-   machine's own Just Lift mode or AMRAP (no rep target, so the machine holds the load until told to
-   stop). The trainer's "Just Lift" button is something else: a set with a rep target and no
-   exercise ("Just Lift" below).
+   0xFF itself is sent only for an open set, asked for explicitly (`SetPlan.open`); a missing or 0
+   rep count is refused, never read as "no limit".
+6. **Not allowed yet:** progression/regression (its meaning is unverified, see below). The
+   machine's own Just Lift mode (no rep target) runs only from the trainer's Just Lift button with
+   "No limit" ("Just Lift" below), and the session ends it.
 7. **Command log.** Every command written or attempted is kept with time, lifter, weight and whether
    it was delivered, for incident review.
 
@@ -161,8 +163,9 @@ goldens where they overlap:
 | Eccentric Only | `protocol.js:49-119` + `modes.js:152-165` | line 34 |
 | Echo (all four levels) | `protocol.js:122-168` + `modes.js:52-84` | lines 46, 49, 52, 55 |
 
-TUT Beast matches too (`modes.js:137-150`, line 30) but is not offered yet. The machine's Just Lift
-mode (no rep target) and progression are not offered.
+TUT Beast matches too (`modes.js:137-150`, line 30) but is not offered yet. Progression is not
+offered. The machine's Just Lift frame (rep byte 0xFF) runs only for an open Just Lift set; it
+matches Cable's golden `TrainerProtocolTest.kt:21` byte for byte (`set-end.test.js`, the trainer test).
 
 **Safety rules and their tests** (`control-session.test.js` over the fake Bluetooth helper, and the
 screen's `VitruvianTrainer.test.jsx`):
@@ -184,11 +187,33 @@ screen's `VitruvianTrainer.test.jsx`):
 counts from the positions too: the range is learned from the first rep (as Cable's
 `RepCounterFromMachine.kt` keeps per-rep top and bottom positions; Cable then counts from the
 machine's counters), then a rep is the handle going above 65 % of that range and back under 30 %
-(hysteresis), counted on the way down. The first 3 are the machine's calibration reps (on screen
-"Form check · 1 of 3"; `warmupReps` in the protocol); the target is working reps.
+(hysteresis), counted on the way down. The first 3 are the machine's calibration reps
+(`warmupReps` in the protocol); the target is working reps.
 When the machine does notify (24-byte format: `romCount` warm-ups, `setCount` working), its numbers
-win from then on, and the set ends when the machine's own `setCount` reaches the target (the
-positions then never end it).
+win from then on. Legacy firmware (6-byte notifications) is counted on the **bottom** counter
+(u16[2], rep complete), warm-ups first, as workoutmachineappfree does (`app.js:1070-1141`); it was
+counted on the top counter (as Cable does), which put the count, the cue and the release at the top.
+
+**The counter** (owner, 2026-12-11) shows completed reps, from 0: "Form check 0/3", 1/3, 2/3, 3/3
+during the calibration reps, then "Reps 0/10" up to "10/10"; an open set shows "Reps 7" with no
+target. The big number is the count of the phase the lifter is in (`RepCounter` in
+`components/VitruvianMachine.jsx`, shared by the trainer and the workout panel).
+
+**Where a set ends** (owner field report, build 7, 2026-12-11: "I felt like the weight went off
+from the wrong part. Like 'last one' gets said as the finished. I found myself always doing one
+more."). A rep is counted when it is done: at the bottom counter (legacy), at `setCount` (24-byte;
+Cable-A's `RepCounterFromMachine.kt` shows a rep "pending" at the top and confirms it at the
+bottom), or below 30 % of the range on the way down (positions). When the target is in, the
+session does not release at once: it waits for the handles in the bottom band (5 % of the learned
+range, workoutmachineappfree's bottom zone `app.js:919-930`) and releases there, or 3 s after the
+last rep at the latest (`COMPLETE_GRACE_MS`, a slow eccentric or an unknown range). The machine
+finishes a counted set at the bottom of the last rep on its own ("the machine thinks the set isn't
+finished until the bottom of the final rep", `app.js:1063`), so the two agree. The cues:
+after rep N-2 "Two more", after rep N-1 **"Last one"** (said as the last rep begins; "One more"
+was heard during rep N as "one more after this"), nothing on rep N, and "Done" (or the finish
+tones) only from the finished set, with the release delivered. The last-rep tone plays as the last
+rep begins too. `set-end.test.js` walks calibration 1..3 and working 1..10 for each source; the
+workout panel test walks the screen's counter and cues rep by rep.
 
 **Calibration reps are always 3 (SAFETY, owner, 2026-12-11).** TestFlight build 5 made them a
 setting (1, 2 or 3, `S.vitWarmupReps`). The program frame carries only working + calibration at
@@ -208,10 +233,34 @@ workout "Vitruvian", the chosen exercise (default: cable seated row, `0861`), we
 A set ended by a safety stop offers "Log these reps" instead. Echo logs weight 0.
 
 **Just Lift** (owner, 2026-12-11). A button under the Exercise row of your own set (not while
-people take turns): a set with only the weight, mode and reps on screen, and no exercise. It is a
-normal set: the same `start`, plan check, caps (5 kg on a person's first set on a machine), warm-up
-reps, rep sounds, countdown and STOP; only what it is filed under differs. It is not the machine's
-Just Lift mode: it has a rep target, and its frame is the ordinary program frame.
+people take turns): a set with only the weight and mode on screen, and no exercise. Its reps:
+**No limit** (the default) or the number below ("10 reps"). With a number it is a normal set with
+the ordinary program frame. With No limit ("Just lift should be able to not use any preset reps and
+just go on") it is an **open set**:
+
+- The frame is the machine's own Just Lift frame: 0xFF at 0x04 (program) or 0x05 (Echo), as
+  workoutmachineappfree sends it (`protocol.js:61-63`, `133-135`; `app.js:1207` sends reps 0 and
+  `isJustLift`) and Cable builds it (`TrainerProtocol.kt:60`, `89`; golden `TrainerProtocolTest.kt:21`;
+  `ProtocolBuilderTest.kt:93-94` "Reps should be 0xFF for Just Lift mode"). The tvOS port does the
+  same (`VitruvianProtocol.swift:114`, `146`). Same caps, plan check, countdown and 3 calibration reps
+  (the reference sets 3 for Just Lift too, `app.js:1258`).
+- With 0xFF the machine never ends the set itself, so the session does (`session.ts`): **STOP**
+  (button, space, Escape, voice "stop") at any time, or the **handles left at the bottom** for 5 s
+  after the calibration reps: within 5 % of the learned range above its bottom
+  (workoutmachineappfree's Just Lift auto-stop, `app.js:898-968`; `BottomRest` in `safety.ts`). The
+  release then comes with the handles down, so nobody holds the load when it goes.
+- It is never ended mid-rep on its own: the 5 s stall rule (handles still anywhere) does not apply,
+  and the 3-minute limit only arms an end at the next bottom. What still releases anywhere: STOP,
+  the status bits, telemetry silent, the link lost, the app backgrounded, a failed write, and a
+  backstop at twice the time limit (6 min) wherever the handles are.
+- The screen shows "Reps 7" with no target and "Rest the handles at the bottom to finish."; Voice
+  says the numbers only (no "Two more"/"Last one"); the set logs the reps done, and its row carries
+  `justLift: true` in the shared settings shape.
+
+UNVERIFIED on the machine: that his firmware takes 0xFF as both references send it (no one here
+has run a Just Lift frame on it), whether it still does 3 calibration reps in Just Lift and counts
+them on the reps characteristic (Cable-A notes "in Just Lift mode, no rep events fire", so the
+positions may be what counts), and that the bottom band is where his handles rest.
 
 It is filed under one of the profile's own exercises, **"Vitruvian lift"**
 (`lib/vitruvian/just-lift.ts`), added to `customEx` the first time it is used:
@@ -288,7 +337,7 @@ music, or be between two listens; never count on it to stop a set.
   - A "stop" is acted on once per utterance: the interim text grows as the person goes on talking,
     so only a NEW "stop" (`stopWordsIn` going up) stops; an old one cannot cancel the next countdown.
   - The commands are English, and the recogniser listens in English unless the app's language has
-    its own word table (`voiceRecognitionLang`). The rep voice's "Go!", "One more" and "Done" are
+    its own word table (`voiceRecognitionLang`). The rep voice's "Go!", "Last one" and "Done" are
     not commands.
 - iPhone: listening on and on runs only where the phone recognises speech itself (`onDeviceOnly`);
   elsewhere it says it is not available. In continuous mode a pause ends the utterance with what was
@@ -558,7 +607,7 @@ TV). `frontend/src/lib/vitruvian/settings-shape.ts`, `cleanVitruvianSettings`, t
 | `v` | `1` (may be left out when writing; a reader refuses any other number) |
 | `mode` | `oldSchool`, `pump`, `tut`, `tutBeast`, `eccentricOnly`, `echo` |
 | `reps` | working reps, whole, 1..30 (warm-ups not counted); absent when `justLift` |
-| `justLift` | `true` for no rep target (stored for other devices; the web trainer does not run it) |
+| `justLift` | `true` for no rep target (the trainer's open Just Lift set writes it on its logged row; a routine slot with it is not run) |
 | `kgPerCable` | every mode but Echo: 0.5..100 in 0.5 steps, always kg; logged weight is twice this |
 | `echoLevel` | Echo only: `hard`, `harder`, `hardest`, `epic` |
 | `eccentricPct` | Echo only: whole percent 0..150 (the web trainer allows up to 100) |

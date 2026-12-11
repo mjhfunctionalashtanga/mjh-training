@@ -79,6 +79,17 @@ export class PositionRepCounter {
     return { a: this.a.fraction(posA, this.minRange), b: this.b.fraction(posB, this.minRange) }
   }
 
+  /**
+   * Whether the handles are back at the bottom: the further-out one within `frac` of the learned
+   * range above its bottom (workoutmachineappfree app.js:919-930 uses 5 %). False before a range
+   * was learned, so nothing that waits for the bottom can fire on an unknown range.
+   */
+  atBottom(posA: number, posB: number, frac = 0.05): boolean {
+    if (!this.learned || !Number.isFinite(posA) || !Number.isFinite(posB)) return false
+    const { bottom, top } = this.learned
+    return Math.max(posA, posB) <= bottom + (top - bottom) * frac
+  }
+
   /** Feed one sample. Follows the further-out handle, as Cable's failure detector does. */
   update(posA: number, posB: number, at: number): RepUpdate {
     if (!Number.isFinite(posA) || !Number.isFinite(posB)) return { rep: false, tempo: null }

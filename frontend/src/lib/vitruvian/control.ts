@@ -27,7 +27,7 @@ import { cleanVitruvianSettings, type VitruvianSettings } from './settings-shape
 import { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise } from './just-lift.ts'
 
 // Rep sounds (pure: what to play or say for a rep; the hook plays it). No machine access.
-export { repEvents, toneFor, phraseFor, repSoundsOf, REP_SOUNDS, FINISH_TONES, type RepSounds } from './rep-cues.ts'
+export { repEvents, toneFor, phraseFor, repSoundsOf, REP_SOUNDS, FINISH_TONES, FINISH_PHRASE, type RepSounds } from './rep-cues.ts'
 // Voice entry (voice-entry.ts): a transcript as a weight and/or an exercise; the weight then through
 // clampKgPerCable (safety.ts). Fills in the idle screen only; nothing here can start a set.
 export { parseVoiceEntry, voiceLangFor, voiceRecognitionLang, type VoiceEntry } from './voice-entry.ts'
@@ -283,7 +283,10 @@ export interface TrainerChoice {
   lifterId: string
   lifterName: string
   mode: Mode
-  reps: number
+  /** Working reps; ignored when `open`. */
+  reps: number | null
+  /** Just Lift with "No limit": no rep target, the set ends when the person stops (safety.ts SetPlan.open). */
+  open?: boolean
   kgPerCable: number
   echoLevel: EchoLevel
   eccentricPct: number
@@ -297,7 +300,8 @@ export interface TrainerChoice {
  */
 export function trainerPlan(choice: TrainerChoice, settings: TrainerSettings, device: string): { plan: SetPlan } | { errors: string[] } {
   if (!TRAINER_MODES.includes(choice.mode)) return { errors: [`mode ${String(choice.mode)} is not offered`] }
-  const base = { lifterId: choice.lifterId, lifterName: choice.lifterName, mode: choice.mode, reps: choice.reps, warmupReps: WARMUP_REPS, progressionKg: 0 }
+  const open = choice.open === true
+  const base = { lifterId: choice.lifterId, lifterName: choice.lifterName, mode: choice.mode, reps: open ? null : choice.reps, ...(open ? { open: true } : {}), warmupReps: WARMUP_REPS, progressionKg: 0 }
   if (choice.mode === 'echo') {
     if (!lifterHasRun(settings, device, choice.lifterId)) return { errors: ['echo-first-set'] }
     return { plan: { ...base, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct } }

@@ -1,7 +1,7 @@
 // The safety layer, rule by rule, over the fake transport. Nothing here touches a machine.
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { VitruvianSession, createVitruvianSession, bindPageLifecycle } from './session.ts'
+import { VitruvianSession, createVitruvianSession, bindPageLifecycle, COMPLETE_GRACE_MS } from './session.ts'
 import { FakeTransport, webBluetoothTransport } from './transport.ts'
 import { capacitorBleTransport } from './capacitor-transport.ts'
 import { VitruvianDisabledError, vitruvianEnabled } from './flag.ts'
@@ -278,7 +278,7 @@ describe('stop / release is always available', () => {
 })
 
 describe('release at the end of every set', () => {
-  it('after the target reps', async () => {
+  it('after the target reps (no position known: after the grace, at the latest)', async () => {
     const { t, s, stops } = await running()
     const n = t.writes.length
     t.emitReps(reps24(1, 0))
@@ -286,18 +286,28 @@ describe('release at the end of every set', () => {
     expect(s.state).toBe('running')
     t.emitReps(reps24(1, 3))
     await vi.advanceTimersByTimeAsync(0)
+    // The release waits for the handles at the bottom; with no positions, the grace ends it.
+    expect(s.state).toBe('running')
+    await vi.advanceTimersByTimeAsync(COMPLETE_GRACE_MS + 300)
     expect(t.hexes.slice(n)).toEqual([RESET])
     expect(stops).toEqual([{ delivered: true, reason: 'complete' }])
     expect(s.state).toBe('idle')
   })
 
-  it('legacy reps: warm-ups first, then working reps, then release', async () => {
+  it('legacy reps: counted on the bottom counter, warm-ups first, then working reps, then release', async () => {
     const { t, s, stops } = await running({ reps: 2 })
-    const legacy = up => Uint8Array.of(up, 0, 0, 0, 0, 0)
-    t.emitReps(legacy(0)); for (let up = 1; up <= 4; up++) t.emitReps(legacy(up))
-    expect(s.state).toBe('running')
-    t.emitReps(legacy(5))
-    await vi.advanceTimersByTimeAsync(0)
+    // u16[0] top counter, u16[2] bottom (rep complete) counter, as workoutmachineappfree reads them.
+    const legacy = (up, down) => Uint8Array.of(up, 0, 0, 0, down, 0)
+    const counts = []; s.on('reps', r => counts.push(`${r.warmup}/${r.working}`))
+    t.emitReps(legacy(0, 0))
+    for (let r = 1; r <= 4; r++) { t.emitReps(legacy(r, r - 1)); t.emitReps(legacy(r, r)) }
+    // Tops count nothing; each bottom is one rep.
+    expect(counts.filter((c, i) => c !== counts[i - 1])).toEqual(['0/0', '1/0', '2/0', '3/0', '3/1'])
+    t.emitReps(legacy(5, 4))
+    expect(counts.at(-1)).toBe('3/1')
+    t.emitReps(legacy(5, 5))
+    expect(counts.at(-1)).toBe('3/2')
+    await vi.advanceTimersByTimeAsync(COMPLETE_GRACE_MS + 300)
     expect(stops[0].reason).toBe('complete')
   })
 

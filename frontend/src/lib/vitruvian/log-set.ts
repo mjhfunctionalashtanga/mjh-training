@@ -6,11 +6,12 @@ import { MODE_LABELS } from './protocol.ts'
 import type { SetResult } from './session.ts'
 import { cleanVitruvianSettings, markVitruvianRow, type VitruvianSettings } from './settings-shape.ts'
 
-/** The shared settings shape of the set that ran (the last weight sent, the rep target). */
+/** The shared settings shape of the set that ran (the last weight sent, the rep target; `justLift` for an open set). */
 export function settingsOfResult(r: SetResult): VitruvianSettings | null {
+  const reps = r.target === null ? { justLift: true } : { reps: r.target }
   return cleanVitruvianSettings(r.kgPerCable === null
-    ? { v: 1, mode: r.mode, reps: r.target, echoLevel: r.echoLevel, eccentricPct: r.eccentricPct }
-    : { v: 1, mode: r.mode, reps: r.target, kgPerCable: r.kgPerCable })
+    ? { v: 1, mode: r.mode, ...reps, echoLevel: r.echoLevel, eccentricPct: r.eccentricPct }
+    : { v: 1, mode: r.mode, ...reps, kgPerCable: r.kgPerCable })
 }
 
 /**

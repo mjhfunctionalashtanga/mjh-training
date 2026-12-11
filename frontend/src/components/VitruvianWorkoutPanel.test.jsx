@@ -393,28 +393,29 @@ describe('rep sounds', () => {
     expect($('[data-vit-live]')).toBeNull()
   }
 
-  it('Tones by default: started in the Start tap; 3 soft warm-up beeps, 3 rep beeps, a two-note last rep, the finish', async () => {
+  it('Tones by default: started in the Start tap; 3 soft warm-up beeps, 2 rep beeps, the two-note last-rep sound as rep 4 begins, the finish at the release', async () => {
     await runSet(null)
     expect(unlock).toHaveBeenCalled()
     const freqs = ours()
     expect(freqs.filter(f => f === 523)).toHaveLength(3)
-    expect(freqs.filter(f => f === 1047)).toHaveLength(3)
+    expect(freqs.filter(f => f === 1047)).toHaveLength(2)
     expect(freqs.filter(f => f === 1319 || f === 1760)).toHaveLength(2)
     expect(freqs.slice(-3)).toEqual([880, 1175, 1568])
     expect(speak).not.toHaveBeenCalled()
   }, 30_000)
 
-  it('Voice: Go, the count, One more, Done; never a tone', async () => {
+  it('Voice: Go, the count, Two more, Last one, Done; never a tone', async () => {
     await runSet('voice')
-    expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!', '1', 'Two more', 'One more', 'Done'])
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!', '1', 'Two more', 'Last one', 'Done'])
     expect(speak.mock.calls.every(c => c[1].queue === false)).toBe(true)
     expect(ours()).toEqual([])
   }, 30_000)
 
   // SAFETY (build 5 let a 10-rep set go after 8): a stored warm-up of 1 or 2 from build 5 is ignored.
-  // The frame carries 3 calibration reps, the screen says "Form check · n of 3", and Voice says Go!
-  // only after the third, then counts all 4 working reps.
-  it('a stored warm-up of 1 is ignored: 3 calibration reps in the frame, the count and the cues', async () => {
+  // The frame carries 3 calibration reps. And the walk the owner asked for (build 7, "'last one'
+  // gets said as the finished"): calibration 1..3 then working 1..4, the counter (completed reps,
+  // from 0) and what Voice says after each rep, and the release only at the end.
+  it('a stored warm-up of 1 is ignored; the exact walk: the counter and the cue after every rep', async () => {
     session(plain())
     useStore.getState().update(s => { s.vitRepSounds = 'voice'; s.vitWarmupReps = 1 })
     await mount()
@@ -423,21 +424,34 @@ describe('rep sounds', () => {
     await click('[data-vit-start]')
     await tick(3100)
     expect(landed[landed.length - 1]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 3, kgPerCable: 5 })))
-    expect(document.body.textContent).toContain('Form check · 1 of 3')
-    await lift(2)
-    await tick(50)
-    expect(document.body.textContent).toContain('Form check · 3 of 3')
-    expect(speak).not.toHaveBeenCalled()
+    const sent = landed.length
+    const counter = () => [$('[data-form-check]').textContent, $('[data-rep-count]')?.textContent ?? '', $('[data-vit-reps]').textContent]
+    const said = () => speak.mock.calls.map(c => c[0])
+    expect(counter()).toEqual(['Form check 0/3', '', '0'])
+    const walk = [
+      // after rep:  form check, reps, big number, said so far
+      ['Form check 1/3', '', '1', []],
+      ['Form check 2/3', '', '2', []],
+      // The 3rd calibration rep is calibration, not working rep 1.
+      ['Form check 3/3', 'Reps 0/4', '0', ['Go!']],
+      ['Form check 3/3', 'Reps 1/4', '1', ['Go!', '1']],
+      ['Form check 3/3', 'Reps 2/4', '2', ['Go!', '1', 'Two more']],
+      // "Last one" as rep 4 begins, not after it.
+      ['Form check 3/3', 'Reps 3/4', '3', ['Go!', '1', 'Two more', 'Last one']],
+    ]
+    for (const [fc, rc, big, cues] of walk) {
+      await lift(1)
+      await tick(50)
+      expect(counter()).toEqual([fc, rc, big])
+      expect(said()).toEqual(cues)
+      expect(landed.slice(sent), 'no release before the last rep').toEqual([])
+    }
     await lift(1)
     await tick(50)
-    expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!'])
-    await lift(3)
-    await tick(50)
-    expect($('[data-vit-live]')).not.toBeNull()
-    expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!', '1', 'Two more', 'One more'])
-    await lift(1)
-    await tick(50)
-    expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!', '1', 'Two more', 'One more', 'Done'])
+    // Rep 4 says nothing itself; "Done" comes with the release.
+    expect($('[data-vit-live]')).toBeNull()
+    expect(landed.slice(sent)).toEqual(['0a000000'])
+    expect(said()).toEqual(['Go!', '1', 'Two more', 'Last one', 'Done'])
     expect(entries()[0].sets[0]).toMatchObject({ r: 4, done: true })
   }, 30_000)
 

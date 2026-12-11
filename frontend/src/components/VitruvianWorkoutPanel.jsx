@@ -28,7 +28,7 @@ import { exerciseNameText } from '../lib/format.js'
 import { exOr } from '../lib/exercises.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { Button, Stepper } from './ui.jsx'
-import { useVitruvianPass, useVitruvianMachine, alarmText, fmtKg } from './VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianMachine, RepCounter, alarmText, fmtKg } from './VitruvianMachine.jsx'
 import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX } from '../lib/vitruvian/control.ts'
 
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
@@ -212,7 +212,6 @@ function MachineDock({ pass, onGateLost, onFill }) {
   if (!shown || (compact && !loaded && !alarm)) return null
 
   const stateText = connected ? t('Connected') : linkState === 'connecting' ? t('Connecting…') : t('Not connected')
-  const target = count.target || choice?.reps || 0
   const inWarmup = machine.inWarmup
   const body = compact ? <div className="vwp vwp-compact" ref={boxRef} data-vitruvian-workout data-compact role="region" aria-label={t('Vitruvian trainer')}>
     <style>{CSS}</style>
@@ -236,11 +235,7 @@ function MachineDock({ pass, onGateLost, onFill }) {
     {problem && <div className="vt-problem" role="status">{problem}</div>}
 
     {running ? <div className="vwp-live" data-vit-live>
-      <div className="vt-reps" aria-live="polite">
-        <span className="vt-reps-n" data-vit-reps>{count.working}</span>
-        <span className="vt-reps-of">/ {target}</span>
-      </div>
-      <div className="sub vt-center">{count.warmup < machine.warmupTarget ? t('Form check · {0} of {1}', count.warmup + 1, machine.warmupTarget) : t('Working reps')}</div>
+      <RepCounter count={count} warmupTarget={machine.warmupTarget} numAttr="data-vit-reps" />
       {loadedKg !== null && <div className="vt-kg">
         <button className="vt-kg-b" onClick={() => machine.changeLive(Math.max(KG_STEP, loadedKg - LIVE_STEP_KG))} disabled={!inWarmup} aria-label={t('Less weight')}>−</button>
         <div className="vt-kg-v"><b>{fmtKg(loadedKg)}</b><span className="sub">{t('kg per cable')}</span></div>

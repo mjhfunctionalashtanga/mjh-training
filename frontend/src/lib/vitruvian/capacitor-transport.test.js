@@ -354,7 +354,8 @@ describe('calibration reps: a machine that always does 3 (build 5 let go after 8
       for (let n = 1; n <= total; n++) {
         await rep(t)
         if (counters) t.ble.notify(REPS_CHAR_UUID, reps24(Math.min(n, MACHINE_CALIBRATION), Math.max(0, n - MACHINE_CALIBRATION)))
-        await vi.advanceTimersByTimeAsync(20)
+        // The release after the last rep waits for the next sample with the handles at the bottom.
+        await vi.advanceTimersByTimeAsync(n === total ? 300 : 20)
         if (t.finished.length && !finishedAt.length) finishedAt.push(n - MACHINE_CALIBRATION)
         if (n < total) {
           expect(t.ble.landed.slice(sent), `no release during working rep ${n - MACHINE_CALIBRATION}`).toEqual([])

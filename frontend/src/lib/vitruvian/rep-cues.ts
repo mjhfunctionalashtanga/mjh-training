@@ -3,16 +3,23 @@
 // plays what it answers. One setting, three choices, never two at once: Off, Tones (the default),
 // Voice. Stored in the synced profile (S.vitRepSounds), not in the trainer's per-browser settings.
 //
-// The machine's 3 calibration reps ("Form check · 1 of 3" on screen; `warmup` in the counts and
-// the protocol) come before the working reps.
-// Tones: a soft low beep on a calibration rep, a short beep on a working rep, a distinct one on the last
-// rep, and a finish sound when the set ends.
+// The machine's 3 calibration reps ("Form check 0/3" on screen, a completed count; `warmup` in the
+// counts and the protocol) come before the working reps.
+//
+// A rep is counted when it is DONE (at the bottom, session.ts), so a cue about the next rep has to
+// come then, while the lifter starts it. Owner field report (build 7, 2026-12-11): "'last one' gets
+// said as the finished. I found myself always doing one more." "One more" after rep 9 of 10 was
+// heard during rep 10 and taken as "one more after this". So:
 // Voice: calibration reps are not counted aloud; "Go!" when the working reps start; then the working
-// count, and near the end "Two more", "One more", and "Done" on the last rep. Target 10: 1..7 as
-// numbers, 8 "Two more", 9 "One more", 10 "Done".
-// Small targets keep the same rule (what is left after this rep): 3 reps "Two more", "One more",
-// "Done"; 2 reps "One more", "Done"; 1 rep: "Last one" instead of "Go!", then "Done".
-// No target (a time or open set: 0, null): numbers only, no countdown, no last rep.
+// count; after rep N-2 "Two more", after rep N-1 "Last one" (said as the last rep begins); the last
+// rep itself says nothing, and "Done" comes only when the set has ended and the load was released
+// (the machine hook's finish cue). Target 10: 1..7 as numbers, 8 "Two more", 9 "Last one", then
+// "Done" at the release. Target 3: "Go!", 1 "Two more", 2 "Last one", "Done". Target 2: "Go!",
+// 1 "Last one", "Done". Target 1: "Last one" instead of "Go!", then "Done".
+// Tones: a soft low beep on a calibration rep, a short beep on a working rep, the distinct last-rep
+// sound as the last rep BEGINS (after rep N-1, or at the start of the working reps when the target
+// is 1), nothing on the last rep itself, and the finish sound at the release.
+// No target (an open set: null): numbers only, no countdown, no last rep.
 
 export type RepSounds = 'off' | 'tones' | 'voice'
 export const REP_SOUNDS: readonly RepSounds[] = Object.freeze(['off', 'tones', 'voice'])
@@ -30,7 +37,7 @@ export interface RepCount { warmup: number, working: number, target?: number | n
 /** One thing that happened between two counts. */
 export type RepEvent =
   | { kind: 'warmup', n: number }
-  | { kind: 'go' }
+  | { kind: 'go', target: number | null }
   | { kind: 'rep', n: number, target: number | null }
 
 /**
@@ -48,7 +55,7 @@ export function repEvents(prev: RepCount | null, next: RepCount, warmupTarget: n
   if (nw < pw || nk < pk) return out
   for (let n = pw + 1; n <= nw; n++) out.push({ kind: 'warmup', n })
   // The warm-up just completed (or, with no warm-up, the first working rep came)
-  if (wt > 0 ? pw < wt && nw >= wt : pk === 0 && nk > 0) out.push({ kind: 'go' })
+  if (wt > 0 ? pw < wt && nw >= wt : pk === 0 && nk > 0) out.push({ kind: 'go', target })
   for (let n = pk + 1; n <= nk; n++) out.push({ kind: 'rep', n, target })
   return out
 }
@@ -56,11 +63,18 @@ export function repEvents(prev: RepCount | null, next: RepCount, warmupTarget: n
 /** A tone: [frequency Hz, seconds, start in seconds from now, peak 0..1]. */
 export type Tone = [number, number, number, number]
 
+/** The distinct sound that says "this is the last rep", played as it begins. */
+export const LAST_REP_TONES: readonly Tone[] = Object.freeze([[1319, 0.1, 0, 0.35], [1760, 0.18, 0.12, 0.35]] as Tone[])
+
 /** What to play for an event with Tones; null for nothing. */
 export function toneFor(e: RepEvent): Tone[] | null {
   if (e.kind === 'warmup') return [[523, 0.09, 0, 0.12]]
-  if (e.kind === 'go') return null
-  if (e.target != null && e.n >= e.target) return [[1319, 0.1, 0, 0.35], [1760, 0.18, 0.12, 0.35]]
+  if (e.kind === 'go') return e.target === 1 ? [...LAST_REP_TONES] : null
+  if (e.target != null) {
+    // The last rep is done: the finish sound comes at the release (the machine hook).
+    if (e.n >= e.target) return null
+    if (e.n === e.target - 1) return [...LAST_REP_TONES]
+  }
   return [[1047, 0.1, 0, 0.3]]
 }
 
@@ -73,14 +87,18 @@ export const FINISH_TONES: readonly Tone[] = Object.freeze([[880, 0.14, 0.3, 0.3
  */
 export function phraseFor(e: RepEvent, target: number | null = null): { text: string } | { n: number } | null {
   if (e.kind === 'warmup') return null
-  if (e.kind === 'go') return target === 1 ? { text: 'Last one' } : { text: 'Go!' }
+  if (e.kind === 'go') return (e.target ?? target) === 1 ? { text: 'Last one' } : { text: 'Go!' }
   if (e.target == null) return { n: e.n }
   const left = e.target - e.n
-  if (left <= 0) return { text: 'Done' }
-  if (left === 1) return { text: 'One more' }
+  // The last rep is done: "Done" is said at the release, not here (FINISH_PHRASE).
+  if (left <= 0) return null
+  if (left === 1) return { text: 'Last one' }
   if (left === 2) return { text: 'Two more' }
   return { n: e.n }
 }
 
+/** Said when a set ended as it should and the release reached the machine. */
+export const FINISH_PHRASE = 'Done'
+
 /** The phrases Voice may say, for the locale packs (each goes through t()). */
-export const PHRASES: readonly string[] = Object.freeze(['Go!', 'Last one', 'Two more', 'One more', 'Done'])
+export const PHRASES: readonly string[] = Object.freeze(['Go!', 'Last one', 'Two more', 'Done'])

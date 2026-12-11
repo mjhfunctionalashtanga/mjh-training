@@ -148,7 +148,7 @@ describe('a set', () => {
     await connected()
     await click('[data-start]')
     await tick(3100)
-    const target = Number($('.vt-reps-of').textContent.replace(/\D/g, ''))
+    const target = Number($('[data-rep-target]').dataset.repTarget)
     for (let r = 0; r < 3 + target; r++) {
       for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
     }
@@ -159,6 +159,162 @@ describe('a set', () => {
     expect(w[0].entries[0].sets[0]).toMatchObject({ w: 10, r: target, src: 'vitruvian' })
     expect($('[data-last]').textContent).toContain(String(target))
   }, 20_000)
+})
+
+// The live counter counts COMPLETED reps from 0 (owner, 2026-12-11): "Form check 0/3" .. "3/3",
+// then "Reps 0/10" .. "10/10". And the release after the last rep waits for the handles at the
+// bottom (build 7: "the weight went off from the wrong part").
+describe('the live counter: completed reps, from 0', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const line = () => [$('[data-form-check]').textContent, $('[data-rep-count]')?.textContent ?? '']
+  const up = async () => { for (const p of [0, 35, 70, 105, 140, 105, 70]) { box.pos = p; await tick(110) } }
+  // Down to 35: under the 30 % line, so the rep counts; not yet at the bottom.
+  const counted = async () => { box.pos = 35; await tick(110) }
+  const bottom = async () => { box.pos = 0; await tick(110) }
+
+  it('Form check 0/3 → 3/3, then Reps 0/10 → 10/10; the release waits for the bottom', async () => {
+    known()
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
+    const sent = landed.length
+    expect(line()).toEqual(['Form check 0/3', ''])
+    expect($('[data-reps]').textContent).toBe('0')
+    expect($('.vt-reps-of').textContent).toBe('/ 3')
+    for (let w = 1; w <= 3; w++) {
+      await up(); await counted()
+      expect(line()[0]).toBe(`Form check ${w}/3`)
+      if (w < 3) {
+        expect(line()[1]).toBe('')
+        // Before the rep finishes it is not counted yet.
+      }
+      await bottom()
+    }
+    // The 3rd calibration rep is calibration: Reps 0/10, not 1/10.
+    expect(line()).toEqual(['Form check 3/3', 'Reps 0/10'])
+    expect($('[data-reps]').textContent).toBe('0')
+    expect($('.vt-reps-of').textContent).toBe('/ 10')
+    for (let n = 1; n <= 10; n++) {
+      await up()
+      expect(line()[1]).toBe(`Reps ${n - 1}/10`)
+      await counted()
+      expect(line()[1]).toBe(`Reps ${n}/10`)
+      expect($('[data-reps]').textContent).toBe(String(n))
+      if (n < 10) await bottom()
+    }
+    // 10/10, the handles on the way down: still loaded, nothing sent.
+    expect($('[data-live]')).not.toBeNull()
+    expect(landed.slice(sent)).toEqual([])
+    await bottom()
+    expect($('[data-live]')).toBeNull()
+    expect(landed.slice(sent)).toEqual([RESET])
+    expect(useStore.getState().S.workouts[0].entries[0].sets[0]).toMatchObject({ r: 10 })
+  }, 30_000)
+})
+
+// Just Lift with no limit (owner, 2026-12-11: "Just lift should be able to not use any preset reps
+// and just go on"): the machine's own Just Lift frame (rep byte 0xFF), and the set ends when the
+// person stops: STOP, or the handles left at the bottom for 5 s.
+describe('Just Lift with no limit: an open set', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const reps = async n => { for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+  const plus = () => [...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+')
+  // Cable-4-Vitruvian TrainerProtocolTest.kt:21, programParams(12, 3, unlimited = true, OLD_SCHOOL,
+  // 7.0 kg, 0): the reps are ignored and 0x04 is 0xFF, as workoutmachineappfree protocol.js:61-63.
+  const CABLE_JUST_LIFT_7KG = '04000000ff0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa00500000001400000040404b00580200004842ecfa50fb0000c842fcfe92ff0000000000000000000088410000e04000000000'
+
+  it('"No limit" is the default; the frame is the reference Just Lift frame byte for byte', async () => {
+    known()
+    const landed = await connected()
+    const pressed = [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.getAttribute('aria-pressed') === 'true')
+    expect(pressed.textContent).toBe('No limit')
+    for (let i = 0; i < 4; i++) await act(async () => plus().click())
+    expect($('[data-kg]').textContent).toBe('7')
+    await click('[data-just-lift]')
+    await tick(3100)
+    expect(landed[2]).toBe(CABLE_JUST_LIFT_7KG)
+    expect(landed[2].slice(8, 10)).toBe('ff')
+  })
+
+  it('3 calibration reps + 23 working reps, then the handles at rest: it ends, 23 logged', async () => {
+    known()
+    const landed = await connected()
+    await click('[data-just-lift]')
+    await tick(3100)
+    const sent = landed.length
+    expect($('[data-rep-target]').dataset.repTarget).toBe('open')
+    await reps(3)
+    expect($('[data-rep-count]').textContent).toBe('Reps 0')
+    await reps(7)
+    expect($('[data-rep-count]').textContent).toBe('Reps 7')
+    expect($('.vt-reps-of')).toBeNull()
+    await reps(16)
+    expect($('[data-rep-count]').textContent).toBe('Reps 23')
+    // Past any 30-rep sanity bound and still going: nothing sent, the set runs.
+    expect(landed.slice(sent)).toEqual([])
+    // Resting at the bottom: 4.5 s is not yet the end.
+    box.pos = 0
+    await tick(4500)
+    expect($('[data-live]')).not.toBeNull()
+    expect(landed.slice(sent)).toEqual([])
+    await tick(1000)
+    expect($('[data-live]')).toBeNull()
+    expect(landed.slice(sent)).toEqual([RESET])
+    const S = useStore.getState().S
+    expect(S.workouts).toHaveLength(1)
+    expect(S.workouts[0].entries[0].id).toBe(JUST_LIFT_ID)
+    expect(S.workouts[0].entries[0].sets[0]).toMatchObject({ r: 23, src: 'vitruvian' })
+    expect(S.workouts[0].entries[0].sets[0].vit).toMatchObject({ justLift: true })
+    expect($('[data-last]').textContent).toContain('23')
+  }, 60_000)
+
+  it('STOP mid open set: released at once, the reps done are logged', async () => {
+    known()
+    const landed = await connected()
+    await click('[data-just-lift]')
+    await tick(3100)
+    await reps(3 + 5)
+    box.pos = 105
+    await tick(110)
+    const sent = landed.length
+    await click('[data-stop]')
+    expect(landed.slice(sent)).toEqual([RESET])
+    expect($('[data-live]')).toBeNull()
+    expect(useStore.getState().S.workouts[0].entries[0].sets[0]).toMatchObject({ r: 5 })
+  }, 30_000)
+
+  it('never released mid-rep on its own: a long hold out of the bottom, even past the time limit, waits for the bottom', async () => {
+    known()
+    const landed = await connected()
+    await click('[data-just-lift]')
+    await tick(3100)
+    await reps(3 + 2)
+    const sent = landed.length
+    // Held still at 50 % for 20 s (a target set would stop here on a stall after 5 s).
+    box.pos = 70
+    await tick(20_000)
+    expect($('[data-live]')).not.toBeNull()
+    expect(landed.slice(sent)).toEqual([])
+    // Past the 3-minute set limit, still out of the bottom: still loaded.
+    await tick(3 * 60_000)
+    expect($('[data-live]')).not.toBeNull()
+    expect(landed.slice(sent)).toEqual([])
+    // Back at the bottom: over the time limit, so it ends there, at once.
+    box.pos = 0
+    await tick(300)
+    expect($('[data-live]')).toBeNull()
+    expect(landed.slice(sent)).toEqual([RESET])
+  }, 60_000)
+
+  it('Just Lift with a number keeps its rep target', async () => {
+    known()
+    const landed = await connected()
+    await act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
+    await click('[data-just-lift]')
+    await tick(3100)
+    expect(landed[2].slice(8, 10)).toBe('0d')
+    expect($('[data-rep-target]').dataset.repTarget).toBe('10')
+  })
 })
 
 describe('Just Lift: a set with only weight, mode and reps, no exercise', () => {
@@ -173,12 +329,13 @@ describe('Just Lift: a set with only weight, mode and reps, no exercise', () => 
     expect($('[data-just-lift]').disabled).toBe(true)
   })
 
-  it('starts with the weight, mode and reps on screen, after the same 3-2-1, and logs as "Vitruvian lift"', async () => {
+  it('with a number of reps: starts with the weight, mode and reps on screen, after the same 3-2-1, and logs as "Vitruvian lift"', async () => {
     known()
     const landed = await connected()
     const plus = () => [...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+')
     for (let i = 0; i < 5; i++) await act(async () => plus().click())
     expect($('[data-kg]').textContent).toBe('7.5')
+    await act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
     await click('[data-just-lift]')
     expect($('[data-countdown]').getAttribute('data-countdown')).toBe('3')
     expect(landed).toHaveLength(2)
@@ -548,7 +705,7 @@ describe('settings on a routine slot: only ever the one slot', () => {
     await click('[data-view="classes"]') // Load a Class
     await act(async () => rows('Pull day')[0].click())
     expect($('[data-kg]').textContent).toBe('4')
-    expect([...host.querySelectorAll('.seg button')].find(b => b.getAttribute('aria-pressed') === 'true').textContent).toBe('Pump')
+    expect([...host.querySelectorAll('.seg button')].find(b => !b.closest('[data-just-lift-reps]') && b.getAttribute('aria-pressed') === 'true').textContent).toBe('Pump')
     await tick(5)
     const saves = rows('Save these settings')
     expect(saves).toHaveLength(1)
@@ -576,7 +733,7 @@ describe('settings on a routine slot: only ever the one slot', () => {
 async function liftASet() {
   await click('[data-start]')
   await tick(3100)
-  const target = Number($('.vt-reps-of').textContent.replace(/\D/g, ''))
+  const target = Number($('[data-rep-target]').dataset.repTarget)
   for (let r = 0; r < 3 + target; r++) {
     for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
   }
@@ -1216,7 +1373,7 @@ describe('the way out', () => {
 // left it 8 working reps). Calibration reps are no setting any more: always 3, and a value stored
 // by build 5 is ignored.
 describe('calibration reps: always 3, not a setting', () => {
-  it('no setting on the screen; a stored 1 from build 5 still sends 3 and counts "Form check · 1 of 3"', async () => {
+  it('no setting on the screen; a stored 1 from build 5 still sends 3 and counts "Form check 0/3"', async () => {
     useStore.getState().update(s => { s.vitWarmupReps = 1 })
     const landed = await connected()
     expect($('[data-warmup-reps]')).toBeNull()
@@ -1225,7 +1382,7 @@ describe('calibration reps: always 3, not a setting', () => {
     await tick(3100)
     expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
     expect(landed[2].slice(8, 10)).toBe('0d') // 10 working + 3 calibration at 0x04
-    expect(host.textContent).toContain('Form check · 1 of 3')
+    expect($('[data-form-check]').textContent).toBe('Form check 0/3')
     expect(host.textContent).not.toContain('Warm-up')
   })
   it('any other stored value is ignored too', async () => {

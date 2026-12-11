@@ -163,7 +163,11 @@ export interface ProgramParams {
   reps: number
   /** Warm-up reps the machine counts first (1..3). */
   warmupReps: number
-  /** Just Lift / AMRAP: no rep target (0xFF). The safety layer does not allow this yet. */
+  /**
+   * Just Lift: no rep target (0xFF at 0x04), as workoutmachineappfree protocol.js:61-63 and Cable
+   * TrainerProtocol.kt:60 send it. The safety layer allows it only for an open set (SetPlan.open),
+   * which the session itself ends (session.ts).
+   */
   unlimited?: boolean
   /** kg per cable. The machine applies the same weight to both cables. */
   kgPerCable: number

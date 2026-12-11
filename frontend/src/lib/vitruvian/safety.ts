@@ -88,8 +88,15 @@ export interface SetPlan {
   lifterId: string
   lifterName: string
   mode: Mode
-  /** Working reps, 1..30. Just Lift / AMRAP (no target) is not allowed in this layer. */
-  reps: number
+  /** Working reps, 1..30. Ignored (may be null) when `open`. */
+  reps: number | null
+  /**
+   * Open-ended (the trainer's Just Lift with "No limit", owner 2026-12-11): no rep target. The frame
+   * carries 0xFF at the rep byte, the machine's own Just Lift value (workoutmachineappfree
+   * protocol.js:61-63 and 133-135; Cable TrainerProtocol.kt:60 and 89, golden TrainerProtocolTest.kt:21).
+   * The machine then never ends the set itself: the session does (session.ts, "open sets").
+   */
+  open?: boolean
   /**
    * IGNORED: the machine always does 3 calibration reps ("warm-up" in the protocol) before the
    * working reps, whatever the frame says, so every frame carries 3 (MACHINE_WARMUP_REPS). Kept in
@@ -138,6 +145,8 @@ export function checkPlan(plan: SetPlan, limits: SafetyLimits, previousKg: numbe
   // count must both match the 3 calibration reps the machine actually does.
   const warmupReps = MACHINE_WARMUP_REPS
   if (plan.progressionKg !== undefined && plan.progressionKg !== 0) errors.push('progression is not allowed yet (UNVERIFIED semantics)')
+  if (plan.open !== undefined && typeof plan.open !== 'boolean') errors.push('open must be true or false')
+  const open = plan.open === true
 
   let kg: number | null = null
   if (plan.mode === 'echo') {
@@ -165,8 +174,8 @@ export function checkPlan(plan: SetPlan, limits: SafetyLimits, previousKg: numbe
   // The builders do the format checks (integers, ranges, rep byte) and throw on anything off.
   try {
     const frame = plan.mode === 'echo'
-      ? echoFrame({ level: plan.echoLevel as EchoLevel, warmupReps, reps: plan.reps, eccentricPct: plan.eccentricPct as number })
-      : programFrame({ mode: plan.mode, warmupReps, reps: plan.reps, kgPerCable: kg as number, progressionKg: 0 })
+      ? echoFrame({ level: plan.echoLevel as EchoLevel, warmupReps, reps: plan.reps as number, unlimited: open, eccentricPct: plan.eccentricPct as number })
+      : programFrame({ mode: plan.mode, warmupReps, reps: plan.reps as number, unlimited: open, kgPerCable: kg as number, progressionKg: 0 })
     return { ok: true, frame, kgPerCable: kg, warmupReps }
   } catch (e) {
     return { ok: false, errors: [e instanceof Error ? e.message : String(e)] }
@@ -185,7 +194,8 @@ export function confirmationSummary(plan: SetPlan, machine: string): string {
   const load = plan.mode === 'echo'
     ? `Echo ${ECHO_LEVEL_LABELS[plan.echoLevel as EchoLevel] ?? ''}, eccentric ${plan.eccentricPct}%`
     : `${fmtKg(plan.kgPerCable ?? 0)} kg per cable · ${MODE_LABELS[plan.mode]}`
-  return `${plan.lifterName.trim()} · ${load} · ${plan.reps} reps · ${machine}. Go?`
+  const reps = plan.open === true ? 'No limit' : `${plan.reps} reps`
+  return `${plan.lifterName.trim()} · ${load} · ${reps} · ${machine}. Go?`
 }
 
 /**
@@ -203,8 +213,8 @@ export function checkLiveStep(currentKg: number, nextKg: number, capKg: number, 
 
 // ---------------------------------------------------------------------------------------------
 // Stall detector: Cable's FailureDetector (clean-ui/.../logic/FailureDetector.kt, MIT), the
-// "every set" rule only. Rep sets in this layer always have a target, so the AMRAP "resting at the
-// bottom" rule is left out. Arms once a 50 mm range of motion was seen; then handles standing
+// "every set" rule only, for sets with a rep target. Open sets (no target) end on BottomRest below
+// instead. Arms once a 50 mm range of motion was seen; then handles standing
 // still (< 2.5 mm/s) for 5 s end the set; clear movement (> 10 mm/s) resets the countdown.
 
 export const STALL = Object.freeze({ minRangeMm: 50, lowMmS: 2.5, highMmS: 10, seconds: 5 })
@@ -238,6 +248,33 @@ export class StallDetector {
     else if (velocity > STALL.highMmS) this.stallSince = null
     if (this.stallSince === null) return null
     const left = STALL.seconds - (nowMs - this.stallSince) / 1000
+    if (left <= 0) { this.shouldStop = true; return 0 }
+    return Math.ceil(left)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The end of an open set (no rep target): the handles back at the bottom and left there.
+// workoutmachineappfree's Just Lift auto-stop (app.js:898-968, checkAutoStop): a handle within 5 %
+// of the bottom of the learned range for 5 s sends the stop; leaving that band resets the timer.
+// Cable's FailureDetector has the same rule with 2.5 s and a 10 mm bound; the mm bound is left out
+// here because the position unit on his machine is unknown (reps.ts), so only the fraction is used.
+// Releasing there is safe: the handles are down, so no one holds the load mid-rep.
+
+export const REST = Object.freeze({ bottomFrac: 0.05, seconds: 5 })
+
+export class BottomRest {
+  private since: number | null = null
+  shouldStop = false
+
+  reset(): void { this.since = null; this.shouldStop = false }
+
+  /** `atBottom`: the handles are in the bottom band now. Returns seconds left before the stop, or null. */
+  update(atBottom: boolean, nowMs: number): number | null {
+    if (this.shouldStop) return 0
+    if (!atBottom) { this.since = null; return null }
+    if (this.since === null) this.since = nowMs
+    const left = REST.seconds - (nowMs - this.since) / 1000
     if (left <= 0) { this.shouldStop = true; return 0 }
     return Math.ceil(left)
   }
