@@ -136,6 +136,9 @@ const VitruvianTrainer = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => imp
 // Joining a friend's partner session on the Vitruvian (#/partner/<code>, docs/dev/vitruvian.md): any
 // signed-in person, on their own phone. Only talks to the server; nothing here touches a machine.
 const PartnerJoin = lazy(() => import('./views/PartnerJoin.jsx'))
+// Joining a live together session from home (#/together/<code>, docs/dev/partner-session.md): any
+// signed-in person, on their own phone. Only talks to the server; nothing here touches a machine.
+const TogetherJoin = lazy(() => import('./views/TogetherJoin.jsx'))
 // Web Bluetooth, or the iPhone app (a MOBILE build in the iOS shell), whose VitruvianBLE plugin stands
 // in for it (lib/vitruvian/capacitor-transport.ts). The read-only test screen needs Web Bluetooth
 // itself and renders nothing on the iPhone; the trainer works there.
@@ -467,6 +470,7 @@ function Shell() {
       {VitruvianTest && user?.admin && webBluetooth() && <Route path="/vitruvian-test" element={<Suspense fallback={null}><VitruvianTest /></Suspense>} />}
       {VitruvianTrainer && (user?.admin || user?.vitruvian) && webBluetooth() && <Route path="/vitruvian" element={<Suspense fallback={null}><VitruvianTrainer /></Suspense>} />}
       {user && <Route path="/partner/:code" element={<Suspense fallback={null}><PartnerJoin /></Suspense>} />}
+      {user && <Route path="/together/:code" element={<Suspense fallback={null}><TogetherJoin canTrain={!!(VitruvianTrainer && (user?.admin || user?.vitruvian) && webBluetooth())} /></Suspense>} />}
       {user && <Route path="/trainer" element={<Trainer />} />}
       {user && <Route path="/trainer/m/:id" element={<Trainer />} />}
       {/* A trainer's invite link opened while signed in: a friendly note, nothing else. */}

@@ -1,0 +1,323 @@
+// Together sessions on the client (MJH Training fork, docs/dev/partner-session.md): the studio and
+// people at home in one live session. The api calls, the channel (a long poll through lib/api.js),
+// the queue of set results that waits out a server that cannot be reached, the live count, and what
+// the screen and the TV show of a snapshot.
+//
+// DISPLAY ONLY. This file imports nothing from lib/vitruvian (gate.test.js checks), and nothing here
+// can start, change or stop a machine: a snapshot is drawn, never acted on. "Your turn" is a word on
+// the screen; the lifter presses Start on their own phone, which runs the full safety flow there.
+// A channel that fails (no answer, a redeploy, 401, the session gone) only stops the channel.
+
+// ---------------------------------------------------------------------------------------------
+// The shapes (api/together.js)
+
+export type Where = 'studio' | 'remote'
+export interface TogetherPerson { key: string, name: string, where: Where, status?: string, station?: string, gone?: boolean, ref?: string }
+export interface TogetherLive { phase: 'countdown' | 'calibrating' | 'working', reps: number, of?: number, warmup?: boolean, kgPerCable?: number, mode?: string, bpm?: number, zone?: number }
+export interface TogetherResult { id: string, at: number, reps: number, loadKg?: number, mode: string, echoPeakKg?: number, bpm?: number, zone?: number, sec?: number }
+export interface BoardRow { key: string, name: string, where: Where, rank: number, points: number, sets: number, reps: number, movedKg: number, echoPeakKg: number, heartPoints: number }
+export interface TogetherClass { name: string, part: number, parts: number, round: number, rounds: number, stations: string[] }
+export interface Snapshot {
+  id: string, rev: number, ended: boolean, expires: number, host: string, role: 'host' | 'remote', you: string | null,
+  code?: string, url?: string, people: TogetherPerson[], order: string[], turn: string | null, turnAt: number,
+  cls: TogetherClass | null, live: Record<string, TogetherLive>, board: BoardRow[],
+}
+export interface StudioPerson { ref: string, name: string, status?: string, station?: string }
+
+type ApiFn = (path: string, opts?: { method?: string, body?: string, timeout?: number }) => Promise<unknown>
+
+/** The long poll's wait, seconds (the server holds at most 25). */
+export const WAIT_SEC = 20
+/** Retry after a failed poll: 2, 4, 8 ... 30 s. */
+export const BACKOFF_MS = Object.freeze([2000, 4000, 8000, 16000, 30000])
+/** A remote person's joined session, kept on this device until it ends or they leave. */
+export const JOINED_KEY = 'mjh_together_joined_v1'
+/** Set results waiting to reach the session, per signed-in person. */
+export const QUEUE_KEY = 'mjh_together_results_v1'
+
+// ---------------------------------------------------------------------------------------------
+// The api
+
+export function togetherApi(api: ApiFn) {
+  const at = (id: string): string => `/api/together/sessions/${encodeURIComponent(id)}`
+  const post = (p: string, body: unknown) => api(p, { method: 'POST', body: JSON.stringify(body ?? {}) })
+  return {
+    create: () => post('/api/together/sessions', {}) as Promise<Snapshot>,
+    join: (code: string, confirm = false) => post('/api/together/join', { code, ...(confirm ? { confirm: true } : {}) }) as Promise<{ ok: boolean, joined: boolean, self?: boolean, id?: string, you?: string, host: string, expires: number }>,
+    /** The snapshot; with `since`, held up to `wait` seconds until it changes. */
+    get: (id: string, since?: number, wait = 0) => api(`${at(id)}${since ? `?since=${since}&wait=${wait}` : ''}`, { timeout: (wait + 10) * 1000 }) as Promise<Snapshot>,
+    people: (id: string, body: { studio?: StudioPerson[], order?: string[], cls?: TogetherClass | null }) => post(`${at(id)}/people`, body) as Promise<Snapshot>,
+    turn: (id: string, body: { key?: string | null, next?: boolean }) => post(`${at(id)}/turn`, body) as Promise<Snapshot>,
+    live: (id: string, key: string | null, live: TogetherLive | null) => post(`${at(id)}/live`, { ...(key ? { key } : {}), live }),
+    result: (id: string, key: string | null, result: TogetherResult) => post(`${at(id)}/results`, { ...(key ? { key } : {}), result }),
+    leave: (id: string) => post(`${at(id)}/leave`, {}),
+    end: (id: string) => post(`${at(id)}/end`, {}),
+  }
+}
+export type TogetherApi = ReturnType<typeof togetherApi>
+
+const statusOf = (e: unknown): number => Number((e as { status?: unknown })?.status) || 0
+const codeOf = (e: unknown): string => String((e as { data?: { code?: unknown } })?.data?.code ?? '')
+
+/** The session is over for this device: ended, gone, or this person is no longer let in. */
+export const sessionGone = (e: unknown): boolean => [401, 404].includes(statusOf(e)) || codeOf(e) === 'ended'
+
+// ---------------------------------------------------------------------------------------------
+// The channel: one long poll after another. Never touches anything but the snapshot it hands on.
+
+export interface Channel { stop(): void, poke(): void }
+export function createChannel(o: {
+  get: (since: number | undefined, wait: number) => Promise<Snapshot>,
+  onSnap: (s: Snapshot) => void,
+  onEnd: (why: 'ended' | 'gone') => void,
+  wait?: number,
+  setTimer?: (fn: () => void, ms: number) => unknown,
+  clearTimer?: (h: unknown) => void,
+}): Channel {
+  const wait = o.wait ?? WAIT_SEC
+  const setTimer = o.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms))
+  const clearTimer = o.clearTimer ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>))
+  let stopped = false
+  let rev: number | undefined
+  let fails = 0
+  let timer: unknown = null
+  let gen = 0
+  const loop = (): void => {
+    if (stopped) return
+    const mine = ++gen
+    let p: Promise<Snapshot>
+    try { p = Promise.resolve(o.get(rev, rev ? wait : 0)) } catch (e) { p = Promise.reject(e) }
+    p.then(s => {
+      if (stopped || mine !== gen) return
+      fails = 0
+      if (s && typeof s.rev === 'number') {
+        const changed = s.rev !== rev
+        rev = s.rev
+        if (changed) { try { o.onSnap(s) } catch { /* a drawing problem is not the channel's */ } }
+        if (s.ended) { stopped = true; o.onEnd('ended'); return }
+      }
+      loop()
+    }, e => {
+      if (stopped || mine !== gen) return
+      if (sessionGone(e)) { stopped = true; o.onEnd('gone'); return }
+      const ms = BACKOFF_MS[Math.min(fails, BACKOFF_MS.length - 1)] as number
+      fails++
+      timer = setTimer(() => { timer = null; loop() }, ms)
+    })
+  }
+  loop()
+  return {
+    stop() { stopped = true; if (timer !== null) clearTimer(timer); timer = null },
+    /** Ask again now (after a post of our own, or the page coming back). */
+    poke() { if (stopped) return; if (timer !== null) { clearTimer(timer); timer = null } rev = undefined; loop() },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The result queue: a set's result waits on this device until the session has it (same id every
+// time, so the server keeps it once). Like the trainer's outbox (commit 07cf71ba8): a server that
+// cannot be reached never touches a set; the result goes again later.
+
+export interface QueuedResult { sid: string, key: string | null, result: TogetherResult }
+interface StorageLike { getItem(k: string): string | null, setItem(k: string, v: string): void, removeItem(k: string): void }
+
+export function createResultQueue(o: { storageKey: string, send: (q: QueuedResult) => Promise<unknown>, storage?: StorageLike | null }) {
+  const storage = o.storage === undefined ? (globalThis.localStorage ?? null) : o.storage
+  let items: QueuedResult[] = []
+  try { const kept = JSON.parse(storage?.getItem(o.storageKey) || '[]'); if (Array.isArray(kept)) items = kept.filter(x => x && x.sid && x.result?.id) } catch { items = [] }
+  const keep = () => {
+    try { if (items.length) storage?.setItem(o.storageKey, JSON.stringify(items)); else storage?.removeItem(o.storageKey) } catch { /* memory only */ }
+  }
+  let flight: Promise<number> | null = null
+  const flush = (): Promise<number> => {
+    if (flight) return flight
+    flight = (async () => {
+      for (const q of items.slice()) {
+        try {
+          await o.send(q)
+          items = items.filter(x => x !== q)
+        } catch (e) {
+          const s = statusOf(e)
+          // The session is over, or the result is one it will never take: dropped. Anything else
+          // (no answer, 5xx, a proxy's page, 429) waits for the next flush.
+          if (sessionGone(e) || s === 400 || s === 403 || s === 409) items = items.filter(x => x !== q)
+        }
+      }
+      keep()
+      return items.length
+    })().finally(() => { flight = null })
+    return flight
+  }
+  return {
+    add(q: QueuedResult) { if (!items.some(x => x.sid === q.sid && x.result.id === q.result.id)) items.push(q); keep(); return flush() },
+    flush,
+    /** Drops what waits for one session (it ended). */
+    dropSession(sid: string) { items = items.filter(x => x.sid !== sid); keep() },
+    get size() { return items.length },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The live count: fire and forget, one in flight, the newest wins; an error is only a missed frame.
+
+export function createLiveSender<T>(send: (l: T) => Promise<unknown>) {
+  let flight = false
+  let pending: { l: T } | null = null
+  let last = ''
+  const go = (l: T): void => {
+    flight = true
+    let p: Promise<unknown>
+    try { p = Promise.resolve(send(l)) } catch (e) { p = Promise.reject(e) }
+    p.catch(() => { /* a missed frame */ }).finally(() => {
+      flight = false
+      if (pending) { const n = pending; pending = null; go(n.l) }
+    })
+  }
+  return {
+    push(l: T) {
+      const k = JSON.stringify(l)
+      if (k === last) return
+      last = k
+      if (flight) { pending = { l }; return }
+      go(l)
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// From the trainer to the channel
+
+/** A plain finished set, as the trainer has it (the machine's result; no import of its type). */
+export interface PlainSet { mode: string, kgPerCable: number | null, working: number, startedAt: number, endedAt: number, peakKg?: number, avgKg?: number, target?: number | null }
+
+/** One finished set as a result for the session: load in kg for both cables (Echo: the measured mean). */
+export function resultOf(r: PlainSet, o: { id: string, bpm?: number | null, zone?: number | null }): TogetherResult {
+  const echo = r.mode === 'echo' && r.kgPerCable === null
+  const perCable = echo ? Number(r.avgKg) || 0 : Number(r.kgPerCable) || 0
+  const sec = r.endedAt > r.startedAt ? Math.round((r.endedAt - r.startedAt) / 1000) : 0
+  return {
+    id: o.id, at: r.endedAt || Date.now(), reps: Math.max(0, Math.round(r.working || 0)),
+    loadKg: Math.round(perCable * 2 * 100) / 100,
+    mode: r.target === null && !echo ? 'justLift' : r.mode,
+    ...(echo && Number(r.peakKg) > 0 ? { echoPeakKg: Math.round(Number(r.peakKg) * 2 * 100) / 100 } : {}),
+    ...(o.bpm ? { bpm: o.bpm } : {}), ...(o.zone ? { zone: o.zone } : {}),
+    ...(sec ? { sec: Math.min(900, sec) } : {}),
+  }
+}
+
+/** The rotation board (lib/machine-rotation.ts board()) as the studio people for the session. */
+export function studioOf(rows: Array<{ id: string, name: string, status: string }> | null, me: { id: string, name: string }): StudioPerson[] {
+  if (!rows || !rows.length) return [{ ref: me.id, name: me.name }]
+  return rows.map(r => ({ ref: r.id, name: r.name, status: r.status }))
+}
+
+// ---------------------------------------------------------------------------------------------
+// What a snapshot says
+
+export const personOf = (s: Snapshot | null, key: string | null | undefined): TogetherPerson | null =>
+  (s && key ? s.people.find(p => p.key === key) ?? null : null)
+/** The studio person behind one of the host's refs (the rotation's id). */
+export const keyOfRef = (s: Snapshot | null, ref: string | null | undefined): string | null =>
+  (s && ref ? s.people.find(p => p.where === 'studio' && p.ref === ref && !p.gone)?.key ?? null : null)
+
+/** A remote person whose turn it is, on their own phone: the prompt to press Start themselves. */
+export const yourTurn = (s: Snapshot | null): boolean => !!s && !s.ended && s.role === 'remote' && !!s.you && s.turn === s.you
+
+/** Whoever lifts now (a live set), the turn holder first; null between sets. */
+export function lifting(s: Snapshot | null): { person: TogetherPerson, live: TogetherLive } | null {
+  if (!s) return null
+  const keys = Object.keys(s.live || {})
+  const k = keys.includes(s.turn ?? '') ? s.turn as string : keys[0]
+  const person = personOf(s, k)
+  const live = k ? s.live[k] : undefined
+  return person && live ? { person, live } : null
+}
+
+// ---------------------------------------------------------------------------------------------
+// The TV (lib/lift-camera.ts TvState.together; TrainerTVPlugin.swift). Strings only: the native
+// side lays out the slots and decides nothing. Multi-view from the start: the lifter big, the coach
+// tile always there, the people at home as tiles; stacked on a vertical TV. Phase 1 has no video:
+// each tile is a placeholder that phase 2 fills with a picture.
+
+export type TvTileRole = 'lifter' | 'coach' | 'partner'
+export interface TvTile { role: TvTileRole, name: string, note: string }
+export interface TvBoardRow { rank: string, name: string, points: string, reps: string, moved: string, echo: string, heart: string, home: boolean }
+export interface TvTogether {
+  /** lift: a set on this machine (the TV's own panel is the lifter tile); turn: someone at home lifts; board: between sets. */
+  view: 'lift' | 'turn' | 'board'
+  title: string
+  sub: string
+  turn: { name: string, big: string, of: string, line: string, kg: string, heart: { text: string, color: string | null } | null } | null
+  tiles: TvTile[]
+  heads: { name: string, points: string, reps: string, moved: string, echo: string, heart: string }
+  board: TvBoardRow[]
+}
+
+export interface TvWords {
+  t: (s: string, ...a: Array<string | number>) => string
+  /** kg (both cables) in the viewer's unit, e.g. "1 240 kg". */
+  fmtLoad: (kg: number) => string
+  /** kg per cable in the viewer's unit with its word, e.g. "12.5 kg per cable". */
+  fmtPerCable: (kg: number) => string
+  modeName: (m: string) => string
+  zoneColor: (z: number) => string | null
+}
+
+export function classLine(c: TogetherClass | null, t: TvWords['t']): string {
+  if (!c) return ''
+  const parts = [c.name]
+  if (c.parts > 1) parts.push(t('Circuit {0} of {1}', c.part, c.parts))
+  if (c.round > 0) parts.push(t('Round {0} of {1}', c.round, c.rounds))
+  return parts.join(' · ')
+}
+
+export function boardRows(s: Snapshot | null, w: Pick<TvWords, 'fmtLoad'>): TvBoardRow[] {
+  return (s?.board || []).map(r => ({
+    rank: String(r.rank), name: r.name, points: String(r.points), reps: String(r.reps),
+    moved: r.movedKg ? w.fmtLoad(r.movedKg) : '', echo: r.echoPeakKg ? w.fmtLoad(r.echoPeakKg) : '',
+    heart: r.heartPoints ? String(r.heartPoints) : '', home: r.where === 'remote',
+  }))
+}
+
+/**
+ * The TV's together part, or null with no session. `localLifting`: a countdown or a set runs on this
+ * device's machine (the TV's own panel then shows it big). `coach`: the coach tile's name.
+ */
+export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach: string }, w: TvWords): TvTogether | null {
+  if (!s || s.ended) return null
+  const { t } = w
+  const now = lifting(s)
+  const remoteNow = now && now.person.where === 'remote' ? now : null
+  const view: TvTogether['view'] = o.localLifting ? 'lift' : remoteNow ? 'turn' : 'board'
+  const up = personOf(s, s.turn)
+  const homeTiles: TvTile[] = s.people.filter(p => p.where === 'remote' && !p.gone && p.key !== remoteNow?.person.key).map(p => {
+    const l = s.live[p.key]
+    return { role: 'partner', name: p.name, note: l ? t('Reps {0}', l.reps) : s.turn === p.key ? t('Up next') : t('At home') }
+  })
+  let turn: TvTogether['turn'] = null
+  if (remoteNow) {
+    const l = remoteNow.live
+    const color = l.zone ? w.zoneColor(l.zone) : null
+    turn = {
+      name: remoteNow.person.name,
+      big: String(l.reps),
+      of: l.of ? `/ ${l.of}` : '',
+      line: l.phase === 'countdown' ? t('Get ready') : l.warmup ? t('Form check') : t('Reps'),
+      kg: [l.kgPerCable ? w.fmtPerCable(l.kgPerCable) : '', l.mode ? w.modeName(l.mode) : ''].filter(Boolean).join(' · '),
+      heart: l.bpm ? { text: `♥ ${l.bpm}`, color } : null,
+    }
+  }
+  return {
+    view,
+    title: view === 'turn' && turn ? t('{0}’s turn', turn.name) : view === 'board' ? t('Leaderboard') : '',
+    sub: [classLine(s.cls, t), view === 'board' && up ? t('Up next: {0}', up.name) : ''].filter(Boolean).join(' · '),
+    turn,
+    tiles: [
+      ...(view === 'turn' && turn ? [{ role: 'lifter' as const, name: turn.name, note: t('Video comes in the next update') }] : []),
+      { role: 'coach', name: o.coach, note: t('Coach') },
+      ...homeTiles,
+    ],
+    heads: { name: t('Name'), points: t('Points'), reps: t('Reps'), moved: t('Moved'), echo: t('Echo peak'), heart: t('Heart') },
+    board: boardRows(s, w),
+  }
+}

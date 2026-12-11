@@ -6,6 +6,7 @@
 // a set: the camera only watches.
 import { t } from './i18n.js'
 import { heartNow, hrZone } from './live-tiles.js'
+import type { TvTogether } from './together.ts'
 
 // ---------------------------------------------------------------------------------------------
 // The counter
@@ -137,13 +138,24 @@ export interface TvState {
   where?: string
   /** The cable bars during a set (vitruvian/cable-bars.ts cablesForTv), or null. Sent at most every 100 ms. */
   cables?: { a: TvCableBar, b: TvCableBar, calibrated: boolean } | null
+  /**
+   * A together session (lib/together.ts tvTogether, docs/dev/partner-session.md): whose turn, the
+   * leaderboard between sets, and the multi-view slots (lifter, coach, people at home). Absent or
+   * null without a session: the TV draws as before.
+   */
+  together?: TvTogether | null
 }
 /** One TV cable bar: fractions of the bar (-1: no band yet) and the fill's colour. */
 export interface TvCableBar { f: number, lo: number, hi: number, color: string }
 
 /** Only these change with the heart rate; a change to anything else is pushed at once. */
 const sameButHeart = (a: TvState, b: TvState): boolean => {
-  for (const k of Object.keys(b) as (keyof TvState)[]) if (k !== 'heart' && a[k] !== b[k]) return false
+  for (const k of Object.keys(b) as (keyof TvState)[]) {
+    if (k === 'heart') continue
+    // The together part is rebuilt from each snapshot: the same words are the same state.
+    if (k === 'together') { if (a.together !== b.together && JSON.stringify(a.together ?? null) !== JSON.stringify(b.together ?? null)) return false; continue }
+    if (a[k] !== b[k]) return false
+  }
   return true
 }
 const sameHeart = (a: TvState['heart'], b: TvState['heart']): boolean =>

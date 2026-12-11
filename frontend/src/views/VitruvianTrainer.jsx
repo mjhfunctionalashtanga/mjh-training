@@ -41,11 +41,13 @@ import {
 } from '../lib/machine-rotation.ts'
 import { Button, Row, Section, Segmented, Stepper, Switch } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
+import { useTogether, TogetherPanel, TogetherTurn, TogetherBoard, TOGETHER_SESSION_CSS } from '../components/TogetherSession.jsx'
+import { tvTogether, resultOf, studioOf } from '../lib/together.ts'
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
 import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import { LiftCamera, useTrainerTV, useRecordAudio } from '../components/LiftCamera.jsx'
-import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView } from '../lib/lift-camera.ts'
+import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView, ZONE_COLORS } from '../lib/lift-camera.ts'
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
 import { isTrainerSession, canJoin, newTrainerSession, doneRows, sessionIdle, sessionEntryOf, appendToSession } from '../lib/trainer-session.ts'
 import { honestEnd } from '../lib/forgotten-workout.js'
@@ -252,6 +254,9 @@ function Trainer({ pass, onGateLost }) {
   const user = useStore(s => s.user)
   const repSounds = useStore(s => repSoundsOf(s.S))
   const meId = user?.id || 'me'
+  // The live session across the studio and people at home (components/TogetherSession.jsx): display
+  // only. It is handed what happened on this machine; nothing it hears comes back to the machine.
+  const sess = useTogether({ api, meId })
   const cur = rot ? onMachine(rot) : null
   const lifterId = cur ? cur.id : meId
   const val = cur ? cur.choice : { exId, mode, kgPerCable: kg, reps, echoLevel, eccentricPct: ecc }
@@ -521,6 +526,13 @@ function Trainer({ pass, onGateLost }) {
       const where = ownLogRef.current
       res.where = where
       setUnnamed(list => [...list, { key: `${where.workoutId}:${where.at ?? ''}`, where, working: r.working, kgPerCable: r.kgPerCable, mode: r.mode ?? null, at: Date.now() }])
+    }
+    // The live session gets the set after it is logged; a failure there never touches the set.
+    if (AUTO_LOG.has(r.reason) && r.working >= 1) {
+      try {
+        const h = heartRef.current
+        sess.addResult(p?.who?.id ?? meId, resultOf(r, { id: p?.workoutId || newId(), bpm: h?.live ? h.bpm : null, zone: h?.live ? h.zone : null }))
+      } catch { /* the session is an extra */ }
     }
     if (res.logged && !rotRef.current && wayRef.current === 'solo' && (!p || p.who.kind === 'me')) soloAfterSet()
     if (rotRef.current) setRot(x => setFinished(x, { reps: r.working, kgPerCable: r.kgPerCable }))
@@ -987,6 +999,8 @@ function Trainer({ pass, onGateLost }) {
     return () => { off(); clearInterval(iv) }
   }, [])
   const heart = heartView(activeWorkout, liveHr, { birthYear }, Date.now())
+  const heartRef = useRef(null)
+  heartRef.current = heart
   const parts = countParts(count, machine.warmupTarget)
   const phase = liftPhase({ running, countdown, calibrating: parts.calibrating })
   const kgShown = running ? loadedKg : val.mode === 'echo' ? null : val.kgPerCable
@@ -1018,7 +1032,23 @@ function Trainer({ pass, onGateLost }) {
   const liftShown = !!(rot || running || countdown !== null || way !== 'group' || !classes.length || view === 'lift')
   // The cable bars on the TV: the newest reading at most every 100 ms (smooth, and cheap: the
   // trainer screen itself is not drawn again for it). Off between sets.
-  const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart })
+  // The live session: this machine's count to the others (the newest, one at a time), and the TV's
+  // together part (whose turn, the leaderboard between sets, the multi-view slots).
+  const sessionLive = running || countdown !== null ? {
+    phase: countdown !== null ? 'countdown' : parts.calibrating ? 'calibrating' : 'working',
+    reps: countdown !== null ? 0 : parts.calibrating ? count.warmup : count.working,
+    ...(parts.calibrating ? { warmup: true, of: machine.warmupTarget } : count.target ? { of: count.target } : {}),
+    ...(running && loadedKg !== null ? { kgPerCable: loadedKg } : !running && val.mode !== 'echo' ? { kgPerCable: val.kgPerCable } : {}),
+    mode: val.mode,
+    ...(heart?.live ? { bpm: heart.bpm, ...(heart.zone ? { zone: heart.zone } : {}) } : {}),
+  } : null
+  const sessionLiveKey = JSON.stringify(sessionLive)
+  useEffect(() => { sess.pushLive(lifterId, sessionLive) }, [sessionLiveKey, lifterId, sess.snap?.id])
+  const tvTogetherState = useMemo(() => tvTogether(sess.snap, { localLifting: running || countdown !== null, coach: String(user?.name || '').trim().split(/\s+/)[0] || t('Coach') }, {
+    t, fmtLoad: kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`, fmtPerCable: kgv => `${fmtWeight(kgv, myUnit)} ${myUnit === 'lb' ? t('lb per cable') : t('kg per cable')}`,
+    modeName: m => MODE_NAMES[m] || '', zoneColor: z => ZONE_COLORS[z] ?? null,
+  }), [sess.snap, running || countdown !== null, myUnit, user?.name])
+  const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart, together: tvTogetherState })
   const overlay = { ...liftView, ...(echoKgText !== null ? { kg: echoKgText } : {}), time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
   useEffect(() => {
     const push = tv.pushCables
@@ -1052,6 +1082,19 @@ function Trainer({ pass, onGateLost }) {
   const next = rot ? upNext(rot) : null
   const shownView = rot || running || countdown !== null || shownWay !== 'group' || !classes.length ? 'lift' : view
   const together = rot && rot.pattern !== 'single'
+
+  // The live session, the host's side: the studio people (the rotation, or just you) and the class
+  // on, and the turn following this machine unless someone at home has it. Data out only.
+  const studioNow = studioOf(rot ? board(rot) : null, { id: meId, name: user?.name || t('Me') })
+  const clsNow = rot && selClass && circuitId === selClass.id ? {
+    name: selClass.name, part: classSel.part + 1, parts: selClass.parts.length,
+    round: rot.pattern === 'group' ? Math.min(rot.setsEach, Math.min(...rot.people.map(p => p.rounds)) + 1) : 0, rounds: rot.setsEach,
+    stations: rot.stations.map(x => nameOf(x.id, null)),
+  } : null
+  const studioKey = JSON.stringify([studioNow, clsNow])
+  const isHostSession = sess.snap?.role === 'host'
+  useEffect(() => { if (isHostSession) sess.publishStudio(studioNow, clsNow) }, [studioKey, isHostSession, sess.snap?.id])
+  useEffect(() => { if (isHostSession && (cur || inSet)) sess.followStudio(lifterId) }, [cur?.id, inSet, isHostSession])
 
   // ---------------------------------------------------------------------------------------------
   // Voice start and stop (owner, 2026-12-11): a setting, off unless switched on (S.vitVoiceCommands,
@@ -1197,7 +1240,7 @@ function Trainer({ pass, onGateLost }) {
   useEffect(() => () => { settingsSheet.current?.close(); settingsSheet.current = null }, [])
 
   return <div className={'narrow vt' + (stopShown ? ' vt-has-stop' : '')} data-vitruvian-trainer>
-    <style>{CSS + TOGETHER_CSS + (stopShown ? STOP_ROOM_CSS : '')}</style>
+    <style>{CSS + TOGETHER_CSS + TOGETHER_SESSION_CSS + (stopShown ? STOP_ROOM_CSS : '')}</style>
     {/* The way out, in every state (owner, 2026-12-10: after a set on the iPhone there was none:
         no browser back in the app, and STOP's bar covered the tab bar). Sticky, above the
         countdown; leaving sends STOP first, then goes home without waiting for the machine. */}
@@ -1253,6 +1296,8 @@ function Trainer({ pass, onGateLost }) {
     {problem && <div className="vt-problem" role="status">{problem}</div>}
     {lines.map(l => <div key={l.id} className={'vt-line ' + l.kind} role="status" data-line={l.kind}>{l.text}</div>)}
     {waiting > 0 && <div className="vt-line warn" data-waiting-count={waiting}>{t('{0} sets waiting to be saved', waiting)}</div>}
+    {/* The live session: whose turn, or "Your turn" for someone at home (words only: Start is theirs). */}
+    {sess.snap && shownView === 'lift' && <TogetherTurn snap={sess.snap} />}
 
     {countdown !== null && <div className="vt-count" data-countdown={countdown}>
       {cur && <div className="vt-count-who">{cur.name}</div>}
@@ -1404,6 +1449,9 @@ function Trainer({ pass, onGateLost }) {
       </Section>}
 
       {shownWay === 'group' && (!rot || !!cur) && noLogRow}
+      {sess.snap && shownView === 'lift' && <TogetherBoard snap={sess.snap} fmtLoad={kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`} compact />}
+      {(shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel tg={sess} />}
+
       {shownWay === 'group' && !rot && <TogetherSetup
         candidates={candidates} picked={picked} onToggle={toggle}
         pattern={pattern} onPattern={setPattern} setsEach={setsEach} onSetsEach={setSetsEach}
