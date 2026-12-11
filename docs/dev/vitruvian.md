@@ -447,14 +447,44 @@ the last `heartRate` event of the iPhone's own workout session (PhoneWorkoutPlug
 3 / Powerbeats Pro 2 sensors, iOS 26+), fresh for 60 s. `device-link-live.js` only reads the same
 value for the link sign; `health-read.js` merges readings into finished workouts afterwards. That
 session runs only for a live workout in progress on the phone (`phoneSessionPlan`: Apple Health on,
-iOS 26, `isLiveWorkout(S.active)`, no Apple Watch taking it). The trainer screen logs each set as its
-own finished workout and never opens `S.active`, so on the trainer alone there is no live reading:
-the heart shows only when a workout is running on the phone (live, or the watch's last set of that
-workout). The trainer starts no session of its own. Giving it one would need either (a) the trainer
-to run its sets inside an `S.active` workout, so `startPhoneWorkout` starts and ends the session
-as it does for any workout (and the sets land in that one workout, saved to Apple Health once at
-its end), or (b) a new PhoneWorkoutPlugin start keyed to a trainer session instead of `S.active`,
-with its own end and its own answer to what reaches Apple Health. Either is a decision for the owner.
+iOS 26, `isLiveWorkout(S.active)`, no Apple Watch taking it), which is why the trainer runs your sets
+inside one (the session workout, below): the session is on from your first set, so the live reading
+is there while you lift.
+
+### The session workout (owner, 2026-12-11, option a)
+
+`lib/trainer-session.ts`. The lift screen puts your own sets into ONE workout in progress (`S.active`,
+marked `vtr: true`) for the whole visit, instead of one finished workout per set. Being the ordinary
+workout in progress, everything that follows one comes with it: the iPhone workout session
+(`startPhoneWorkout`, live heart rate, and the heart of each set worked out from its tick), the
+Lock Screen activity, the forgotten-workout safety net, and one workout saved to Apple Health at
+Finish.
+
+- **Start**: when your own first set is armed (alone, or your turn in a rotation), so the session
+  measures that set. Nothing is created just by opening the screen.
+- **Each set** goes in as it ends: the row built by `log-workout.js` (profile unit, target) and marked
+  by `markLoggedWorkout`, done, with its tick `at`. A set of the same exercise right after joins the
+  same entry; otherwise a new entry. Just Lift sets, class and superset sets, and your ticked
+  circuit stations all join. A row with a tick already there is skipped (no double logging).
+- **End**: leaving the trainer (back, or any way out: the session is finished once no trainer screen
+  is mounted, which also keeps StrictMode's double mount from ending it), or 20 minutes without a set
+  (`TRAINER_IDLE_MS`, checked every 30 s outside a set and on opening the screen): saved through the
+  app's own Finish (`finishWorkoutNow`: PRs, best weights, the summary). The idle one is saved as
+  "ended by itself" (Reopen for 24 hours) without the summary, whose way out goes home: you stay on
+  the trainer, told "Workout saved", and the next set starts a new session. A session with no set done is dropped, not saved.
+- **A workout already running** (one started from a routine, say) is joined: your sets are added
+  as new entries after its own, never into its planned rows, and the trainer does not finish it.
+  One being edited, or logged into the past, is not live: sets then go into history one by one,
+  as before.
+- **Coach mode and partner sessions**: unchanged per person. A member's or a friend's set still goes
+  to their history over the API; a member's set kept for the coach when their logging is off is a
+  workout of its own in the coach's history, never in his session; guests are not saved. Only
+  Michael's own sets join his session.
+- **App killed mid-session**: `S.active` goes to the phone's file at once whenever a set is added
+  (store `workoutMoved`), so nothing logged is lost; opening the trainer again within 20 minutes
+  carries on, later it is finished as ended by itself (and the app's forgotten-workout prompt
+  covers it meanwhile). A workout in progress is not pushed to the server until it is finished,
+  as for any workout.
 
 Tests: `lift-camera.test.js` (the counter's words, phase colours, the time, the pusher, the recorder's
 format and file name, record only when chosen, the rotation setting), `VitruvianTrainer.test.jsx`
@@ -464,6 +494,10 @@ the set, the TV state pushed at rep events only and let go of on the way out, th
 recording, back to the page's camera when the TV leaves, Vertical TV kept), and "the heart on the
 camera and the TV" (live tinted, last set untinted, none hidden, the TV's heart once a second);
 `lift-camera.test.js` also checks the zone colour against `hrZone` itself and the throttle.
+`trainer-session.test.js` and "the session workout" in `VitruvianTrainer.test.jsx`: it starts with
+the first set, takes every set, is saved once on leaving, ends after 20 minutes without a set, a set
+with nothing done leaves nothing, a running workout is joined and left alone, the same set twice is
+added once, a member's set stays out of it, and the heart goes live during the session.
 
 Only a real iPhone and Apple TV can confirm: that Screen Mirroring hands this app (which keeps
 `UIApplicationSupportsMultipleScenes` false) its external scene as the simulator's external display

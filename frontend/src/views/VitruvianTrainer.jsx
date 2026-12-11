@@ -46,6 +46,10 @@ import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopKeys, 
 import { LiftCamera, useTrainerTV } from '../components/LiftCamera.jsx'
 import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView } from '../lib/lift-camera.ts'
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
+import { isTrainerSession, canJoin, newTrainerSession, doneRows, sessionIdle, sessionEntryOf, appendToSession } from '../lib/trainer-session.ts'
+import { honestEnd } from '../lib/forgotten-workout.js'
+import { markDiscarded } from '../lib/watch-sync.js'
+import { finishWorkoutNow } from '../sheets.jsx'
 import {
   saveCap, passIsAdmin, coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
@@ -108,6 +112,8 @@ function ClassPartBar({ cls, part, onNext, onList }) {
   </div>
 }
 const newId = () => `vt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
+/** Trainer screens mounted right now: a session ends on leaving only when none is (StrictMode mounts twice). */
+let trainersMounted = 0
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** The newest logged top weight of an exercise in one's own history (both cables together, profile unit). */
@@ -229,8 +235,12 @@ function Trainer({ pass, onGateLost }) {
       lifter,
       choice: { mode: val.mode, reps: val.reps, open: justLift && justLiftOpen, kgPerCable: val.kgPerCable, echoLevel: val.echoLevel, eccentricPct: val.eccentricPct },
       onArmed: () => {
+        // Your own set (alone, or your turn in a rotation) runs inside the session workout, so the
+        // phone's workout session (live heart rate) is already on while you lift.
+        const sessionId = who && who.kind !== 'me' ? null : ensureSession()
         // Who this set is for, and the id its workout keeps through every retry.
         pendingRef.current = {
+          sessionId,
           who: who ? { id: who.id, name: who.name, kind: who.kind, unit: who.unit } : { id: meId, name: lifter.name, kind: 'me', unit: 'kg' },
           exId: justLift ? JUST_LIFT_ID : val.exId,
           routineId: justLift ? null : who ? who.choice.routineId ?? null : fromSlot?.routineId ?? null, workoutId: newId(),
@@ -248,11 +258,81 @@ function Trainer({ pass, onGateLost }) {
   // ---------------------------------------------------------------------------------------------
   // Logging: your own history, a coached member's, a friend's in a partner session; guests not at all
 
-  /** Into the signed-in person's own history (this device's state, synced as usual). */
-  const logOwn = r => {
+  // ---------------------------------------------------------------------------------------------
+  // The session workout (owner, 2026-12-11, option a; lib/trainer-session.ts): your sets go into ONE
+  // workout in progress, started with your first set and finished when you leave or after 20 minutes
+  // without a set. A workout already running is joined and left for its own Finish.
+
+  /** The session your next set goes into: the one running, or a new one. Null when there can be none. */
+  const ensureSession = () => {
+    const A = useStore.getState().S.active
+    if (A && isTrainerSession(A) && sessionIdle(A)) endSession('idle')
+    const now = useStore.getState().S.active
+    if (now) return canJoin(now) ? now.id : null
+    const id = newId()
+    update(st => { st.active = newTrainerSession({ id, workoutView: st.workoutView || 'cards' }) })
+    return id
+  }
+  /** Finishes the session the trainer started: saved (with its summary) when it has a set, else dropped. */
+  const endSession = how => {
+    const A = useStore.getState().S.active
+    if (!A || !isTrainerSession(A)) return
+    if (!doneRows(A)) {
+      try { markDiscarded(A.id) } catch { /* no watch */ }
+      update(st => { if (st.active?.id === A.id) st.active = null })
+      return
+    }
+    if (how !== 'idle') { finishWorkoutNow(); return }
+    // Ended by itself while you are still on the screen: saved, and you stay here. The summary's
+    // way out goes home, so it is not shown; History has it, with Reopen.
+    finishWorkoutNow({ end: honestEnd(A), auto: 'idle' })
+    useUI.getState().closeAll()
+    toast(t('Workout saved'))
+  }
+  /** Adds one set's rows to the session `sessionId`, if it is still the workout running. */
+  const joinSession = (sessionId, input, at, mark) => {
+    const A = useStore.getState().S.active
+    if (!sessionId || !A || A.id !== sessionId || !canJoin(A)) return null
+    const entry = sessionEntryOf(useStore.getState().S, input, { at, mark })
+    if (!entry) return false
+    let added = false
+    update(st => { if (st.active?.id === sessionId) added = appendToSession(st.active, entry) })
+    return added
+  }
+  // Leaving the trainer finishes its session; 20 minutes without a set does too (also one left
+  // from before, the app closed mid-session: it is picked up when you come back sooner).
+  const inSetRef = useRef(false)
+  useEffect(() => {
+    trainersMounted++
+    const A = useStore.getState().S.active
+    if (A && isTrainerSession(A) && sessionIdle(A)) endSession('idle')
+    const iv = setInterval(() => {
+      const B = useStore.getState().S.active
+      if (!inSetRef.current && B && isTrainerSession(B) && sessionIdle(B)) endSession('idle')
+    }, 30000)
+    return () => {
+      clearInterval(iv)
+      trainersMounted--
+      setTimeout(() => { if (!trainersMounted) endSession('leave') }, 0)
+    }
+  }, [])
+
+  /**
+   * Into the signed-in person's own history: into the session workout when the set was started in
+   * it (`p.sessionId`), else as a workout of its own (a member's set kept for the coach, a set that
+   * ended after the session did).
+   */
+  const logOwn = (r, p = null) => {
     const now = Date.now()
     const input = setLogInput(r, r.exId, now)
     if (!input) return false
+    if (p?.sessionId) {
+      if (isJustLift(r.exId)) update(st => { st.customEx = withJustLift(st.customEx) })
+      const at = Number.isFinite(r.endedAt) && r.endedAt > 0 ? Math.min(now, r.endedAt) : now
+      const joined = joinSession(p.sessionId, input, at, w => markLoggedWorkout(w, settingsOfResult(r)))
+      if (joined === true) { toast(t('Set logged')); return true }
+      if (joined === false) { setProblem(t('Could not log this set.')); return false }
+    }
     const S0 = useStore.getState().S
     // Just Lift: filed under the profile's own "Vitruvian lift", added the first time.
     const jl = isJustLift(r.exId)
@@ -308,7 +388,7 @@ function Trainer({ pass, onGateLost }) {
   /** Files a finished set for the person it was for. True when it was filed (or is on its way). */
   const fileSet = (res, p) => {
     const who = p?.who || { id: meId, name: user?.name || t('Me'), kind: 'me', unit: 'kg' }
-    if (who.kind === 'me') return logOwn(res)
+    if (who.kind === 'me') return logOwn(res, p)
     if (who.kind === 'guest') { say(t('Guest sets are not saved. Make an account to keep these.'), 'info'); return false }
     const workout = remoteWorkoutOf(res, { id: p.workoutId, exerciseId: res.exId, unit: who.unit, routineId: p.routineId })
     if (!workout) return false
@@ -554,7 +634,12 @@ function Trainer({ pass, onGateLost }) {
       const S = useStore.getState().S
       const input = { date: localDay(), unit: S.unit === 'lb' ? 'lb' : 'kg', durationMin: 1, name: circuit.name || 'Circuit', note: '',
         exercises: [{ exercise: station.id, sets: [station.reps > 0 ? { reps: station.reps } : { seconds: station.sec }] }] }
-      const built = !(station.reps > 0 || station.sec > 0) ? { problems: ['nothing to log'] } : buildLoggedWorkout(S, input, { now: at })
+      if (!(station.reps > 0 || station.sec > 0)) { say(t('Not saved for {0}.', p.name), 'bad'); return }
+      // Your station joins the session workout, like your sets on the machine.
+      const joined = joinSession(ensureSession(), input, at, null)
+      if (joined === true) return
+      if (joined === false) { say(t('Not saved for {0}.', p.name), 'bad'); return }
+      const built = buildLoggedWorkout(S, input, { now: at })
       if (built.problems) { say(t('Not saved for {0}.', p.name), 'bad'); return }
       update(st => { appendLoggedWorkout(st, built, { now: at, allowDuplicate: true }) })
       return
@@ -582,6 +667,7 @@ function Trainer({ pass, onGateLost }) {
   const [voiceNote, setVoiceNote] = useState('')
   const micRef = useRef(null)
   const inSet = running || countdown !== null
+  inSetRef.current = inSet
   const voiceNow = useRef({})
   voiceNow.current = { inSet, cap, val, fromSlot, together: !!rot && rot.pattern !== 'single' }
   const customEx = useStore(s => s.S.customEx)
@@ -668,9 +754,9 @@ function Trainer({ pass, onGateLost }) {
     return () => clearInterval(iv)
   }, [running, cameraOn])
   // The heart (owner, 2026-12-11): live-tiles heartNow over the workout in progress (S.active) and the
-  // iPhone workout session's live reading (phone-workout.js); none of the two, nothing shown. The
-  // trainer starts no workout session of its own: a live reading is there only while a workout
-  // runs on this phone with its session (Apple Health on, iOS 26, heart-rate headphones).
+  // iPhone workout session's live reading (phone-workout.js); none of the two, nothing shown. Your
+  // sets run inside the session workout (above), so the phone's session is on while you lift
+  // (Apple Health on, iOS 26, heart-rate headphones).
   const activeWorkout = useStore(s => s.S.active)
   const birthYear = useStore(s => s.S.birthYear)
   const [liveHr, setLiveHr] = useState(() => liveHeartRate())

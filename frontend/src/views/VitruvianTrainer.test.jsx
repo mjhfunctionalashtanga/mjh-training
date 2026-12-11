@@ -43,6 +43,9 @@ async function mount() {
   return host
 }
 const $ = sel => host.querySelector(sel)
+// Your own sets: the finished workouts, then the session workout still running (lib/trainer-session.ts)
+// read as one more, the way Finish will save it.
+const own = () => { const S = useStore.getState().S; return S.active ? [...S.workouts, S.active] : S.workouts }
 const click = async sel => { await act(async () => { $(sel).click() }); await tick(10) }
 const key = async (k, target = window) => { await act(async () => { target.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k === ' ' ? 'Space' : k, bubbles: true, cancelable: true })) }); await tick(10) }
 async function connected() {
@@ -62,7 +65,7 @@ beforeEach(() => {
   api.mockResolvedValue(ADMIN)
   localStorage.clear()
   useStore.setState({ user: ADMIN.user })
-  useStore.getState().update(s => { s.workouts = []; s.routines = [] })
+  useStore.getState().update(s => { s.workouts = []; s.routines = []; s.active = null })
   document.body.innerHTML = ''
 })
 afterEach(async () => {
@@ -161,7 +164,7 @@ describe('a set', () => {
       for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
     }
     expect($('[data-live]')).toBeNull()
-    const w = useStore.getState().S.workouts
+    const w = own()
     expect(w).toHaveLength(1)
     expect(w[0].entries[0].id).toBe('0861')
     expect(w[0].entries[0].sets[0]).toMatchObject({ w: 10, r: target, src: 'vitruvian' })
@@ -216,7 +219,7 @@ describe('the live counter: completed reps, from 0', () => {
     await bottom()
     expect($('[data-live]')).toBeNull()
     expect(landed.slice(sent)).toEqual([RESET])
-    expect(useStore.getState().S.workouts[0].entries[0].sets[0]).toMatchObject({ r: 10 })
+    expect(own()[0].entries[0].sets[0]).toMatchObject({ r: 10 })
   }, 30_000)
 })
 
@@ -299,7 +302,7 @@ describe('Just Lift with no limit: an open set', () => {
     await tick(1000)
     expect($('[data-live]')).toBeNull()
     expect(landed.slice(sent)).toEqual([RESET])
-    const S = useStore.getState().S
+    const S = { ...useStore.getState().S, workouts: own() }
     expect(S.workouts).toHaveLength(1)
     expect(S.workouts[0].entries[0].id).toBe(JUST_LIFT_ID)
     expect(S.workouts[0].entries[0].sets[0]).toMatchObject({ r: 23, src: 'vitruvian' })
@@ -319,7 +322,7 @@ describe('Just Lift with no limit: an open set', () => {
     await click('[data-stop]')
     expect(landed.slice(sent)).toEqual([RESET])
     expect($('[data-live]')).toBeNull()
-    expect(useStore.getState().S.workouts[0].entries[0].sets[0]).toMatchObject({ r: 5 })
+    expect(own()[0].entries[0].sets[0]).toMatchObject({ r: 5 })
   }, 30_000)
 
   it('never released mid-rep on its own: a long hold out of the bottom, even past the time limit, waits for the bottom', async () => {
@@ -382,7 +385,7 @@ describe('Just Lift: a set with only weight, mode and reps, no exercise', () => 
     expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 7.5 })))
     await reps(13)
     expect($('[data-live]')).toBeNull()
-    const S = useStore.getState().S
+    const S = { ...useStore.getState().S, workouts: own() }
     expect(S.workouts).toHaveLength(1)
     expect(S.workouts[0].entries[0].id).toBe(JUST_LIFT_ID)
     expect(S.workouts[0].entries[0].sets[0]).toMatchObject({ w: 15, r: 10, src: 'vitruvian' })
@@ -873,6 +876,9 @@ describe('coach mode (admins)', () => {
     expect(posted[0].workout.entries[0]).toMatchObject({ id: '0861' })
     expect(posted[0].workout.entries[0].sets[0]).toMatchObject({ w: 10, r: target, src: 'vitruvian' })
     expect($('[data-line="warn"]').textContent).toContain('Logging for Andrea is off')
+    expect(own()).toHaveLength(1)
+    // Her set, kept for the coach, is a workout of its own: never in the coach's session workout.
+    expect(useStore.getState().S.active).toBeNull()
     expect(useStore.getState().S.workouts).toHaveLength(1)
   }, 30_000)
 })
@@ -903,7 +909,7 @@ describe('a partner session (anyone the gate lets in hosts)', () => {
     expect(posted[0].uid).toBe('f1')
     expect(posted[0].workout.entries[0].sets[0]).toMatchObject({ w: 10, r: target })
     expect($('[data-line="ok"]').textContent).toBe('Saved for Sam')
-    expect(useStore.getState().S.workouts).toHaveLength(0)
+    expect(own()).toHaveLength(0)
     expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
   }, 30_000)
 })
@@ -958,7 +964,7 @@ describe('the lift view: no plans list, the Exercise row opens the cable picker'
     await tick(10)
     expect(exerciseRow().textContent).toMatch(/belt squat/i)
     await liftASet()
-    const e = useStore.getState().S.workouts.at(-1).entries[0]
+    const e = own().at(-1).entries[0]
     expect(e.id).toBe('2950')
     expect(e.sets[0]).toMatchObject({ src: 'vitruvian' })
   }, 20_000)
@@ -971,7 +977,7 @@ describe('the lift view: no plans list, the Exercise row opens the cable picker'
     await act(async () => sheetHost.querySelector('[data-cable-ex="0868"]').click())
     await tick(10)
     await liftASet()
-    expect(useStore.getState().S.workouts.at(-1).entries[0].id).toBe('0868')
+    expect(own().at(-1).entries[0].id).toBe('0868')
   }, 20_000)
 
   it('the back, Start Lifting and Load a Class are where they were', async () => {
@@ -1049,18 +1055,18 @@ describe('a group circuit', () => {
     expect(station).not.toBeNull()
     expect($('[data-station^="u1:1"]')).toBeNull() // the machine's own exercise is not a station
     await click('[data-station="u1:0"]')
-    const w = useStore.getState().S.workouts
+    const w = own()
     expect(w).toHaveLength(1)
     expect(w[0].entries[0].id).toBe('0001')
     expect(w[0].entries[0].sets[0]).toMatchObject({ r: 12 })
     // untick and tick again in the same round: still one
     await click('[data-station="u1:0"]')
     await click('[data-station="u1:0"]')
-    expect(useStore.getState().S.workouts).toHaveLength(1)
+    expect(own()).toHaveLength(1)
     // a guest's station is not saved anywhere
     const guestStation = [...host.querySelectorAll('[data-station]')].find(b => b.getAttribute('data-station').startsWith('guest:'))
     await act(async () => guestStation.click())
-    expect(useStore.getState().S.workouts).toHaveLength(1)
+    expect(own()).toHaveLength(1)
   })
 
   it('a coached member\'s ticked station goes to their history, at their own slot weight; a station with nothing to count says so', async () => {
@@ -1371,14 +1377,17 @@ describe('training together on one machine', () => {
     expect(host.querySelectorAll('[data-board-row]')).toHaveLength(2)
     await liftASet()
     await tick(50)
-    expect(useStore.getState().S.workouts).toHaveLength(1)
+    expect(own()).toHaveLength(1)
     expect($('[data-on-now]').textContent).toBe('On now: Guest 1')
     // a guest is new to every machine: 5 kg at most
     expect([...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+').disabled).toBe(true)
     await liftASet()
     await tick(50)
     expect(host.textContent).toContain('Guest sets are not saved. Make an account to keep these.')
-    expect(useStore.getState().S.workouts).toHaveLength(1)
+    expect(own()).toHaveLength(1)
+    // Only your own set is in your session workout; the guest's turn added nothing to it.
+    expect(useStore.getState().S.active.vtr).toBe(true)
+    expect(useStore.getState().S.active.entries.flatMap(e => e.sets)).toHaveLength(1)
     expect($('[data-board-row="u1"]').textContent).toContain('1 of 3')
     // never a save onto the host's routines while others train
     expect(host.textContent).not.toContain('Save to a routine')
@@ -1810,4 +1819,106 @@ describe('the heart on the camera and the TV', () => {
     await tick(1000)
     expect(hearts().at(-1)).toBeNull()
   })
+})
+
+// One workout for the visit (owner, 2026-12-11, option a; lib/trainer-session.ts): your sets go into a
+// workout in progress, so the phone's workout session (live heart rate) runs with it, and it is
+// saved once, when you leave or after 20 minutes without a set.
+describe('the session workout', () => {
+  const S = () => useStore.getState().S
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const reps = async n => { for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+  const startSet = async () => { await click('[data-start]'); await tick(3100) }
+  const fullSet = async () => { await startSet(); const n = Number($('[data-rep-target]').dataset.repTarget); await reps(3 + n); return n }
+  const leave = async () => { const r = roots.pop(); await act(async () => r.unmount()); await tick(10) }
+
+  it('starts with your first set, takes every set as it ends, and is saved once when you leave', async () => {
+    known()
+    await connected()
+    expect(S().active).toBeNull()
+    await startSet()
+    // On while you lift: the phone's workout session can measure this very set.
+    const A = S().active
+    expect(A).toMatchObject({ vtr: true, entries: [] })
+    const n = Number($('[data-rep-target]').dataset.repTarget)
+    await reps(3 + n)
+    expect(S().active.entries).toHaveLength(1)
+    expect(S().active.entries[0].sets[0]).toMatchObject({ r: n, w: 10, done: true, src: 'vitruvian' })
+    expect(S().active.entries[0].sets[0].at).toBeGreaterThan(A.start)
+    expect(S().workouts).toHaveLength(0)
+    await fullSet()
+    expect(S().active.id).toBe(A.id)
+    expect(S().active.entries).toHaveLength(1)
+    expect(S().active.entries[0].sets).toHaveLength(2)
+    await leave()
+    expect(S().active).toBeNull()
+    expect(S().workouts).toHaveLength(1)
+    expect(S().workouts[0].id).toBe(A.id)
+    expect(S().workouts[0].entries[0].sets).toHaveLength(2)
+  }, 30_000)
+
+  it('20 minutes without a set: saved as ended by itself; the next set starts a new one', async () => {
+    known()
+    await connected()
+    await fullSet()
+    const id = S().active.id
+    const toasts = []
+    const off = useUI.subscribe(st => { if (st.toastMsg && toasts.at(-1) !== st.toastMsg) toasts.push(st.toastMsg) })
+    await tick(19 * 60e3)
+    expect(S().active?.id).toBe(id)
+    await tick(60e3 + 31e3)
+    expect(S().active).toBeNull()
+    expect(S().workouts).toHaveLength(1)
+    expect(S().workouts[0]).toMatchObject({ id, autoEnded: 'idle' })
+    // You stay on the trainer: no summary sheet to tap away (its way out goes home), a toast instead.
+    expect(useUI.getState().sheets).toHaveLength(0)
+    off()
+    expect(toasts).toContain('Workout saved')
+    expect($('[data-start]')).not.toBeNull()
+    await startSet()
+    expect(S().active.id).not.toBe(id)
+  }, 30_000)
+
+  it('a set with nothing done leaves nothing behind', async () => {
+    known()
+    await connected()
+    await startSet()
+    expect(S().active).not.toBeNull()
+    await click('[data-stop]')
+    await leave()
+    expect(S().active).toBeNull()
+    expect(S().workouts).toHaveLength(0)
+  })
+
+  it('a workout already running is joined, its own rows untouched, and left for its own Finish', async () => {
+    known()
+    const mine = { id: 'w0', d: '2026-12-11', start: Date.now(), routineIds: ['r1'], name: 'Mine', bw: null, cur: 0, entries: [{ id: '0001', sets: [{ w: 20, r: 5, done: false }] }] }
+    useStore.getState().update(s => { s.active = JSON.parse(JSON.stringify(mine)) })
+    await connected()
+    await fullSet()
+    expect(S().active.id).toBe('w0')
+    expect(S().active.entries[0]).toEqual(mine.entries[0])
+    expect(S().active.entries[1]).toMatchObject({ id: '0861', vtr: true })
+    await leave()
+    await tick(31e3)
+    expect(S().active?.id).toBe('w0')
+    expect(S().workouts).toHaveLength(0)
+  }, 30_000)
+
+  it('the heart goes live once the session runs (the phone session measures it)', async () => {
+    known()
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [], getVideoTracks: () => [], getAudioTracks: () => [] })) }, configurable: true, writable: true })
+    useStore.getState().update(s => { s.birthYear = 1986 })
+    await connected()
+    await click('[data-camera]')
+    expect($('[data-overlay-heart]')).toBeNull()
+    await startSet()
+    expect(S().active).not.toBeNull()
+    liveHr.now = { bpm: 131, at: Date.now() }
+    await act(async () => { for (const fn of liveHr.fns) fn(liveHr.now) })
+    await tick(10)
+    expect($('[data-overlay-heart]').dataset.overlayHeart).toBe('live')
+    expect($('[data-overlay-heart]').textContent).toBe('♥ 131')
+    liveHr.now = null
+  }, 30_000)
 })
