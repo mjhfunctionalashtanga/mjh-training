@@ -6395,4 +6395,7 @@ export default {
   "What was that?": "Vad var det?",
   "Name this lift": "Namnge lyftet",
   "Unnamed lifts ({0})": "Namnlösa lyft ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "Station {0} · {1}",
+  "Waiting for the machine": "Väntar på maskinen",
 }

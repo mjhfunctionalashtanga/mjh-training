@@ -6344,4 +6344,7 @@ export default {
   "What was that?": "Kas tai buvo?",
   "Name this lift": "Pavadinti šį pratimą",
   "Unnamed lifts ({0})": "Nepavadinti pratimai ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "Stotelė {0} · {1}",
+  "Waiting for the machine": "Laukia treniruoklio",
 }

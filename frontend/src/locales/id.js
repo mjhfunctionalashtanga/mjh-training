@@ -6313,4 +6313,7 @@ export default {
   "What was that?": "Tadi itu apa?",
   "Name this lift": "Beri nama angkatan ini",
   "Unnamed lifts ({0})": "Angkatan tanpa nama ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "Pos {0} · {1}",
+  "Waiting for the machine": "Menunggu mesin",
 };

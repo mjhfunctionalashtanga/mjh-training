@@ -6341,4 +6341,7 @@ export default {
   "What was that?": "剛才是什麼？",
   "Name this lift": "為這個動作命名",
   "Unnamed lifts ({0})": "未命名動作（{0}）",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "第 {0} 站 · {1}",
+  "Waiting for the machine": "等待器材",
 }

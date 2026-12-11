@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   newRotation, onMachine, upNext, setStarted, setFinished, setCancelled, skip, adjust, markStation, finished, board,
-  removePerson, startingKg, lastTopW, slotMatches, routinesWith, stationWorkout, cleanChoice, personDone,
+  removePerson, startingKg, lastTopW, slotMatches, routinesWith, stationWorkout, cleanChoice, personDone, stationNow, whoIsWhere,
 } from './machine-rotation.ts'
 
 const choice = (kg = 5, over = {}) => ({ exId: '0861', mode: 'oldSchool', reps: 8, kgPerCable: kg, echoLevel: 'hard', eccentricPct: 75, ...over })
@@ -185,5 +185,29 @@ describe('an off-machine station, logged', () => {
     expect(stationWorkout({ id: 'vt_2', station: { id: 'plank', reps: 0, sec: 30 }, name: 'C', at }).entries[0].sets[0]).toEqual({ w: 0, sec: 30, done: true })
     expect(stationWorkout({ id: 'vt_3', station: { id: 'x', reps: 0, sec: 0 }, name: 'C', at })).toBeNull()
     expect(stationWorkout({ id: '', station: { id: 'x', reps: 5, sec: 0 }, name: 'C', at })).toBeNull()
+  })
+})
+
+describe("who's where in a group circuit (owner, 2026-12-11)", () => {
+  const stations = [{ id: 'pushup', reps: 10, sec: 0 }, { id: 'plank', reps: 0, sec: 30 }]
+  const group = () => newRotation({ pattern: 'group', people: [person('a', 'A'), person('b', 'B'), person('c', 'C')], setsEach: 2, stations })
+
+  it('the one on the machine, the others at their first station not ticked this round', () => {
+    let r = group()
+    expect(whoIsWhere(r).map(w => [w.name, w.at, w.station])).toEqual([['A', 'machine', null], ['B', 'station', 0], ['C', 'station', 0]])
+    r = markStation(r, 'b', 0)
+    expect(whoIsWhere(r)[1]).toMatchObject({ at: 'station', station: 1 })
+    expect(board(r).find(b => b.id === 'b').station).toBe(1)
+    r = markStation(r, 'b', 1)
+    // B's stations are done this round: waiting for the machine
+    expect(whoIsWhere(r)[1]).toMatchObject({ at: 'waiting', station: null })
+    r = setFinished(setStarted(r), { reps: 8, kgPerCable: 5 })
+    expect(stationNow(r, r.people[0])).toBe(0) // A off the machine, to station 1
+  })
+
+  it('nothing outside a group circuit', () => {
+    expect(whoIsWhere(two())).toEqual([])
+    expect(whoIsWhere(null)).toEqual([])
+    expect(board(two()).every(b => b.station === null)).toBe(true)
   })
 })

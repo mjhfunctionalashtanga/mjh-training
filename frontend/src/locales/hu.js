@@ -6351,4 +6351,7 @@ export default {
   "What was that?": "Mi volt ez?",
   "Name this lift": "Gyakorlat elnevezése",
   "Unnamed lifts ({0})": "Névtelen gyakorlatok ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "{0}. állomás · {1}",
+  "Waiting for the machine": "A gépre vár",
 }

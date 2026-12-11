@@ -6348,4 +6348,7 @@ export default {
   "What was that?": "방금 그건 무엇이었나요?",
   "Name this lift": "이 동작 이름 지정",
   "Unnamed lifts ({0})": "이름 없는 동작 ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "스테이션 {0} · {1}",
+  "Waiting for the machine": "기구 대기 중",
 }

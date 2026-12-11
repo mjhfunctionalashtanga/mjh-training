@@ -6280,4 +6280,7 @@ export default {
   "What was that?": "今のは何でしたか？",
   "Name this lift": "この種目に名前を付ける",
   "Unnamed lifts ({0})": "名前のない種目 ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "ステーション{0} · {1}",
+  "Waiting for the machine": "マシン待ち",
 }

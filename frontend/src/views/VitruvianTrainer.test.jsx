@@ -3155,3 +3155,39 @@ describe('Train together: "Don\'t log this" for the host, guests never logged', 
     expect(api.mock.calls.filter(c => String(c[0]).includes('workout'))).toHaveLength(0)
   }, 40_000)
 })
+
+// Owner, 2026-12-11: in a group circuit the TV tells each lifter which station they are on.
+describe("who's where in a group circuit: the TV between turns, the board on the phone", () => {
+  afterEach(() => { setTrainerTVPlugin(null) })
+  it('the TV lists each person and their station between turns; the board says the station in place of "At the stations"', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+    const tv = { status: vi.fn(async () => ({ supported: true, connected: true })), update: vi.fn(async () => {}), camera: vi.fn(async o => ({ on: !!o.on })), startRecording: vi.fn(), stopRecording: vi.fn(), saveRecording: vi.fn(), addListener: () => ({ remove() {} }) }
+    setTrainerTVPlugin(tv)
+    useStore.getState().update(s => {
+      s.routines = [{ id: 'c1', name: 'Circuit A', ex: [
+        { id: '0001', reps: 10, sgCircuit: { mode: 'circuit', rounds: 3, gap: 15 } },
+        { id: '0002', reps: 10 },
+        { id: '0861', reps: 10 },
+      ] }]
+    })
+    await connected()
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    const group = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Group circuit')
+    await act(async () => group.click())
+    await tick(10)
+    await click('[data-together-start]')
+    await tick(50)
+    const last = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
+    const lines = last().where.split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toMatch(/: Vitruvian$/)
+    expect(lines[1]).toMatch(/: Station 1 · /)
+    const guestRow = [...host.querySelectorAll('[data-board-row]')].find(r => r.getAttribute('data-board-row') !== 'u1')
+    expect(guestRow.querySelector('.vt-bstat').textContent).toMatch(/^Station 1 · /)
+    // during a set: nothing of it on the TV
+    await click('[data-start]')
+    expect(last().where).toBe('')
+  }, 20_000)
+})

@@ -6348,4 +6348,7 @@ export default {
   "What was that?": "¿Qué era eso?",
   "Name this lift": "Nombrar este ejercicio",
   "Unnamed lifts ({0})": "Ejercicios sin nombre ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "Estación {0} · {1}",
+  "Waiting for the machine": "Esperando la máquina",
 }

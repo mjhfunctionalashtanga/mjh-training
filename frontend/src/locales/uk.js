@@ -6345,4 +6345,7 @@ export default {
   "What was that?": "Що це було?",
   "Name this lift": "Назвати вправу",
   "Unnamed lifts ({0})": "Вправи без назви ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "Станція {0} · {1}",
+  "Waiting for the machine": "Чекає на тренажер",
 }

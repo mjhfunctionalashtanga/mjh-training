@@ -6348,4 +6348,7 @@ export default {
   "What was that?": "Bu neydi?",
   "Name this lift": "Bu hareketi adlandır",
   "Unnamed lifts ({0})": "Adsız hareketler ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "İstasyon {0} · {1}",
+  "Waiting for the machine": "Makineyi bekliyor",
 }

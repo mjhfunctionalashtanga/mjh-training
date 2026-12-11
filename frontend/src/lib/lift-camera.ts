@@ -133,6 +133,8 @@ export interface TvState {
   /** When the running set started (epoch ms; the TV runs its own clock), or 0. */
   setStart: number
   heart: { text: string, color: string | null, live: boolean } | null
+  /** Group circuit, between turns: who is where, one person a line ("Ann: Station 2 · Bench"), or ''. */
+  where?: string
   /** The cable bars during a set (vitruvian/cable-bars.ts cablesForTv), or null. Sent at most every 100 ms. */
   cables?: { a: TvCableBar, b: TvCableBar, calibrated: boolean } | null
 }

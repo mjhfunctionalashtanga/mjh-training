@@ -403,6 +403,8 @@ final class TrainerTVView: UIView {
     private let metaLabel = UILabel()
     private let timeLabel = UILabel()
     private let heartLabel = UILabel()
+    /// Group circuit, between turns: who is where, one person a line (the page's `where`).
+    private let whereLabel = UILabel()
     /// The cable bars (left cable, right cable) on the canvas's edges, during a set.
     private let cableA = TrainerTVCableBar()
     private let cableB = TrainerTVCableBar()
@@ -426,7 +428,7 @@ final class TrainerTVView: UIView {
         videoBox.addSubview(placeholder)
         canvas.addSubview(panel)
         panel.addSubview(phaseBar)
-        for l in [whoLabel, bigLabel, ofLabel, lineLabel, metaLabel, timeLabel, heartLabel] {
+        for l in [whoLabel, bigLabel, ofLabel, lineLabel, metaLabel, timeLabel, heartLabel, whereLabel] {
             l.textColor = .white
             l.textAlignment = .center
             l.adjustsFontSizeToFitWidth = true
@@ -435,6 +437,9 @@ final class TrainerTVView: UIView {
             panel.addSubview(l)
         }
         for bar in [cableA, cableB] { bar.isHidden = true; canvas.addSubview(bar) }
+        whereLabel.numberOfLines = 0
+        whereLabel.adjustsFontSizeToFitWidth = false
+        whereLabel.textColor = UIColor(white: 0.9, alpha: 1)
         ofLabel.textColor = UIColor(white: 0.75, alpha: 1)
         metaLabel.textColor = UIColor(white: 0.85, alpha: 1)
         clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
@@ -468,6 +473,7 @@ final class TrainerTVView: UIView {
         bigLabel.textColor = color
         ofLabel.text = str("of")
         lineLabel.text = str("line")
+        whereLabel.text = str("where")
         metaLabel.text = [str("kg"), str("mode")].filter { !$0.isEmpty }.joined(separator: "  ·  ")
         phaseBar.backgroundColor = color
         if let h = s["heart"] as? [String: Any], let text = h["text"] as? String, !text.isEmpty {
@@ -556,9 +562,12 @@ final class TrainerTVView: UIView {
         let rows: [(UILabel, CGFloat, UIFont.Weight)] = [
             (whoLabel, 0.08, .heavy), (bigLabel, 0.42, .black), (ofLabel, 0.09, .bold), (lineLabel, 0.1, .bold),
             (metaLabel, 0.075, .semibold), (timeLabel, 0.1, .bold), (heartLabel, heartLabel.tag == 1 ? 0.13 : 0.07, .heavy),
+            (whereLabel, 0.06, .semibold),
         ]
         let shown = rows.filter { !($0.0.text ?? "").isEmpty && !$0.0.isHidden }
-        let wanted = shown.reduce(CGFloat(0)) { $0 + unit * $1.1 * 1.15 }
+        /// Who's where has one line a person; every other label is one line.
+        let lines = { (l: UILabel) -> CGFloat in l === self.whereLabel ? CGFloat(max(1, (l.text ?? "").components(separatedBy: "\n").count)) : 1 }
+        let wanted = shown.reduce(CGFloat(0)) { $0 + unit * $1.1 * 1.15 * lines($1.0) }
         let k = wanted > inner.height ? inner.height / wanted : 1
         var y = inner.minY + max(0, (inner.height - wanted * k) / 2)
         for (l, size, weight) in rows {
@@ -567,8 +576,8 @@ final class TrainerTVView: UIView {
             l.font = l === bigLabel || l === timeLabel
                 ? UIFont.monospacedDigitSystemFont(ofSize: fs, weight: weight)
                 : UIFont.systemFont(ofSize: fs, weight: weight)
-            l.frame = CGRect(x: inner.minX, y: y, width: inner.width, height: fs * 1.15)
-            y += fs * 1.15
+            l.frame = CGRect(x: inner.minX, y: y, width: inner.width, height: fs * 1.15 * lines(l))
+            y += fs * 1.15 * lines(l)
         }
     }
 

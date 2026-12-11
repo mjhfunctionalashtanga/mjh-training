@@ -340,6 +340,13 @@ and nothing is logged twice; PRs, 1RM and history are worked out from the rows, 
 new exercise). Earlier Quick sets of the visit are under **Unnamed lifts (n)**. Your own sets are
 written on this device (the outbox is only for other people's), so it works offline.
 
+**Who's where** (owner, 2026-12-11). In a group circuit each person not on the machine is at the
+first of this round's stations they have not ticked (`machine-rotation.ts` `stationNow`, `whoIsWhere`).
+Between turns the TV lists everyone, one a line ("Ann: Station 2 · Bench", "Ben: Vitruvian", or
+"Waiting for the machine"; `where` in the TV state, `TrainerTVPlugin` `whereLabel`), and not during a
+countdown or a set. On the phone the rotation board says "Station 2 · Bench" in place of "At the
+stations", so the screen is no busier.
+
 **Don't log this** (owner, 2026-12-11). A switch in Quick and in Group (Train together, for the
 host's own turns): your sets are saved nowhere, no session workout is opened for them, no Name
 chip, and the status line says **Not logging**. Off every time the trainer opens; changed between

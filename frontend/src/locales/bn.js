@@ -6427,4 +6427,7 @@ export default {
   "What was that?": "ওটা কী ছিল?",
   "Name this lift": "এই লিফটের নাম দিন",
   "Unnamed lifts ({0})": "নামহীন লিফট ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "স্টেশন {0} · {1}",
+  "Waiting for the machine": "মেশিনের অপেক্ষায়",
 }

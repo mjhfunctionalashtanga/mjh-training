@@ -245,7 +245,7 @@ export function removePerson(r: Rotation, id: string): Rotation {
 }
 
 export type BoardStatus = 'on' | 'next' | 'stations' | 'rest' | 'done'
-export interface BoardRow { id: string, name: string, kind: PersonKind, status: BoardStatus, sets: number, of: number, lastReps: number | null, lastKg: number | null, stationsDone: number, stationsTotal: number }
+export interface BoardRow { id: string, name: string, kind: PersonKind, status: BoardStatus, sets: number, of: number, lastReps: number | null, lastKg: number | null, stationsDone: number, stationsTotal: number, station: number | null }
 
 /** The rotation board: who is on, who is next, and each person's sets and last reps. */
 export function board(r: Rotation): BoardRow[] {
@@ -259,8 +259,33 @@ export function board(r: Rotation): BoardRow[] {
     else status = 'rest'
     return {
       id: p.id, name: p.name, kind: p.kind, status, sets: p.sets, of: r.setsEach, lastReps: p.lastReps, lastKg: p.lastKg,
-      stationsDone: p.stationsDone.length, stationsTotal: r.stations.length,
+      stationsDone: p.stationsDone.length, stationsTotal: r.stations.length, station: stationNow(r, p),
     }
+  })
+}
+
+/**
+ * Group circuit: the off-machine station a person is at now, the first of this round's not ticked yet
+ * (index into `stations`). Null on the machine, done, with this round's stations all ticked, or
+ * outside a group circuit.
+ */
+export function stationNow(r: Rotation, p: Person): number | null {
+  if (r.pattern !== 'group' || personDone(r, p) || r.people[r.on]?.id === p.id) return null
+  for (let i = 0; i < r.stations.length; i++) if (!p.stationsDone.includes(i)) return i
+  return null
+}
+
+export type WhereAt = 'machine' | 'station' | 'waiting' | 'done'
+export interface WhoWhere { id: string, name: string, at: WhereAt, station: number | null }
+
+/** Group circuit: who is where (owner, 2026-12-11), in the people's order: on the machine, at a
+ *  station (stationNow), waiting for the machine, or done. Empty outside a group circuit. */
+export function whoIsWhere(r: Rotation | null): WhoWhere[] {
+  if (!r || r.pattern !== 'group') return []
+  return r.people.map((p, i) => {
+    const station = stationNow(r, p)
+    const at: WhereAt = personDone(r, p) ? 'done' : i === r.on ? 'machine' : station !== null ? 'station' : 'waiting'
+    return { id: p.id, name: p.name, at, station }
   })
 }
 

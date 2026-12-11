@@ -6314,4 +6314,7 @@ export default {
   "What was that?": "Co to bylo?",
   "Name this lift": "Pojmenovat cvik",
   "Unnamed lifts ({0})": "Nepojmenované cviky ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "Stanoviště {0} · {1}",
+  "Waiting for the machine": "Čeká na stroj",
 }

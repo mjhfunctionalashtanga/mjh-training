@@ -6348,4 +6348,7 @@ export default {
   "What was that?": "वह क्या था?",
   "Name this lift": "इस लिफ़्ट का नाम दें",
   "Unnamed lifts ({0})": "बिना नाम की लिफ़्ट ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "स्टेशन {0} · {1}",
+  "Waiting for the machine": "मशीन का इंतज़ार",
 }

@@ -6359,4 +6359,7 @@ export default {
   "What was that?": "เมื่อกี้คือท่าอะไร",
   "Name this lift": "ตั้งชื่อท่านี้",
   "Unnamed lifts ({0})": "ท่าที่ยังไม่ตั้งชื่อ ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "สถานี {0} · {1}",
+  "Waiting for the machine": "รอเครื่อง",
 }

@@ -37,6 +37,7 @@ import { buildLoggedWorkout, appendLoggedWorkout } from '../lib/log-workout.js'
 import {
   newRotation, onMachine, upNext, setStarted, setFinished, setCancelled, skip, adjust, markStation, stationDone, finished,
   board, removePerson, startingKg, lastTopW, slotMatches, routinesWith, stationWorkout,
+  whoIsWhere,
 } from '../lib/machine-rotation.ts'
 import { Button, Row, Section, Segmented, Stepper, Switch } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
@@ -991,6 +992,11 @@ function Trainer({ pass, onGateLost }) {
   const echoRunning = running && val.mode === 'echo' && loadedKg === null
   const echoKgText = echoRunning && live ? `${W(live.loadKg ?? 0)} ${perCable} · ${t('best {0}', W(live.peakKg ?? 0))}` : null
   const echoKgTv = useAtMostEvery(echoKgText, 1000)
+  // Who's where (owner, 2026-12-11): a group circuit's people and their stations, on the TV between
+  // turns (one line each; machine-rotation.ts whoIsWhere). Not during a countdown or a set.
+  const whereText = rot && rot.pattern === 'group' && !running && countdown === null
+    ? whoIsWhere(rot).filter(w => w.at !== 'done').map(w => `${w.name}: ${w.at === 'machine' ? 'Vitruvian' : w.at === 'station' ? t('Station {0} · {1}', w.station + 1, nameOf(rot.stations[w.station].id, null)) : t('Waiting for the machine')}`).join('\n')
+    : ''
   const liftView = {
     big: countdown !== null ? String(countdown) : String(parts.big),
     of: countdown === null && parts.of !== null ? `/ ${parts.of}` : '',
@@ -1001,6 +1007,7 @@ function Trainer({ pass, onGateLost }) {
     phase,
     color: PHASE_COLORS[phase],
     heart: heart ? { text: heart.text, color: heart.color, live: heart.live } : null,
+    where: whereText,
   }
   // The camera shows only in the lift view (the same rule as shownView, below).
   const liftShown = !!(rot || running || countdown !== null || way !== 'group' || !classes.length || view === 'lift')

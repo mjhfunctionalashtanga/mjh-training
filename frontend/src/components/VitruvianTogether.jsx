@@ -71,7 +71,9 @@ export function RotationBoard({ rows, stations, stationName, onMark, isMarked, o
     <ul className="vt-rows">
       {rows.map(r => <li key={r.id} className={'vt-brow ' + r.status} data-board-row={r.id} data-status={r.status}>
         <span className="vt-bname">{r.name}</span>
-        <span className="vt-bstat">{statusText(r.status)}</span>
+        {/* Who's where (owner, 2026-12-11): in a group circuit, the station a person is at now, in place of "At the stations". */}
+        <span className="vt-bstat" data-where={r.station ?? ''}>{r.station !== null && r.station !== undefined && stations[r.station] && r.status !== 'on'
+          ? t('Station {0} · {1}', r.station + 1, stationName(stations[r.station])) : statusText(r.status)}</span>
         <span className="vt-bsets">{t('{0} of {1}', r.sets, r.of)}</span>
         <span className="vt-blast">{r.lastReps != null ? t('Last: {0} reps', r.lastReps) : ''}</span>
         {stations.length > 0 && r.status !== 'done' && <span className="vt-bstations">

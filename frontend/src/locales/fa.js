@@ -6314,4 +6314,7 @@ export default {
   "What was that?": "آن چه بود؟",
   "Name this lift": "نام این حرکت را بگذار",
   "Unnamed lifts ({0})": "حرکت‌های بی‌نام ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "ایستگاه {0} · {1}",
+  "Waiting for the machine": "در انتظار دستگاه",
 }

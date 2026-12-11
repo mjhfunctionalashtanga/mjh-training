@@ -4756,6 +4756,9 @@ export const PT_BR_OVERRIDES = {
   "What was that?": "O que foi isso?",
   "Name this lift": "Dar nome a este exercício",
   "Unnamed lifts ({0})": "Exercícios sem nome ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "Estação {0} · {1}",
+  "Waiting for the machine": "Esperando a máquina",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

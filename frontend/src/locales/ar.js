@@ -6403,4 +6403,7 @@ export default {
   "What was that?": "ما كان هذا التمرين؟",
   "Name this lift": "سمِّ هذا التمرين",
   "Unnamed lifts ({0})": "تمارين بلا اسم ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "المحطة {0} · {1}",
+  "Waiting for the machine": "بانتظار الجهاز",
 }

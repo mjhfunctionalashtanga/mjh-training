@@ -6314,4 +6314,7 @@ export default {
   "What was that?": "Đó là bài gì?",
   "Name this lift": "Đặt tên bài này",
   "Unnamed lifts ({0})": "Bài chưa đặt tên ({0})",
+  // --- Vitruvian group circuit: who is where ---
+  "Station {0} · {1}": "Trạm {0} · {1}",
+  "Waiting for the machine": "Đang chờ máy",
 };
