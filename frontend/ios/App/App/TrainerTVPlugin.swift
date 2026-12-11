@@ -1,0 +1,548 @@
+import AVFoundation
+import Capacitor
+import Foundation
+import Photos
+import UIKit
+
+/**
+ * The Vitruvian lift screen on a TV (MJH Training fork; lib/trainer-tv.ts, components/LiftCamera.jsx,
+ * docs/dev/vitruvian.md "Camera mirror and the TV").
+ *
+ * When the iPhone mirrors to an Apple TV (Screen Mirroring), or a display is plugged in, iOS hands
+ * the app a second scene for that screen (UIWindowSceneSessionRoleExternalDisplayNonInteractive,
+ * iOS 16+; UIWindowSceneSessionRoleExternalDisplay before). A window put there replaces the mirror
+ * on that screen ("Moving a UIWindow to this screen will disable mirroring", UIScreen.h
+ * mirroredScreen); without one, the TV keeps mirroring. So the TV shows our own view only while
+ * the lift screen is up and says so (`update` with active true), and the phone keeps its own UI and
+ * STOP. The page sends what to draw at rep events; nothing here decides anything about a set.
+ *
+ * The camera: one capture session may hold a camera at a time (AVCaptureSession.h, "stolen away by
+ * another AVCaptureSession"), and the web view's getUserMedia is one. So with a TV the page lets go
+ * of its camera first and this plugin runs the only session: its preview layer on the TV, and a
+ * movie file output for "Record". The phone then shows the count without the picture.
+ *
+ * Saving: stopRecording hands back the file; saveRecording puts it in Photos (add-only) once the
+ * set is over, so the one-time Photos question never covers STOP. Nothing is uploaded.
+ *
+ * Sound: off unless the page asks. The session never configures the app's audio session itself
+ * (automaticallyConfiguresApplicationAudioSession = false), so it does not take the speech
+ * recogniser's (SpeechInputPlugin); with sound it records in the same mixing .playAndRecord.
+ *
+ * Teardown: the camera stops when the page says so, the TV goes away, or the app goes to the
+ * background (the page may be asleep by then).
+ */
+@objc(TrainerTVPlugin)
+public class TrainerTVPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "TrainerTVPlugin"
+    public let jsName = "TrainerTV"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "camera", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "startRecording", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopRecording", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveRecording", returnType: CAPPluginReturnPromise),
+    ]
+
+    override public func load() {
+        TrainerTV.shared.onDisplay = { [weak self] connected in self?.notifyListeners("display", data: ["connected": connected]) }
+        TrainerTV.shared.onCamera = { [weak self] state in self?.notifyListeners("camera", data: ["state": state]) }
+    }
+
+    @objc func status(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { call.resolve(["supported": true, "connected": TrainerTV.shared.connected]) }
+    }
+
+    @objc func update(_ call: CAPPluginCall) {
+        let s = call.options as? [String: Any] ?? [:]
+        DispatchQueue.main.async { TrainerTV.shared.apply(s); call.resolve() }
+    }
+
+    @objc func camera(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        let facing = call.getString("facing") ?? "user"
+        DispatchQueue.main.async {
+            guard on else { TrainerTV.shared.stopCamera(); call.resolve(["on": false]); return }
+            TrainerTV.shared.startCamera(facing: facing) { ok in call.resolve(["on": ok]) }
+        }
+    }
+
+    @objc func startRecording(_ call: CAPPluginCall) {
+        let audio = call.getBool("audio") ?? false
+        TrainerTV.shared.camera.startRecording(audio: audio) { ok in
+            if ok { call.resolve(["recording": true]) } else { call.reject("The camera is not running", "unavailable") }
+        }
+    }
+
+    @objc func stopRecording(_ call: CAPPluginCall) {
+        TrainerTV.shared.camera.stopRecording { url in call.resolve(url.map { ["path": $0.absoluteString] } ?? [:]) }
+    }
+
+    @objc func saveRecording(_ call: CAPPluginCall) {
+        guard let path = call.getString("path"), let url = URL(string: path), url.isFileURL,
+              url.path.hasPrefix(FileManager.default.temporaryDirectory.path) else {
+            call.reject("path must be a recording of this plugin")
+            return
+        }
+        SaveImagePlugin.addVideo(at: url) { ok, denied, message in
+            try? FileManager.default.removeItem(at: url)
+            if ok { call.resolve(["saved": true]) } else if denied { call.reject("Not allowed to add to Photos", "denied") } else { call.reject(message ?? "Could not save") }
+        }
+    }
+}
+
+// MARK: - The external display
+
+/** The scene iOS makes for an external display (AppDelegate.configurationForConnecting). */
+class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let ws = scene as? UIWindowScene else { return }
+        TrainerTV.shared.attach(ws)
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) { TrainerTV.shared.detach(scene) }
+}
+
+/** The TV, on the main thread: its scene, our window on it (only while the page wants it), the camera. */
+final class TrainerTV: NSObject {
+    static let shared = TrainerTV()
+
+    /// Both external-display roles: the iOS 16+ non-interactive one and the older one, by raw value.
+    static func isExternal(_ role: UISceneSession.Role) -> Bool {
+        role.rawValue.hasPrefix("UIWindowSceneSessionRoleExternalDisplay")
+    }
+
+    /// For screenshots only: `-MJHTrainerTVDemo off|left|right` shows a sample set on the TV
+    /// without the page (no Bluetooth, no gate). Nothing but a launch argument sets it.
+    static let demoRotation: String? = UserDefaults.standard.string(forKey: "MJHTrainerTVDemo")
+
+    private(set) var scene: UIWindowScene?
+    private var window: UIWindow?
+    private var view: TrainerTVView?
+    private var state: [String: Any] = [:]
+    let camera = TrainerTVCamera()
+    var onDisplay: ((Bool) -> Void)?
+    var onCamera: ((String) -> Void)?
+
+    var connected: Bool { scene != nil }
+    private var active: Bool { (state["active"] as? Bool) == true }
+
+    override init() {
+        super.init()
+        camera.onState = { [weak self] s in
+            DispatchQueue.main.async {
+                self?.view?.cameraRunning = s == "on"
+                self?.onCamera?(s)
+            }
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(background), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    }
+
+    func attach(_ s: UIWindowScene) {
+        scene = s
+        if let r = TrainerTV.demoRotation { state = TrainerTV.demoState(rotation: r) }
+        refresh()
+        onDisplay?(true)
+    }
+
+    func detach(_ s: UIScene) {
+        guard s === scene else { return }
+        tearDownWindow()
+        scene = nil
+        stopCamera()
+        onDisplay?(false)
+    }
+
+    func apply(_ s: [String: Any]) {
+        state = s
+        refresh()
+    }
+
+    func startCamera(facing: String, done: @escaping (Bool) -> Void) {
+        camera.start(facing: facing) { [weak self] ok in
+            DispatchQueue.main.async {
+                self?.view?.attach(session: ok ? self?.camera.session : nil)
+                self?.view?.cameraRunning = ok
+                done(ok)
+            }
+        }
+    }
+
+    func stopCamera() {
+        camera.stop()
+        view?.cameraRunning = false
+    }
+
+    @objc private func background() {
+        guard camera.session.isRunning || camera.isRecording else { return }
+        stopCamera()
+        onCamera?("stopped")
+    }
+
+    private func refresh() {
+        guard let scene = scene, active else { tearDownWindow(); return }
+        if window == nil {
+            let w = UIWindow(windowScene: scene)
+            let v = TrainerTVView(frame: scene.coordinateSpace.bounds)
+            let vc = UIViewController()
+            vc.view = v
+            w.rootViewController = vc
+            w.isHidden = false
+            window = w
+            view = v
+            if camera.session.isRunning { v.attach(session: camera.session); v.cameraRunning = true }
+        }
+        view?.apply(state)
+    }
+
+    /// Our window off the TV: iOS mirrors the phone there again.
+    private func tearDownWindow() {
+        window?.isHidden = true
+        window?.rootViewController = nil
+        window = nil
+        view = nil
+    }
+
+    static func demoState(rotation: String) -> [String: Any] {
+        [
+            "active": true, "camera": true, "facing": "user", "rotation": rotation,
+            "big": "7", "of": "/ 10", "line": "Reps 7/10", "kg": "12.5 kg per cable", "mode": "Old School",
+            "who": "", "phase": "working", "color": "#30d158",
+            "setStart": Date().timeIntervalSince1970 * 1000 - 42_000
+        ]
+    }
+}
+
+// MARK: - The camera (one AVCaptureSession, only for the TV)
+
+final class TrainerTVCamera: NSObject, AVCaptureFileOutputRecordingDelegate {
+    let session = AVCaptureSession()
+    private let queue = DispatchQueue(label: "mjh.trainer-tv.camera")
+    private var videoInput: AVCaptureDeviceInput?
+    private var audioInput: AVCaptureDeviceInput?
+    private let movie = AVCaptureMovieFileOutput()
+    private var stopDone: ((URL?) -> Void)?
+    private var lastFinished: URL?
+    private var tookAudioSession = false
+    private var coordinator: AnyObject?
+    private var rotationObservation: NSKeyValueObservation?
+    var onState: ((String) -> Void)?
+    var isRecording: Bool { movie.isRecording }
+
+    override init() {
+        super.init()
+        session.automaticallyConfiguresApplicationAudioSession = false
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(interrupted), name: AVCaptureSession.wasInterruptedNotification, object: session)
+        nc.addObserver(self, selector: #selector(resumed), name: AVCaptureSession.interruptionEndedNotification, object: session)
+        nc.addObserver(self, selector: #selector(failed), name: AVCaptureSession.runtimeErrorNotification, object: session)
+    }
+
+    @objc private func interrupted() { onState?("interrupted") }
+    @objc private func resumed() { onState?("on") }
+    @objc private func failed() { onState?("interrupted") }
+
+    func start(facing: String, done: @escaping (Bool) -> Void) {
+        AVCaptureDevice.requestAccess(for: .video) { ok in
+            guard ok else { done(false); return }
+            self.queue.async {
+                let s = self.session
+                s.beginConfiguration()
+                if s.canSetSessionPreset(.high) { s.sessionPreset = .high }
+                if let old = self.videoInput { s.removeInput(old); self.videoInput = nil }
+                let pos: AVCaptureDevice.Position = facing == "environment" ? .back : .front
+                guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: pos),
+                      let input = try? AVCaptureDeviceInput(device: dev), s.canAddInput(input) else {
+                    s.commitConfiguration()
+                    done(false)
+                    return
+                }
+                s.addInput(input)
+                self.videoInput = input
+                if !s.outputs.contains(self.movie), s.canAddOutput(self.movie) { s.addOutput(self.movie) }
+                s.commitConfiguration()
+                if !s.isRunning { s.startRunning() }
+                DispatchQueue.main.async { self.followRotation(of: dev) }
+                done(s.isRunning)
+            }
+        }
+    }
+
+    func stop() {
+        queue.async {
+            if self.movie.isRecording { self.movie.stopRecording() }
+            if self.session.isRunning { self.session.stopRunning() }
+            self.session.beginConfiguration()
+            for i in self.session.inputs { self.session.removeInput(i) }
+            self.session.commitConfiguration()
+            self.videoInput = nil
+            self.audioInput = nil
+        }
+        rotationObservation = nil
+        coordinator = nil
+    }
+
+    func startRecording(audio: Bool, done: @escaping (Bool) -> Void) {
+        queue.async {
+            guard self.session.isRunning, !self.movie.isRecording else { done(false); return }
+            if audio { self.addAudio() }
+            let stamp = Int(Date().timeIntervalSince1970)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("mjh-set-\(stamp).mov")
+            try? FileManager.default.removeItem(at: url)
+            self.lastFinished = nil
+            DispatchQueue.main.sync { self.applyRotation() }
+            self.movie.startRecording(to: url, recordingDelegate: self)
+            done(true)
+        }
+    }
+
+    func stopRecording(done: @escaping (URL?) -> Void) {
+        queue.async {
+            if self.movie.isRecording {
+                self.stopDone = done
+                self.movie.stopRecording()
+            } else {
+                let u = self.lastFinished
+                self.lastFinished = nil
+                done(u)
+            }
+        }
+    }
+
+    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
+        let finished = (error == nil) || ((error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool == true)
+        queue.async {
+            self.removeAudio()
+            let u: URL? = finished ? outputFileURL : nil
+            if let d = self.stopDone { self.stopDone = nil; d(u) } else { self.lastFinished = u }
+        }
+    }
+
+    /// The microphone into the recording, in a mixing .playAndRecord (the speech recogniser's own,
+    /// when it is listening; then nothing changes).
+    private func addAudio() {
+        guard audioInput == nil, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+              let mic = AVCaptureDevice.default(for: .audio), let input = try? AVCaptureDeviceInput(device: mic) else { return }
+        let a = AVAudioSession.sharedInstance()
+        if a.category != .playAndRecord {
+            try? a.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            try? a.setActive(true)
+            tookAudioSession = true
+        }
+        session.beginConfiguration()
+        if session.canAddInput(input) { session.addInput(input); audioInput = input }
+        session.commitConfiguration()
+    }
+
+    private func removeAudio() {
+        if let a = audioInput {
+            session.beginConfiguration()
+            session.removeInput(a)
+            session.commitConfiguration()
+            audioInput = nil
+        }
+        if tookAudioSession {
+            tookAudioSession = false
+            DispatchQueue.main.async { if !SpeechInputPlugin.holdsAudio { RestAlertPlugin.mixWithMusic() } }
+        }
+    }
+
+    // The picture upright the way the phone stands (iOS 17+: by gravity, RotationCoordinator;
+    // before: by the app's interface orientation). The TV's own turn is the view's, on top.
+    private func followRotation(of device: AVCaptureDevice) {
+        if #available(iOS 17.0, *) {
+            let c = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+            coordinator = c
+            rotationObservation = c.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.applyRotation() }
+            }
+        } else {
+            applyRotation()
+        }
+    }
+
+    weak var previewLayer: AVCaptureVideoPreviewLayer?
+
+    /// Main thread.
+    func applyRotation() {
+        let connections = [previewLayer?.connection, movie.connection(with: .video)].compactMap { $0 }
+        if #available(iOS 17.0, *), let c = coordinator as? AVCaptureDevice.RotationCoordinator {
+            for (i, conn) in connections.enumerated() {
+                let angle = i == 0 && previewLayer != nil ? c.videoRotationAngleForHorizonLevelPreview : c.videoRotationAngleForHorizonLevelCapture
+                if conn.isVideoRotationAngleSupported(angle) { conn.videoRotationAngle = angle }
+            }
+            return
+        }
+        let o = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first(where: { $0.session.role == .windowApplication })?.interfaceOrientation ?? .portrait
+        let vo: AVCaptureVideoOrientation = o == .landscapeLeft ? .landscapeLeft : o == .landscapeRight ? .landscapeRight : o == .portraitUpsideDown ? .portraitUpsideDown : .portrait
+        for conn in connections where conn.isVideoOrientationSupported { conn.videoOrientation = vo }
+    }
+}
+
+// MARK: - The view on the TV
+
+/**
+ * Full screen, readable across a room: the camera, and beside it (landscape) or under it (a portrait
+ * canvas) the count, big, tinted by the phase, the line ("Reps 7/10"), the weight and mode, the
+ * time in the set. "Vertical TV" turns the whole canvas a quarter turn and lays
+ * it out for a portrait screen, so a TV hung on its side shows it upright and filled.
+ */
+final class TrainerTVView: UIView {
+    private let canvas = UIView()
+    private let videoBox = UIView()
+    private var preview: AVCaptureVideoPreviewLayer?
+    private let placeholder = UIImageView()
+    private let panel = UIView()
+    private let phaseBar = UIView()
+    private let whoLabel = UILabel()
+    private let bigLabel = UILabel()
+    private let ofLabel = UILabel()
+    private let lineLabel = UILabel()
+    private let metaLabel = UILabel()
+    private let timeLabel = UILabel()
+    private var rotation = "off"
+    private var cameraWanted = false
+    private var setStart: Double = 0
+    private var clock: Timer?
+    var cameraRunning = false { didSet { updatePlaceholder() } }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .black
+        addSubview(canvas)
+        canvas.backgroundColor = .black
+        videoBox.backgroundColor = UIColor(white: 0.08, alpha: 1)
+        videoBox.clipsToBounds = true
+        canvas.addSubview(videoBox)
+        placeholder.image = UIImage(systemName: "figure.strengthtraining.functional")
+        placeholder.tintColor = UIColor(white: 0.3, alpha: 1)
+        placeholder.contentMode = .scaleAspectFit
+        videoBox.addSubview(placeholder)
+        canvas.addSubview(panel)
+        panel.addSubview(phaseBar)
+        for l in [whoLabel, bigLabel, ofLabel, lineLabel, metaLabel, timeLabel] {
+            l.textColor = .white
+            l.textAlignment = .center
+            l.adjustsFontSizeToFitWidth = true
+            l.minimumScaleFactor = 0.3
+            l.numberOfLines = 1
+            panel.addSubview(l)
+        }
+        ofLabel.textColor = UIColor(white: 0.75, alpha: 1)
+        metaLabel.textColor = UIColor(white: 0.85, alpha: 1)
+        clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+    }
+
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    deinit { clock?.invalidate() }
+
+    func attach(session: AVCaptureSession?) {
+        preview?.removeFromSuperlayer()
+        preview = nil
+        guard let session = session else { return }
+        let l = AVCaptureVideoPreviewLayer(session: session)
+        l.videoGravity = .resizeAspect
+        videoBox.layer.insertSublayer(l, at: 0)
+        preview = l
+        TrainerTV.shared.camera.previewLayer = l
+        TrainerTV.shared.camera.applyRotation()
+        setNeedsLayout()
+    }
+
+    func apply(_ s: [String: Any]) {
+        let str = { (k: String) in s[k] as? String ?? "" }
+        rotation = ["left", "right"].contains(str("rotation")) ? str("rotation") : "off"
+        cameraWanted = (s["camera"] as? Bool) == true
+        setStart = (s["setStart"] as? NSNumber)?.doubleValue ?? 0
+        let color = TrainerTVView.color(str("color")) ?? .white
+        whoLabel.text = str("who")
+        bigLabel.text = str("big")
+        bigLabel.textColor = color
+        ofLabel.text = str("of")
+        lineLabel.text = str("line")
+        metaLabel.text = [str("kg"), str("mode")].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        phaseBar.backgroundColor = color
+        tick()
+        updatePlaceholder()
+        setNeedsLayout()
+    }
+
+    private func updatePlaceholder() { placeholder.isHidden = cameraRunning }
+
+    private func tick() {
+        guard setStart > 0 else { timeLabel.text = nil; return }
+        let s = max(0, Int((Date().timeIntervalSince1970 * 1000 - setStart) / 1000))
+        timeLabel.text = String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let b = bounds
+        let turned = rotation != "off"
+        canvas.transform = .identity
+        canvas.bounds = CGRect(x: 0, y: 0, width: turned ? b.height : b.width, height: turned ? b.width : b.height)
+        canvas.center = CGPoint(x: b.midX, y: b.midY)
+        if turned { canvas.transform = CGAffineTransform(rotationAngle: rotation == "left" ? -.pi / 2 : .pi / 2) }
+        layoutCanvas()
+    }
+
+    private func layoutCanvas() {
+        let c = canvas.bounds
+        let w = c.width, h = c.height
+        let portrait = h > w
+        if cameraWanted {
+            videoBox.isHidden = false
+            if portrait {
+                videoBox.frame = CGRect(x: 0, y: 0, width: w, height: h * 0.62)
+                panel.frame = CGRect(x: 0, y: h * 0.62, width: w, height: h * 0.38)
+            } else {
+                videoBox.frame = CGRect(x: 0, y: 0, width: w * 0.58, height: h)
+                panel.frame = CGRect(x: w * 0.58, y: 0, width: w * 0.42, height: h)
+            }
+        } else {
+            videoBox.isHidden = true
+            panel.frame = c
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        preview?.frame = videoBox.bounds
+        CATransaction.commit()
+        let vb = videoBox.bounds
+        let ps = min(vb.width, vb.height) * 0.45
+        placeholder.frame = CGRect(x: vb.midX - ps / 2, y: vb.midY - ps / 2, width: ps, height: ps)
+
+        // The panel: a phase stripe, then the lines from the top, each sized to the panel.
+        let p = panel.bounds
+        let unit = min(p.width * (portrait ? 0.62 : 1), p.height) // the short side, for the type
+        phaseBar.frame = portrait || !cameraWanted ? CGRect(x: 0, y: 0, width: p.width, height: max(8, unit * 0.025))
+            : CGRect(x: 0, y: 0, width: max(8, unit * 0.025), height: p.height)
+        let pad = unit * 0.06
+        let inner = p.insetBy(dx: pad, dy: pad)
+        let rows: [(UILabel, CGFloat, UIFont.Weight)] = [
+            (whoLabel, 0.08, .heavy), (bigLabel, 0.42, .black), (ofLabel, 0.09, .bold), (lineLabel, 0.1, .bold),
+            (metaLabel, 0.075, .semibold), (timeLabel, 0.1, .bold),
+        ]
+        let shown = rows.filter { !($0.0.text ?? "").isEmpty && !$0.0.isHidden }
+        let wanted = shown.reduce(CGFloat(0)) { $0 + unit * $1.1 * 1.15 }
+        let k = wanted > inner.height ? inner.height / wanted : 1
+        var y = inner.minY + max(0, (inner.height - wanted * k) / 2)
+        for (l, size, weight) in rows {
+            guard shown.contains(where: { $0.0 === l }) else { l.frame = .zero; continue }
+            let fs = unit * size * k
+            l.font = l === bigLabel || l === timeLabel
+                ? UIFont.monospacedDigitSystemFont(ofSize: fs, weight: weight)
+                : UIFont.systemFont(ofSize: fs, weight: weight)
+            l.frame = CGRect(x: inner.minX, y: y, width: inner.width, height: fs * 1.15)
+            y += fs * 1.15
+        }
+    }
+
+    static func color(_ hex: String) -> UIColor? {
+        var s = hex.trimmingCharacters(in: .whitespaces)
+        if s.hasPrefix("#") { s.removeFirst() }
+        guard s.count == 6, let v = UInt32(s, radix: 16) else { return nil }
+        return UIColor(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
+    }
+}

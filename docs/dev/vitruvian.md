@@ -361,6 +361,91 @@ the button's start and countdown; not while disconnected, during a set, or over 
 cancels the countdown and releases a set; the STOP button still works; re-armed after an end; Turn
 off and leaving tear it down; the mic takes over and gives back).
 
+## Camera mirror and the TV
+
+**Camera** (owner, 2026-12-11). A Camera button in the lift view's header turns the top of the
+screen into a live camera picture (`components/LiftCamera.jsx`). Over it: the count in the same
+words as the live counter ("Form check 0/3", "Reps 3/10", an open set "Reps 7"; both come from
+`lib/lift-camera.ts` `countParts`, which `RepCounter` uses too), the time in the set, the weight and
+the mode; the big number is tinted by the phase (idle, 3-2-1, form check, working). STOP, its bar,
+space and Escape are untouched: the camera only watches and never starts, stops or changes a set.
+
+- **Front or back.** The front camera is mirrored like a mirror; the back one is not.
+- **Turning it on** waits for no set to be running, so the one-time camera question can never cover
+  STOP. Turning it off works at any time.
+- **Teardown.** The camera stops when Camera is turned off, when the screen goes (leaving, Load a
+  Class), and when the page is hidden or the app goes to the background; it comes back when the
+  page shows again with Camera still on.
+- **Record** records one set: tapped before a set it waits for the set's 3-2-1, tapped during a set
+  it starts at once; it stops when the set ends or on a second tap, and the next set is not recorded
+  unless chosen again. MediaRecorder writes MP4 where it can (Safari, the iPhone app) and WebM
+  otherwise, at about 2.5 Mbit/s.
+- **Kept on the device only.** Web: a download. iPhone app: Photos, add-only
+  (`SaveImagePlugin.saveVideo`, `lib/mobile.js` `saveVideoToPhotos`: written to the cache in 3 MB
+  pieces, added, the cache copy deleted). Android app: the share sheet. Nothing is uploaded. The
+  video is saved once the set is over, never mid-set, so the one-time Photos question never covers
+  STOP either.
+- **Sound** is off by default ("Sound off" / "Sound on", kept in this browser). The voice start and
+  stop listens to the same microphone: in the iPhone app the speech recogniser holds a mixing
+  `.playAndRecord` session (SpeechInputPlugin), and a recording with sound opens a second
+  microphone capture in WebKit, which can take the microphone from the recogniser for as long as it
+  records. The screen says so when sound is on: a spoken "stop" may not be heard then, the STOP
+  button always stops. Switching sound on asks for the microphone right then, while idle.
+
+**The TV** (iPhone app only, `ios/App/App/TrainerTVPlugin.swift`, `lib/trainer-tv.ts`). When the
+iPhone mirrors to an Apple TV (Screen Mirroring) or a display is plugged in, iOS gives the app a
+second scene for that screen: role `UIWindowSceneSessionRoleExternalDisplayNonInteractive` (iOS 16+;
+`UIWindowSceneSessionRoleExternalDisplay` before, both matched by raw value).
+`AppDelegate.configurationForConnecting` hands that role to `ExternalDisplaySceneDelegate`, not to
+the app's own SceneDelegate. A window put on that scene replaces the mirror on that screen (UIScreen.h
+`mirroredScreen`: "Moving a UIWindow to this screen will disable mirroring"); without one the TV keeps
+mirroring the phone. So the window is there only while the lift screen is up (`update` with
+`active: true`); leaving the screen takes it away and the TV mirrors the phone again. The phone keeps
+its own screen and STOP throughout.
+
+- **What the TV shows**: full screen, sized to the screen so it reads across a room: the camera
+  (left 58 % on a landscape TV, top 62 % on a portrait canvas), and the count tinted by the phase,
+  its line, the weight and mode, and the time in the set (the TV runs its own clock from `setStart`).
+  Without Camera, the count fills the screen.
+- **When it is sent**: `createTvPusher` sends only a change: the count (a rep), the phase, the weight,
+  the settings. The handles' readings every 110 ms send nothing.
+- **Vertical TV**: Off, Rotate left (a quarter turn counter-clockwise) or Rotate right, kept in this
+  browser (`mjh_vitruvian_tv_rotation_v1`), under the lift view's settings when the plugin is there.
+  On, the TV view turns its whole canvas and lays it out for a portrait screen, so a TV hung on its
+  side shows it upright and filled.
+- **One camera, one user.** iOS lets one capture session hold a camera at a time (AVCaptureSession.h:
+  `AVCaptureSessionInterruptionReasonVideoDeviceInUseByAnotherClient`, "stolen away by another
+  AVCaptureSession"), and WebKit's getUserMedia is such a session. Two consumers (the page's preview
+  and a native one for the TV) would interrupt each other. So with a TV connected the page lets go of
+  its camera first and the plugin runs the only session: an `AVCaptureVideoPreviewLayer` on the TV and
+  an `AVCaptureMovieFileOutput` for Record (`startRecording` / `stopRecording` hand back the file;
+  `saveRecording` adds it to Photos after the set). The phone's camera panel then shows the count over
+  a plain background with "The camera is showing on the TV." The trade-off: no picture on the phone
+  while the TV has it; the phone is usually at the machine anyway, the TV is the mirror. When the TV
+  goes away, the plugin's session stops and the page takes the camera back.
+- **The native session** never configures the app's audio session itself
+  (`automaticallyConfiguresApplicationAudioSession = false`); with sound it adds the microphone in the
+  same mixing `.playAndRecord` the recogniser uses, and gives the session back to `.ambient` after
+  unless the recogniser still holds it. It stops on `didEnterBackground`, on the TV going away and on
+  the page's word; an interruption is passed on to the page ("The camera stopped").
+- **Upright picture**: iOS 17+ `AVCaptureDevice.RotationCoordinator` (by gravity, so a phone on a
+  stand gives an upright picture); before, the app's interface orientation. Vertical TV turns the
+  canvas on top of that.
+- **Screenshots without a machine**: `-MJHTrainerTVDemo off|left|right` as a launch argument shows a
+  sample set on the TV, without the page, Bluetooth or the gate. Nothing else sets it.
+
+Tests: `lift-camera.test.js` (the counter's words, phase colours, the time, the pusher, the recorder's
+format and file name, record only when chosen, the rotation setting), `VitruvianTrainer.test.jsx`
+"the camera mirror and the TV" (the toggle, front mirrored and back not, the overlay with the
+counter, STOP still stops, teardown on unmount and on hidden, Record only when chosen and saved after
+the set, the TV state pushed at rep events only and let go of on the way out, the TV's own camera and
+recording, back to the page's camera when the TV leaves, Vertical TV kept).
+
+Only a real iPhone and Apple TV can confirm: that Screen Mirroring hands this app (which keeps
+`UIApplicationSupportsMultipleScenes` false) its external scene as the simulator's external display
+does, the camera hand-over between WebKit and the plugin, the picture's orientation on a turned TV,
+AirPlay's latency, and the audio session with sound and voice commands both on.
+
 ## In the workout
 
 The same machine, inside the normal workout player, so a routine with Vitruvian slots runs as one

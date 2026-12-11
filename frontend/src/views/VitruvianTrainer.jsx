@@ -43,6 +43,8 @@ import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/Vitruv
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
 import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopKeys, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
+import { LiftCamera, useTrainerTV } from '../components/LiftCamera.jsx'
+import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation } from '../lib/lift-camera.ts'
 import {
   saveCap, passIsAdmin, coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
@@ -71,6 +73,7 @@ const OUTBOX_TICK_MS = 5000
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
 const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
 const SOUND_NAMES = { off: () => t('Off'), tones: () => t('Tones'), voice: () => t('Voice') }
+const TV_ROTATION_NAMES = { off: () => t('Off'), left: () => t('Rotate left'), right: () => t('Rotate right') }
 /** Set ends that log on their own; the safety stops offer a button instead. */
 const AUTO_LOG = new Set(['complete', 'user', 'stall', 'rest'])
 /** From this many classes on, the list gets a search box and a "Next class" row instead of every class. */
@@ -648,6 +651,38 @@ function Trainer({ pass, onGateLost }) {
   useEffect(() => { if (inSet) stopMic() }, [inSet])
   useEffect(() => () => { micRef.current?.stop(); micRef.current = null }, [])
 
+  // ---------------------------------------------------------------------------------------------
+  // Camera mirror and the TV (owner, 2026-12-11; components/LiftCamera.jsx). The camera only
+  // watches: it starts and stops nothing, and turning it ON waits for no set to be running (its
+  // one-time camera question must never cover STOP). The TV gets the same count at rep events.
+  const [cameraOn, setCameraOn] = useState(false)
+  const [facing, setFacing] = useState('user')
+  const [tvRotation, setTvRotation] = useState(readTvRotation)
+  const [setStart, setSetStart] = useState(0)
+  const [clock, setClock] = useState(() => Date.now())
+  useEffect(() => { setSetStart(running ? Date.now() : 0) }, [running])
+  useEffect(() => {
+    if (!running || !cameraOn) return undefined
+    const iv = setInterval(() => setClock(Date.now()), 1000)
+    return () => clearInterval(iv)
+  }, [running, cameraOn])
+  const parts = countParts(count, machine.warmupTarget)
+  const phase = liftPhase({ running, countdown, calibrating: parts.calibrating })
+  const kgShown = running ? loadedKg : val.mode === 'echo' ? null : val.kgPerCable
+  const liftView = {
+    big: countdown !== null ? String(countdown) : String(parts.big),
+    of: countdown === null && parts.of !== null ? `/ ${parts.of}` : '',
+    line: parts.line,
+    kg: kgShown !== null && kgShown !== undefined ? `${fmtKg(kgShown)} ${t('kg per cable')}` : '',
+    mode: MODE_NAMES[val.mode] || '',
+    who: cur ? cur.name : '',
+    phase,
+    color: PHASE_COLORS[phase],
+  }
+  const tv = useTrainerTV({ active: true, camera: cameraOn, facing, rotation: tvRotation, ...liftView, setStart })
+  const overlay = { ...liftView, time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
+  const pickTvRotation = v => { setTvRotation(v); writeTvRotation(v) }
+
   const exName = nameOf(val.exId)
   const inWarmup = machine.inWarmup
   const stateText = connected ? t('Connected') : linkState === 'connecting' ? t('Connecting…') : t('Not connected')
@@ -712,7 +747,12 @@ function Trainer({ pass, onGateLost }) {
     <div className="hdr vt-hdr">
       <button type="button" className="iconbtn" data-exit data-back="/home" onClick={leave} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
       <h1 style={{ margin: 0 }}>{t('Vitruvian trainer')}</h1>
+      {shownView === 'lift' && <Button size="small" icon="camera" className="vt-cam-b" variant={cameraOn ? 'primary' : 'tinted'} aria-pressed={cameraOn}
+        onClick={() => setCameraOn(on => !on)} disabled={!cameraOn && inSet} data-camera>{t('Camera')}</Button>}
     </div>
+
+    {cameraOn && shownView === 'lift' && <LiftCamera facing={facing} onFacing={setFacing} onClose={() => setCameraOn(false)}
+      overlay={overlay} inSet={inSet} nativeCamera={tv.connected} tv={tv.plugin} />}
 
     {/* The two ways in (owner, 2026-12-10): Start Lifting (the default) and Load a Class, always
         at the top so it is clear where you are. A set, its countdown or a session keeps the lift view. */}
@@ -894,6 +934,13 @@ function Trainer({ pass, onGateLost }) {
         </div>
       </Section>}
 
+      {/* The TV view (iPhone app): a TV hung on its side shows it upright and filling the screen. */}
+      {tv.available && <Section title={t('Vertical TV')} footer={t('When your iPhone mirrors to a TV, the TV shows the camera and the count, big. For a TV mounted on its side, turn the picture to match.')}>
+        <div className="vt-pad" data-tv-rotation>
+          <Segmented options={TV_ROTATIONS.map(v => ({ value: v, label: TV_ROTATION_NAMES[v]() }))} value={tvRotation} onChange={pickTvRotation} />
+        </div>
+      </Section>}
+
       {isAdmin && <Section title={t('Admin limits')} footer={t('Saved in this browser. A person new to a machine starts at 5 kg per cable.')}>
         <Stepper label={t('Weight cap per cable')} unit="kg" value={settings.capKg} step={0.5} min={CAP_BOUNDS.min} max={CAP_BOUNDS.max} onChange={saveAdminCap} disabled={connected} />
         {connected && <p className="sub">{t('Disconnect to change the cap.')}</p>}
@@ -910,6 +957,7 @@ function Trainer({ pass, onGateLost }) {
 const CSS = `
 .vt { padding-bottom: 140px; }
 .vt-hdr { position: sticky; top: var(--sat, 0px); z-index: 55; justify-content: flex-start; align-items: center; margin: 0 -4px 6px; padding: 6px 4px; background: var(--bg, #fff); }
+.vt-cam-b { margin-left: auto; }
 .vt-status { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }
 .vt-status .btn { margin-left: auto; }
 .vt-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line, #bbb); }

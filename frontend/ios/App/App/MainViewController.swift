@@ -60,6 +60,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(VoiceBridgePlugin())
         bridge?.registerPluginInstance(VitruvianBLEPlugin())
         bridge?.registerPluginInstance(SpeechInputPlugin())
+        bridge?.registerPluginInstance(TrainerTVPlugin())
         WidgetPreview.runIfAsked()
         NotificationCenter.default.addObserver(self, selector: #selector(textSizeChanged),
                                                name: UIContentSizeCategory.didChangeNotification, object: nil)

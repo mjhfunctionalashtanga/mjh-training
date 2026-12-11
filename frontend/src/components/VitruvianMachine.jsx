@@ -23,6 +23,7 @@ import { useWakeLock } from '../lib/wakelock.js'
 import { beep, unlock } from '../lib/sound.js'
 import { speak, voiceOpts, speechLang, voiceSpeaks } from '../lib/speech.js'
 import { MOBILE } from '../lib/mobile.js'
+import { countParts } from '../lib/lift-camera.ts'
 import { useStore } from '../store/useStore.js'
 import {
   repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, FINISH_PHRASE, WARMUP_REPS,
@@ -80,20 +81,18 @@ export function StopKeys() {
  * The live count, completed reps from 0: "Form check 0/3" through "3/3" during the calibration reps,
  * then "Reps 0/10" through "10/10" (an open set: "Reps 7", no target). The big number is the count
  * of the phase the lifter is in. `numAttr`: the data attribute on the number (each screen's own).
+ * The words come from lib/lift-camera.ts countParts, which the camera overlay and the TV use too.
  */
 export function RepCounter({ count, warmupTarget, numAttr }) {
-  const calibrating = count.warmup < warmupTarget
-  const target = typeof count.target === 'number' && count.target > 0 ? count.target : null
-  const big = calibrating ? count.warmup : count.working
-  const of = calibrating ? warmupTarget : target
+  const c = countParts(count, warmupTarget)
   return <>
-    <div className="vt-reps" aria-live="polite" data-rep-target={target ?? 'open'}>
-      <span className="vt-reps-n" {...{ [numAttr || 'data-reps']: true }}>{big}</span>
-      {of !== null && <span className="vt-reps-of">/ {of}</span>}
+    <div className="vt-reps" aria-live="polite" data-rep-target={c.target ?? 'open'}>
+      <span className="vt-reps-n" {...{ [numAttr || 'data-reps']: true }}>{c.big}</span>
+      {c.of !== null && <span className="vt-reps-of">/ {c.of}</span>}
     </div>
     <div className="sub vt-center vt-count-line" data-count-line>
-      <span data-form-check>{t('Form check {0}/{1}', Math.min(count.warmup, warmupTarget), warmupTarget)}</span>
-      {!calibrating && <>{' · '}<b data-rep-count>{target !== null ? t('Reps {0}/{1}', count.working, target) : t('Reps {0}', count.working)}</b></>}
+      <span data-form-check>{c.formCheck}</span>
+      {c.reps !== null && <>{' · '}<b data-rep-count>{c.reps}</b></>}
     </div>
   </>
 }

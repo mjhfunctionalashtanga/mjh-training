@@ -41,6 +41,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if #available(iOS 26.0, *), options.shouldHandleActiveWorkoutRecovery {
             PhoneWorkoutSession.shared.recover()
         }
+        // An external display (Screen Mirroring to an Apple TV, a cable): its own scene, which
+        // TrainerTVPlugin.swift fills only while the Vitruvian lift screen asks; otherwise it mirrors.
+        if TrainerTV.isExternal(connectingSceneSession.role) {
+            let external = UISceneConfiguration(name: "External Display", sessionRole: connectingSceneSession.role)
+            external.delegateClass = ExternalDisplaySceneDelegate.self
+            return external
+        }
         let sceneConfiguration = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
         sceneConfiguration.delegateClass = SceneDelegate.self
         return sceneConfiguration

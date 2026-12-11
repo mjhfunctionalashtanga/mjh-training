@@ -355,6 +355,38 @@ export async function saveImageToPhotos(blob, filename) {
   }
 }
 
+// A video of a set from the Vitruvian lift screen's camera (components/LiftCamera.jsx) into
+// Photos: written to the cache in 3 MB pieces as shareExportBlob does, added by SaveImage's
+// saveVideo (iOS, add-only), the cache copy deleted. Resolves 'saved' or 'denied'; where there is
+// no saveVideo (Android), the share sheet instead ('shared'). Nothing goes to a server.
+export async function saveVideoToPhotos(blob, filename) {
+  const { Filesystem, Directory } = await import('@capacitor/filesystem')
+  const { registerPlugin } = await import('@capacitor/core')
+  const { toBase64 } = await import('./media-store-fs.js')
+  const CHUNK = 3 * 1024 * 1024
+  for (let o = 0; o < blob.size || o === 0; o += CHUNK) {
+    const data = toBase64(new Uint8Array(await blob.slice(o, o + CHUNK).arrayBuffer()))
+    if (o === 0) await Filesystem.writeFile({ path: filename, directory: Directory.Cache, data })
+    else await Filesystem.appendFile({ path: filename, directory: Directory.Cache, data })
+    if (!blob.size) break
+  }
+  const { uri } = await Filesystem.getUri({ path: filename, directory: Directory.Cache })
+  let shared = false
+  try {
+    await registerPlugin('SaveImage').saveVideo({ path: uri })
+    return 'saved'
+  } catch (e) {
+    if (e?.code === 'denied') return 'denied'
+    if (e?.code !== 'unsupported' && e?.code !== 'UNIMPLEMENTED') throw e
+    const { Share } = await import('@capacitor/share')
+    shared = true
+    await Share.share({ title: filename, url: uri })
+    return 'shared'
+  } finally {
+    if (!shared) Filesystem.deleteFile({ path: filename, directory: Directory.Cache }).catch(() => {})
+  }
+}
+
 // Hand a self-contained HTML document (lib/plan-share.js planPrintHTML) to the OS print flow.
 // Android routes it through the system PrintManager — "Save as PDF", "Save to Drive", a real
 // printer; iOS through the print sheet — "Save to Files" (as PDF), share, print. Either way the

@@ -15,6 +15,7 @@ const { useStore } = await import('../store/useStore.js')
 const { useUI } = await import('../store/useUI.js')
 const { default: VitruvianTrainer } = await import('./VitruvianTrainer.jsx')
 const { setNav } = await import('../lib/nav.js')
+const { setTrainerTVPlugin } = await import('../lib/trainer-tv.ts')
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const RESET = '0a000000'
@@ -1545,5 +1546,204 @@ describe('calibration reps: always 3, not a setting', () => {
     await click('[data-start]')
     await tick(3100)
     expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
+  })
+})
+
+// ---------------------------------------------------------------------------------------------
+// The camera mirror and the TV (owner, 2026-12-11; components/LiftCamera.jsx, lib/lift-camera.ts).
+// getUserMedia, MediaRecorder and the TV plugin are fakes: the camera only watches.
+describe('the camera mirror and the TV', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const rep = async () => { for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+  let media, saved
+  function fakeMedia() {
+    const tracks = []
+    const mk = kind => { const tr = { kind, stop: vi.fn(), addEventListener: vi.fn() }; tracks.push(tr); return tr }
+    const getUserMedia = vi.fn(async c => {
+      const v = c.video ? [mk('video')] : []
+      const a = c.audio ? [mk('audio')] : []
+      return { getTracks: () => [...v, ...a], getVideoTracks: () => v, getAudioTracks: () => a }
+    })
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true, writable: true })
+    const recorders = []
+    globalThis.MediaRecorder = class {
+      constructor(stream, opts) { this.stream = stream; this.opts = opts; this.state = 'inactive'; this.mimeType = opts?.mimeType || ''; recorders.push(this) }
+      start() { this.state = 'recording' }
+      stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['frames'], { type: 'video/mp4' }) }); this.onstop?.() }
+      static isTypeSupported(ty) { return ty.startsWith('video/mp4') }
+    }
+    globalThis.MediaStream = class { constructor(t) { this.tracks = t } getTracks() { return this.tracks } }
+    return { getUserMedia, tracks, recorders }
+  }
+  function fakeTV({ connected = false } = {}) {
+    const listeners = {}
+    return {
+      listeners,
+      status: vi.fn(async () => ({ supported: true, connected })),
+      update: vi.fn(async () => {}),
+      camera: vi.fn(async o => ({ on: !!o.on })),
+      startRecording: vi.fn(async () => ({ recording: true })),
+      stopRecording: vi.fn(async () => ({ path: 'file:///tmp/mjh-set-1.mov' })),
+      saveRecording: vi.fn(async () => ({ saved: true })),
+      addListener: vi.fn((ev, fn) => { listeners[ev] = fn; return { remove: vi.fn() } }),
+    }
+  }
+  beforeEach(() => {
+    media = fakeMedia()
+    saved = []
+    URL.createObjectURL = vi.fn(b => { saved.push(b); return 'blob:x' })
+    URL.revokeObjectURL = vi.fn()
+  })
+  afterEach(() => {
+    setTrainerTVPlugin(null)
+    delete globalThis.MediaRecorder
+    delete globalThis.MediaStream
+  })
+
+  it('Camera turns the top into a live view, front mirrored, back not; Camera off stops it', async () => {
+    await mount()
+    expect($('[data-lift-camera]')).toBeNull()
+    expect(media.getUserMedia).not.toHaveBeenCalled()
+    await click('[data-camera]')
+    expect($('[data-lift-camera]').dataset.liftCamera).toBe('on')
+    expect(media.getUserMedia.mock.calls[0][0].video.facingMode).toEqual({ ideal: 'user' })
+    expect(media.getUserMedia.mock.calls[0][0].audio).toBe(false)
+    expect($('[data-camera-video]').dataset.mirrored).toBe('yes')
+    await click('[data-camera-flip]')
+    expect(media.tracks[0].stop).toHaveBeenCalled()
+    expect(media.getUserMedia.mock.calls[1][0].video.facingMode).toEqual({ ideal: 'environment' })
+    expect($('[data-camera-video]').dataset.mirrored).toBe('no')
+    await click('[data-camera-off]')
+    expect($('[data-lift-camera]')).toBeNull()
+    expect(media.tracks.every(tr => tr.stop.mock.calls.length > 0)).toBe(true)
+  })
+
+  it('the overlay shows the shared counter, the weight and the mode; STOP still stops', async () => {
+    known()
+    const landed = await connected()
+    await click('[data-camera]')
+    expect($('[data-overlay-line]').textContent).toBe('Form check 0/3')
+    expect([...host.querySelectorAll('[data-overlay-meta]')].map(x => x.textContent)).toEqual(['5 kg per cable', 'Old School'])
+    await click('[data-start]')
+    await tick(3100)
+    expect($('[data-overlay-reps]').textContent).toBe('0')
+    await rep()
+    expect($('[data-overlay-line]').textContent).toBe('Form check 1/3')
+    expect($('[data-overlay-line]').textContent).toBe($('[data-form-check]').textContent)
+    expect($('[data-overlay-time]').textContent).toMatch(/^0:0\d$/)
+    // The same STOP, untouched by the camera.
+    await click('[data-stop]')
+    expect(landed[landed.length - 1]).toBe(RESET)
+    expect($('[data-live]')).toBeNull()
+  }, 20_000)
+
+  it('the camera stops when the screen goes away', async () => {
+    await mount()
+    await click('[data-camera]')
+    expect(media.tracks).toHaveLength(1)
+    for (const r of roots.splice(0)) await act(async () => r.unmount())
+    expect(media.tracks[0].stop).toHaveBeenCalled()
+  })
+
+  it('the camera stops when the page is hidden', async () => {
+    await mount()
+    await click('[data-camera]')
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await tick(10)
+    expect(media.tracks[0].stop).toHaveBeenCalled()
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+  })
+
+  it('records only when chosen: the set, saved on this device once it is over', async () => {
+    known()
+    await connected()
+    await click('[data-camera]')
+    await click('[data-start]')
+    await tick(3100)
+    await click('[data-stop]')
+    expect(media.recorders).toHaveLength(0)
+    expect(saved).toHaveLength(0)
+    // Chosen before the set: waits for it, starts with the 3-2-1, stops and saves at its end.
+    await click('[data-record]')
+    expect($('[data-record]').dataset.record).toBe('armed')
+    expect(media.recorders).toHaveLength(0)
+    await click('[data-start]')
+    expect(media.recorders).toHaveLength(1)
+    expect(media.recorders[0].state).toBe('recording')
+    expect(media.recorders[0].opts.mimeType).toBe('video/mp4;codecs=avc1')
+    // No sound unless chosen: the video track only.
+    expect(media.recorders[0].stream.tracks.map(tr => tr.kind)).toEqual(['video'])
+    expect($('[data-recording]')).not.toBeNull()
+    await tick(3100)
+    await click('[data-stop]')
+    expect(media.recorders[0].state).toBe('inactive')
+    expect(saved).toHaveLength(1)
+    expect($('[data-camera-note]').textContent).toBe('Video downloaded to this device.')
+    // One set: the next one is not recorded unless chosen again.
+    expect($('[data-record]').dataset.record).toBe('off')
+    await click('[data-start]')
+    await tick(3100)
+    expect(media.recorders).toHaveLength(1)
+  }, 20_000)
+
+  it('the TV gets the state at rep events only, and is let go of on the way out', async () => {
+    known()
+    const tv = fakeTV({ connected: true })
+    setTrainerTVPlugin(tv)
+    await connected()
+    const last = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
+    expect(last()).toMatchObject({ active: true, camera: false, line: 'Form check 0/3', kg: '5 kg per cable', mode: 'Old School', phase: 'idle', rotation: 'off' })
+    await click('[data-start]')
+    await tick(3100)
+    expect(last()).toMatchObject({ phase: 'calibrating', big: '0' })
+    expect(last().setStart).toBeGreaterThan(0)
+    const before = tv.update.mock.calls.length
+    // A rep is nine handle readings 110 ms apart; only the counted rep sends anything.
+    await rep()
+    expect(last()).toMatchObject({ line: 'Form check 1/3', big: '1' })
+    expect(tv.update.mock.calls.length).toBe(before + 1)
+    await click('[data-stop]')
+    for (const r of roots.splice(0)) await act(async () => r.unmount())
+    expect(last()).toMatchObject({ active: false, camera: false })
+    expect(tv.camera).toHaveBeenLastCalledWith(expect.objectContaining({ on: false }))
+  }, 20_000)
+
+  it('with a TV the camera is the TV’s: the page lets go of its own; Record goes natively, saved after the set', async () => {
+    known()
+    const tv = fakeTV({ connected: true })
+    setTrainerTVPlugin(tv)
+    await connected()
+    await click('[data-camera]')
+    expect(media.getUserMedia).not.toHaveBeenCalled()
+    expect(tv.camera).toHaveBeenCalledWith({ on: true, facing: 'user' })
+    expect($('[data-camera-on-tv]')).not.toBeNull()
+    expect(tv.update.mock.calls[tv.update.mock.calls.length - 1][0].camera).toBe(true)
+    await click('[data-record]')
+    await click('[data-start]')
+    expect(tv.startRecording).toHaveBeenCalledWith({ audio: false })
+    await tick(3100)
+    await click('[data-stop]')
+    expect(tv.stopRecording).toHaveBeenCalled()
+    expect(tv.saveRecording).toHaveBeenCalledWith({ path: 'file:///tmp/mjh-set-1.mov' })
+    // The TV goes away mid-session: back to the page's camera.
+    await act(async () => { tv.listeners.display({ connected: false }) })
+    await tick(10)
+    expect(tv.camera).toHaveBeenLastCalledWith({ on: false, facing: 'user' })
+    expect(media.getUserMedia).toHaveBeenCalledTimes(1)
+  }, 20_000)
+
+  it('Vertical TV: only with the TV plugin, kept', async () => {
+    await mount()
+    expect($('[data-tv-rotation]')).toBeNull()
+    for (const r of roots.splice(0)) await act(async () => r.unmount())
+    const tv = fakeTV()
+    setTrainerTVPlugin(tv)
+    await mount()
+    const left = [...$('[data-tv-rotation]').querySelectorAll('button')].find(b => b.textContent === 'Rotate left')
+    await act(async () => { left.click() })
+    await tick(10)
+    expect(localStorage.getItem('mjh_vitruvian_tv_rotation_v1')).toBe('left')
+    expect(tv.update.mock.calls[tv.update.mock.calls.length - 1][0].rotation).toBe('left')
   })
 })

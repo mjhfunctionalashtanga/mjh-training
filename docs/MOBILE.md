@@ -184,8 +184,11 @@ never stored.
 - **Permissions:** Android already has the camera (Capacitor's WebView answers the progress-photo
   camera's `getUserMedia` with it). iOS asks for the camera
   (`NSCameraUsageDescription`, now also for photos and videos of exercises, for filming a
-  set and for the progress-photo camera) and, to record a video with sound from the picker, the microphone
-  (`NSMicrophoneUsageDescription`).
+  set, for the progress-photo camera and for the Vitruvian trainer's camera mirror and TV view) and,
+  to record a video with sound from the picker, the microphone
+  (`NSMicrophoneUsageDescription`). Saving to Photos is add-only (`NSPhotoLibraryAddUsageDescription`:
+  the share card, a progress comparison, the trainer's set videos; docs/dev/vitruvian.md "Camera
+  mirror and the TV").
 
 ### Filming a set
 

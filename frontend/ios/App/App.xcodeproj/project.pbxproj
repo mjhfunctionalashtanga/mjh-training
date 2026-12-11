@@ -25,6 +25,7 @@
 		AA0818000000000000000002 /* PhoneWorkoutPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0818000000000000000001 /* PhoneWorkoutPlugin.swift */; };
 		AA7B1E000000000000000002 /* VitruvianBLEPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7B1E000000000000000001 /* VitruvianBLEPlugin.swift */; };
 		AA7B1F000000000000000002 /* SpeechInputPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7B1F000000000000000001 /* SpeechInputPlugin.swift */; };
+		AA7C2F000000000000000002 /* TrainerTVPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7C2F000000000000000001 /* TrainerTVPlugin.swift */; };
 		AA0200000000000000000002 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0200000000000000000001 /* MainViewController.swift */; };
 		AA0200000000000000000004 /* RestAlertPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0200000000000000000003 /* RestAlertPlugin.swift */; };
 		AA0200000000000000000006 /* RestTone.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0200000000000000000005 /* RestTone.swift */; };
@@ -67,6 +68,7 @@
 		AA0818000000000000000001 /* PhoneWorkoutPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWorkoutPlugin.swift; sourceTree = "<group>"; };
 		AA7B1E000000000000000001 /* VitruvianBLEPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitruvianBLEPlugin.swift; sourceTree = "<group>"; };
 		AA7B1F000000000000000001 /* SpeechInputPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechInputPlugin.swift; sourceTree = "<group>"; };
+		AA7C2F000000000000000001 /* TrainerTVPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainerTVPlugin.swift; sourceTree = "<group>"; };
 		AA0100000000000000000001 /* PrintPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintPlugin.swift; sourceTree = "<group>"; };
 		AA01000000000000000005A1 /* SaveImagePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveImagePlugin.swift; sourceTree = "<group>"; };
 		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
@@ -205,6 +207,7 @@
 				AA0818000000000000000001 /* PhoneWorkoutPlugin.swift */,
 				AA7B1E000000000000000001 /* VitruvianBLEPlugin.swift */,
 				AA7B1F000000000000000001 /* SpeechInputPlugin.swift */,
+				AA7C2F000000000000000001 /* TrainerTVPlugin.swift */,
 				AA0200000000000000000001 /* MainViewController.swift */,
 				AA0200000000000000000003 /* RestAlertPlugin.swift */,
 				AA0200000000000000000005 /* RestTone.swift */,
@@ -402,6 +405,7 @@
 				AA0818000000000000000002 /* PhoneWorkoutPlugin.swift in Sources */,
 				AA7B1E000000000000000002 /* VitruvianBLEPlugin.swift in Sources */,
 				AA7B1F000000000000000002 /* SpeechInputPlugin.swift in Sources */,
+				AA7C2F000000000000000002 /* TrainerTVPlugin.swift in Sources */,
 				AA0200000000000000000002 /* MainViewController.swift in Sources */,
 				AA0200000000000000000004 /* RestAlertPlugin.swift in Sources */,
 				AA0200000000000000000006 /* RestTone.swift in Sources */,
