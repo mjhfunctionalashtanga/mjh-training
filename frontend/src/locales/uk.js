@@ -6192,6 +6192,7 @@ export default {
   "Circuit {0} of {1}": "Коло {0} з {1}",
   "Next circuit": "Наступне коло",
   "Next set": "Наступний підхід",
+  "Side {0}": "Сторона {0}",
   "{0} supersets": "Суперсетів: {0}",
   "Vitruvian only": "Лише Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Підходи гостей не зберігаються. Створи акаунт, щоб їх залишити.",

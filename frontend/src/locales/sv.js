@@ -6242,6 +6242,7 @@ export default {
   "Circuit {0} of {1}": "Cirkel {0} av {1}",
   "Next circuit": "Nästa cirkel",
   "Next set": "Nästa set",
+  "Side {0}": "Sida {0}",
   "{0} supersets": "{0} superset",
   "Vitruvian only": "Bara Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Gästers set sparas inte. Skapa ett konto för att behålla dem.",

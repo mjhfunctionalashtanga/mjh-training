@@ -6195,6 +6195,7 @@ export default {
   "Circuit {0} of {1}": "Devre {0} / {1}",
   "Next circuit": "Sonraki devre",
   "Next set": "Sonraki set",
+  "Side {0}": "{0}. taraf",
   "{0} supersets": "{0} süperset",
   "Vitruvian only": "Yalnızca Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Misafir setleri kaydedilmez. Bunları saklamak için bir hesap oluştur.",

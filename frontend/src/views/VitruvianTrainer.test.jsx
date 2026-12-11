@@ -1319,6 +1319,21 @@ describe('the Vitruvian only shelf: machine supersets (MJH Training)', () => {
     expect($('[data-kg]').textContent).toBe('7.5')
   }, 30_000)
 
+  it('a one-sided move: A1 · Side 1, then A1 · Side 2, then A2', async () => {
+    const vit = { v: 1, mode: 'oldSchool', reps: 12, kgPerCable: 3 }
+    const ex = ['4421', '4421', '0873'].map(id => ({ id, reps: 12, sg: 'a', sgName: 'Kickback + crunch', sgCircuit: { mode: 'intervals', work: 50, rest: 15, rounds: 3 }, vitruvian: vit }))
+    useStore.getState().update(s => { s.routines = [{ id: 'v2', name: 'Vitruvian · Glutes + Core · 20 min · 1', ex }] })
+    await connected()
+    await click('[data-view="classes"]')
+    await act(async () => buttons().find(b => b.textContent.includes('Vitruvian · Glutes + Core')).click())
+    await tick(10)
+    expect($('[data-class-part]').textContent).toContain('A1 · Side 1 · Round 1 of 3')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('A1 · Side 2 · Round 1 of 3')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('A2 · Round 1 of 3')
+  })
+
   it('two people on a superset take turns on each set (no stations needed), and go on together to the next set', async () => {
     useStore.getState().update(s => { s.routines = [supersets('v1', 'Vitruvian · Lower · 20 min · 1')] })
     await connected()

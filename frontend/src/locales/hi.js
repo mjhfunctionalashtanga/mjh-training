@@ -6195,6 +6195,7 @@ export default {
   "Circuit {0} of {1}": "सर्किट {0} / {1}",
   "Next circuit": "अगला सर्किट",
   "Next set": "अगला सेट",
+  "Side {0}": "पक्ष {0}",
   "{0} supersets": "{0} सुपरसेट",
   "Vitruvian only": "केवल Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "मेहमानों के सेट सहेजे नहीं जाते। इन्हें रखने के लिए अकाउंट बनाएँ।",

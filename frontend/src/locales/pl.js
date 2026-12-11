@@ -6195,6 +6195,7 @@ export default {
   "Circuit {0} of {1}": "Obwód {0} z {1}",
   "Next circuit": "Następny obwód",
   "Next set": "Następna seria",
+  "Side {0}": "Strona {0}",
   "{0} supersets": "Superserie: {0}",
   "Vitruvian only": "Tylko Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Serie gości nie są zapisywane. Załóż konto, żeby je zachować.",

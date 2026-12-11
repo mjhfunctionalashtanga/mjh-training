@@ -6195,6 +6195,7 @@ export default {
   "Circuit {0} of {1}": "Circuit {0} sur {1}",
   "Next circuit": "Circuit suivant",
   "Next set": "Série suivante",
+  "Side {0}": "Côté {0}",
   "{0} supersets": "{0} superséries",
   "Vitruvian only": "Vitruvian uniquement",
   "Guest sets are not saved. Make an account to keep these.": "Les séries des invités ne sont pas enregistrées. Créez un compte pour les garder.",

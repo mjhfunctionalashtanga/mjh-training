@@ -2452,6 +2452,7 @@ export default {
   "Mark as warm-up": "Markér som opvarmning",
   "Mark as work set": "Markér som arbejdssæt",
   "Next set": "Næste sæt",
+  "Side {0}": "Side {0}",
   "Next superset set": "Næste supersæt-sæt",
   "Previous set": "Forrige sæt",
   "Previous superset set": "Forrige supersæt-sæt",

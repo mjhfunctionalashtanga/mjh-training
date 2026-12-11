@@ -12,6 +12,8 @@
 // machine slots (A1, A2, ...), no other station. One machine, one lifter: its parts are its sets in
 // the order they are done, A1 round 1, A2 round 1, A1 round 2, ..., each loaded with one tap of
 // Next, each started with a tap as always. Such a part has no stations and one set (`rounds` 1).
+// A one-sided move is the same exercise in two slots in a row: one exercise (A1), side 1 then
+// side 2, each a full set (owner, 2026-12-11: "one side then the other").
 // Read only on the Vitruvian only shelf, so no other routine of machine-only groups (his own
 // "Michael · Vitruvian · Day n" plans) turns into a class by it.
 //
@@ -29,8 +31,9 @@ export interface ClassPart {
   exId: string
   rounds: number
   stations: ClassStation[]
-  /** A machine superset's set: its tag (A1, B2: superset letter, place in it) and its round. */
-  superset?: { tag: string, round: number, rounds: number }
+  /** A machine superset's set: its tag (A1, B2: superset letter, place in it), its round, and for
+   *  a one-sided move (the same exercise in two slots in a row) which side, 1 or 2. */
+  superset?: { tag: string, round: number, rounds: number, side?: number }
 }
 export interface TrainerClass { id: string, name: string, parts: ClassPart[] }
 
@@ -64,8 +67,21 @@ export function classOf(rt: RoutineLike | null | undefined, isMachine: (e: Slot)
     const name = typeof first.sgName === 'string' ? first.sgName : ''
     if (shelf && machine.length >= 2 && machine.length === g.idx.length) {
       const L = String.fromCharCode(65 + (letter++ % 26))
+      const idOf = (slot: number) => String((ex[slot] as Slot).id)
+      // Each slot's place: the exercise number in the superset, and its side when it has two.
+      const place: Array<{ n: number, side?: number }> = []
+      machine.forEach((slot, k) => {
+        const prev = k > 0 ? machine[k - 1] as number : -1
+        const next = k + 1 < machine.length ? machine[k + 1] as number : -1
+        const last = place[k - 1]
+        if (last && idOf(prev) === idOf(slot) && last.side === 1) place.push({ n: last.n, side: 2 })
+        else place.push({ n: (last?.n ?? 0) + 1, ...(next >= 0 && idOf(next) === idOf(slot) ? { side: 1 } : {}) })
+      })
       for (let r = 1; r <= cfg.rounds; r++) {
-        machine.forEach((slot, k) => parts.push({ sg: g.sg, name, slot, exId: String((ex[slot] as Slot).id), rounds: 1, stations: [], superset: { tag: `${L}${k + 1}`, round: r, rounds: cfg.rounds } }))
+        machine.forEach((slot, k) => {
+          const pl = place[k] as { n: number, side?: number }
+          parts.push({ sg: g.sg, name, slot, exId: idOf(slot), rounds: 1, stations: [], superset: { tag: `${L}${pl.n}`, round: r, rounds: cfg.rounds, ...(pl.side ? { side: pl.side } : {}) } })
+        })
       }
       continue
     }

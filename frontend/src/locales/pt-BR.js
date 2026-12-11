@@ -4604,6 +4604,7 @@ export const PT_BR_OVERRIDES = {
   "Circuit {0} of {1}": "Circuito {0} de {1}",
   "Next circuit": "Próximo circuito",
   "Next set": "Próxima série",
+  "Side {0}": "Lado {0}",
   "{0} supersets": "{0} supersséries",
   "Vitruvian only": "Só Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "As séries de convidados não são salvas. Crie uma conta para guardá-las.",

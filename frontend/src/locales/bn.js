@@ -6274,6 +6274,7 @@ export default {
   "Circuit {0} of {1}": "সার্কিট {0}/{1}",
   "Next circuit": "পরের সার্কিট",
   "Next set": "পরের সেট",
+  "Side {0}": "দিক {0}",
   "{0} supersets": "{0}টি সুপারসেট",
   "Vitruvian only": "শুধু Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "অতিথিদের সেট সেভ হয় না। এগুলো রাখতে একটি অ্যাকাউন্ট খুলুন।",

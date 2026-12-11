@@ -2420,6 +2420,7 @@ export default {
   "Mark as warm-up": "علامت گذاری به عنوان گرم‌کردن",
   "Mark as work set": "علامت‌گذاری به عنوان ست اصلی",
   "Next set": "ست بعدی",
+  "Side {0}": "سمت {0}",
   "Next superset set": "ست سوپرست بعدی",
   "Previous set": "ست قبلی",
   "Previous superset set": "ست سوپرست قبلی",

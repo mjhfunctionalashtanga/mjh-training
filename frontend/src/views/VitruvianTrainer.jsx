@@ -92,14 +92,14 @@ export default function VitruvianTrainer() {
 
 const secs = ms => (Math.round(ms / 100) / 10).toFixed(1)
 
-/** Where a class is: "Circuit 2 of 3" (a superset's set: "A1 · Round 2 of 3"), its name, and Next (null while a set runs). */
+/** Where a class is: "Circuit 2 of 3" (a superset's set: "A1 · Round 2 of 3", "A1 · Side 1 · Round 2 of 3"), its name, and Next (null while a set runs). */
 function ClassPartBar({ cls, part, onNext, onList }) {
   const p = cls.parts[part]
   const more = part + 1 < cls.parts.length
   const ss = p?.superset
   return <div className="vt-part" data-class-part={part + 1}>
     {onList && <Button size="small" icon="chevronLeft" onClick={onList} data-class-list aria-label={t('Classes')} />}
-    <div className="vt-part-t"><b>{ss ? `${ss.tag} · ${t('Round {0} of {1}', ss.round, ss.rounds)}` : cls.parts.length > 1 ? t('Circuit {0} of {1}', part + 1, cls.parts.length) : cls.name}</b>{p?.name ? <span className="sub"> · {p.name}</span> : null}</div>
+    <div className="vt-part-t"><b>{ss ? [ss.tag, ss.side ? t('Side {0}', ss.side) : '', t('Round {0} of {1}', ss.round, ss.rounds)].filter(Boolean).join(' · ') : cls.parts.length > 1 ? t('Circuit {0} of {1}', part + 1, cls.parts.length) : cls.name}</b>{p?.name ? <span className="sub"> · {p.name}</span> : null}</div>
     {more && <Button size="small" onClick={onNext || undefined} disabled={!onNext} data-next-circuit>{ss ? t('Next set') : t('Next circuit')}</Button>}
   </div>
 }

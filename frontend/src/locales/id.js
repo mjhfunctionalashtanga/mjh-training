@@ -2449,6 +2449,7 @@ export default {
   "Mark as warm-up": "Tandai sebagai pemanasan",
   "Mark as work set": "Tandai sebagai set utama",
   "Next set": "Set berikutnya",
+  "Side {0}": "Sisi {0}",
   "Next superset set": "Set superset berikutnya",
   "Previous set": "Set sebelumnya",
   "Previous superset set": "Set superset sebelumnya",

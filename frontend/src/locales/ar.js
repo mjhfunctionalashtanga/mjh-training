@@ -6250,6 +6250,7 @@ export default {
   "Circuit {0} of {1}": "الدائرة {0} من {1}",
   "Next circuit": "الدائرة التالية",
   "Next set": "المجموعة التالية",
+  "Side {0}": "الجانب {0}",
   "{0} supersets": "{0} مجموعات مركّبة",
   "Vitruvian only": "Vitruvian فقط",
   "Guest sets are not saved. Make an account to keep these.": "لا تُحفظ مجموعات الضيوف. أنشئ حسابًا للاحتفاظ بها.",

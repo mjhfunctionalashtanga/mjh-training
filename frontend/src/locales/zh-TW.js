@@ -6188,6 +6188,7 @@ export default {
   "Circuit {0} of {1}": "第 {0} 個循環，共 {1} 個",
   "Next circuit": "下一個循環",
   "Next set": "下一組",
+  "Side {0}": "第 {0} 側",
   "{0} supersets": "{0} 組超級組",
   "Vitruvian only": "僅 Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "訪客的組不會儲存。建立帳號就能保留。",

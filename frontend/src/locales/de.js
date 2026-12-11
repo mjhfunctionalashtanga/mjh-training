@@ -6215,6 +6215,7 @@ export default {
   "Circuit {0} of {1}": "Zirkel {0} von {1}",
   "Next circuit": "Nächster Zirkel",
   "Next set": "Nächster Satz",
+  "Side {0}": "Seite {0}",
   "{0} supersets": "{0} Supersätze",
   "Vitruvian only": "Nur Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Sätze von Gästen werden nicht gespeichert. Leg ein Konto an, um sie zu behalten.",

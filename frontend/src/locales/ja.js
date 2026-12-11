@@ -2117,6 +2117,7 @@ export default {
   "Mark as warm-up": "ウォームアップに設定",
   "Mark as work set": "メインセットに設定",
   "Next set": "次のセット",
+  "Side {0}": "サイド {0}",
   "Next superset set": "スーパーセットの次のセット",
   "Previous set": "前のセット",
   "Previous superset set": "スーパーセットの前のセット",

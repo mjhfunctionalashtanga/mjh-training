@@ -6198,6 +6198,7 @@ export default {
   "Circuit {0} of {1}": "{0}. kör / {1}",
   "Next circuit": "Következő kör",
   "Next set": "Következő sorozat",
+  "Side {0}": "{0}. oldal",
   "{0} supersets": "{0} szuperszett",
   "Vitruvian only": "Csak Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "A vendégek sorozatai nem mentődnek. Hozz létre fiókot, hogy megmaradjanak.",

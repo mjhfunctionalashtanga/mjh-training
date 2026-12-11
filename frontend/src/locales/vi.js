@@ -6161,6 +6161,7 @@ export default {
   "Circuit {0} of {1}": "Vòng {0}/{1}",
   "Next circuit": "Vòng tiếp theo",
   "Next set": "Hiệp tiếp theo",
+  "Side {0}": "Bên {0}",
   "{0} supersets": "{0} superset",
   "Vitruvian only": "Chỉ Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Hiệp của khách không được lưu. Hãy tạo tài khoản để giữ lại.",

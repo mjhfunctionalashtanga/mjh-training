@@ -2391,6 +2391,7 @@ export default {
   "Mark as warm-up": "Pažymėti kaip apšilimą",
   "Mark as work set": "Pažymėti kaip darbo seriją",
   "Next set": "Kita serija",
+  "Side {0}": "{0} pusė",
   "Next superset set": "Kitas superseto pratimas",
   "Previous set": "Ankstesnė serija",
   "Previous superset set": "Ankstesnis superseto pratimas",

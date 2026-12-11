@@ -6206,6 +6206,7 @@ export default {
   "Circuit {0} of {1}": "เซอร์กิต {0} จาก {1}",
   "Next circuit": "เซอร์กิตถัดไป",
   "Next set": "เซตถัดไป",
+  "Side {0}": "ข้าง {0}",
   "{0} supersets": "{0} ซูเปอร์เซต",
   "Vitruvian only": "เฉพาะ Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "เซ็ตของแขกจะไม่ถูกบันทึก สร้างบัญชีเพื่อเก็บไว้",

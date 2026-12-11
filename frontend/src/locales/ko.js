@@ -6195,6 +6195,7 @@ export default {
   "Circuit {0} of {1}": "서킷 {0}/{1}",
   "Next circuit": "다음 서킷",
   "Next set": "다음 세트",
+  "Side {0}": "{0}번째 쪽",
   "{0} supersets": "슈퍼세트 {0}개",
   "Vitruvian only": "Vitruvian 전용",
   "Guest sets are not saved. Make an account to keep these.": "게스트의 세트는 저장되지 않아요. 남기려면 계정을 만드세요.",

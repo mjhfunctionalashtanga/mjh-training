@@ -65,6 +65,15 @@ describe('trainer classes', () => {
     expect(supersetCount(k)).toBe(0)
     expect(k.parts[0].superset).toBeUndefined()
   })
+  it('a one-sided move is the same exercise in two slots in a row: one tag, side 1 then side 2, each round', () => {
+    const one = (sg, ids) => ids.map(id => ({ id, reps: 12, sg, sgName: 'Glutes', sgCircuit: SS(), vitruvian: { v: 1, mode: 'oldSchool', reps: 12, kgPerCable: 3 } }))
+    const c = classOf({ id: 'v', name: 'Vitruvian · Glutes + Core · 20 min · 1', ex: one('a', ['4421', '4421', '0873']) }, machine)
+    expect(c.parts.slice(0, 4).map(p => [p.superset.tag, p.superset.side ?? null, p.superset.round, p.slot])).toEqual([
+      ['A1', 1, 1, 0], ['A1', 2, 1, 1], ['A2', null, 1, 2], ['A1', 1, 2, 0],
+    ])
+    const two = classOf({ id: 'v', name: 'Vitruvian · x', ex: one('a', ['1202', '1202', '8193', '8193']) }, machine)
+    expect(two.parts.slice(0, 4).map(p => `${p.superset.tag}/${p.superset.side}`)).toEqual(['A1/1', 'A1/2', 'A2/1', 'A2/2'])
+  })
   it('a lone machine slot is still not a class (a superset needs two); machine-only groups count only on the shelf', () => {
     expect(classOf({ id: 'x', name: 'Vitruvian · x', ex: [pair('a', '', SS(), '6544', '6552')[0]] }, machine)).toBe(null)
     expect(classOf({ id: 'm', name: 'Michael · Vitruvian · Day 1', ex: pair('a', '', SS(), '6544', '6552') }, machine)).toBe(null)

@@ -6161,6 +6161,7 @@ export default {
   "Circuit {0} of {1}": "Okruh {0} z {1}",
   "Next circuit": "Další okruh",
   "Next set": "Další série",
+  "Side {0}": "Strana {0}",
   "{0} supersets": "{0} supersérií",
   "Vitruvian only": "Jen Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Série hostů se neukládají. Založ si účet, ať o ně nepřijdeš.",
