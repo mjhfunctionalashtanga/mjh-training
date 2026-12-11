@@ -362,6 +362,20 @@ describe('the lift view: no plans list, the Exercise row opens the cable picker'
     expect(exerciseRow().textContent).toMatch(/cable curl/i)
   })
 
+  it('the squat belt move (catalogue 2950, a lever exercise) sets and logs like any other', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } } }))
+    await connected()
+    await act(async () => exerciseRow().click())
+    await renderSheet()
+    await act(async () => sheetHost.querySelector('[data-cable-ex="2950"]').click())
+    await tick(10)
+    expect(exerciseRow().textContent).toMatch(/belt squat/i)
+    await liftASet()
+    const e = useStore.getState().S.workouts.at(-1).entries[0]
+    expect(e.id).toBe('2950')
+    expect(e.sets[0]).toMatchObject({ src: 'vitruvian' })
+  }, 20_000)
+
   it('the picked exercise is the one the set logs', async () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } } }))
     await connected()

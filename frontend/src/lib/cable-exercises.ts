@@ -12,8 +12,9 @@
 //   comes up from the floor behind you (owner, 2026-12-10).
 // - The attachments at the gym: handles, bar, ankle straps, strap couplers, squat belt. A name that
 //   needs one the gym lacks (rope, V-bar, lat bar, parallel bar, mag grip, arm blaster, head
-//   harness, wrist straps) is left out; an SZ bar, straight bar or bent bar is the bar. No name
-//   points to strap couplers or the squat belt, so nothing is put there by guess.
+//   harness, wrist straps) is left out; an SZ bar, straight bar or bent bar is the bar.
+// - The squat belt and the strap couplers come from no name: MACHINE_MOVES puts the two moves
+//   the owner named on them, by catalogue id (owner, 2026-12-11).
 // - A few names need other kit the gym does not have (a stability or exercise ball, a BOSU, a
 //   bar to hang from, a suspension strap): left out too.
 
@@ -36,6 +37,17 @@ export const ATTACHMENTS: Attachment[] = ['handles', 'bar', 'ankleStraps', 'stra
 export const AREAS: Area[] = ['chest', 'back', 'shoulders', 'arms', 'core', 'legs', 'glutes', 'other']
 
 const nameOf = (ex: CableSource) => (typeof ex.n === 'string' ? ex.n : '').toLowerCase()
+
+/**
+ * The gym's machine moves that no catalogue name gives away, by catalogue id: offered whatever the
+ * catalogue's equipment or name says, on the attachment given here. A picked one sets the machine
+ * and logs under its catalogue id like any other exercise. (Owner, 2026-12-11.)
+ *   2950 lever belt squat: squats with the squat belt.
+ *   2661 cable seated row with v bar: the seated two-hand row on one grip, both cables joined by
+ *        the strap couplers (the gym has no V-bar; the couplers make the same single grip).
+ */
+export const MACHINE_MOVES: Readonly<Record<string, Attachment>> = Object.freeze({ '2950': 'squatBelt', '2661': 'strapCouplers' })
+const moveOf = (ex: CableSource): Attachment | null => (Object.hasOwn(MACHINE_MOVES, String(ex.id)) ? MACHINE_MOVES[String(ex.id)] ?? null : null)
 
 /** Movements that pull down from a high anchor: the floor-anchored cables cannot do them. */
 export const HIGH_ANCHOR: RegExp[] = [
@@ -127,7 +139,10 @@ export function areaOf(ex: CableSource & { bp?: unknown }): Area {
 export function cableExercises<E extends CableSource>(list: readonly E[]): CableExercise<E>[] {
   const out: CableExercise<E>[] = []
   for (const ex of list || []) {
-    if (!ex || ex.eq !== 'cable' || hiddenWhy(ex)) continue
+    if (!ex) continue
+    const move = moveOf(ex)
+    if (move) { out.push({ ex, attachment: move, bench: usesBench(ex), area: areaOf(ex) }); continue }
+    if (ex.eq !== 'cable' || hiddenWhy(ex)) continue
     out.push({ ex, attachment: attachmentOf(ex), bench: usesBench(ex), area: areaOf(ex) })
   }
   return out
@@ -137,7 +152,7 @@ export function cableExercises<E extends CableSource>(list: readonly E[]): Cable
 export function hiddenCableExercises<E extends CableSource>(list: readonly E[]): { ex: E, why: Hidden }[] {
   const out: { ex: E, why: Hidden }[] = []
   for (const ex of list || []) {
-    if (!ex || ex.eq !== 'cable') continue
+    if (!ex || ex.eq !== 'cable' || moveOf(ex)) continue
     const why = hiddenWhy(ex)
     if (why) out.push({ ex, why })
   }

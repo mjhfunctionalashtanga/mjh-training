@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { EXDB } from './exercises-data.js'
 import {
-  needsHighAnchor, hiddenWhy, attachmentOf, usesBench, areaOf, cableExercises, hiddenCableExercises, groupCable, azKey,
+  needsHighAnchor, hiddenWhy, attachmentOf, usesBench, areaOf, cableExercises, hiddenCableExercises, groupCable, azKey, MACHINE_MOVES,
 } from './cable-exercises.ts'
 
 const ex = (n, tg = '', more = {}) => ({ id: n, n, tg, eq: 'cable', ...more })
@@ -94,10 +94,26 @@ describe('the catalogue', () => {
   const shown = cableExercises(EXDB)
   const hidden = hiddenCableExercises(EXDB)
 
-  it('offers only cable exercises, every one of them either offered or hidden for a reason', () => {
+  it('offers cable exercises (each offered or hidden for a reason) and the machine moves', () => {
     const cable = EXDB.filter(e => e.eq === 'cable')
-    expect(shown.length + hidden.length).toBe(cable.length)
-    expect(shown.every(x => x.ex.eq === 'cable')).toBe(true)
+    const moves = Object.keys(MACHINE_MOVES)
+    expect(shown.length + hidden.length).toBe(cable.length + moves.filter(id => EXDB.find(e => e.id === id).eq !== 'cable').length)
+    expect(shown.every(x => x.ex.eq === 'cable' || moves.includes(x.ex.id))).toBe(true)
+  })
+
+  it('the squat belt and the strap couplers: the two machine moves, by catalogue id (owner, 2026-12-11)', () => {
+    expect(EXDB.find(e => e.id === '2950').n).toBe('lever belt squat')
+    expect(EXDB.find(e => e.id === '2661').n).toBe('cable seated row with v bar')
+    expect(shown.find(x => x.ex.id === '2950')).toMatchObject({ attachment: 'squatBelt', area: 'legs', bench: false })
+    expect(shown.find(x => x.ex.id === '2661')).toMatchObject({ attachment: 'strapCouplers', area: 'back', bench: false })
+    expect(hidden.some(x => x.ex.id === '2661')).toBe(false)
+    // The other V-bar rows still need a V-bar, and the belt squat is the only non-cable exercise offered.
+    expect(hidden.some(x => x.ex.id === '6032')).toBe(true)
+    expect(shown.filter(x => x.ex.eq !== 'cable').map(x => x.ex.id)).toEqual(['2950'])
+    const g = groupCable(shown, 'equipment', e => e.n)
+    expect(g.map(x => x.key)).toEqual(['bar', 'ankleStraps', 'strapCouplers', 'squatBelt', 'bench', 'handles'])
+    expect(g.find(x => x.key === 'squatBelt').items.map(x => x.ex.id)).toEqual(['2950'])
+    expect(g.find(x => x.key === 'strapCouplers').items.map(x => x.ex.id)).toEqual(['2661'])
   })
 
   it('keeps the default exercise (cable seated row, 0861) on the handles', () => {
@@ -108,7 +124,7 @@ describe('the catalogue', () => {
   it('pins what it hides (owner review, 2026-12-10)', () => {
     const ids = why => hidden.filter(x => x.why === why).map(x => x.ex.id).sort()
     expect(ids('high-anchor')).toHaveLength(98)
-    expect(ids('attachment')).toHaveLength(43)
+    expect(ids('attachment')).toHaveLength(42)
     expect(ids('equipment')).toHaveLength(11)
     for (const id of ['2330', '0238', '0241', '5609', '6542', '0175', '1636']) expect(ids('high-anchor')).toContain(id)
     // Overhead triceps extensions all stay (the rope ones go for the rope).

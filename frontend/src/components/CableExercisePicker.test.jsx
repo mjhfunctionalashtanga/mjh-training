@@ -60,8 +60,10 @@ describe('the cable exercise picker', () => {
   it('by equipment: the small groups first, Handles last, each with its count; nothing on a rope', async () => {
     await open()
     await mode('By equipment')
-    expect(groups()).toEqual(['bar', 'ankleStraps', 'bench', 'handles'])
-    expect(heads().map(h => h.replace(/ · \d+$/, ''))).toEqual(['Bar', 'Ankle straps', 'Bench', 'Handles'])
+    expect(groups()).toEqual(['bar', 'ankleStraps', 'strapCouplers', 'squatBelt', 'bench', 'handles'])
+    expect(heads().map(h => h.replace(/ · \d+$/, ''))).toEqual(['Bar', 'Ankle straps', 'Strap couplers', 'Squat belt', 'Bench', 'Handles'])
+    expect($('[data-cable-group="squatBelt"] [data-cable-ex="2950"]')).not.toBeNull()
+    expect($('[data-cable-group="strapCouplers"] [data-cable-ex="2661"]')).not.toBeNull()
     for (const g of $$('[data-cable-group]')) expect(g.querySelector('h4').textContent).toBe(`${g.querySelector('h4').textContent.split(' · ')[0]} · ${g.querySelectorAll('[data-cable-ex]').length}`)
     expect(heads()[0]).toBe('Bar · 9')
     expect($('[data-cable-group="bar"]').textContent).toMatch(/sz bar/i)
