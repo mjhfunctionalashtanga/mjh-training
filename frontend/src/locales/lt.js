@@ -6122,6 +6122,7 @@ export default {
   "Drive the cable machine over Bluetooth": "Valdyk lyninį treniruoklį per Bluetooth",
   "During the calibration reps only, {0} kg at a time.": "Tik kalibravimo pakartojimų metu, po {0} kg.",
   "Eccentric load": "Ekscentrinis krūvis",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "Virš 100 % kelias žemyn sunkesnis nei aukštyn. Didinkite pamažu.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo neturi nustatyto svorio: treniruoklis pritaiko krūvį keliančiajam, todėl svorio riba jo neriboja.",
   "First set on this machine: {0} kg per cable at most.": "Pirmoji serija šiame treniruoklyje: daugiausia {0} kg vienam lynui.",
   "Limit: {0} kg per cable.": "Riba: {0} kg vienam lynui.",

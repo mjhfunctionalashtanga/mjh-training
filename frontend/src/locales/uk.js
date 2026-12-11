@@ -6122,6 +6122,7 @@ export default {
   "Drive the cable machine over Bluetooth": "Керуй тросовим тренажером через Bluetooth",
   "During the calibration reps only, {0} kg at a time.": "Лише під час калібрувальних повторень, по {0} кг.",
   "Eccentric load": "Ексцентричне навантаження",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "Понад 100 % рух униз важчий, ніж угору. Нарощуйте поступово.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo не має заданої ваги: тренажер підлаштовує навантаження під того, хто піднімає, тому обмеження ваги на нього не діє.",
   "First set on this machine: {0} kg per cable at most.": "Перший підхід на цьому тренажері: не більше {0} кг на трос.",
   "Limit: {0} kg per cable.": "Обмеження: {0} кг на трос.",

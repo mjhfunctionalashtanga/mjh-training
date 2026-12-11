@@ -6125,6 +6125,7 @@ export default {
   "Drive the cable machine over Bluetooth": "Pilotez la machine à câbles par Bluetooth",
   "During the calibration reps only, {0} kg at a time.": "Pendant les répétitions d'étalonnage uniquement, {0} kg à la fois.",
   "Eccentric load": "Charge excentrique",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "Au-delà de 100 %, la descente est plus lourde que la montée. Augmentez progressivement.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo n'a pas de poids fixe : la machine adapte la charge à la personne qui soulève, donc le plafond de poids ne le limite pas.",
   "First set on this machine: {0} kg per cable at most.": "Première série sur cette machine : {0} kg par câble au maximum.",
   "Limit: {0} kg per cable.": "Limite : {0} kg par câble.",

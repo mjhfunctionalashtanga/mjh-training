@@ -48,7 +48,7 @@ import {
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
   cleanVitruvianSettings,
   REP_SOUNDS, repSoundsOf,
-  TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX,
+  TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, parseVoiceEntry, clampKgPerCable,
   parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang,
 } from '../lib/vitruvian/control.ts'
@@ -847,6 +847,7 @@ function Trainer({ pass, onGateLost }) {
         {val.mode === 'echo' ? <div className="vt-pad">
           <Segmented options={ECHO_LEVELS.map(l => ({ value: l, label: LEVEL_NAMES[l] }))} value={val.echoLevel} onChange={l => patch({ echoLevel: l })} />
           <Stepper label={t('Eccentric load')} unit="%" value={val.eccentricPct} step={5} min={0} max={ECHO_ECC_MAX} decimal={false} onChange={v => patch({ eccentricPct: Math.round(v) })} />
+          {val.eccentricPct > ECHO_ECC_WARN_ABOVE && <p className="sub" data-ecc-warn>{t('Above 100% the way down is heavier than the way up. Build up slowly.')}</p>}
           <p className="sub">{t('Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.')}</p>
         </div> : <div className="vt-kg">
           <button className="vt-kg-b" onClick={() => patch({ kgPerCable: Math.max(KG_STEP, val.kgPerCable - KG_STEP) })} aria-label={t('Less weight')}>−</button>

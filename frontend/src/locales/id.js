@@ -6091,6 +6091,7 @@ export default {
   "Drive the cable machine over Bluetooth": "Kendalikan mesin kabel lewat Bluetooth",
   "During the calibration reps only, {0} kg at a time.": "Hanya saat repetisi kalibrasi, {0} kg setiap kali.",
   "Eccentric load": "Beban eksentrik",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "Di atas 100%, gerakan turun lebih berat daripada naik. Tingkatkan perlahan.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo tidak memakai beban tetap: mesin menyesuaikan beban dengan pengangkat, jadi batas beban tidak membatasinya.",
   "First set on this machine: {0} kg per cable at most.": "Set pertama di mesin ini: paling banyak {0} kg per kabel.",
   "Limit: {0} kg per cable.": "Batas: {0} kg per kabel.",

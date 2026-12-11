@@ -6058,6 +6058,7 @@ export default {
   "Drive the cable machine over Bluetooth": "Bluetoothでケーブルマシンを操作",
   "During the calibration reps only, {0} kg at a time.": "キャリブレーションのレップ中のみ、1回あたり{0} kg。",
   "Eccentric load": "エキセントリック負荷",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "100%を超えると、下ろす動きが上げる動きより重くなります。少しずつ上げてください。",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echoには設定重量がありません。マシンが負荷をトレーニーに合わせるため、重量上限は適用されません。",
   "First set on this machine: {0} kg per cable at most.": "このマシンでの最初のセット: ケーブル1本あたり最大{0} kg。",
   "Limit: {0} kg per cable.": "上限: ケーブル1本あたり{0} kg。",

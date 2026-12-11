@@ -6118,6 +6118,7 @@ export default {
   "Drive the cable machine over Bluetooth": "透過 Bluetooth 控制纜繩器材",
   "During the calibration reps only, {0} kg at a time.": "僅在校準次數期間，每次 {0} kg。",
   "Eccentric load": "離心負荷",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "超過 100% 時，下放比上拉更重。請循序漸進。",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo 沒有設定重量：器材會依訓練者調整負荷，所以重量上限不會限制它。",
   "First set on this machine: {0} kg per cable at most.": "這台器材的第一組：每條纜繩最多 {0} kg。",
   "Limit: {0} kg per cable.": "上限：每條纜繩 {0} kg。",

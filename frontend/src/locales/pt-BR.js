@@ -4543,6 +4543,7 @@ export const PT_BR_OVERRIDES = {
   "Rest the handles at the bottom to finish.": "Deixe as alças embaixo para terminar.",
   "During the calibration reps only, {0} kg at a time.": "Só durante as repetições de calibração, {0} kg por vez.",
   "Eccentric load": "Carga excêntrica",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "Acima de 100%, a descida é mais pesada do que a subida. Aumente aos poucos.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "O Echo não tem peso fixo: a máquina ajusta a carga a quem levanta, então o limite de peso não o restringe.",
   "First set on this machine: {0} kg per cable at most.": "Primeira série nesta máquina: no máximo {0} kg por cabo.",
   "Limit: {0} kg per cable.": "Limite: {0} kg por cabo.",

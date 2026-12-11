@@ -107,6 +107,19 @@ describe('sequences (workoutmachineappfree, device.js)', () => {
     expect(c.kgPerCable).toBeNull()
   })
 
+  // Owner, 2026-12-11: "I want 150", for everyone. The session takes 0..150 (the protocol's own top).
+  for (const [who, me, lifter] of [['an admin', ADMIN, 'u1'], ['a member', MEMBER, 'u9']]) {
+    it(`Echo eccentric up to 150 % for ${who}, 150 sent byte for byte; 155 refused, nothing sent`, async () => {
+      const t = await trainer({ me, lifter })
+      const ana = { lifterId: lifter, lifterName: 'Ana' }
+      expect(() => t.s.prepareSet({ ...ana, mode: 'echo', reps: 8, warmupReps: 3, echoLevel: 'hard', eccentricPct: 155 })).toThrow(/155% is over the 150% limit/)
+      expect(t.landed()).toEqual([])
+      await go(t, { ...ana, mode: 'echo', reps: 10, eccentricPct: 150 })
+      // workoutmachineappfree buildEchoControl, hard, warm-up 3, 10 reps, 150 % (protocol.test.js JS_ECHO)
+      expect(t.landed()).toEqual(['4e000000030a000096003200cdcccc3d0000803f00004842000000000000c8c2'])
+    })
+  }
+
   it('polls the sample and the property characteristic (the 500 ms keep-alive, device.js:385)', async () => {
     const t = await trainer()
     await vi.advanceTimersByTimeAsync(1200)

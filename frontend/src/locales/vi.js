@@ -6091,6 +6091,7 @@ export default {
   "Drive the cable machine over Bluetooth": "Điều khiển máy cáp qua Bluetooth",
   "During the calibration reps only, {0} kg at a time.": "Chỉ trong các lần hiệu chỉnh, mỗi lần {0} kg.",
   "Eccentric load": "Tải lệch tâm",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "Trên 100%, chiều xuống nặng hơn chiều lên. Tăng dần từng chút.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo không có mức tạ cố định: máy tự điều chỉnh tải theo người tập, nên giới hạn tạ không áp dụng.",
   "First set on this machine: {0} kg per cable at most.": "Hiệp đầu tiên trên máy này: tối đa {0} kg mỗi cáp.",
   "Limit: {0} kg per cable.": "Giới hạn: {0} kg mỗi cáp.",

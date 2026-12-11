@@ -6180,6 +6180,7 @@ export default {
   "Drive the cable machine over Bluetooth": "تحكم في جهاز الكابلات عبر Bluetooth",
   "During the calibration reps only, {0} kg at a time.": "أثناء تكرارات المعايرة فقط، {0} كغ في كل مرة.",
   "Eccentric load": "الحمل اللامركزي",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "فوق 100% يكون النزول أثقل من الصعود. زِد تدريجيًا.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "وضع Echo لا يستخدم وزنًا ثابتًا: الجهاز يطابق الحمل مع الرافع، لذلك لا يقيده حد الوزن.",
   "First set on this machine: {0} kg per cable at most.": "أول مجموعة على هذا الجهاز: {0} كغ لكل كابل كحد أقصى.",
   "Limit: {0} kg per cable.": "الحد: {0} كغ لكل كابل.",

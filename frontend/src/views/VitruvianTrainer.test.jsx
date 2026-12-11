@@ -118,6 +118,22 @@ describe('a set', () => {
     expect(plus.disabled).toBe(true)
   })
 
+  it('Echo eccentric steps by 5 up to 150 %; above 100 % one plain warning shows', async () => {
+    await connected()
+    await act(async () => [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Echo').click())
+    const ecc = () => host.querySelector('input[aria-label="Eccentric load"]')
+    const plus = () => [...host.querySelectorAll('button')].find(b => /Eccentric load/.test(b.getAttribute('aria-label') || '') && /Increase/.test(b.getAttribute('aria-label')))
+    expect(ecc().value).toBe('75')
+    for (let i = 0; i < 5; i++) await act(async () => plus().click())
+    expect(ecc().value).toBe('100')
+    expect($('[data-ecc-warn]')).toBeNull()
+    await act(async () => plus().click())
+    expect(ecc().value).toBe('105')
+    expect($('[data-ecc-warn]').textContent).toBe('Above 100% the way down is heavier than the way up. Build up slowly.')
+    for (let i = 0; i < 12; i++) await act(async () => plus().click())
+    expect(ecc().value).toBe('150')
+  })
+
   for (const [name, press] of [
     ['the STOP button', () => click('[data-stop]')],
     ['the space bar', () => key(' ')],

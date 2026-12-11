@@ -6125,6 +6125,7 @@ export default {
   "Drive the cable machine over Bluetooth": "通过 Bluetooth 控制拉索器械",
   "During the calibration reps only, {0} kg at a time.": "仅在校准次数期间，每次 {0} kg。",
   "Eccentric load": "离心负荷",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "超过 100% 时，下放比上拉更重。请循序渐进。",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo 没有设定重量：器械会根据训练者调整负荷，所以重量上限不会限制它。",
   "First set on this machine: {0} kg per cable at most.": "这台器械的第一组：每根拉索最多 {0} kg。",
   "Limit: {0} kg per cable.": "上限：每根拉索 {0} kg。",

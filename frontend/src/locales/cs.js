@@ -6091,6 +6091,7 @@ export default {
   "Drive the cable machine over Bluetooth": "Ovládej kladkový stroj přes Bluetooth",
   "During the calibration reps only, {0} kg at a time.": "Jen během kalibračních opakování, {0} kg najednou.",
   "Eccentric load": "Excentrická zátěž",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "Nad 100 % je cesta dolů těžší než cesta nahoru. Přidávejte pomalu.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo nemá pevnou váhu: stroj přizpůsobí zátěž cvičícímu, takže limit váhy ho neomezuje.",
   "First set on this machine: {0} kg per cable at most.": "První série na tomto stroji: nejvýše {0} kg na lanko.",
   "Limit: {0} kg per cable.": "Limit: {0} kg na lanko.",

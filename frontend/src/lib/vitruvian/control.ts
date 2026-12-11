@@ -15,7 +15,7 @@
 //                     group sessions with friends who join (or guests); no coach mode, no cap.
 // Everyone gets the 5 kg first set per person per machine.
 import { vitruvianEnabled } from './flag.ts'
-import { MODE_LABELS, ECHO_LEVELS, type EchoLevel, type Mode } from './protocol.ts'
+import { MODE_LABELS, ECHO_LEVELS, PROTOCOL_LIMITS, type EchoLevel, type Mode } from './protocol.ts'
 import { createVitruvianSession, bindControlLifecycle, type VitruvianSession, type SetResult, type Alarm, type LiveStats, type StopReason } from './session.ts'
 import { webBluetoothControlTransport, type WebBluetoothControlTransport } from './control-transport.ts'
 import { capacitorBleTransport, nativeVitruvianBle, type CapacitorControlTransport, type VitruvianBlePlugin } from './capacitor-transport.ts'
@@ -65,8 +65,13 @@ export const CAP_BOUNDS = Object.freeze({ min: 1, max: 100 })
 /** Weight steps on the screen, and the most one live change may add (safety.ts maxLiveStepKg). */
 export const KG_STEP = 0.5
 export const LIVE_STEP_KG = 2.5
-/** Echo eccentric percent the screen allows (session limit; the frame itself takes 0..150). */
-export const ECHO_ECC_MAX = 100
+/**
+ * Echo eccentric percent the screen and the session allow, for everyone (owner, 2026-12-11: "I want
+ * 150"): the protocol's own maximum, as both references allow (0..150). Above ECHO_ECC_WARN_ABOVE
+ * the screen says the way down is heavier than the way up.
+ */
+export const ECHO_ECC_MAX = PROTOCOL_LIMITS.maxEccentricPct
+export const ECHO_ECC_WARN_ABOVE = 100
 
 /**
  * Whether this page can reach a machine: Web Bluetooth (Chrome/Edge on Android and desktop, over

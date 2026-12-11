@@ -6092,6 +6092,7 @@ export default {
   "Drive the cable machine over Bluetooth": "دستگاه کابل را از طریق Bluetooth کنترل کنید",
   "During the calibration reps only, {0} kg at a time.": "فقط در تکرارهای کالیبراسیون، هر بار {0} کیلوگرم.",
   "Eccentric load": "بار اکسنتریک",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "بالای ۱۰۰٪ مسیر پایین سنگین‌تر از مسیر بالا است. آرام آرام بالا ببرید.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo وزن ثابتی ندارد: دستگاه بار را با فرد تمرین‌کننده هماهنگ می‌کند، پس سقف وزن آن را محدود نمی‌کند.",
   "First set on this machine: {0} kg per cable at most.": "اولین ست روی این دستگاه: حداکثر {0} کیلوگرم برای هر کابل.",
   "Limit: {0} kg per cable.": "محدودیت: {0} کیلوگرم برای هر کابل.",

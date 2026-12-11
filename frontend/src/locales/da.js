@@ -6066,6 +6066,7 @@ export default {
   "Drive the cable machine over Bluetooth": "Styr kabelmaskinen via Bluetooth",
   "During the calibration reps only, {0} kg at a time.": "Kun under kalibreringsgentagelserne, {0} kg ad gangen.",
   "Eccentric load": "Excentrisk belastning",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "Over 100 % er vejen ned tungere end vejen op. Byg langsomt op.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo har ingen fast vægt: maskinen tilpasser belastningen til den, der løfter, så vægtgrænsen begrænser den ikke.",
   "First set on this machine: {0} kg per cable at most.": "Første sæt på denne maskine: højst {0} kg pr. kabel.",
   "Limit: {0} kg per cable.": "Grænse: {0} kg pr. kabel.",

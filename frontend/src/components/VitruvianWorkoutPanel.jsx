@@ -29,7 +29,7 @@ import { exOr } from '../lib/exercises.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { Button, Stepper } from './ui.jsx'
 import { useVitruvianPass, useVitruvianMachine, RepCounter, StopKeys, alarmText, fmtKg } from './VitruvianMachine.jsx'
-import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX } from '../lib/vitruvian/control.ts'
+import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE } from '../lib/vitruvian/control.ts'
 
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
 const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
@@ -251,7 +251,10 @@ function MachineDock({ pass, onGateLost, onFill }) {
       {slot && choice && <div className="vwp-set" data-vit-slot={slot.idx}>
         <div className="vwp-what"><b>{exerciseNameText(exOr(slot.exId))}</b> · {MODE_NAMES[choice.mode] || choice.mode}{choice.mode === 'echo' ? ` · ${LEVEL_NAMES[choice.echoLevel] || choice.echoLevel}` : ''}</div>
         {choice.mode === 'echo'
-          ? <Stepper label={t('Eccentric load')} unit="%" value={choice.eccentricPct} step={5} min={0} max={ECHO_ECC_MAX} decimal={false} onChange={x => change({ ecc: Math.round(x) })} />
+          ? <>
+            <Stepper label={t('Eccentric load')} unit="%" value={choice.eccentricPct} step={5} min={0} max={ECHO_ECC_MAX} decimal={false} onChange={x => change({ ecc: Math.round(x) })} />
+            {choice.eccentricPct > ECHO_ECC_WARN_ABOVE && <p className="sub" data-ecc-warn>{t('Above 100% the way down is heavier than the way up. Build up slowly.')}</p>}
+          </>
           : <>
             <div className="vt-kg">
               <button className="vt-kg-b" onClick={() => change({ kg: Math.max(KG_STEP, choice.kgPerCable - KG_STEP) })} aria-label={t('Less weight')}>−</button>

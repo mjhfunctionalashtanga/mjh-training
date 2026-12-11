@@ -6128,6 +6128,7 @@ export default {
   "Drive the cable machine over Bluetooth": "Irányítsd a kábeles gépet Bluetooth-on",
   "During the calibration reps only, {0} kg at a time.": "Csak a kalibráló ismétlések alatt, egyszerre {0} kg.",
   "Eccentric load": "Excentrikus terhelés",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "100% felett a lefelé út nehezebb, mint a felfelé. Lassan építsd fel.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Az Echo nem használ fix súlyt: a gép a terhelést az emelőhöz igazítja, így a súlykorlát nem korlátozza.",
   "First set on this machine: {0} kg per cable at most.": "Első sorozat ezen a gépen: legfeljebb {0} kg kábelenként.",
   "Limit: {0} kg per cable.": "Korlát: {0} kg kábelenként.",

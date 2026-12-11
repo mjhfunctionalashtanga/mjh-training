@@ -6125,6 +6125,7 @@ export default {
   "Drive the cable machine over Bluetooth": "Kablo makinesini Bluetooth ile yönet",
   "During the calibration reps only, {0} kg at a time.": "Yalnızca kalibrasyon tekrarları sırasında, her seferinde {0} kg.",
   "Eccentric load": "Eksantrik yük",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "%100'ün üzerinde iniş, çıkıştan daha ağırdır. Yavaş yavaş artırın.",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo'da sabit ağırlık yoktur: makine yükü kaldıran kişiye göre ayarlar, bu yüzden ağırlık sınırı onu kısıtlamaz.",
   "First set on this machine: {0} kg per cable at most.": "Bu makinedeki ilk set: kablo başına en fazla {0} kg.",
   "Limit: {0} kg per cable.": "Sınır: kablo başına {0} kg.",

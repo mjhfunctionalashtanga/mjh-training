@@ -6136,6 +6136,7 @@ export default {
   "Drive the cable machine over Bluetooth": "ควบคุมเครื่องเคเบิลผ่าน Bluetooth",
   "During the calibration reps only, {0} kg at a time.": "เฉพาะช่วงครั้งปรับเทียบ ครั้งละ {0} kg",
   "Eccentric load": "แรงต้านช่วงเอ็กเซนทริก",
+  "Above 100% the way down is heavier than the way up. Build up slowly.": "เกิน 100% ช่วงลงจะหนักกว่าช่วงขึ้น ค่อย ๆ เพิ่มทีละน้อย",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo ไม่มีน้ำหนักตายตัว: เครื่องจะปรับแรงต้านตามผู้ยก ขีดจำกัดน้ำหนักจึงไม่มีผล",
   "First set on this machine: {0} kg per cable at most.": "เซ็ตแรกบนเครื่องนี้: ไม่เกิน {0} kg ต่อสาย",
   "Limit: {0} kg per cable.": "ขีดจำกัด: {0} kg ต่อสาย",

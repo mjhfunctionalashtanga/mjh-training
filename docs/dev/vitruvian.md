@@ -60,7 +60,9 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
 5. **Hard caps.** Defaults: 40 kg per cable, a lifter's first set on a session at most 20 kg, at most
    +5 kg from that lifter's previous started set (drops are always fine), Echo eccentric at most
    100 %. They can be configured per session but never above the ceilings (100 kg per cable, 150 %
-   eccentric, +20 kg step). The protocol builders also refuse anything over 100 kg, NaN or Infinity,
+   eccentric, +20 kg step). The trainer's sessions allow Echo eccentric up to 150 % (`ECHO_ECC_MAX`,
+   the protocol's own top) for everyone, admins and members alike (owner, 2026-12-11); above 100 %
+   the screen warns that the way down is heavier than the way up. The protocol builders also refuse anything over 100 kg, NaN or Infinity,
    reps outside 1..30, warm-up outside 1..3, and a rep count that would wrap into 0xFF ("no limit").
    0xFF itself is sent only for an open set, asked for explicitly (`SetPlan.open`); a missing or 0
    rep count is refused, never read as "no limit".
@@ -611,7 +613,7 @@ TV). `frontend/src/lib/vitruvian/settings-shape.ts`, `cleanVitruvianSettings`, t
 | `justLift` | `true` for no rep target (the trainer's open Just Lift set writes it on its logged row; a routine slot with it is not run) |
 | `kgPerCable` | every mode but Echo: 0.5..100 in 0.5 steps, always kg; logged weight is twice this |
 | `echoLevel` | Echo only: `hard`, `harder`, `hardest`, `epic` |
-| `eccentricPct` | Echo only: whole percent 0..150 (the web trainer allows up to 100) |
+| `eccentricPct` | Echo only: whole percent 0..150 (the trainer allows all of it, with a warning above 100) |
 | `progressionKg` | -3..3 kg per rep, absent = 0 (the web trainer runs only 0) |
 
 A reader drops unknown fields and refuses (null) what it cannot describe; it never guesses.
