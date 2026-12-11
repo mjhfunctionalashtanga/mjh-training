@@ -76,6 +76,8 @@ export const LIVE_STEP_KG = 2.5
  */
 export const ECHO_ECC_MAX = PROTOCOL_LIMITS.maxEccentricPct
 export const ECHO_ECC_WARN_ABOVE = 100
+/** Echo eccentric percent a new set starts at (owner, 2026-12-11: 100, as heavy down as up; was 75). */
+export const ECHO_ECC_DEFAULT = 100
 
 /**
  * Whether this page can reach a machine: Web Bluetooth (Chrome/Edge on Android and desktop, over

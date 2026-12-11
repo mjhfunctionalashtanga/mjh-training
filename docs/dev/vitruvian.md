@@ -62,7 +62,7 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
    100 %. They can be configured per session but never above the ceilings (100 kg per cable, 150 %
    eccentric, +20 kg step). The trainer's sessions allow Echo eccentric up to 150 % (`ECHO_ECC_MAX`,
    the protocol's own top) for everyone, admins and members alike (owner, 2026-12-11); above 100 %
-   the screen warns that the way down is heavier than the way up. The protocol builders also refuse anything over 100 kg, NaN or Infinity,
+   the screen warns that the way down is heavier than the way up. A new Echo set starts at 100 % (`ECHO_ECC_DEFAULT`, owner 2026-12-11; was 75), as does the tvOS app (`SetPlan.default`). The protocol builders also refuse anything over 100 kg, NaN or Infinity,
    reps outside 1..30, warm-up outside 1..3, and a rep count that would wrap into 0xFF ("no limit").
    0xFF itself is sent only for an open set, asked for explicitly (`SetPlan.open`); a missing or 0
    rep count is refused, never read as "no limit".
@@ -1019,7 +1019,7 @@ Michael's own test device. Never on a client.
 **Each mode, 5 kg, 3 reps**
 - [ ] Old School, Pump, TUT, TUT Beast, Eccentric Only: the load feels like Vitruvian's own app at
       the same setting.
-- [ ] Echo, Hard, eccentric 75 %: it adapts and lets go at the end.
+- [ ] Echo, Hard, eccentric 100 % (the default since 2026-12-11): it adapts and lets go at the end.
 - [ ] Two lifters taking turns on one machine: the weight switches with the person, and the
       first-set and step-up caps apply per person.
 

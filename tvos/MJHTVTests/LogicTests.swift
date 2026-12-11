@@ -116,6 +116,15 @@ final class SafetyTests: XCTestCase {
 }
 
 final class SharedShapeTests: XCTestCase {
+    /// Echo eccentric starts at 100 % (owner, 2026-12-11), the same as the phone's trainer
+    /// (control.ts ECHO_ECC_DEFAULT): a new plan, and Echo settings that do not say.
+    func testEchoEccentricDefaultsTo100() {
+        XCTAssertEqual(SetPlan.default.eccentricPct, 100)
+        var s = VitruvianSettings(mode: "echo")
+        s.echoLevel = "hard"
+        XCTAssertEqual(s.plan().eccentricPct, 100)
+    }
+
     func testCleanMatchesTheWebShape() throws {
         let a = try XCTUnwrap(VitruvianSettings.clean(["v": 1, "mode": "oldSchool", "kgPerCable": 5, "reps": 10, "future": "x"]))
         XCTAssertEqual(a.plan().kind, .program(.oldSchool))

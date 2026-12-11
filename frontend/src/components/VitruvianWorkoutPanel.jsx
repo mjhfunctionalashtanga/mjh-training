@@ -29,7 +29,7 @@ import { exOr } from '../lib/exercises.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { Button, Stepper } from './ui.jsx'
 import { useVitruvianPass, useVitruvianMachine, RepCounter, StopButton, alarmText, fmtKg } from './VitruvianMachine.jsx'
-import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, unitOf, unitToKg, fmtWeight, capInUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN } from '../lib/vitruvian/control.ts'
+import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT, unitOf, unitToKg, fmtWeight, capInUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN } from '../lib/vitruvian/control.ts'
 
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
 const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
@@ -168,7 +168,7 @@ function MachineDock({ pass, onGateLost, onFill }) {
     reps: a.reps ?? v.reps,
     kgPerCable: v.mode === 'echo' ? null : a.kg ?? (unit === 'lb' ? floorToUnit(v.kgPerCable, 'lb', cap) : Math.max(KG_STEP, Math.min(cap, v.kgPerCable))),
     echoLevel: v.echoLevel ?? 'hard',
-    eccentricPct: Math.min(ECHO_ECC_MAX, a.ecc ?? v.eccentricPct ?? 75),
+    eccentricPct: Math.min(ECHO_ECC_MAX, a.ecc ?? v.eccentricPct ?? ECHO_ECC_DEFAULT),
   } : null
   const change = p => setAdj({ ...a, key, ...p })
 

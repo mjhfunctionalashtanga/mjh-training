@@ -521,3 +521,13 @@ describe('who may do what: admin, "May use the Vitruvian", neither', () => {
     expect(() => t.s.prepareSet({ lifterId: 'u9', lifterName: 'Ana', mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 5.5 })).toThrow(/first-set limit of 5 kg/)
   })
 })
+
+describe('Echo eccentric default (owner, 2026-12-11: 100, not 75)', () => {
+  it('a new set starts at 100 %, within the 150 % maximum and not above the warning', async () => {
+    const c = await import('./control.ts')
+    expect(c.ECHO_ECC_DEFAULT).toBe(100)
+    expect(c.ECHO_ECC_MAX).toBe(150)
+    expect(c.ECHO_ECC_WARN_ABOVE).toBe(100)
+    expect(c.ECHO_ECC_DEFAULT > c.ECHO_ECC_WARN_ABOVE).toBe(false)
+  })
+})

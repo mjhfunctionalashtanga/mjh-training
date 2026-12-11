@@ -59,7 +59,7 @@ import {
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, echoLoadOf, markEchoLoad,
   cleanVitruvianSettings,
   REP_SOUNDS, repSoundsOf, cablesForTv,
-  TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE,
+  TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, parseVoiceEntry, clampKgPerCable,
   unitOf, unitToKg, fmtWeight, KG_PER_LB, capInUnit, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
   parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang,
@@ -199,7 +199,7 @@ function Trainer({ pass, onGateLost }) {
   /** Just Lift's reps: "No limit" (the default, an open set) or the reps below. */
   const [justLiftOpen, setJustLiftOpen] = useState(true)
   const [echoLevel, setEchoLevel] = useState('hard')
-  const [ecc, setEcc] = useState(75)
+  const [ecc, setEcc] = useState(ECHO_ECC_DEFAULT)
   /** The routine slot your settings came from: the only slot "Save" writes to. */
   const [fromSlot, setFromSlot] = useState(null)
   const [last, setLast] = useState(null)
