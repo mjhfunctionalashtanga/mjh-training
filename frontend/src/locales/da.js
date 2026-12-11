@@ -6252,4 +6252,6 @@ export default {
   "Camera off": "Kamera fra",
   "With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.": "Med lyd bliver et “stop” sagt højt måske ikke hørt, mens der optages. STOP-knappen stopper altid.",
   "Videos stay on this device. Nothing is uploaded.": "Videoer bliver på denne enhed. Intet bliver uploadet.",
+  // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
+  "last set {0}": "sidste sæt {0}",
 }

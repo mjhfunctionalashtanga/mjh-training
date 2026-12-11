@@ -6306,4 +6306,6 @@ export default {
   "Camera off": "關閉相機",
   "With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.": "帶聲音錄製時，說出的「stop」可能聽不到。STOP 按鈕一定能停止。",
   "Videos stay on this device. Nothing is uploaded.": "影片只保存在此裝置上，不會上傳任何內容。",
+  // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
+  "last set {0}": "上一組 {0}",
 }

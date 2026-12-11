@@ -10,6 +10,13 @@ import { programFrame, toHex } from '../lib/vitruvian/protocol.ts'
 import { SETTINGS_KEY, JUST_LIFT_ID } from '../lib/vitruvian/control.ts'
 
 vi.mock('../lib/api.js', () => ({ api: vi.fn() }))
+// The iPhone workout session's live heart rate (lib/phone-workout.js): none unless a test says so.
+const liveHr = { now: null, fns: new Set() }
+vi.mock('../lib/phone-workout.js', async orig => ({
+  ...(await orig()),
+  liveHeartRate: () => liveHr.now,
+  onLiveHeartRate: fn => { liveHr.fns.add(fn); return () => liveHr.fns.delete(fn) },
+}))
 const { api } = await import('../lib/api.js')
 const { useStore } = await import('../store/useStore.js')
 const { useUI } = await import('../store/useUI.js')
@@ -1745,5 +1752,62 @@ describe('the camera mirror and the TV', () => {
     await tick(10)
     expect(localStorage.getItem('mjh_vitruvian_tv_rotation_v1')).toBe('left')
     expect(tv.update.mock.calls[tv.update.mock.calls.length - 1][0].rotation).toBe('left')
+  })
+})
+
+// The heart on the camera overlay and the TV (owner, 2026-12-11): live-tiles heartNow / hrZone.
+describe('the heart on the camera and the TV', () => {
+  const fakeTv = () => ({
+    status: vi.fn(async () => ({ supported: true, connected: true })),
+    update: vi.fn(async () => {}),
+    camera: vi.fn(async o => ({ on: !!o.on })),
+    startRecording: vi.fn(), stopRecording: vi.fn(), saveRecording: vi.fn(),
+    addListener: vi.fn(() => ({ remove: vi.fn() })),
+  })
+  const tell = async bpm => { liveHr.now = bpm === null ? null : { bpm, at: Date.now() }; await act(async () => { for (const fn of liveHr.fns) fn(liveHr.now) }); await tick(10) }
+  beforeEach(() => {
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [], getVideoTracks: () => [], getAudioTracks: () => [] })) }, configurable: true, writable: true })
+    liveHr.now = null
+    useStore.getState().update(s => { s.birthYear = 1986; s.active = null })
+  })
+  afterEach(() => { setTrainerTVPlugin(null); liveHr.now = null; useStore.getState().update(s => { s.active = null }) })
+
+  it('live: big, tinted by its zone; the watch\'s last set small and untinted; nothing without a source', async () => {
+    await mount()
+    await click('[data-camera]')
+    expect($('[data-overlay-heart]')).toBeNull()
+    // The watch measured the last set of the workout in progress.
+    await act(async () => { useStore.getState().update(s => { s.active = { id: 'w1', entries: [{ id: 'x', sets: [{ done: true, at: 1, hr: { avg: 138, max: 150 } }] }] } }) })
+    await tick(10)
+    expect($('[data-overlay-heart]').dataset.overlayHeart).toBe('last')
+    expect($('[data-overlay-heart]').textContent).toBe('last set 138')
+    expect($('[data-overlay-heart]').getAttribute('style')).toBeNull()
+    // A live reading wins, in its zone's colour (hrZone: 162 of 180 = zone 5, red).
+    await tell(162)
+    expect($('[data-overlay-heart]').dataset.overlayHeart).toBe('live')
+    expect($('[data-overlay-heart]').textContent).toBe('♥ 162')
+    expect($('[data-overlay-heart]').style.color).toMatch(/ff453a|255, 69, 58/)
+    await tell(null)
+    expect($('[data-overlay-heart]').dataset.overlayHeart).toBe('last')
+  })
+
+  it('the TV gets the heart at most once a second', async () => {
+    const tv = fakeTv()
+    setTrainerTVPlugin(tv)
+    await mount()
+    const hearts = () => tv.update.mock.calls.map(c => c[0].heart?.text ?? null)
+    await tick(1000)
+    // A second after the last send: the first reading goes at once.
+    await tell(120)
+    expect(hearts().at(-1)).toBe('♥ 120')
+    const n = tv.update.mock.calls.length
+    await tell(121); await tell(122); await tell(123)
+    expect(tv.update.mock.calls.length).toBe(n)
+    await tick(1000)
+    expect(tv.update.mock.calls.length).toBe(n + 1)
+    expect(hearts().at(-1)).toBe('♥ 123')
+    await tell(null)
+    await tick(1000)
+    expect(hearts().at(-1)).toBeNull()
   })
 })

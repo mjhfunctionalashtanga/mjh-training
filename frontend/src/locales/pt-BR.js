@@ -4721,6 +4721,8 @@ export const PT_BR_OVERRIDES = {
   "Camera off": "Desligar câmera",
   "With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.": "Com som, um “stop” dito em voz alta pode não ser ouvido durante a gravação. O botão STOP sempre para.",
   "Videos stay on this device. Nothing is uploaded.": "Os vídeos ficam neste dispositivo. Nada é enviado.",
+  // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
+  "last set {0}": "última série {0}",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

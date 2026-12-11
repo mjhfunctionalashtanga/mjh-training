@@ -96,7 +96,7 @@ async function keepVideo(blob, name) {
 }
 
 /**
- * The camera at the top of the lift view. `overlay`: { big, of, line, kg, mode, who, color, time }
+ * The camera at the top of the lift view. `overlay`: { big, of, line, kg, mode, who, color, time, heart }
  * from the trainer (lib/lift-camera.ts countParts), `inSet` a countdown or a set running,
  * `nativeCamera` the TV has the camera (useTrainerTV), `tv` its plugin.
  */
@@ -269,6 +269,11 @@ export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCa
             {overlay.time ? <span className="lc-time" data-overlay-time>{overlay.time}</span> : null}
           </div>
           <div className="lc-line" data-overlay-line>{overlay.line}</div>
+          {/* The heart: live "♥ 142" big in its zone's colour; the watch's last set small and
+              untinted, so nobody takes it for live; nothing without a source. */}
+          {overlay.heart && (overlay.heart.live
+            ? <div className="lc-heart" data-overlay-heart="live" style={overlay.heart.color ? { color: overlay.heart.color } : undefined}>{overlay.heart.text}</div>
+            : <div className="lc-heart-last" data-overlay-heart="last">{overlay.heart.text}</div>)}
           <div className="lc-meta">{[overlay.kg, overlay.mode].filter(Boolean).map((x, i) => <span key={i} data-overlay-meta>{x}</span>)}</div>
         </div>
       </div>
@@ -302,6 +307,8 @@ const LC_CSS = `
 .lc-of { font-size: 28px; opacity: .8; }
 .lc-time { margin-left: auto; font-size: 28px; font-weight: 700; color: #fff; }
 .lc-line { font-size: 20px; font-weight: 700; color: #fff; }
+.lc-heart { font-size: 40px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.lc-heart-last { font-size: 16px; color: #fff; opacity: .8; }
 .lc-meta { display: flex; gap: 12px; font-size: 18px; color: #fff; opacity: .9; }
 .lc-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .lc-bar .btn { min-height: 44px; }

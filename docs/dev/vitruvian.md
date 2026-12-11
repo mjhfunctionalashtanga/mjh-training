@@ -434,12 +434,36 @@ its own screen and STOP throughout.
 - **Screenshots without a machine**: `-MJHTrainerTVDemo off|left|right` as a launch argument shows a
   sample set on the TV, without the page, Bluetooth or the gate. Nothing else sets it.
 
+**Heart rate** (owner, 2026-12-11), on the overlay and the TV: `lib/lift-camera.ts` `heartView` over
+`live-tiles.js` `heartNow(S.active, liveHeartRate())` and `hrZone` (age-based, the zones the live
+widget and the watch use; only the colours are new: zone 1 to 5 blue, green, yellow, orange, red).
+A live reading shows big, "♥ 142", in its zone's colour (untinted without a birth year). The watch's
+last set shows small and grey, "last set 138", so nobody takes it for live. No source, nothing. The
+TV gets heart-rate changes at most once a second (`createTvPusher`, the newest wins); a rep or any
+other change still goes at once.
+
+Where the live reading comes from during a Vitruvian set: only `phone-workout.js` `liveHeartRate()`,
+the last `heartRate` event of the iPhone's own workout session (PhoneWorkoutPlugin.swift, AirPods Pro
+3 / Powerbeats Pro 2 sensors, iOS 26+), fresh for 60 s. `device-link-live.js` only reads the same
+value for the link sign; `health-read.js` merges readings into finished workouts afterwards. That
+session runs only for a live workout in progress on the phone (`phoneSessionPlan`: Apple Health on,
+iOS 26, `isLiveWorkout(S.active)`, no Apple Watch taking it). The trainer screen logs each set as its
+own finished workout and never opens `S.active`, so on the trainer alone there is no live reading:
+the heart shows only when a workout is running on the phone (live, or the watch's last set of that
+workout). The trainer starts no session of its own. Giving it one would need either (a) the trainer
+to run its sets inside an `S.active` workout, so `startPhoneWorkout` starts and ends the session
+as it does for any workout (and the sets land in that one workout, saved to Apple Health once at
+its end), or (b) a new PhoneWorkoutPlugin start keyed to a trainer session instead of `S.active`,
+with its own end and its own answer to what reaches Apple Health. Either is a decision for the owner.
+
 Tests: `lift-camera.test.js` (the counter's words, phase colours, the time, the pusher, the recorder's
 format and file name, record only when chosen, the rotation setting), `VitruvianTrainer.test.jsx`
 "the camera mirror and the TV" (the toggle, front mirrored and back not, the overlay with the
 counter, STOP still stops, teardown on unmount and on hidden, Record only when chosen and saved after
 the set, the TV state pushed at rep events only and let go of on the way out, the TV's own camera and
-recording, back to the page's camera when the TV leaves, Vertical TV kept).
+recording, back to the page's camera when the TV leaves, Vertical TV kept), and "the heart on the
+camera and the TV" (live tinted, last set untinted, none hidden, the TV's heart once a second);
+`lift-camera.test.js` also checks the zone colour against `hrZone` itself and the throttle.
 
 Only a real iPhone and Apple TV can confirm: that Screen Mirroring hands this app (which keeps
 `UIApplicationSupportsMultipleScenes` false) its external scene as the simulator's external display

@@ -6310,4 +6310,6 @@ export default {
   "Camera off": "Вимкнути камеру",
   "With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.": "Зі звуком сказане вголос «stop» під час запису може бути не почуте. Кнопка STOP зупиняє завжди.",
   "Videos stay on this device. Nothing is uploaded.": "Відео залишаються на цьому пристрої. Нічого не завантажується.",
+  // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
+  "last set {0}": "останній підхід {0}",
 }

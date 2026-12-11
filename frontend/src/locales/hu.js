@@ -6316,4 +6316,6 @@ export default {
   "Camera off": "Kamera ki",
   "With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.": "Hanggal a hangosan kimondott „stop” felvétel közben talán nem hallatszik. A STOP gomb mindig megállít.",
   "Videos stay on this device. Nothing is uploaded.": "A videók ezen az eszközön maradnak. Semmi sem kerül feltöltésre.",
+  // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
+  "last set {0}": "utolsó sorozat {0}",
 }

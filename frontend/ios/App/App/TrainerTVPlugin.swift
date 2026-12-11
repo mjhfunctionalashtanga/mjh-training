@@ -208,7 +208,8 @@ final class TrainerTV: NSObject {
             "active": true, "camera": true, "facing": "user", "rotation": rotation,
             "big": "7", "of": "/ 10", "line": "Reps 7/10", "kg": "12.5 kg per cable", "mode": "Old School",
             "who": "", "phase": "working", "color": "#30d158",
-            "setStart": Date().timeIntervalSince1970 * 1000 - 42_000
+            "setStart": Date().timeIntervalSince1970 * 1000 - 42_000,
+            "heart": ["text": "♥ 142", "color": "#ff9f0a", "live": true],
         ]
     }
 }
@@ -385,7 +386,7 @@ final class TrainerTVCamera: NSObject, AVCaptureFileOutputRecordingDelegate {
 /**
  * Full screen, readable across a room: the camera, and beside it (landscape) or under it (a portrait
  * canvas) the count, big, tinted by the phase, the line ("Reps 7/10"), the weight and mode, the
- * time in the set. "Vertical TV" turns the whole canvas a quarter turn and lays
+ * time in the set and the heart rate. "Vertical TV" turns the whole canvas a quarter turn and lays
  * it out for a portrait screen, so a TV hung on its side shows it upright and filled.
  */
 final class TrainerTVView: UIView {
@@ -401,6 +402,7 @@ final class TrainerTVView: UIView {
     private let lineLabel = UILabel()
     private let metaLabel = UILabel()
     private let timeLabel = UILabel()
+    private let heartLabel = UILabel()
     private var rotation = "off"
     private var cameraWanted = false
     private var setStart: Double = 0
@@ -421,7 +423,7 @@ final class TrainerTVView: UIView {
         videoBox.addSubview(placeholder)
         canvas.addSubview(panel)
         panel.addSubview(phaseBar)
-        for l in [whoLabel, bigLabel, ofLabel, lineLabel, metaLabel, timeLabel] {
+        for l in [whoLabel, bigLabel, ofLabel, lineLabel, metaLabel, timeLabel, heartLabel] {
             l.textColor = .white
             l.textAlignment = .center
             l.adjustsFontSizeToFitWidth = true
@@ -464,6 +466,16 @@ final class TrainerTVView: UIView {
         lineLabel.text = str("line")
         metaLabel.text = [str("kg"), str("mode")].filter { !$0.isEmpty }.joined(separator: "  ·  ")
         phaseBar.backgroundColor = color
+        if let h = s["heart"] as? [String: Any], let text = h["text"] as? String, !text.isEmpty {
+            heartLabel.isHidden = false
+            heartLabel.text = text
+            let live = (h["live"] as? Bool) == true
+            heartLabel.textColor = live ? (TrainerTVView.color(h["color"] as? String ?? "") ?? .white) : UIColor(white: 0.7, alpha: 1)
+            heartLabel.tag = live ? 1 : 0
+        } else {
+            heartLabel.isHidden = true
+            heartLabel.text = nil
+        }
         tick()
         updatePlaceholder()
         setNeedsLayout()
@@ -522,7 +534,7 @@ final class TrainerTVView: UIView {
         let inner = p.insetBy(dx: pad, dy: pad)
         let rows: [(UILabel, CGFloat, UIFont.Weight)] = [
             (whoLabel, 0.08, .heavy), (bigLabel, 0.42, .black), (ofLabel, 0.09, .bold), (lineLabel, 0.1, .bold),
-            (metaLabel, 0.075, .semibold), (timeLabel, 0.1, .bold),
+            (metaLabel, 0.075, .semibold), (timeLabel, 0.1, .bold), (heartLabel, heartLabel.tag == 1 ? 0.13 : 0.07, .heavy),
         ]
         let shown = rows.filter { !($0.0.text ?? "").isEmpty && !$0.0.isHidden }
         let wanted = shown.reduce(CGFloat(0)) { $0 + unit * $1.1 * 1.15 }

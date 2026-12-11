@@ -44,7 +44,8 @@ import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
 import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopKeys, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import { LiftCamera, useTrainerTV } from '../components/LiftCamera.jsx'
-import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation } from '../lib/lift-camera.ts'
+import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView } from '../lib/lift-camera.ts'
+import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
 import {
   saveCap, passIsAdmin, coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
@@ -666,6 +667,20 @@ function Trainer({ pass, onGateLost }) {
     const iv = setInterval(() => setClock(Date.now()), 1000)
     return () => clearInterval(iv)
   }, [running, cameraOn])
+  // The heart (owner, 2026-12-11): live-tiles heartNow over the workout in progress (S.active) and the
+  // iPhone workout session's live reading (phone-workout.js); none of the two, nothing shown. The
+  // trainer starts no workout session of its own: a live reading is there only while a workout
+  // runs on this phone with its session (Apple Health on, iOS 26, heart-rate headphones).
+  const activeWorkout = useStore(s => s.S.active)
+  const birthYear = useStore(s => s.S.birthYear)
+  const [liveHr, setLiveHr] = useState(() => liveHeartRate())
+  useEffect(() => {
+    const off = onLiveHeartRate(() => setLiveHr(liveHeartRate()))
+    // A reading goes stale after a minute without a new one (liveHeartRate).
+    const iv = setInterval(() => setLiveHr(liveHeartRate()), 5000)
+    return () => { off(); clearInterval(iv) }
+  }, [])
+  const heart = heartView(activeWorkout, liveHr, { birthYear }, Date.now())
   const parts = countParts(count, machine.warmupTarget)
   const phase = liftPhase({ running, countdown, calibrating: parts.calibrating })
   const kgShown = running ? loadedKg : val.mode === 'echo' ? null : val.kgPerCable
@@ -678,6 +693,7 @@ function Trainer({ pass, onGateLost }) {
     who: cur ? cur.name : '',
     phase,
     color: PHASE_COLORS[phase],
+    heart: heart ? { text: heart.text, color: heart.color, live: heart.live } : null,
   }
   const tv = useTrainerTV({ active: true, camera: cameraOn, facing, rotation: tvRotation, ...liftView, setStart })
   const overlay = { ...liftView, time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }

@@ -6279,4 +6279,6 @@ export default {
   "Camera off": "Vypnout kameru",
   "With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.": "Se zvukem nemusí být vyslovené „stop“ během nahrávání slyšet. Tlačítko STOP zastaví vždy.",
   "Videos stay on this device. Nothing is uploaded.": "Videa zůstávají v tomto zařízení. Nic se nenahrává na server.",
+  // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
+  "last set {0}": "poslední série {0}",
 }

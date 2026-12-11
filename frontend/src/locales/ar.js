@@ -6368,4 +6368,6 @@ export default {
   "Camera off": "إطفاء الكاميرا",
   "With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.": "مع الصوت، قد لا تُسمع كلمة “stop” المنطوقة أثناء التسجيل. زر STOP يوقف دائمًا.",
   "Videos stay on this device. Nothing is uploaded.": "تبقى مقاطع الفيديو على هذا الجهاز. لا يُرفع أي شيء.",
+  // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
+  "last set {0}": "آخر مجموعة {0}",
 }

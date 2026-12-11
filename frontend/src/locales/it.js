@@ -6323,4 +6323,6 @@ export default {
   "Camera off": "Spegni fotocamera",
   "With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.": "Con l’audio, uno «stop» detto a voce potrebbe non essere sentito durante la registrazione. Il pulsante STOP ferma sempre.",
   "Videos stay on this device. Nothing is uploaded.": "I video restano su questo dispositivo. Non viene caricato nulla.",
+  // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
+  "last set {0}": "ultima serie {0}",
 }

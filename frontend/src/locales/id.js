@@ -6277,4 +6277,6 @@ export default {
   "Camera off": "Matikan kamera",
   "With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.": "Dengan suara, “stop” yang diucapkan mungkin tidak terdengar selama merekam. Tombol STOP selalu menghentikan.",
   "Videos stay on this device. Nothing is uploaded.": "Video tetap di perangkat ini. Tidak ada yang diunggah.",
+  // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
+  "last set {0}": "set terakhir {0}",
 };

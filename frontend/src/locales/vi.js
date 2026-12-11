@@ -6279,4 +6279,6 @@ export default {
   "Camera off": "Tắt camera",
   "With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.": "Khi quay có tiếng, “stop” nói to có thể không được nghe thấy trong lúc quay. Nút STOP luôn dừng.",
   "Videos stay on this device. Nothing is uploaded.": "Video chỉ ở trên thiết bị này. Không có gì được tải lên.",
+  // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
+  "last set {0}": "hiệp trước {0}",
 };

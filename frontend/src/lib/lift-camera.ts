@@ -1,10 +1,11 @@
 // The camera mirror on the Vitruvian lift screen and the TV view (MJH Training fork,
 // docs/dev/vitruvian.md "Camera mirror and the TV"). The parts that decide something, kept pure so
 // they are tested without a camera: the counter's words (shared with RepCounter, so the screen, the
-// overlay and the TV never say different things), the TV's state, the recorder's format and the
-// file name. Nothing here touches Bluetooth or
+// overlay and the TV never say different things), the TV's state and its throttle, the heart rate
+// with its zone colour, the recorder's format and the file name. Nothing here touches Bluetooth or
 // a set: the camera only watches.
 import { t } from './i18n.js'
+import { heartNow, hrZone } from './live-tiles.js'
 
 // ---------------------------------------------------------------------------------------------
 // The counter
@@ -65,6 +66,44 @@ export function fmtElapsed(ms: number): string {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Heart rate (owner, 2026-12-11): live-tiles.js heartNow and hrZone (age-based, the zones the
+// widget and the watch use), nothing new about zones; only the colours are new here.
+
+/** Zone 1 to 5: blue, green, yellow, orange, red. */
+export const ZONE_COLORS: Readonly<Record<number, string>> = Object.freeze({
+  1: '#0a84ff',
+  2: '#30d158',
+  3: '#ffd60a',
+  4: '#ff9f0a',
+  5: '#ff453a',
+})
+
+export interface HeartView {
+  bpm: number
+  /** true: the live reading (the iPhone's workout session, heart-rate headphones); false: the watch's last set. */
+  live: boolean
+  /** "♥ 142" live, "last set 138" otherwise. */
+  text: string
+  /** The zone (hrZone, live only), or null. */
+  zone: number | null
+  /** The zone's colour, live only; the last set is never tinted. */
+  color: string | null
+}
+
+/**
+ * What the overlay and the TV show of the heart: `A` the workout in progress (S.active), `live` the
+ * phone session's reading (phone-workout.js liveHeartRate). Null when there is no source.
+ */
+export function heartView(A: unknown, live: unknown, S: unknown, now: number = Date.now()): HeartView | null {
+  // live-tiles.js is untyped JavaScript (its `live = null` default reads as null-only).
+  const h = (heartNow as (a: unknown, l: unknown) => { bpm: number, src: string } | null)(A, live)
+  if (!h) return null
+  if (h.src !== 'live') return { bpm: h.bpm, live: false, text: t('last set {0}', h.bpm), zone: null, color: null }
+  const zone = (hrZone as (bpm: number, s: unknown, now: number) => number | null)(h.bpm, S, now)
+  return { bpm: h.bpm, live: true, text: `♥ ${h.bpm}`, zone, color: zone ? ZONE_COLORS[zone] ?? null : null }
+}
+
+// ---------------------------------------------------------------------------------------------
 // The TV (iPhone app, TrainerTVPlugin.swift)
 
 export type TvRotation = 'off' | 'left' | 'right'
@@ -93,28 +132,53 @@ export interface TvState {
   color: string
   /** When the running set started (epoch ms; the TV runs its own clock), or 0. */
   setStart: number
+  heart: { text: string, color: string | null, live: boolean } | null
 }
 
-const sameState = (a: TvState, b: TvState): boolean => {
-  for (const k of Object.keys(b) as (keyof TvState)[]) if (a[k] !== b[k]) return false
+/** Only these change with the heart rate; a change to anything else is pushed at once. */
+const sameButHeart = (a: TvState, b: TvState): boolean => {
+  for (const k of Object.keys(b) as (keyof TvState)[]) if (k !== 'heart' && a[k] !== b[k]) return false
   return true
 }
+const sameHeart = (a: TvState['heart'], b: TvState['heart']): boolean =>
+  a === b || (!!a && !!b && a.text === b.text && a.color === b.color && a.live === b.live)
 
 export interface TvPusher {
   push(s: TvState): void
+  /** Drops a waiting heart-rate push (the screen closing). */
   cancel(): void
 }
 
-/** Sends the TV its state at rep events: only a change is sent, never every frame. */
-export function createTvPusher(send: (s: TvState) => void): TvPusher {
+/**
+ * Sends the TV its state at rep events: a change to the count, the phase, the weight or the
+ * settings goes at once; a change of the heart rate alone at most once per `heartMs` (the
+ * newest one, on a trailing timer). Nothing that has not changed is sent again.
+ */
+export function createTvPusher(send: (s: TvState) => void, { heartMs = 1000, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout } = {}): TvPusher {
   let last: TvState | null = null
+  let lastAt = -Infinity
+  let pending: TvState | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const fire = (s: TvState) => {
+    pending = null
+    if (timer !== null) { clearTimer(timer); timer = null }
+    last = s
+    lastAt = now()
+    try { send(s) } catch { /* the TV is an extra */ }
+  }
   return {
     push(s) {
-      if (last && sameState(last, s)) return
-      last = s
-      try { send(s) } catch { /* the TV is an extra */ }
+      if (last && sameButHeart(last, s)) {
+        if (sameHeart(last.heart, s.heart)) { pending = null; if (timer !== null) { clearTimer(timer); timer = null } return }
+        const wait = heartMs - (now() - lastAt)
+        if (wait <= 0) { fire(s); return }
+        pending = s
+        if (timer === null) timer = setTimer(() => { timer = null; if (pending) fire(pending) }, wait)
+        return
+      }
+      fire(s)
     },
-    cancel() { /* nothing waits */ },
+    cancel() { pending = null; if (timer !== null) { clearTimer(timer); timer = null } },
   }
 }
 
