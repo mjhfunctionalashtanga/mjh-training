@@ -125,7 +125,8 @@ export function remoteWorkoutOf(r: SetResult, opts: { id: string, exerciseId: st
  *   saved   it is in (a retry with the same id answers duplicate, which is saved too);
  *   own     403 `level` or `self`: the member has not let this coach log for them, so the set goes
  *           into the signed-in person's own history and the screen says so (coach mode);
- *   retry   no answer, 401, 429 or 503: keep it on screen and send it again later, same id;
+ *   retry   no answer, a timeout, 401, 429, any 5xx, or an answer that is not openGym's (a
+ *           redeploy): kept (also across leaving the screen) and sent again later, same id;
  *   fail    anything else (400, 413, 404, 409, 403 `not-shared`, a partner session that ended):
  *           not resent; the screen says it was not saved.
  */
@@ -136,7 +137,9 @@ export function logOutcome(err: unknown): LogOutcome {
   const status = typeof e.status === 'number' ? e.status : 0
   const code = typeof e.data?.code === 'string' ? e.data.code : typeof e.code === 'string' ? e.code : ''
   if (status === 403 && (code === 'level' || code === 'self')) return { kind: 'own', code }
-  if (!status || status === 401 || status === 503) return { kind: 'retry', code: code || (status ? String(status) : 'offline'), retryAfterSec: 30 }
+  // No answer, or the server between two lives (a redeploy's 502/504, a proxy's page that is not
+  // openGym's): the set is kept and sent again with the same id, never dropped.
+  if (!status || status === 401 || status >= 500 || code === 'bad-response' || code === 'timeout') return { kind: 'retry', code: code || (status ? String(status) : 'offline'), retryAfterSec: 30 }
   if (status === 429) {
     const after = Number(e.data?.retryAfter)
     return { kind: 'retry', code: 'rate-limited', retryAfterSec: Number.isFinite(after) && after > 0 ? Math.min(3600, Math.ceil(after)) : 60 }

@@ -6,8 +6,8 @@
 // the session, the countdown, STOP and the leaving rules live in the machine hook it shares with the
 // workout's panel (components/VitruvianMachine.jsx). Shown only when ALL hold: the build flag, Web Bluetooth, and a
 // fresh /api/me answer saying admin or "May use the Vitruvian" (asked again every 30 s and whenever
-// the page comes back; losing it stops the set, disconnects and empties the screen). No Bluetooth
-// is touched before Connect.
+// the page comes back; a server that answers no stops the set, disconnects and empties the screen,
+// one that cannot be reached changes nothing). No Bluetooth is touched before Connect.
 //
 // Who may do what (decided by the pass, control.ts): an admin sets the cap and has coach mode
 // (members from GET /api/trainer/tv/members, sets saved into their history); anyone the gate lets
@@ -76,6 +76,8 @@ function SaveToRoutineSheet({ targets, onPick }) {
 
 const PARTNER_POLL_MS = 4000
 const OUTBOX_TICK_MS = 5000
+/** Sets for someone else that wait to be saved, kept on this device (per signed-in person). */
+const OUTBOX_KEY = 'mjh_vitruvian_outbox_v1'
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
 const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
 const SOUND_NAMES = { off: () => t('Off'), tones: () => t('Tones'), voice: () => t('Voice') }
@@ -360,11 +362,30 @@ function Trainer({ pass, onGateLost }) {
     return true
   }
 
+  // The outbox is kept on this device (owner, 2026-12-11: a redeploy mid-session): a set for someone
+  // else that could not be saved yet waits here, also across leaving the screen or closing the app,
+  // and goes again with the SAME workout id next time this person opens the trainer.
+  const outboxKey = `${OUTBOX_KEY}:${meId}`
+  const keepOutbox = () => {
+    try {
+      const keep = outbox.current.map(x => x.saved).filter(Boolean)
+      if (keep.length) localStorage.setItem(outboxKey, JSON.stringify(keep))
+      else localStorage.removeItem(outboxKey)
+    } catch { /* kept in memory only */ }
+  }
+  /** How an outbox item is sent, from what is kept of it. Null when this pass cannot send it. */
+  const senderOf = sv => sv.kind === 'member' && coach ? () => coach.log(sv.personId, sv.workout)
+    : sv.kind === 'partner' && partnerApi && sv.sid ? () => partnerApi.log(sv.sid, sv.personId, sv.workout)
+    : null
+
   /** Sends one item to someone else's history; what happens on each answer is logOutcome's. */
   const deliver = item => {
-    item.send().then(() => {
+    let sent
+    try { sent = Promise.resolve(item.send()) } catch (e) { sent = Promise.reject(e) }
+    sent.then(() => {
       outbox.current = outbox.current.filter(x => x !== item)
       setWaiting(outbox.current.length)
+      keepOutbox()
       say(t('Saved for {0}', item.name), 'ok')
     }, e => {
       const o = logOutcome(e)
@@ -376,10 +397,20 @@ function Trainer({ pass, onGateLost }) {
         if (o.code === 'not-shared' && rotRef.current) setRot(r => removePerson(r, item.personId))
       }
       setWaiting(outbox.current.length)
-    })
+      keepOutbox()
+    }).catch(() => { /* a screen update failed after the answer: never a crash */ })
   }
   // Waiting items go again with the SAME workout id, so a retry never files a set twice.
   useEffect(() => {
+    // What a previous visit could not save, first.
+    let kept = []
+    try { kept = JSON.parse(localStorage.getItem(outboxKey) || '[]') } catch { kept = [] }
+    for (const sv of Array.isArray(kept) ? kept : []) {
+      const send = sv && sv.workout ? senderOf(sv) : null
+      if (!send) continue
+      outbox.current.push({ send, own: sv.ownRes ? () => logOwn(sv.ownRes) : null, name: sv.name, personId: sv.personId, saved: sv, nextAt: Date.now() })
+    }
+    if (outbox.current.length) setWaiting(outbox.current.length)
     const iv = setInterval(() => {
       const due = outbox.current.filter(x => x.nextAt <= Date.now())
       for (const item of due) { item.nextAt = Infinity; deliver(item) }
@@ -387,14 +418,16 @@ function Trainer({ pass, onGateLost }) {
     return () => clearInterval(iv)
   }, [])
 
-  const sendFor = (who, workout, own) => {
-    let send = null
-    if (who.kind === 'member' && coach) send = () => coach.log(who.id, workout)
-    else if (who.kind === 'partner' && partnerApi && partnerRef.current) { const sid = partnerRef.current.id; send = () => partnerApi.log(sid, who.id, workout) }
+  const sendFor = (who, workout, own, ownRes = null) => {
+    const sv = who.kind === 'member' && coach ? { kind: 'member', personId: who.id, name: who.name, workout, ownRes }
+      : who.kind === 'partner' && partnerApi && partnerRef.current ? { kind: 'partner', personId: who.id, name: who.name, sid: partnerRef.current.id, workout }
+      : null
+    const send = sv ? senderOf(sv) : null
     if (!send) { say(t('Not saved for {0}.', who.name), 'bad'); return false }
-    const item = { send, own, name: who.name, personId: who.id, nextAt: Infinity }
+    const item = { send, own, name: who.name, personId: who.id, saved: sv, nextAt: Infinity }
     outbox.current.push(item)
     setWaiting(outbox.current.length)
+    keepOutbox()
     deliver(item)
     return true
   }
@@ -407,7 +440,7 @@ function Trainer({ pass, onGateLost }) {
     const workout = remoteWorkoutOf(res, { id: p.workoutId, exerciseId: res.exId, unit: who.unit, routineId: p.routineId })
     if (!workout) return false
     // Coach mode only: a member whose switch is off gets the set kept in the coach's own history.
-    return sendFor(who, workout, who.kind === 'member' ? () => logOwn(res) : null)
+    return sendFor(who, workout, who.kind === 'member' ? () => logOwn(res) : null, who.kind === 'member' ? res : null)
   }
 
   const exRef = useRef(exId)

@@ -2160,3 +2160,138 @@ describe('an lb profile: plan values load at or under the plan and the cap', () 
     expect($('[data-kg-limit]').textContent).toBe('Limit: 33 lb per cable.')
   })
 })
+
+// Owner, 2026-12-11, lifting on the iPhone while the server was redeployed: "the server cut off and
+// the device stopped". The gate's 30 s re-check read an unreachable server as a lost gate and sent
+// STOP. The machine is driven from the phone; the server only keeps the history.
+describe('the server away mid-set (a redeploy, no signal)', () => {
+  const failures = [
+    ['the network', () => new TypeError('Load failed')],
+    ['a 502 from the proxy', () => Object.assign(new Error('Bad Gateway'), { status: 502, data: {} })],
+    ['a 504', () => Object.assign(new Error('Gateway Timeout'), { status: 504, data: {} })],
+    ['a timeout', () => Object.assign(new Error('The server did not answer in time.'), { code: 'timeout' })],
+    ['a page that is not openGym', () => Object.assign(new Error('not openGym'), { status: 200, code: 'bad-response' })],
+  ]
+  for (const [name, err] of failures) {
+    it(`${name} on every /api call: no release, the screen stays, the set finishes and is logged`, async () => {
+      const landed = await connected()
+      await click('[data-start]')
+      await tick(3100)
+      const n = landed.length
+      expect($('[data-live]')).not.toBeNull()
+      api.mockImplementation(async () => { throw err() })
+      // past two re-checks, and the page coming back
+      await tick(30_100)
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      await tick(30_100)
+      expect(landed.slice(n)).not.toContain(RESET)
+      expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
+      expect($('[data-vitruvian-trainer]')).not.toBeNull()
+      expect($('[data-live]')).not.toBeNull()
+      // the set goes on to its own end and lands in the history, on this device
+      const target = Number($('[data-rep-target]').dataset.repTarget)
+      for (let r = 0; r < 3 + target; r++) {
+        for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+      }
+      await tick(4000)
+      expect($('[data-live]')).toBeNull()
+      expect(own()).toHaveLength(1)
+      expect(own()[0].entries.flatMap(e => e.sets).filter(s => s.done)).toHaveLength(1)
+      // still connected: the next set can start with the server still away
+      expect($('[data-connect]')).toBeNull()
+      await click('[data-start]')
+      expect($('[data-countdown]')).not.toBeNull()
+    }, 60_000)
+  }
+
+  it('the server answering no again (a 401) still stops, disconnects and empties the screen', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
+    api.mockImplementation(async () => { throw Object.assign(new Error('not signed in'), { status: 401, data: {} }) })
+    await tick(30_100)
+    expect(landed[landed.length - 1]).toBe(RESET)
+    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+    expect(host.innerHTML).toBe('')
+  })
+
+  it('a member\'s set that meets a 502 waits, is kept on the device, and is sent again with the same id', async () => {
+    const posted = []
+    let down = true
+    api.mockImplementation(async (path, opts) => {
+      if (path === '/api/me') { if (down) throw Object.assign(new Error('Bad Gateway'), { status: 502, data: {} }); return ADMIN }
+      if (String(path).startsWith('/api/trainer/tv/members')) return { members: [{ id: 'm1', firstName: 'Andrea', unit: 'kg', canLog: true, routines: [], workouts: [], exNames: {} }] }
+      if (path === '/api/trainer/member/workouts') {
+        posted.push(JSON.parse(opts.body))
+        if (down) throw Object.assign(new Error('Bad Gateway'), { status: 502, data: {} })
+        return { ok: true }
+      }
+      return {}
+    })
+    down = false
+    await connected()
+    await click('[data-load-members]')
+    await click('[data-person="m1"]')
+    await click('[data-together-start]')
+    down = true
+    await liftASet()
+    await tick(50)
+    expect(posted).toHaveLength(1)
+    expect($('[data-waiting-count]').getAttribute('data-waiting-count')).toBe('1')
+    expect(host.textContent).not.toContain('Not saved for Andrea')
+    expect(JSON.parse(localStorage.getItem('mjh_vitruvian_outbox_v1:u1'))).toHaveLength(1)
+    down = false
+    await tick(35_000)
+    expect(posted).toHaveLength(2)
+    expect(posted[1].workout.id).toBe(posted[0].workout.id)
+    expect($('[data-waiting-count]')).toBeNull()
+    expect(localStorage.getItem('mjh_vitruvian_outbox_v1:u1')).toBeNull()
+    expect($('[data-line="ok"]').textContent).toBe('Saved for Andrea')
+  }, 60_000)
+
+  it('a set kept from an earlier visit is sent when the trainer opens again', async () => {
+    const posted = []
+    api.mockImplementation(async (path, opts) => {
+      if (path === '/api/me') return ADMIN
+      if (path === '/api/trainer/member/workouts') { posted.push(JSON.parse(opts.body)); return { ok: true } }
+      return {}
+    })
+    localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'member', personId: 'm1', name: 'Andrea', workout: { id: 'vt_kept', entries: [] } }]))
+    await mount()
+    await tick(5100)
+    expect(posted).toHaveLength(1)
+    expect(posted[0]).toMatchObject({ memberId: 'm1', workout: { id: 'vt_kept' } })
+    expect(localStorage.getItem('mjh_vitruvian_outbox_v1:u1')).toBeNull()
+  })
+})
+
+// Any real crash under the trainer (caught by the route's ErrorBoundary) unmounts it: letting go is
+// the safe direction then, and it stays so. A network error is not a crash (above).
+describe('a crash during a set', () => {
+  it('the ErrorBoundary replaces the screen: STOP is sent and the machine disconnected', async () => {
+    const { default: ErrorBoundary } = await import('../components/ErrorBoundary.jsx')
+    const boom = { on: false }
+    function Bomb() { if (boom.on) throw new Error('render bug'); return null }
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    roots.push(root)
+    const tree = () => <ErrorBoundary><VitruvianTrainer /><Bomb /></ErrorBoundary>
+    await act(async () => { root.render(tree()) })
+    await tick(10)
+    await click('[data-connect]')
+    await tick(100)
+    const landed = fake.command.landed
+    await click('[data-start]')
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    boom.on = true
+    await act(async () => { root.render(tree()) })
+    await tick(100)
+    err.mockRestore()
+    expect($('[data-vitruvian-trainer]')).toBeNull()
+    expect(landed[landed.length - 1]).toBe(RESET)
+    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+  })
+})

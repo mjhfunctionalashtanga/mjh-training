@@ -14,8 +14,9 @@
 //   button while loaded).
 // - The page hidden, frozen or closed, or the screen left: stop when the link is up, then
 //   disconnect. A reconnect makes a new session: idle, nothing resumes.
-// - The gate is asked again every 30 s and when the page comes back; a lost answer stops,
-//   disconnects and calls onGateLost.
+// - The gate is asked again every 30 s and when the page comes back; an answer that says no (or a
+//   401/403) stops, disconnects and calls onGateLost. No answer at all (the server unreachable or
+//   restarting, a 5xx) changes nothing: a set never depends on the server (control.ts gateCheck).
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
@@ -27,7 +28,7 @@ import { countParts } from '../lib/lift-camera.ts'
 import { useStore } from '../store/useStore.js'
 import {
   repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, FINISH_PHRASE, WARMUP_REPS,
-  controlGate, gateStillHolds, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
+  controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
   loadTrainerSettings, recordLoadedSet, setCapFor, lifterHasRun, effectiveSettings, vitruvianEnabled, bluetoothAvailable, capInUnit,
 } from '../lib/vitruvian/control.ts'
 
@@ -345,12 +346,15 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   const clearCountdown = () => { if (countdownRef.current) { clearInterval(countdownRef.current.timer); countdownRef.current = null } }
   useEffect(() => () => { clearCountdown(); void (sessionRef.current ? sessionRef.current.shutdown('user') : linkRef.current?.disconnect()) }, [])
 
-  // The gate, asked again: every 30 s, and when the page comes back.
+  // The gate, asked again: every 30 s, and when the page comes back. Only a server that ANSWERS no
+  // ends it; one that cannot be reached (a redeploy, no signal in the gym) changes nothing, and
+  // never touches a set: the machine is driven from here, the server only keeps the history.
   useEffect(() => {
     let live = true
     const check = async () => {
-      const ok = await gateStillHolds(pass, () => api('/api/me'))
-      if (ok || !live) return
+      let said = 'unknown'
+      try { said = await gateCheck(pass, () => api('/api/me')) } catch { /* unknown: asked again later */ }
+      if (said !== 'lost' || !live) return
       clearCountdown()
       sessionRef.current?.cancelConfirmation()
       if (sessionRef.current) await sessionRef.current.shutdown('gate-lost')

@@ -95,6 +95,9 @@ const passes = new WeakMap<object, Role>()
 async function freshRole(fetchMe: () => Promise<unknown>): Promise<Role | null> {
   let me: unknown
   try { me = await fetchMe() } catch { return null }
+  return roleOf(me)
+}
+function roleOf(me: unknown): Role | null {
   const user = (me as { user?: { admin?: unknown, vitruvian?: unknown } } | null | undefined)?.user
   if (!user || typeof user !== 'object') return null
   if (user.admin === true) return 'admin'
@@ -124,15 +127,36 @@ export function passIsAdmin(pass: ControlPass | null): boolean {
 }
 
 /**
- * Asks /api/me again while the screen is open. False on anything but a fresh answer that still
- * allows what the pass was made for: an admin pass needs `admin` still; a member pass needs either.
- * A network error counts as lost too (fail closed: the screen stops, unloads and disconnects).
+ * What a re-check of /api/me says while the screen is open:
+ *   'holds'   a fresh answer that still allows what the pass was made for (an admin pass needs
+ *             `admin` still; a member pass needs either);
+ *   'lost'    the server ANSWERED and said no: a user without the flag, or 401/403 (the session
+ *             ended; tokens are signed with a key kept in the data folder, so a restart does not
+ *             end them). The screen stops, unloads and disconnects;
+ *   'unknown' no answer worth reading: the network, a timeout, a 5xx or a proxy's page (a server
+ *             being redeployed), Cloudflare Access at the edge. Nothing changes; asked again later.
+ * Owner, 2026-12-11: a redeploy mid-set ended his set ("the server cut off and the device
+ * stopped"): an unreachable server counted as a lost gate. BLE control is local; the server only
+ * stores data, so it being away must never touch a set. The FIRST gate (controlGate) still needs a
+ * fresh yes.
  */
+export type GateCheck = 'holds' | 'lost' | 'unknown'
+export async function gateCheck(pass: ControlPass | null, fetchMe: () => Promise<unknown>): Promise<GateCheck> {
+  if (!pass || !passes.has(pass) || !vitruvianEnabled()) return 'lost'
+  let me: unknown
+  try { me = await fetchMe() } catch (e) { return refusedByServer(e) ? 'lost' : 'unknown' }
+  const role = roleOf(me)
+  if (!role) return 'lost'
+  return passes.get(pass) === 'admin' ? (role === 'admin' ? 'holds' : 'lost') : 'holds'
+}
+/** A 401 or 403 from openGym itself (not Cloudflare Access at the edge): the server said no. */
+function refusedByServer(e: unknown): boolean {
+  const x = e as { status?: unknown, code?: unknown } | null | undefined
+  return !!x && (x.status === 401 || x.status === 403) && x.code !== 'cf-access'
+}
+/** gateCheck as a yes/no: true only for 'holds' (an unknown answer is not a yes). */
 export async function gateStillHolds(pass: ControlPass | null, fetchMe: () => Promise<unknown>): Promise<boolean> {
-  if (!pass || !passes.has(pass) || !vitruvianEnabled()) return false
-  const role = await freshRole(fetchMe)
-  if (!role) return false
-  return passes.get(pass) === 'admin' ? role === 'admin' : true
+  return (await gateCheck(pass, fetchMe)) === 'holds'
 }
 
 const needPass = (pass: ControlPass | null): void => {

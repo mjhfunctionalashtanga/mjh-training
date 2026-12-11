@@ -109,6 +109,9 @@ describe('logOutcome: what the screen does after a save', () => {
     expect(logOutcome(err(429, 'rate-limited', { retryAfter: 120 }))).toEqual({ kind: 'retry', code: 'rate-limited', retryAfterSec: 120 })
     expect(logOutcome(err(503, 'state-unreadable')).kind).toBe('retry')
     expect(logOutcome(err(401)).kind).toBe('retry')
+    // a redeploy: the proxy's 502/504, a 500, a page that is not openGym's: kept and sent again
+    for (const s of [500, 502, 504]) expect(logOutcome(err(s)).kind).toBe('retry')
+    expect(logOutcome(Object.assign(new Error('b'), { status: 200, code: 'bad-response' })).kind).toBe('retry')
     expect(logOutcome(new TypeError('Failed to fetch')).kind).toBe('retry')
     expect(logOutcome(Object.assign(new Error('t'), { code: 'timeout' })).kind).toBe('retry')
     for (const [s, c] of [[400, 'bad-op'], [413, 'too-big'], [404, 'not-found'], [409, 'deleted'], [409, 'not-synced'], [403, 'not-joined'], [403, 'ended']]) {

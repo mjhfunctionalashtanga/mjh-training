@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { fakeBluetooth } from './fake-bluetooth.test-helper.js'
 import {
-  controlGate, gateStillHolds, openControlLink, createTrainerSession, trainerPlan, loadTrainerSettings, saveCap, recordLoadedSet,
+  controlGate, gateStillHolds, gateCheck, openControlLink, createTrainerSession, trainerPlan, loadTrainerSettings, saveCap, recordLoadedSet,
   setCapFor, deviceHasRun, lifterHasRun, bindControlLifecycle, passIsAdmin, effectiveSettings, coachTools, partnerTools,
   DEFAULT_CAP_KG, DEVICE_FIRST_SET_MAX_KG, SETTINGS_KEY,
 } from './control.ts'
@@ -431,6 +431,15 @@ describe('leaving: page hidden or closed, Bluetooth drop, lost admin gate; no re
     expect(await gateStillHolds(t.pass, async () => ({ user: { admin: false } }))).toBe(false)
     expect(await gateStillHolds(t.pass, async () => { throw new Error('offline') })).toBe(false)
     expect(await gateStillHolds({ control: true }, async () => ADMIN)).toBe(false)
+    // Only a server that ANSWERS no loses it; no answer (a redeploy, no signal) is unknown and changes nothing.
+    expect(await gateCheck(t.pass, async () => ADMIN)).toBe('holds')
+    expect(await gateCheck(t.pass, async () => ({ user: { admin: false } }))).toBe('lost')
+    expect(await gateCheck(t.pass, async () => { throw Object.assign(new Error('x'), { status: 401 }) })).toBe('lost')
+    expect(await gateCheck(t.pass, async () => { throw Object.assign(new Error('x'), { status: 403 }) })).toBe('lost')
+    expect(await gateCheck({ control: true }, async () => ADMIN)).toBe('lost')
+    for (const e of [new TypeError('Load failed'), { status: 502 }, { status: 503 }, { status: 504 }, { status: 500 }, { code: 'timeout' }, { status: 200, code: 'bad-response' }, { status: 401, code: 'cf-access' }]) {
+      expect(await gateCheck(t.pass, async () => { throw Object.assign(new Error('x'), e) }), JSON.stringify(e)).toBe('unknown')
+    }
     // what the screen then does: shutdown('gate-lost') = stop, then disconnect
     await go(t)
     const r = await t.s.shutdown('gate-lost')
