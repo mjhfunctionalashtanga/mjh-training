@@ -6191,4 +6191,7 @@ export default {
   "By equipment": "器具別",
   "Search cable exercises": "ケーブル種目を検索",
   "No exercise matches that.": "一致する種目がありません。",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "とにかく挙げる",
+  "No exercise: the weight, mode and reps below.": "種目なし：下の重量・モード・回数で。",
 }

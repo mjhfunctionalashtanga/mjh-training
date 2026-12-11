@@ -6306,4 +6306,7 @@ export default {
   "By equipment": "Efter utrustning",
   "Search cable exercises": "Sök kabelövningar",
   "No exercise matches that.": "Ingen övning matchar det.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "Bara lyft",
+  "No exercise: the weight, mode and reps below.": "Ingen övning: vikten, läget och repetitionerna nedan.",
 }

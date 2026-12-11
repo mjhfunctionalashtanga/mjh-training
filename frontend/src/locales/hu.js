@@ -6262,4 +6262,7 @@ export default {
   "By equipment": "Felszerelés szerint",
   "Search cable exercises": "Kábeles gyakorlatok keresése",
   "No exercise matches that.": "Egy gyakorlat sem egyezik.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "Csak emelés",
+  "No exercise: the weight, mode and reps below.": "Gyakorlat nélkül: a lenti súly, mód és ismétlés.",
 }

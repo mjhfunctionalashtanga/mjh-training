@@ -6259,4 +6259,7 @@ export default {
   "By equipment": "장비별",
   "Search cable exercises": "케이블 운동 검색",
   "No exercise matches that.": "일치하는 운동이 없습니다.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "그냥 들기",
+  "No exercise: the weight, mode and reps below.": "운동 없이: 아래 무게, 모드, 횟수로.",
 }

@@ -6259,4 +6259,7 @@ export default {
   "By equipment": "Ekipmana göre",
   "Search cable exercises": "Kablo egzersizlerinde ara",
   "No exercise matches that.": "Eşleşen egzersiz yok.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "Sadece kaldır",
+  "No exercise: the weight, mode and reps below.": "Egzersiz yok: aşağıdaki ağırlık, mod ve tekrarlar.",
 }

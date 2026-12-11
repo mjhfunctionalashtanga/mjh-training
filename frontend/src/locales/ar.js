@@ -6314,4 +6314,7 @@ export default {
   "By equipment": "حسب المعدات",
   "Search cable exercises": "ابحث في تمارين الكابل",
   "No exercise matches that.": "لا يوجد تمرين مطابق.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "رفع حر",
+  "No exercise: the weight, mode and reps below.": "بلا تمرين: الوزن والنمط والتكرارات أدناه.",
 }

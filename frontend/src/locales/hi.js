@@ -6259,4 +6259,7 @@ export default {
   "By equipment": "उपकरण के अनुसार",
   "Search cable exercises": "केबल एक्सरसाइज़ खोजें",
   "No exercise matches that.": "इससे मेल खाती कोई एक्सरसाइज़ नहीं।",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "बस उठाएँ",
+  "No exercise: the weight, mode and reps below.": "कोई एक्सरसाइज़ नहीं: नीचे दिया वज़न, मोड और रेप्स।",
 }

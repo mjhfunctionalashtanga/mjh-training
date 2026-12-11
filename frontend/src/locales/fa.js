@@ -6225,4 +6225,7 @@ export default {
   "By equipment": "بر اساس تجهیزات",
   "Search cable exercises": "جست‌وجوی تمرین‌های کابلی",
   "No exercise matches that.": "هیچ تمرینی با این جور نیست.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "فقط بلند کن",
+  "No exercise: the weight, mode and reps below.": "بدون تمرین: وزنه، حالت و تکرارهای پایین.",
 }

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { fakeBluetooth } from '../lib/vitruvian/fake-bluetooth.test-helper.js'
 import { programFrame, toHex } from '../lib/vitruvian/protocol.ts'
-import { SETTINGS_KEY } from '../lib/vitruvian/control.ts'
+import { SETTINGS_KEY, JUST_LIFT_ID } from '../lib/vitruvian/control.ts'
 
 vi.mock('../lib/api.js', () => ({ api: vi.fn() }))
 const { api } = await import('../lib/api.js')
@@ -159,6 +159,71 @@ describe('a set', () => {
     expect(w[0].entries[0].sets[0]).toMatchObject({ w: 10, r: target, src: 'vitruvian' })
     expect($('[data-last]').textContent).toContain(String(target))
   }, 20_000)
+})
+
+describe('Just Lift: a set with only weight, mode and reps, no exercise', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const reps = async n => {
+    for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+  }
+
+  it('is under the Exercise row, off until connected', async () => {
+    await mount()
+    expect($('[data-just-lift]').textContent).toBe('Just Lift')
+    expect($('[data-just-lift]').disabled).toBe(true)
+  })
+
+  it('starts with the weight, mode and reps on screen, after the same 3-2-1, and logs as "Vitruvian lift"', async () => {
+    known()
+    const landed = await connected()
+    const plus = () => [...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+')
+    for (let i = 0; i < 5; i++) await act(async () => plus().click())
+    expect($('[data-kg]').textContent).toBe('7.5')
+    await click('[data-just-lift]')
+    expect($('[data-countdown]').getAttribute('data-countdown')).toBe('3')
+    expect(landed).toHaveLength(2)
+    await tick(3100)
+    expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 7.5 })))
+    await reps(13)
+    expect($('[data-live]')).toBeNull()
+    const S = useStore.getState().S
+    expect(S.workouts).toHaveLength(1)
+    expect(S.workouts[0].entries[0].id).toBe(JUST_LIFT_ID)
+    expect(S.workouts[0].entries[0].sets[0]).toMatchObject({ w: 15, r: 10, src: 'vitruvian' })
+    expect(S.customEx.find(c => c.id === JUST_LIFT_ID)?.n).toBe('Vitruvian lift')
+    expect($('[data-last]').textContent).toContain('Vitruvian lift')
+    // The exercise picked on the row is untouched: the next Start logs it again.
+    expect(host.textContent).toMatch(/cable seated row/i)
+  }, 20_000)
+
+  it('its countdown is cancelled by STOP like any other: nothing but a release is sent', async () => {
+    const landed = await connected()
+    await click('[data-just-lift]')
+    expect($('[data-countdown]')).not.toBeNull()
+    await click('[data-stop]')
+    expect($('[data-countdown]')).toBeNull()
+    expect(landed.slice(2).every(h => h === RESET)).toBe(true)
+  })
+
+  it('STOP mid-set releases at once, and the way out still works', async () => {
+    known()
+    const go = vi.fn(); setNav(go)
+    const landed = await connected()
+    await click('[data-just-lift]')
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    await click('[data-stop]')
+    expect(landed[landed.length - 1]).toBe(RESET)
+    expect($('[data-live]')).toBeNull()
+    await click('[data-just-lift]')
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    let sentAtLeave = null
+    go.mockImplementation(() => { sentAtLeave = landed[landed.length - 1] })
+    await click('[data-exit]')
+    expect(go).toHaveBeenCalledWith('/home')
+    expect(sentAtLeave).toBe(RESET)
+  })
 })
 
 describe('settings on a routine slot: only ever the one slot', () => {

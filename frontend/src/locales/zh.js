@@ -6259,4 +6259,7 @@ export default {
   "By equipment": "按器械",
   "Search cable exercises": "搜索绳索动作",
   "No exercise matches that.": "没有匹配的动作。",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "直接举",
+  "No exercise: the weight, mode and reps below.": "不选动作：用下方的重量、模式和次数。",
 }

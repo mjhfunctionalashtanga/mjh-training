@@ -61,8 +61,10 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
    100 %. They can be configured per session but never above the ceilings (100 kg per cable, 150 %
    eccentric, +20 kg step). The protocol builders also refuse anything over 100 kg, NaN or Infinity,
    reps outside 1..30, warm-up outside 1..3, and a rep count that would wrap into 0xFF ("no limit").
-6. **Not allowed yet:** progression/regression (its meaning is unverified, see below), and Just Lift
-   or AMRAP (no rep target, so the machine holds the load until told to stop).
+6. **Not allowed yet:** progression/regression (its meaning is unverified, see below), and the
+   machine's own Just Lift mode or AMRAP (no rep target, so the machine holds the load until told to
+   stop). The trainer's "Just Lift" button is something else: a set with a rep target and no
+   exercise ("Just Lift" below).
 7. **Command log.** Every command written or attempted is kept with time, lifter, weight and whether
    it was delivered, for incident review.
 
@@ -159,8 +161,8 @@ goldens where they overlap:
 | Eccentric Only | `protocol.js:49-119` + `modes.js:152-165` | line 34 |
 | Echo (all four levels) | `protocol.js:122-168` + `modes.js:52-84` | lines 46, 49, 52, 55 |
 
-TUT Beast matches too (`modes.js:137-150`, line 30) but is not offered yet. Just Lift and
-progression are not offered.
+TUT Beast matches too (`modes.js:137-150`, line 30) but is not offered yet. The machine's Just Lift
+mode (no rep target) and progression are not offered.
 
 **Safety rules and their tests** (`control-session.test.js` over the fake Bluetooth helper, and the
 screen's `VitruvianTrainer.test.jsx`):
@@ -192,6 +194,25 @@ filed with `buildLoggedWorkout` + `appendLoggedWorkout` (as the typed-workout sh
 workout "Vitruvian", the chosen exercise (default: cable seated row, `0861`), weight = kg per cable
 × 2, in kg whatever the profile shows, the working reps, a note with the mode and the set's time.
 A set ended by a safety stop offers "Log these reps" instead. Echo logs weight 0.
+
+**Just Lift** (owner, 2026-12-11). A button under the Exercise row of your own set (not while
+people take turns): a set with only the weight, mode and reps on screen, and no exercise. It is a
+normal set: the same `start`, plan check, caps (5 kg on a person's first set on a machine), warm-up
+reps, rep sounds, countdown and STOP; only what it is filed under differs. It is not the machine's
+Just Lift mode: it has a rep target, and its frame is the ordinary program frame.
+
+It is filed under one of the profile's own exercises, **"Vitruvian lift"**
+(`lib/vitruvian/just-lift.ts`), added to `customEx` the first time it is used:
+
+- the catalogue has no generic cable exercise, and filing under a real one (the cable row) would put
+  squats and curls into that exercise's PRs, 1RM and progression;
+- it has no target, muscles or body part, so it adds nothing to the muscle map or recovery;
+- its id is fixed (`mcwppnacy7w6`, `importId('mc', 'vitruvian lift')`, the id `log-workout.js` gives
+  a new exercise of that name), so every device, and the MCP `log_workout` tool, file under the same one.
+
+Only for one's own history: coached members and partner-session friends do not have the exercise, so
+the button is not offered while a rotation runs. "Save these settings" still names the exercise
+picked on the row (Just Lift does not change it).
 
 ## In the workout
 

@@ -6225,4 +6225,7 @@ export default {
   "By equipment": "Podle vybavení",
   "Search cable exercises": "Hledat cvičení na kladce",
   "No exercise matches that.": "Tomu neodpovídá žádné cvičení.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "Jen zvedat",
+  "No exercise: the weight, mode and reps below.": "Bez cviku: váha, režim a opakování níže.",
 }

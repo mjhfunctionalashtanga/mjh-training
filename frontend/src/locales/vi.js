@@ -6225,4 +6225,7 @@ export default {
   "By equipment": "Theo dụng cụ",
   "Search cable exercises": "Tìm bài tập cáp",
   "No exercise matches that.": "Không có bài tập nào khớp.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "Chỉ nâng",
+  "No exercise: the weight, mode and reps below.": "Không chọn bài tập: mức tạ, chế độ và số lần bên dưới.",
 };

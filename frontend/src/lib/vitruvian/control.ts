@@ -24,9 +24,12 @@ import type { SetPlan } from './safety.ts'
 import { clampWarmupReps } from './safety.ts'
 import { setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, DEFAULT_EXERCISE_ID, type LogInput, type RemoteWorkout, type LogOutcome } from './log-set.ts'
 import { cleanVitruvianSettings, type VitruvianSettings } from './settings-shape.ts'
+import { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise } from './just-lift.ts'
 
 // Rep sounds (pure: what to play or say for a rep; the hook plays it). No machine access.
 export { repEvents, toneFor, phraseFor, repSoundsOf, REP_SOUNDS, FINISH_TONES, type RepSounds } from './rep-cues.ts'
+// Just Lift (just-lift.ts): a set with no exercise picked, filed under the profile's own "Vitruvian lift".
+export { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise }
 export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }
 export type { VitruvianSession, SetResult, Alarm, LiveStats, StopReason, LinkEvent, WebBluetoothControlTransport, EchoLevel, Mode, LogInput, VitruvianSettings, RemoteWorkout, LogOutcome }
 

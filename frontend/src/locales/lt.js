@@ -6255,4 +6255,7 @@ export default {
   "By equipment": "Pagal įrangą",
   "Search cable exercises": "Ieškoti pratimų su lynu",
   "No exercise matches that.": "Neatitinka joks pratimas.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "Tiesiog kelti",
+  "No exercise: the weight, mode and reps below.": "Be pratimo: svoris, režimas ir kartojimai žemiau.",
 }

@@ -6224,4 +6224,7 @@ export default {
   "By equipment": "Menurut peralatan",
   "Search cable exercises": "Cari latihan kabel",
   "No exercise matches that.": "Tidak ada latihan yang cocok.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "Angkat saja",
+  "No exercise: the weight, mode and reps below.": "Tanpa latihan: beban, mode, dan repetisi di bawah.",
 };

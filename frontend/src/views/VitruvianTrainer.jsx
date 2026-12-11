@@ -46,6 +46,7 @@ import {
   cleanVitruvianSettings,
   REP_SOUNDS, repSoundsOf, WARMUP_CHOICES, warmupRepsOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX,
+  JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise,
 } from '../lib/vitruvian/control.ts'
 
 const PARTNER_POLL_MS = 4000
@@ -186,11 +187,13 @@ function Trainer({ pass, onGateLost }) {
   // ---------------------------------------------------------------------------------------------
   // A set (the machine hook checks the plan, counts down and starts; this decides who it is for)
 
-  const start = () => {
+  /** Start tapped (or Just Lift, `{ justLift: true }`: your own set, no exercise, the same flow). */
+  const start = opts => {
     if (!machine.canStart) return
     const r0 = rotRef.current
     const who = r0 ? onMachine(r0) : null
     if (r0 && !who) return
+    const justLift = opts?.justLift === true && !r0
     setAlarm(null)
     setLast(null)
     const lifter = who ? { id: who.id, name: who.name } : { id: meId, name: user?.name || t('Me') }
@@ -201,12 +204,16 @@ function Trainer({ pass, onGateLost }) {
         // Who this set is for, and the id its workout keeps through every retry.
         pendingRef.current = {
           who: who ? { id: who.id, name: who.name, kind: who.kind, unit: who.unit } : { id: meId, name: lifter.name, kind: 'me', unit: 'kg' },
-          exId: val.exId, routineId: who ? who.choice.routineId ?? null : fromSlot?.routineId ?? null, workoutId: newId(),
+          exId: justLift ? JUST_LIFT_ID : val.exId,
+          routineId: justLift ? null : who ? who.choice.routineId ?? null : fromSlot?.routineId ?? null, workoutId: newId(),
         }
         if (r0) setRot(x => setStarted(x))
       },
     })
   }
+
+  /** Just Lift: a set with only the weight, mode and reps on screen, no exercise (lib/vitruvian/just-lift.ts). */
+  const startJustLift = () => start({ justLift: true })
 
   const cancelCountdown = () => stop()
 
@@ -218,9 +225,13 @@ function Trainer({ pass, onGateLost }) {
     const now = Date.now()
     const input = setLogInput(r, r.exId, now)
     if (!input) return false
-    const S = useStore.getState().S
+    const S0 = useStore.getState().S
+    // Just Lift: filed under the profile's own "Vitruvian lift", added the first time.
+    const jl = isJustLift(r.exId)
+    const S = jl ? { ...S0, customEx: withJustLift(S0.customEx) } : S0
     const built = buildLoggedWorkout(S, input, { now })
     if (built.problems) { setProblem(t('Could not log this set.')); return false }
+    if (jl) built.customEx = [...(built.customEx || []), justLiftExercise()]
     markLoggedWorkout(built.workout, settingsOfResult(r))
     update(st => { appendLoggedWorkout(st, built, { now, allowDuplicate: true }) })
     toast(t('Set logged'))
@@ -624,6 +635,12 @@ function Trainer({ pass, onGateLost }) {
       {shownView === 'lift' && <>
       {(!rot || cur) && <Section title={cur ? t('Set for {0}', cur.name) : t('Set')}>
         {!together && <Row icon="dumbbell" iconTint="var(--acc)" title={t('Exercise')} value={exName} accessory="chevron" onClick={pickExercise} />}
+        {/* Just Lift (owner, 2026-12-11): your own set with the weight, mode and reps below and no
+            exercise; logged as "Vitruvian lift". The same countdown, caps and STOP as Start. */}
+        {!rot && <div className="vt-pad vt-just">
+          <Button variant="tinted" icon="dumbbell" onClick={startJustLift} disabled={!connected || countdown !== null} data-just-lift>{t('Just Lift')}</Button>
+          <span className="sub">{t('No exercise: the weight, mode and reps below.')}</span>
+        </div>}
         {together && <div className="vt-pad sub">{exName}</div>}
         <div className="vt-pad">
           <Segmented options={TRAINER_MODES.map(m => ({ value: m, label: MODE_NAMES[m] }))} value={val.mode} onChange={m => patch({ mode: m })} />
@@ -640,7 +657,7 @@ function Trainer({ pass, onGateLost }) {
         {val.mode !== 'echo' && <p className="sub vt-center">{firstSet ? t('First set on this machine: {0} kg per cable at most.', fmtKg(cap)) : t('Limit: {0} kg per cable.', fmtKg(cap))}</p>}
         <Stepper label={t('Reps')} value={val.reps} step={1} min={1} max={30} decimal={false} onChange={v => patch({ reps: Math.round(v) })} />
         <div className="vt-pad">
-          <Button variant="primary" className="vt-start" onClick={start} disabled={!connected || countdown !== null || (rot && !cur)} data-start>{cur ? t('Start set for {0}', cur.name) : t('Start set')}</Button>
+          <Button variant="primary" className="vt-start" onClick={() => start()} disabled={!connected || countdown !== null || (rot && !cur)} data-start>{cur ? t('Start set for {0}', cur.name) : t('Start set')}</Button>
         </div>
       </Section>}
 
@@ -728,6 +745,8 @@ const CSS = `
 .vt-kg-v { display: flex; flex-direction: column; align-items: center; min-width: 120px; }
 .vt-kg-v b { font-size: 48px; font-variant-numeric: tabular-nums; }
 .vt-start { width: 100%; min-height: 56px; font-size: 19px; }
+.vt-just { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.vt-just .btn { min-height: 48px; font-size: 17px; font-weight: 700; }
 .vt-last { border-radius: 16px; padding: 12px 14px; margin: 8px 0; background: color-mix(in srgb, var(--acc) 12%, transparent); }
 .vt-stop-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg, #fff) 30%); }
 .vt-stop { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 720px; margin: 0 auto; min-height: 96px; border: 0; border-radius: 20px; background: var(--red, #d00); color: #fff; font-size: 38px; font-weight: 900; letter-spacing: .06em; box-shadow: 0 6px 24px rgba(200,0,0,.35); }

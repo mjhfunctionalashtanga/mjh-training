@@ -4667,6 +4667,9 @@ export const PT_BR_OVERRIDES = {
   "By equipment": "Por equipamento",
   "Search cable exercises": "Buscar exercícios no cabo",
   "No exercise matches that.": "Nenhum exercício corresponde.",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "Só levantar",
+  "No exercise: the weight, mode and reps below.": "Sem exercício: o peso, o modo e as repetições abaixo.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

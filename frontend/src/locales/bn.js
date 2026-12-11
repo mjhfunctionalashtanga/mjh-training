@@ -6338,4 +6338,7 @@ export default {
   "By equipment": "সরঞ্জাম অনুযায়ী",
   "Search cable exercises": "কেবল ব্যায়াম খুঁজুন",
   "No exercise matches that.": "এর সাথে মেলে এমন কোনো ব্যায়াম নেই।",
+  // --- Vitruvian trainer: Just Lift (MJH Training fork) ---
+  "Just Lift": "শুধু তুলুন",
+  "No exercise: the weight, mode and reps below.": "কোনো ব্যায়াম নয়: নিচের ওজন, মোড আর রেপ।",
 }
