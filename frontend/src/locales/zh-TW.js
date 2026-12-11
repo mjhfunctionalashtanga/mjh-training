@@ -6328,6 +6328,8 @@ export default {
   "Solo": "個人",
   "Group": "團體",
   "Run a routine…": "執行例行訓練…",
+  "Run a routine": "執行例行訓練",
+  "My routines": "我的訓練課表",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "語音無法開始聆聽。請再試一次。",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "開啟語音開始與停止時，影片會無聲錄製，讓麥克風留給語音。",

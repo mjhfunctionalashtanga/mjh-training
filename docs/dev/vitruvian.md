@@ -288,7 +288,14 @@ exercise row, no plan, Start set runs it. **Solo** is your own plan: today's rou
 other is in a sheet ("Run a routine…"); the routine's machine slots (a cable exercise, or a slot with
 saved machine settings) run set by set ("Exercise 1 of 2 · Set 1 of 2"), each set you log moves it
 on, Next exercise skips (`solo-plan.ts`); without a routine it is one exercise from the picker, as
-before. Save to a routine is in Solo and Group. **Group** is the class list, the Vitruvian only shelf
+before. The sheet has two chips at the top (owner, 2026-12-11: "Run a Routine should offer a
+filter button: <Vitruvian Only> <My Routines>"), each with its count: **Vitruvian only** is the
+Vitruvian only shelf (the same workouts Group lists there), by focus ("Vitruvian · Lower · 20 min · 1"
+is Lower); **My routines** is every other routine Solo can run. The last chip is kept
+(`mjh_vitruvian_run_filter_v1`), My routines the first time (`soloSheetLists`, `SoloRoutineSheet.jsx`).
+A shelf workout in Solo runs the way Group runs it, with the same class stepping (`useClass`,
+`nextCircuit`, the same bar): A1 round 1, A2 round 1, A1 round 2, sides one after the other, each set
+you lift moves it on, Next set skips, and A1 round 2 comes back at the weight you set on A1. Save to a routine is in Solo and Group. **Group** is the class list, the Vitruvian only shelf
 and training together (members, partners, rotation).
 
 **Just Lift** (owner, 2026-12-11). Quick (not while people take turns): a set with only the weight

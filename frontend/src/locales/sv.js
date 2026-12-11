@@ -6382,6 +6382,8 @@ export default {
   "Solo": "Solo",
   "Group": "Grupp",
   "Run a routine…": "Kör en rutin…",
+  "Run a routine": "Kör en rutin",
+  "My routines": "Mina rutiner",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Rösten kunde inte börja lyssna. Försök igen.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Medan start och stopp med rösten är på spelas videor in utan ljud, så att mikrofonen stannar hos rösten.",

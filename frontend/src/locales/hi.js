@@ -6335,6 +6335,8 @@ export default {
   "Solo": "अकेले",
   "Group": "समूह",
   "Run a routine…": "कोई रूटीन चलाएँ…",
+  "Run a routine": "कोई रूटीन चलाएँ",
+  "My routines": "मेरे रूटीन",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "आवाज़ सुनना शुरू नहीं कर सकी। फिर से कोशिश करें।",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "जब आवाज़ से शुरू और रोकना चालू हो, वीडियो बिना आवाज़ के रिकॉर्ड होते हैं, ताकि माइक्रोफ़ोन आवाज़ के पास रहे।",

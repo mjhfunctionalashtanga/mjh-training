@@ -6335,6 +6335,8 @@ export default {
   "Solo": "Solo",
   "Group": "Grup",
   "Run a routine…": "Bir rutin çalıştır…",
+  "Run a routine": "Bir rutin çalıştır",
+  "My routines": "Rutinlerim",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Ses dinlemeye başlayamadı. Yeniden deneyin.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Sesle başlatma ve durdurma açıkken videolar sessiz kaydedilir, böylece mikrofon seste kalır.",

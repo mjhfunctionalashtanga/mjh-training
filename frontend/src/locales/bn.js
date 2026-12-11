@@ -6414,6 +6414,8 @@ export default {
   "Solo": "একা",
   "Group": "দল",
   "Run a routine…": "একটি রুটিন চালান…",
+  "Run a routine": "একটি রুটিন চালান",
+  "My routines": "আমার রুটিন",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "ভয়েস শোনা শুরু করতে পারেনি। আবার চেষ্টা করুন।",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "ভয়েসে শুরু ও থামানো চালু থাকলে ভিডিও শব্দ ছাড়া রেকর্ড হয়, যাতে মাইক্রোফোন ভয়েসের কাছেই থাকে।",

@@ -50,6 +50,7 @@ import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
 import { isTrainerSession, canJoin, newTrainerSession, doneRows, sessionIdle, sessionEntryOf, appendToSession } from '../lib/trainer-session.ts'
 import { honestEnd } from '../lib/forgotten-workout.js'
 import { soloRoutines, startRun, afterSet, nextStep, runFinished } from '../lib/solo-plan.ts'
+import SoloRoutineSheet from '../components/SoloRoutineSheet.jsx'
 import { effectiveRoutines } from '../lib/history.js'
 import { todayISO } from '../lib/format.js'
 import { markDiscarded } from '../lib/watch-sync.js'
@@ -147,12 +148,12 @@ export default function VitruvianTrainer() {
 const secs = ms => (Math.round(ms / 100) / 10).toFixed(1)
 
 /** Where a class is: "Circuit 2 of 3" (a superset's set: "A1 · Round 2 of 3", "A1 · Side 1 · Round 2 of 3"), its name, and Next (null while a set runs). */
-function ClassPartBar({ cls, part, onNext, onList }) {
+function ClassPartBar({ cls, part, onNext, onList, listLabel }) {
   const p = cls.parts[part]
   const more = part + 1 < cls.parts.length
   const ss = p?.superset
   return <div className="vt-part" data-class-part={part + 1}>
-    {onList && <Button size="sm" icon="chevronLeft" onClick={onList} data-class-list aria-label={t('Classes')} />}
+    {onList && <Button size="sm" icon="chevronLeft" onClick={onList} data-class-list aria-label={listLabel || t('Classes')} />}
     <div className="vt-part-t"><b>{ss ? [ss.tag, ss.side ? t('Side {0}', ss.side) : '', t('Round {0} of {1}', ss.round, ss.rounds)].filter(Boolean).join(' · ') : cls.parts.length > 1 ? t('Circuit {0} of {1}', part + 1, cls.parts.length) : cls.name}</b>{p?.name ? <span className="sub"> · {p.name}</span> : null}</div>
     {more && <Button size="sm" onClick={onNext || undefined} disabled={!onNext} data-next-circuit>{ss ? t('Next set') : t('Next circuit')}</Button>}
   </div>
@@ -682,22 +683,26 @@ function Trainer({ pass, onGateLost }) {
       patch({ exId: st.exId, routineId: rt.id, slot: st.slot, ...(st.reps ? { reps: Math.min(30, st.reps) } : {}) })
     }
   }
-  const pickSolo = rt => { const run = startRun(rt.id); setSolo(run); applyStep(run) }
+  /** The Vitruvian only shelf's classes (the ones Group lists there). */
+  const shelfClasses = shelvesOf(classes).find(sh => sh.key === 'vitruvian')?.items || []
+  // A shelf workout runs the way Group runs it (useClass, nextCircuit: A1, A2, round by round, sides);
+  // each set you lift moves it on.
+  const pickSolo = rt => {
+    const cls = shelfClasses.find(c => c.id === rt.id)
+    if (cls) { supersetDial.current.clear(); useClass(cls, 0); setSolo({ ...startRun(cls.id), shelf: true }); return }
+    const run = startRun(rt.id); setSolo(run); applyStep(run)
+  }
   const openSoloSheet = () => {
     const list = soloList
-    useUI.getState().openSheet(close => <div data-solo-sheet>
-      <h3 style={{ marginBottom: 10 }}>{t('Your routines')}</h3>
-      <div className="list">
-        {list.map(r => <button key={`solo-sheet-${r.id}`} type="button" className="item" onClick={() => { close(); pickSolo(r) }} data-solo-routine={r.id}>
-          <span className="grow item-open"><span className="tt">{r.name}</span>{r.today ? <span className="sub"> · {t('Today')}</span> : null}</span>
-        </button>)}
-      </div>
-    </div>)
+    const shelf = shelfClasses
+    useUI.getState().openSheet(close => <SoloRoutineSheet solo={list} shelf={shelf} close={close}
+      onPick={id => { const rt = list.find(r => r.id === id) || shelf.find(c => c.id === id); if (rt) pickSolo(rt) }} />)
   }
   const soloNext = () => { if (!solo || inSetRef.current) return; const run = nextStep(solo); setSolo(run); applyStep(run) }
   /** A set of yours was logged while a routine runs: the next set, or the next exercise. */
   const soloAfterSet = () => {
     const run = soloRef.current
+    if (run?.shelf) { if (selClass?.id === run.routineId) nextCircuit(); return }
     const rt = run ? soloList.find(r => r.id === run.routineId) : null
     if (!rt) return
     const next = afterSet(run, rt.steps)
@@ -1344,7 +1349,9 @@ function Trainer({ pass, onGateLost }) {
 
       {shownView === 'lift' && <>
       {/* Solo: a routine (today's first) run set by set, or no routine: one exercise, below. */}
-      {shownWay === 'solo' && !rot && (soloRt ? <div className="vt-part" data-solo-run={soloRt.id}>
+      {shownWay === 'solo' && !rot && (solo?.shelf && selClass?.id === solo.routineId ? <div style={{ display: 'contents' }} data-solo-run={solo.routineId}>
+        <ClassPartBar cls={selClass} part={classSel.part} onNext={inSet ? null : nextCircuit} onList={inSet ? null : () => setSolo(null)} listLabel={t('Your routines')} />
+      </div> : soloRt && !solo.shelf ? <div className="vt-part" data-solo-run={soloRt.id}>
         <Button size="sm" icon="chevronLeft" onClick={() => setSolo(null)} disabled={inSet} aria-label={t('Your routines')} data-solo-list />
         <div className="vt-part-t"><b>{soloRt.name}</b><span className="sub" data-solo-where> · {runFinished(solo, soloRt.steps) ? t('Done')
           : `${t('Exercise {0} of {1}', solo.step + 1, soloRt.steps.length)} · ${t('Set {0} of {1}', solo.done + 1, soloRt.steps[solo.step].sets)}`}</span></div>

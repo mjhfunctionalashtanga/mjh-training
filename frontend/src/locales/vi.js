@@ -6301,6 +6301,8 @@ export default {
   "Solo": "Một mình",
   "Group": "Nhóm",
   "Run a routine…": "Chạy một bài tập…",
+  "Run a routine": "Chạy một bài tập",
+  "My routines": "Bài tập của tôi",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Giọng nói không thể bắt đầu nghe. Hãy thử lại.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Khi bật bắt đầu và dừng bằng giọng nói, video được quay không có tiếng, để micro dành cho giọng nói.",

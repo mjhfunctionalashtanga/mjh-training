@@ -6335,6 +6335,8 @@ export default {
   "Solo": "个人",
   "Group": "团体",
   "Run a routine…": "执行例行训练…",
+  "Run a routine": "执行例行训练",
+  "My routines": "我的训练计划",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "语音无法开始聆听。请重试。",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "开启语音开始与停止时，视频会无声录制，让麦克风留给语音。",

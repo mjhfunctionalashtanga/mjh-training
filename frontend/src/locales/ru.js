@@ -6339,6 +6339,8 @@ export default {
   "Solo": "Соло",
   "Group": "Группа",
   "Run a routine…": "Выполнить программу…",
+  "Run a routine": "Выполнить программу",
+  "My routines": "Мои программы",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Голосу не удалось начать слушать. Попробуйте ещё раз.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Пока включены старт и стоп голосом, видео записываются без звука, чтобы микрофон оставался за голосом.",

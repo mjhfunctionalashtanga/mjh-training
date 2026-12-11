@@ -6331,6 +6331,8 @@ export default {
   "Solo": "Vienas",
   "Group": "Grupė",
   "Run a routine…": "Vykdyti rutiną…",
+  "Run a routine": "Vykdyti rutiną",
+  "My routines": "Mano programos",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Balsas negalėjo pradėti klausytis. Bandykite dar kartą.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Kol įjungtas pradėjimas ir sustabdymas balsu, vaizdo įrašai įrašomi be garso, kad mikrofonas liktų balsui.",

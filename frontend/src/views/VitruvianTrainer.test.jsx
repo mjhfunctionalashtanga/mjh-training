@@ -2796,6 +2796,54 @@ describe('Quick · Solo · Group', () => {
     expect($('[data-solo-run]')).toBeNull()
   }, 60_000)
 
+  // Owner, 2026-12-11: "Run a Routine should offer a filter button: <Vitruvian Only> <My Routines>".
+  it('Run a routine: Vitruvian only and My routines chips, the last one kept; a shelf workout steps A1 then A2 as in Group', async () => {
+    known()
+    const ss = (sg, name, a, b) => [a, b].map(([id, vit]) => ({ id, reps: vit.reps, sg, sgName: name, sgCircuit: { mode: 'intervals', work: 50, rest: 15, rounds: 3 }, vitruvian: vit }))
+    useStore.getState().update(s => { s.routines = [
+      { id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 1, reps: 8 }] },
+      { id: 'v1', name: 'Vitruvian · Lower · 20 min · 1', ex: [
+        ...ss('a', 'Squat · hinge', ['6544', { v: 1, mode: 'oldSchool', reps: 10, kgPerCable: 7.5 }], ['6552', { v: 1, mode: 'tut', reps: 8, kgPerCable: 6 }]),
+        ...ss('b', 'Glutes', ['0228', { v: 1, mode: 'oldSchool', reps: 12, kgPerCable: 4 }], ['2756', { v: 1, mode: 'oldSchool', reps: 15, kgPerCable: 3 }]),
+      ] },
+    ] })
+    await connected()
+    const chip = f => sheetHost.querySelector(`[data-solo-filter="${f}"]`)
+    const listed = () => [...sheetHost.querySelectorAll('[data-solo-routine]')].map(b => b.dataset.soloRoutine)
+    await act(async () => $('[data-solo-pick] button').click())
+    await renderSheet()
+    // My routines by default, each chip with its count; no shelf workout among yours
+    expect(chip('mine').getAttribute('aria-pressed')).toBe('true')
+    expect(chip('mine').textContent).toBe('My routines · 1')
+    expect(chip('vitruvian').textContent).toBe('Vitruvian only · 1')
+    expect(listed()).toEqual(['r1'])
+    await act(async () => chip('vitruvian').click())
+    expect(localStorage.getItem('mjh_vitruvian_run_filter_v1')).toBe('vitruvian')
+    expect(listed()).toEqual(['v1'])
+    expect(sheetHost.querySelector('[data-solo-focus="Lower"]').textContent).toContain('20 min · 1')
+    // kept: the sheet opens on it next time
+    useUI.setState({ sheets: [] })
+    await act(async () => $('[data-solo-pick] button').click())
+    await renderSheet()
+    expect(chip('vitruvian').getAttribute('aria-pressed')).toBe('true')
+    await act(async () => sheetHost.querySelector('[data-solo-routine="v1"]').click())
+    await tick(10)
+    expect($('[data-solo-run]').textContent).toContain('A1 · Round 1 of 3')
+    expect($('[data-kg]').textContent).toBe('7.5')
+    await click('[aria-label="More weight"]')
+    await click('[aria-label="More weight"]')
+    expect($('[data-kg]').textContent).toBe('8.5')
+    // a set lifted moves it on, the way Group's Next set does
+    await lift()
+    expect($('[data-solo-run]').textContent).toContain('A2 · Round 1 of 3')
+    expect($('[data-kg]').textContent).toBe('6')
+    await click('[data-next-circuit]')
+    expect($('[data-solo-run]').textContent).toContain('A1 · Round 2 of 3')
+    expect($('[data-kg]').textContent).toBe('8.5')
+    await click('[data-class-list]')
+    expect($('[data-solo-run]')).toBeNull()
+  }, 60_000)
+
   it('Solo: today\'s routine is one tap', async () => {
     useStore.getState().update(s => { s.routines = [{ id: 'r9', name: 'Today pull', ex: [{ id: '0861', sets: 1, reps: 10 }] }, { id: 'r8', name: 'Other day', ex: [{ id: '0861', sets: 1 }] }] })
     const history = await import('../lib/history.js')

@@ -6267,6 +6267,8 @@ export default {
   "Solo": "ソロ",
   "Group": "グループ",
   "Run a routine…": "ルーティンを実行…",
+  "Run a routine": "ルーティンを実行",
+  "My routines": "マイルーティン",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "音声の聞き取りを開始できませんでした。もう一度お試しください。",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "音声で開始と停止がオンの間、動画は音声なしで録画され、マイクは音声操作に使われ続けます。",

@@ -6300,6 +6300,8 @@ export default {
   "Solo": "Solo",
   "Group": "Grup",
   "Run a routine…": "Jalankan rutinitas…",
+  "Run a routine": "Jalankan rutinitas",
+  "My routines": "Rutinitasku",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Suara tidak dapat mulai mendengarkan. Coba lagi.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Selama mulai dan berhenti dengan suara aktif, video direkam tanpa suara, agar mikrofon tetap untuk suara.",

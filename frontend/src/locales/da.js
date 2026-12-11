@@ -6275,6 +6275,8 @@ export default {
   "Solo": "Solo",
   "Group": "Gruppe",
   "Run a routine…": "Kør en rutine…",
+  "Run a routine": "Kør en rutine",
+  "My routines": "Mine rutiner",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Stemme kunne ikke begynde at lytte. Prøv igen.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Mens start og stop med stemmen er slået til, optages videoer uden lyd, så mikrofonen bliver hos stemmen.",

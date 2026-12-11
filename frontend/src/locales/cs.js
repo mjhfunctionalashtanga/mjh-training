@@ -6301,6 +6301,8 @@ export default {
   "Solo": "Sólo",
   "Group": "Skupina",
   "Run a routine…": "Spustit rutinu…",
+  "Run a routine": "Spustit rutinu",
+  "My routines": "Moje rutiny",
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Hlas nemohl začít poslouchat. Zkuste to znovu.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Když je zapnuté spuštění a zastavení hlasem, videa se nahrávají bez zvuku, aby mikrofon zůstal hlasu.",
