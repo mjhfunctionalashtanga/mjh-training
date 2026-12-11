@@ -869,8 +869,9 @@ function Trainer({ pass, onGateLost }) {
     <div className="hdr vt-hdr">
       <button type="button" className="iconbtn" data-exit data-back="/home" onClick={leave} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
       <h1 style={{ margin: 0 }}>{t('Vitruvian trainer')}</h1>
-      {shownView === 'lift' && <Button size="small" icon="camera" className="vt-cam-b" variant={cameraOn ? 'primary' : 'tinted'} aria-pressed={cameraOn}
-        onClick={() => setCameraOn(on => !on)} disabled={!cameraOn && inSet} data-camera>{t('Camera')}</Button>}
+      {/* A round icon button beside the title (owner, 2026-12-11: the full "Camera" button ran off a phone's edge). */}
+      {shownView === 'lift' && <button type="button" className={`iconbtn vt-cam-b${cameraOn ? ' on' : ''}`} aria-label={t('Camera')} aria-pressed={cameraOn}
+        onClick={() => setCameraOn(on => !on)} disabled={!cameraOn && inSet} data-camera><Icon name="camera" /></button>}
     </div>
 
     {cameraOn && shownView === 'lift' && <LiftCamera facing={facing} onFacing={setFacing} onClose={() => setCameraOn(false)}
@@ -1091,7 +1092,9 @@ const CSS = `
 #modal-root .center { max-height: calc(100dvh - 2 * var(--sat) - 24px - 116px - env(safe-area-inset-bottom)); }
 #toast { bottom: calc(126px + env(safe-area-inset-bottom)); }
 .vt-hdr { position: sticky; top: var(--sat, 0px); z-index: 55; justify-content: flex-start; align-items: center; margin: 0 -4px 6px; padding: 6px 4px; background: var(--bg, #fff); }
-.vt-cam-b { margin-left: auto; }
+.vt-cam-b { margin-left: auto; flex: none; }
+.vt-cam-b.on { background: var(--orange); color: var(--orange-ink, #fff); }
+.vt-hdr h1 { min-width: 0; }
 .vt-status { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }
 .vt-status .btn { margin-left: auto; }
 .vt-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line, #bbb); }
