@@ -6,6 +6,7 @@
 import { useStore } from '../store/useStore.js'
 import { t } from '../lib/i18n.js'
 import { Button, Section, Segmented, Stepper } from './ui.jsx'
+import Icon from './Icon.jsx'
 import QrCanvas from './QrCanvas.jsx'
 import { MAX_PEOPLE } from '../lib/machine-rotation.ts'
 
@@ -42,7 +43,17 @@ export function TogetherSetup({
       </div>}
       {group && <Segmented options={[{ value: 'partner', label: t('Partner') }, { value: 'group', label: t('Group circuit') }]} value={pattern} onChange={onPattern} />}
       {group && pattern === 'group' && (circuits.length
-        ? <Segmented options={circuits.map(c => ({ value: c.id, label: c.name }))} value={circuitId} onChange={onCircuit} />
+        // A plain list, one row per routine (build 10: a segmented control squeezed every routine name into
+        // one row, the words drawn over each other, unreadable).
+        ? <div className="list vt-circuits" role="radiogroup" aria-label={t('Circuit')} data-circuits>
+          {circuits.map(c => {
+            const on = c.id === circuitId
+            return <button key={c.id} type="button" role="radio" className="item" aria-checked={on} onClick={() => onCircuit(c.id)} data-circuit={c.id}>
+              <span className="grow item-open"><span className="tt">{c.name}</span>{c.rounds ? <span className="ss">{t('{0} rounds', c.rounds)}</span> : null}</span>
+              {on && <Icon name="check" className="chev" />}
+            </button>
+          })}
+        </div>
         : <p className="sub">{t('A group circuit takes its other stations from one of your circuit routines. Make one first.')}</p>)}
       {n >= 1 && <Stepper label={group && pattern === 'group' ? t('Rounds') : t('Sets each')} value={setsEach} step={1} min={1} max={20} decimal={false} onChange={v => onSetsEach(Math.round(v))} />}
       {problem && <p className="vt-problem" role="status">{problem}</p>}
@@ -77,6 +88,8 @@ export function RotationBoard({ rows, stations, stationName, onMark, isMarked, o
 }
 
 export const TOGETHER_CSS = `
+.vt-circuits { margin: 8px 0; }
+.vt-circuits .tt { white-space: normal; overflow-wrap: anywhere; }
 .vt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
 .vt-chip { border: 1px solid var(--line, rgba(127,127,127,.4)); background: none; color: inherit; border-radius: 999px; padding: 10px 16px; font-size: 18px; font-weight: 600; min-height: 44px; }
 .vt-chip.small { padding: 6px 12px; font-size: 15px; min-height: 36px; }

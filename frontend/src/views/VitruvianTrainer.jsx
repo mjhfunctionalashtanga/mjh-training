@@ -566,7 +566,7 @@ function Trainer({ pass, onGateLost }) {
     ...(partner?.people || []).map(p => ({ id: p.id, name: p.firstName, kind: 'partner', unit: p.unit === 'lb' ? 'lb' : 'kg' })),
     ...guests,
   ]
-  const circuits = (routines || []).filter(rt => (rt?.ex || []).some(e => cleanCircuit(e?.sgCircuit))).map(rt => ({ id: rt.id, name: rt.name || '' }))
+  const circuits = (routines || []).filter(rt => (rt?.ex || []).some(e => cleanCircuit(e?.sgCircuit))).map(rt => ({ id: rt.id, name: rt.name || '', rounds: (rt.ex || []).map(e => cleanCircuit(e?.sgCircuit)?.rounds).find(Boolean) || 0 }))
   // Classes (lib/trainer-classes.ts): routines made only of circuits, one after the other, each
   // with exactly one machine slot. A client's routine with a warm-up block is not a class.
   const isMachineSlot = e => !!cleanVitruvianSettings(e?.vitruvian) && TRAINER_MODES.includes(e.vitruvian.mode) && !e.vitruvian.justLift

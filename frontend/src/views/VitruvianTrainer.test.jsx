@@ -2933,3 +2933,35 @@ describe('voice start and stop on the iPhone (the SpeechInput plugin)', () => {
     if ($('[data-record-audio-setting] button.on')?.textContent === 'Sound on') expect(footer).toContain('videos record without sound')
   })
 })
+
+// Build 10 (owner's screenshot, 2026-12-11): the group circuit's routine chooser was a segmented
+// control with every routine name in one row, drawn over each other. Now a plain list.
+describe('the group circuit chooser: one readable row per routine', () => {
+  it('lists each circuit routine as its own row with its rounds, the chosen one checked', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    useStore.getState().update(s => {
+      s.routines = [
+        { id: 'c1', name: 'Michael · Day 6 · Studio circuit', ex: [{ id: '0001', reps: 10, sgCircuit: { mode: 'circuit', rounds: 3, gap: 15 } }, { id: '0861', reps: 10 }] },
+        { id: 'c2', name: 'Vitruvian Circuit · Bench + Run', ex: [{ id: '0002', reps: 8, sgCircuit: { mode: 'circuit', rounds: 4, gap: 0 } }] },
+      ]
+    })
+    await connected()
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    const group = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Group circuit')
+    await act(async () => group.click())
+    await tick(10)
+    const list = $('[data-circuits]')
+    expect(list).not.toBeNull()
+    expect(list.closest('.seg')).toBeNull()
+    expect([...list.querySelectorAll('.seg button')]).toHaveLength(0)
+    const rows = [...list.querySelectorAll('[data-circuit]')]
+    expect(rows.map(r => r.querySelector('.tt').textContent)).toEqual(['Michael · Day 6 · Studio circuit', 'Vitruvian Circuit · Bench + Run'])
+    expect(rows.map(r => r.querySelector('.ss').textContent)).toEqual(['3 rounds', '4 rounds'])
+    expect(rows[0].getAttribute('aria-checked')).toBe('true')
+    await act(async () => rows[1].click())
+    await tick(10)
+    expect($('[data-circuit="c2"]').getAttribute('aria-checked')).toBe('true')
+    expect($('[data-circuit="c1"]').getAttribute('aria-checked')).toBe('false')
+  })
+})
