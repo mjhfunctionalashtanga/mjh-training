@@ -1093,7 +1093,7 @@ const CSS = `
 #toast { bottom: calc(126px + env(safe-area-inset-bottom)); }
 .vt-hdr { position: sticky; top: var(--sat, 0px); z-index: 55; justify-content: flex-start; align-items: center; margin: 0 -4px 6px; padding: 6px 4px; background: var(--bg, #fff); }
 .vt-cam-b { margin-left: auto; flex: none; }
-.vt-cam-b.on { background: var(--orange); color: var(--orange-ink, #fff); }
+.vt-cam-b.on { background: var(--orange); color: #fff; }
 .vt-hdr h1 { min-width: 0; }
 .vt-status { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }
 .vt-status .btn { margin-left: auto; }
