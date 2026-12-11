@@ -102,9 +102,9 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Used to reach your own MJH Training server or AI model on your home network, when you connect one.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Used to scan your gym membership QR code, to take progress photos and photos or videos of exercises you add yourself, and to film a set so you can check your form.</string>
+	<string>Used to scan your gym membership QR code, to take progress photos and photos or videos of exercises you add yourself, and to film a set so you can check your form, on your iPhone or on a TV it mirrors to.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Used to save the pictures you make in MJH Training, like your workout card or a progress comparison, to Photos. MJH Training can only add pictures, never see your library.</string>
+	<string>Used to save the pictures you make in MJH Training, like your workout card or a progress comparison, and the videos you record of a set on the Vitruvian trainer, to Photos. MJH Training can only add to your library, never see it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Used to record the sound of a video you take of an exercise you add yourself or of a set you film, the voice clips you record for the rest timer, and what you say to the Vitruvian trainer’s mic.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
