@@ -30,7 +30,7 @@ import { useStore } from '../store/useStore.js'
 import {
   repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, FINISH_PHRASE, WARMUP_REPS,
   controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
-  loadTrainerSettings, recordLoadedSet, setCapFor, lifterHasRun, effectiveSettings, vitruvianEnabled, bluetoothAvailable, capInUnit,
+  loadTrainerSettings, recordLoadedSet, MAX_KG_PER_CABLE, vitruvianEnabled, bluetoothAvailable, capInUnit,
   createCableTracker, BAR_COLORS,
 } from '../lib/vitruvian/control.ts'
 
@@ -283,11 +283,8 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   const running = state === 'running' || state === 'starting'
   useWakeLock(connected)
 
-  const eff = effectiveSettings(pass, settings)
-  /** The most kg per cable this person's next set may carry on this machine. */
-  const capFor = lifterId => setCapFor(eff, device, lifterId)
-  /** Whether this person has never run a set on this machine (as this browser knows it). */
-  const firstSetFor = lifterId => !!device && !lifterHasRun(eff, device, lifterId)
+  /** The most kg per cable anyone's set may carry: the protocol's maximum. No per-person caps. */
+  const capFor = () => MAX_KG_PER_CABLE
 
   // ---------------------------------------------------------------------------------------------
   // STOP: first thing, from anywhere. Cancels a countdown; sends the release whatever the state.
@@ -385,11 +382,9 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     setBusy(true)
     setProblem('')
     try {
-      const st = loadTrainerSettings()
-      setSettings(st)
+      setSettings(loadTrainerSettings())
       if (!linkRef.current) {
         linkRef.current = openControlLink(pass, {
-          capKg: st.capKg,
           onEvent: e => {
             if (e.kind === 'state') setLinkState(e.state)
             if (e.kind === 'device') setDevice(e.name)
@@ -398,7 +393,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
         })
       }
       await linkRef.current.connect()
-      const s = createTrainerSession(pass, linkRef.current, st)
+      const s = createTrainerSession(pass, linkRef.current)
       s.on('state', setState)
       s.on('alarm', a => setAlarm(a))
       s.on('reps', r => {
@@ -476,10 +471,9 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     setAlarm(null)
     // The calibration reps are not a setting: the machine always does 3, so every frame carries 3
     // (safety.ts MACHINE_WARMUP_REPS). Build 5 sent the owner's 1 and a 10-rep set let go after 8.
-    const r = trainerPlan({ lifterId: lifter.id, lifterName: lifter.name, mode: choice.mode, reps: choice.reps, open: choice.open === true, kgPerCable: choice.kgPerCable, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct }, eff, device)
+    const r = trainerPlan({ lifterId: lifter.id, lifterName: lifter.name, mode: choice.mode, reps: choice.reps, open: choice.open === true, kgPerCable: choice.kgPerCable, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct })
     if (r.errors) {
-      setProblem(r.errors[0] === 'echo-first-set' ? t('The first set on a machine is Old School at 5 kg per cable or less. Echo comes after.')
-        : unit === 'lb' ? t('That is over the limit for this set: {0} lb per cable.', capInUnit(capFor(lifter.id), 'lb'))
+      setProblem(unit === 'lb' ? t('That is over the limit for this set: {0} lb per cable.', capInUnit(capFor(lifter.id), 'lb'))
         : t('That is over the limit for this set: {0} kg per cable.', fmtKg(capFor(lifter.id))))
       return false
     }
@@ -532,7 +526,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
 
   return {
     connected, linkState, device, busy, state, running, alarm, setAlarm, countdown, count, live, loadedKg, inWarmup, warmupTarget,
-    problem, setProblem, settings, setSettings, eff, capFor, firstSetFor, canStart, cables,
+    problem, setProblem, settings, setSettings, capFor, canStart, cables,
     connect, disconnect, stop, start, changeLive,
   }
 }

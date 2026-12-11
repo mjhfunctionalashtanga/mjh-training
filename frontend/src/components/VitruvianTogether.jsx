@@ -3,7 +3,6 @@
 // only. It imports nothing from lib/vitruvian and starts nothing: views/VitruvianTrainer.jsx owns
 // the machine and runs every set through its safety flow; the rotation itself is
 // lib/machine-rotation.ts.
-import { useStore } from '../store/useStore.js'
 import { t } from '../lib/i18n.js'
 import { Button, Section, Segmented, Stepper } from './ui.jsx'
 import Icon from './Icon.jsx'
@@ -22,7 +21,7 @@ export function TogetherSetup({
 }) {
   const n = picked.length
   const group = n >= 2
-  return <Section title={t('Train together')} footer={useStore.getState().S.unit === 'lb' ? t('One machine, so sets take turns. Each person keeps their own weight, and the 11 lb first set applies to each person on each machine.') : t('One machine, so sets take turns. Each person keeps their own weight, and the 5 kg first set applies to each person on each machine.')}>
+  return <Section title={t('Train together')} footer={t('One machine, so sets take turns. Each person keeps their own weight.')}>
     <div className="vt-pad" data-together>
       <div className="vt-chips">
         {candidates.map(c => <button key={c.id} type="button" className={'vt-chip' + (picked.includes(c.id) ? ' on' : '')} aria-pressed={picked.includes(c.id)}

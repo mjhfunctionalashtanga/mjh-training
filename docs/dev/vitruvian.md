@@ -57,10 +57,17 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
    writes the release itself when the app resigns active or goes to the background ("iPhone"
    below), since the page may be asleep by then. A disconnect cannot release
    anything, because the link is gone: it raises `link-lost-during-set` and voids the confirmation.
-5. **Hard caps.** Defaults: 40 kg per cable, a lifter's first set on a session at most 20 kg, at most
-   +5 kg from that lifter's previous started set (drops are always fine), Echo eccentric at most
-   100 %. They can be configured per session but never above the ceilings (100 kg per cable, 150 %
-   eccentric, +20 kg step). The trainer's sessions allow Echo eccentric up to 150 % (`ECHO_ECC_MAX`,
+5. **The protocol maximum, and no per-person caps.** The one ceiling on weight is the protocol's
+   own, 100 kg per cable (`PROTOCOL_LIMITS.maxKgPerCable`, `MAX_KG_PER_CABLE` in `control.ts`).
+   The owner removed every per-person cap on 2026-12-11 ("that cap and all caps like that go
+   away"): the admin "Weight cap per cable" setting (default 15 kg), the 15 kg for members and
+   friends, the 5 kg first set per person per machine (and with it "Echo may not be a first set"),
+   and the +5 kg step-up between a lifter's sets. Still enforced: STOP, release verification, the
+   protocol range checks below, Echo eccentric at most 150 %, progression within ±3 (and only 0 for
+   now), and the +2.5 kg step for a weight change DURING a set (a load change under the hands, not
+   a cap). A cap stored by an older build (`capKg` in `mjh_vitruvian_trainer_v1`) is ignored. The
+   session's limits can be set lower per session (tests do) but never above the ceilings (100 kg
+   per cable, 150 % eccentric). The trainer's sessions allow Echo eccentric up to 150 % (`ECHO_ECC_MAX`,
    the protocol's own top) for everyone, admins and members alike (owner, 2026-12-11); above 100 %
    the screen warns that the way down is heavier than the way up. A new Echo set starts at 100 % (`ECHO_ECC_DEFAULT`, owner 2026-12-11; was 75), as does the tvOS app (`SetPlan.default`). The protocol builders also refuse anything over 100 kg, NaN or Infinity,
    reps outside 1..30, warm-up outside 1..3, and a rep count that would wrap into 0xFF ("no limit").
@@ -133,8 +140,8 @@ is noted below.
 
 | File | What it does |
 |---|---|
-| `control-transport.ts` | `WebBluetoothControlTransport`: the link that may load the cables. Connects like `device.js`, subscribes to every notifier, polls the sample (~100 ms) and the property characteristic (500 ms, the keep-alive `device.js:385` runs during every set) one read at a time, writes **with response** (`device.js:221-234`; his `6e400002` is write-with-response). Writes only trainer frames: the reset, the init preset, a 96-byte program frame within the admin cap and without progression, a 32-byte Echo frame; anything else (LED colours, `50 00`, `03`/`05`, `00 00 00 00`) is refused before any Bluetooth call. `writeUrgent` is the STOP lane. |
-| `control.ts` | The one door for the trainer screen: the gate and its re-check, the admin settings (cap, machines that ran a set), the link and the session with the trainer's limits, `trainerPlan` (calibration reps pinned to 3, progression to 0, Echo refused as a first set). Exports no frame builder and no session class. |
+| `control-transport.ts` | `WebBluetoothControlTransport`: the link that may load the cables. Connects like `device.js`, subscribes to every notifier, polls the sample (~100 ms) and the property characteristic (500 ms, the keep-alive `device.js:385` runs during every set) one read at a time, writes **with response** (`device.js:221-234`; his `6e400002` is write-with-response). Writes only trainer frames: the reset, the init preset, a 96-byte program frame within 100 kg per cable and without progression, a 32-byte Echo frame; anything else (LED colours, `50 00`, `03`/`05`, `00 00 00 00`) is refused before any Bluetooth call. `writeUrgent` is the STOP lane. |
+| `control.ts` | The one door for the trainer screen: the gate and its re-check, the record of which machines and people ran a set, the link and the session with the trainer's limits, `trainerPlan` (calibration reps pinned to 3, progression to 0, over 100 kg refused). Exports no frame builder and no session class. |
 | `reps.ts` | Rep counting from the positions (below). |
 | `log-set.ts` | A finished set as a `log_workout` description, and the `src: 'vitruvian'` marker. |
 | `settings-shape.ts` | The shared settings JSON ("Shared settings shape" below). Pure data. |
@@ -175,16 +182,16 @@ screen's `VitruvianTrainer.test.jsx`):
 | Rule | How it works | Tested by |
 |---|---|---|
 | STOP always works, at once | A compact red pill in the bottom-right corner (owner, 2026-12-11: the full-width bar "is using all that real estate"; at least 48 pt high, 96 pt wide), shown from the moment Connect is tapped, while connecting, connected or reconnecting, and during a countdown or a set; a link that drops mid-set keeps it until the next Connect; hidden with no link at all ("STOP doesn't do much anyway. The Vitruvian isn't even connected"). Above the sheets (z 160; while it shows, the sheets, the circuit player and the toast stand above it, and the page keeps room below its last control); it acts on `pointerdown` (`StopButton`), swallows the click after it, and the edge swipe-back never claims it; space and Escape too (keydown captured, a held key stops once, space never clicks a focused button while loaded). It goes through `writeUrgent`: not behind the queue, retried every 20 ms while Chrome says "operation already in progress", queued reads wait for it. A stop during a start is followed by a second release. | "STOP is a priority path" (program write held, sample read hung, strict per-characteristic busy), screen: button, space, Escape |
-| Weight cap per cable | Admin setting in the screen, default 15 kg, 1..100, this browser's localStorage. Anyone else gets 15 kg at most whatever is stored, and no setting (`capFor`, at the link and the session). Refused in `trainerPlan` and again in `prepareSet` before any frame is encoded; the link refuses a frame over the cap again. | "hard weight cap per cable" |
-| First set ever on a machine | 5 kg per cable at most (or the cap, if lower), Echo refused, for **each person on each machine**: recorded per machine name and person (`lifters`, keyed machine + person id) once a set actually started. Guests are never recorded, so every guest set is a first set. Unreadable storage = everyone is new. Records made before this (per machine only) do not count, so each person does one 5 kg set again. | same, "a known machine, a new person", the screen's + button |
-| Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. "Start set" said aloud (a setting, off by default, "Voice"; also a quick Voice switch beside Start under the camera) goes through the same start and checks, only when connected, idle and within the cap, and then sends at once with a "Go" cue instead of the 3-2-1 (owner, 2026-12-11: he is in position when he says it). A tap always counts down. With the camera on, Start set sits right under the picture. | screen: countdown, cancel, "voice start and stop" |
+| Weight per cable | The protocol's maximum, 100 kg per cable, for everyone; no setting and no per-person cap (owner, 2026-12-11). Refused in `trainerPlan` (`over-max`) and again in `prepareSet` before any frame is encoded; the link refuses a frame over 100 kg again. The + button goes off at 100 kg (220 lb). | "the one ceiling: the protocol maximum" |
+| First set ever on a machine | No limit of its own since 2026-12-11 (it was 5 kg per cable, Echo refused). Who has lifted on which machine is still recorded (`lifters`), guests never. | "a first set on a new machine, by a new person" |
+| Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. "Start set" said aloud (a setting, off by default, "Voice"; also a quick Voice switch beside Start under the camera) goes through the same start and checks, only when connected and idle, and then sends at once with a "Go" cue instead of the 3-2-1 (owner, 2026-12-11: he is in position when he says it). A tap always counts down. With the camera on, Start set sits right under the picture. | screen: countdown, cancel, "voice start and stop" |
 | Leaving | Page hidden (tab switch, lock), frozen, closed, or the screen left: stop if the link is up, then disconnect (`bindControlLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
 | Echo load | Echo sets its load itself, so the screen shows the machine's measured load (the cable carrying more, `LiveStats.loadKg`, u16/100 kg) big, per cable in the lifter's unit, with the last rep's peak and the set's best (owner, 2026-12-11). The camera overlay and the TV show it in place of the set weight; the TV at most once a second. The set is logged with its peak and mean load while loaded (`SetResult.avgKg`, samples of 0.5 kg or more): in the note, and on the row as `vitLoad: { peak, avg, unit }`. | session: "the measured load"; screen: "Echo: the load the machine measures" |
 | Cable bars | During a set, a thin bar on each side (left cable left, right cable right) of the lift view, the camera picture and the TV, filled from the bottom with how far that cable is out (owner, 2026-12-11: "so you know to stay within the safety reps"). The 3 Form check reps' range is shaded as a band that builds up while it is learned, then is frozen with ticks at its ends; the fill is neutral inside it, green at the top, amber past the top or below the bottom. The band is the machine's own learned range (the 24-byte reps notification's rangeTop/rangeBottom) when it reports one that fits the positions seen; its unit is unverified, so otherwise it is the trainer's own: each cable's travel in the form check (`cable-bars.ts`). Drawn from refs once an animation frame, never a React render per reading; the TV gets it at most every 100 ms (`TrainerTVCableBar`). | `cable-bars.test.js`; screen: "the cable bars" |
-| Trainer settings | The header's gear opens one sheet with every setting (owner, 2026-12-11): voice entry, rep sounds, voice start and stop, the camera's recording sound, Vertical TV, Admin limits. The gear is off during a countdown or a set, and a set that starts (voice) closes the sheet, so it never covers STOP. | screen: "trainer settings" |
+| Trainer settings | The header's gear opens one sheet with every setting (owner, 2026-12-11): voice entry, rep sounds, voice start and stop, the camera's recording sound, Vertical TV. The gear is off during a countdown or a set, and a set that starts (voice) closes the sheet, so it never covers STOP. | screen: "trainer settings" |
 | Lost gate | `/api/me` asked again every 30 s and when the page comes back; an admin pass needs `admin` still, a "May use" pass needs `admin` or `vitruvian`; a server that ANSWERS no (a user without the flag, a 401 or 403 from openGym) stops, disconnects and empties the screen. No answer (the network, a timeout, a 5xx or a proxy's page while the server is redeployed, Cloudflare Access) changes nothing and is asked again: BLE control is local, the server only keeps the history (`gateCheck`; owner, 2026-12-11: a redeploy mid-set used to stop the set). The first gate still needs a fresh yes. Sets for someone else that meet no answer wait in an outbox kept on the device and go again with the same id. | "the admin gate is asked again", "who may do what", screen: "the server away mid-set", "a crash during a set" |
-| Set to set | The next set for the same lifter may be at most 5 kg per cable heavier than the last (the session's `maxStepUpKg`); a reconnect starts fresh. After the first set the cap rises to the admin cap on the same connection. | "after the first set, the next one on the same connection may go up" |
-| Live weight changes | During the calibration (warm-up) reps only, at most +2.5 kg per step, within the set's cap (5 kg on a first set). Lowering is always allowed. | "weight changes during a set" |
+| Set to set | No step-up limit between sets (owner, 2026-12-11); a reconnect starts fresh. | "no step-up limit between sets" |
+| Live weight changes | During the calibration (warm-up) reps only, at most +2.5 kg per step, never over 100 kg per cable. Lowering is always allowed. | "weight changes during a set" |
 | Status bits | DELOAD (`0x8000`), WARN (`0x0040`), SPOTTER (`0x0020`): any one stops the set, the alarm names it. | "status bits and telemetry" |
 | Telemetry | No sample or rep notification for 1.5 s while loaded: alarm and stop. | same |
 
@@ -257,10 +264,9 @@ has a stronger unload than `0A`; `50 00` is the follow-up above.
 showed kg whatever the profile said (the lifter's `S.unit` reached only the coach endpoints). Now
 `lib/vitruvian/units.ts` converts at the edge: an lb lifter (you and your guests: `S.unit`; a member or
 a friend: their own) sees lb in the steppers (1 lb steps, at least 2 lb; 5 lb during the calibration
-reps, never more than 2.5 kg up), the live weight, the limits, "Last", the camera overlay and the TV,
-and an lb admin sets the cap in lb. The kg sent is that many pounds exactly; caps stay kg and are shown
-floored (15 kg is 33 lb, 14.97 kg), and a stepped weight is clamped to the cap in kg, so no rounding
-ever passes a cap. A planned weight (a routine slot, a class, a member's plan, the starting weight) loads as the whole pound at or under it (12.5 kg shows 27 lb), never above the plan. The shared settings shape keeps 0.5 kg steps (the api's copy checks it too), so a
+reps, never more than 2.5 kg up), the live weight, "Last", the camera overlay and the TV. The kg sent is that many pounds exactly; the
+maximum stays kg and is shown floored (100 kg is 220 lb), and a stepped weight is clamped to it in kg,
+so no rounding ever passes it. A planned weight (a routine slot, a class, a member's plan, the starting weight) loads as the whole pound at or under it (12.5 kg shows 27 lb), never above the plan. The shared settings shape keeps 0.5 kg steps (the api's copy checks it too), so a
 saved setting takes the nearest 0.5 kg (and can come back a pound lower); the logged weight is exact. `units.test.js`, the trainer's and
 the panel's "an lb profile".
 
@@ -308,7 +314,7 @@ just go on") it is an **open set**:
   workoutmachineappfree sends it (`protocol.js:61-63`, `133-135`; `app.js:1207` sends reps 0 and
   `isJustLift`) and Cable builds it (`TrainerProtocol.kt:60`, `89`; golden `TrainerProtocolTest.kt:21`;
   `ProtocolBuilderTest.kt:93-94` "Reps should be 0xFF for Just Lift mode"). The tvOS port does the
-  same (`VitruvianProtocol.swift:114`, `146`). Same caps, plan check, countdown and 3 calibration reps
+  same (`VitruvianProtocol.swift:114`, `146`). Same limits, plan check, countdown and 3 calibration reps
   (the reference sets 3 for Just Lift too, `app.js:1261`).
 - With 0xFF the machine never ends the set itself, so the session does (`session.ts`): **STOP**
   (button, space, Escape, voice "stop") at any time, or the **handles left at the bottom** for 5 s
@@ -376,7 +382,7 @@ picked on the row (Just Lift does not change it).
   `cableExerciseFinder`), so voice only ever picks what the picker offers. English is the one table
   (`VOICE_LANGS`); another language is another table, the parsing is shared.
 - **It only fills in the idle lift view.** The weight goes through `clampKgPerCable` (`safety.ts`):
-  snapped to 0.5 kg and held to the set's cap (5 kg on a person's first set on a machine); held means
+  snapped to 0.5 kg and held to 100 kg per cable; held means
   said ("That is the limit for this set."). The plan check still runs at Start, and Start is still a
   tap. The mic is off while a set or its countdown runs (starting one stops it), and a result that
   arrives then is dropped. The screen shows what was heard and what was set, with Undo.
@@ -433,7 +439,7 @@ music, or be between two listens; never count on it to stop a set.
     it reacts fast. During a countdown or a set it calls the same `stop()` as the STOP button.
   - **"start set"** or **"start the set"**: the whole utterance and nothing more, final results only.
     "start", "go", "let's go" or a sentence around it do nothing. Acted on only when connected and
-    idle (no countdown, no set) and the weight is within the set's cap (Echo has none); then it calls
+    idle (no countdown, no set); then it calls
     the same `start()` as the Start button, so the plan check and the cancellable 3-2-1 run exactly as
     for a tap. If both words are heard, stop wins.
   - A "stop" is acted on once per utterance: the interim text grows as the person goes on talking,
@@ -458,7 +464,7 @@ music, or be between two listens; never count on it to stop a set.
 Tests: `voice-entry.test.js` (the commands, casing, punctuation, "start" and "go" alone, stop inside
 a sentence, the setting's reader), `speech-input.test.js` (the backoff, a refusal ends it, hidden and
 visible, stop), `VitruvianTrainer.test.jsx` "voice start and stop" (off by default; "start set" runs
-the button's start and countdown; not while disconnected, during a set, or over the cap; "stop"
+the button's start and countdown; not while disconnected or during a set; "stop"
 cancels the countdown and releases a set; the STOP button still works; re-armed after an end; Turn
 off and leaving tear it down; the mic takes over and gives back).
 
@@ -618,8 +624,7 @@ the 30 s re-check and the visible-again re-check run as on the trainer.
 1. **The slot.** The current exercise (`active.cur`) or, with a circuit clock running for this
    workout, its work step now (or the next one during get ready, a rest, or an EMOM minute already
    done). A slot shows when its settings are runnable here (the trainer's modes, a rep target). The
-   panel shows the exercise, mode, kg per cable (clamped to the set's cap: 5 kg on a person's first
-   set on a machine, the cap after), reps (1..30) or Echo's eccentric %, the connect state and Start.
+   panel shows the exercise, mode, kg per cable (at most 100), reps (1..30) or Echo's eccentric %, the connect state and Start.
    Changes here are for this workout only; they are not saved to the routine.
 2. **Start** checks the plan (`trainerPlan`, then `prepareSet`), then the cancellable 3-2-1. Every
    set needs its own tap: nothing starts from a rest's end, an EMOM minute or a circuit step.
@@ -716,7 +721,7 @@ names the Vitruvian as well as the Garmin.
 only on a MOBILE iOS build with the plugin; base64 round trip; connect writes nothing, subscribes
 reps first, polls 100 / 500 ms; no machine or several refused; a link under 96 bytes a write
 refused; STOP goes to the plugin while a program frame is in flight and ahead of queued work; the urgent lane
-carries the release only; a refused frame (over the cap, progression, not a trainer frame) never
+carries the release only; a refused frame (over 100 kg per cable, progression, not a trainer frame) never
 reaches the plugin; a loaded set arms the release before its frame, STOP disarms it; backgrounding
 mid-set sends the release then drops; page hidden: stop then disconnect; a drop mid-set ends the
 set and a reconnect sends nothing and resumes nothing; a link left by an earlier page is released
@@ -750,8 +755,7 @@ iPhone plugin; anything else, an error included, is no pass. The pass remembers 
 | | Admin | "May use the Vitruvian" |
 |---|---|---|
 | Train | yes | yes |
-| Cap per cable | the stored setting, 1..100 | 15 kg, no setting (`saveCap` throws) |
-| 5 kg first set per person per machine | yes | yes |
+| Most kg per cable | 100 (the protocol's) | 100 (the protocol's) |
 | Coach mode (members via `GET /api/trainer/tv/members`, logging into their history) | yes | no (`coachTools` is null) |
 | Partner session, guests, group circuit | yes | yes |
 | Read-only test screen | yes | no |
@@ -762,16 +766,16 @@ The switch: Admin → a user → "May use the Vitruvian" (shown only in a Vitruv
 Taking it away ends the screen within 30 s (the re-check).
 
 The tests that pin each rule: `gate.test.js` (the flag trains and only `true` counts, the test screen
-stays admin-only, no coach tools or cap for a non-admin, the routes and the Settings row),
+stays admin-only, no coach tools for a non-admin, the routes and the Settings row),
 `control-session.test.js` "who may do what", `VitruvianTrainer.test.jsx` "who may use the trainer"
-(a member renders, a stale cached flag renders nothing, no coach or cap controls, 15 kg),
+(a member renders, a stale cached flag renders nothing, no coach controls),
 `api/test/server-admin-vitruvian.test.js`.
 
 ## Coach mode (admins)
 
 "Load my members" asks `GET /api/trainer/tv/members` (docs/dev/coach-tv.md) and shows them by first
 name. A coached member's sets start from their own routine slot's `vitruvian` settings, else their
-last top weight from the workouts that answer shows, else 5 kg, always within their cap. Nothing is
+last top weight from the workouts that answer shows, else 5 kg, never over 100 kg per cable. Nothing is
 shown beyond what that answer holds. A finished set is posted to `POST /api/trainer/member/workouts`
 in the `remoteWorkoutOf` shape (kg per cable × 2 in the member's unit, `src: 'vitruvian'`, the
 settings in `vitruvian`), and `logOutcome` decides:
@@ -807,8 +811,8 @@ Pure state machine: `frontend/src/lib/machine-rotation.ts` (tests beside it). Th
   once per round (`stationWorkout`).
 - Each person keeps their own settings and weight (their slot, else their last top weight, else
   5 kg) and the host can change them before Start; while a set runs, that person's settings are
-  locked. Every set goes through the full flow: plan check, 3-2-1, caps, the 5 kg first set per
-  person per machine, STOP. Rest is shared (the next person is on as soon as the last set ends).
+  locked. Every set goes through the full flow: plan check, 3-2-1, the 100 kg maximum,
+  STOP. Rest is shared (the next person is on as soon as the last set ends).
 - The board, in big type for a tablet across the room: "On now", "Up next: Andrea, 8 × 12 kg/cable,
   Old School", each person's sets done of N, their last reps, their stations. Skip moves to the
   next person; End finishes.
@@ -886,7 +890,6 @@ signed in as the admin.
 - [ ] Machine on, nobody near the cables, handles resting in their docks.
 - [ ] Settings → Account → **Vitruvian trainer**. If the row is missing: not an admin, not a
       Vitruvian build, or not Chrome/Edge over https.
-- [ ] Admin limits: leave the cap at **15 kg per cable**.
 
 **Connect**
 - [ ] Tap **Connect**, pick `Vee_0000BC2C_1A519140`. The status turns green; the machine's lights
@@ -894,7 +897,7 @@ signed in as the admin.
 
 **The set: 5 kg, Old School**
 - [ ] Exercise: Cable seated row (or the one you are doing). Mode **Old School**. **5** kg per
-      cable (the screen will not go higher on this machine's first set). Reps: **5**.
+      cable (start light: there is no cap since 2026-12-11). Reps: **5**.
 - [ ] **Handles in hand**, standing in position. **STOP within reach**: the red button, or the
       space bar / Escape on the Mac keyboard.
 - [ ] Tap **Start set**. 3-2-1 (Cancel stops it), then the cables load.
@@ -1051,11 +1054,10 @@ Michael's own test device. Never on a client.
 - [ ] Old School, Pump, TUT, TUT Beast, Eccentric Only: the load feels like Vitruvian's own app at
       the same setting.
 - [ ] Echo, Hard, eccentric 100 % (the default since 2026-12-11): it adapts and lets go at the end.
-- [ ] Two lifters taking turns on one machine: the weight switches with the person, and the
-      first-set and step-up caps apply per person.
+- [ ] Two lifters taking turns on one machine: the weight switches with the person.
 
-**Caps**
-- [ ] A plan over the caps is refused before anything is sent (first set 21 kg, step +6 kg, 41 kg).
+**The maximum**
+- [ ] The + button stops at 100 kg per cable (220 lb); nothing over it is ever sent.
 
 **Afterwards**
 - [ ] Keep the command log of every test session.

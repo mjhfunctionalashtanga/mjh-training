@@ -5,11 +5,12 @@ import { programFrame, toHex } from './protocol.ts'
 const plan = (over = {}) => ({ lifterId: 'ana', lifterName: 'Ana', mode: 'oldSchool', reps: 10, kgPerCable: 10, ...over })
 
 describe('limits', () => {
-  it('defaults are conservative and under the ceilings', () => {
+  it('defaults are under the ceilings', () => {
     const l = resolveLimits()
     expect(l).toEqual(DEFAULT_LIMITS)
-    // The trainer brief: 15 kg per cable, 1.5 s without telemetry, +2.5 kg per step during a set.
-    expect([l.maxKgPerCable, l.telemetryTimeoutMs, l.maxLiveStepKg]).toEqual([15, 1500, 2.5])
+    // The protocol's 100 kg per cable (no per-person cap, owner 2026-12-11), 1.5 s without
+    // telemetry, +2.5 kg per step during a set.
+    expect([l.maxKgPerCable, l.telemetryTimeoutMs, l.maxLiveStepKg]).toEqual([100, 1500, 2.5])
     expect(l.maxKgPerCable).toBeLessThanOrEqual(100)
     expect(Object.isFrozen(l)).toBe(true)
   })
@@ -17,67 +18,65 @@ describe('limits', () => {
   it('cannot be raised past the hard ceilings', () => {
     expect(() => resolveLimits({ maxKgPerCable: 100.5 })).toThrow(RangeError)
     expect(() => resolveLimits({ maxEccentricPct: 151 })).toThrow(RangeError)
-    expect(() => resolveLimits({ maxStepUpKg: LIMIT_CEILINGS.maxStepUpKg + 1 })).toThrow(RangeError)
+    expect(() => resolveLimits({ maxLiveStepKg: LIMIT_CEILINGS.maxLiveStepKg + 1 })).toThrow(RangeError)
     expect(() => resolveLimits({ maxKgPerCable: NaN })).toThrow(RangeError)
-    expect(() => resolveLimits({ maxStepUpKg: 0 })).toThrow(RangeError)
-    expect(() => resolveLimits({ firstSetMaxKg: 50, maxKgPerCable: 40 })).toThrow(RangeError)
-    expect(resolveLimits({ maxKgPerCable: 100, firstSetMaxKg: 100 }).maxKgPerCable).toBe(100)
+    expect(() => resolveLimits({ maxLiveStepKg: 0 })).toThrow(RangeError)
+    expect(resolveLimits({ maxKgPerCable: 100 }).maxKgPerCable).toBe(100)
+    expect(LIMIT_CEILINGS.maxKgPerCable).toBe(100)
   })
 })
 
 describe('checkPlan', () => {
   // The older, wider limits these cases were written against; the defaults are checked below.
-  const L = resolveLimits({ maxKgPerCable: 40, firstSetMaxKg: 20 })
+  const L = resolveLimits({ maxKgPerCable: 40 })
 
   it('builds exactly the frame the protocol would', () => {
-    const r = checkPlan(plan(), L, null)
+    const r = checkPlan(plan(), L)
     expect(r.ok).toBe(true)
     expect(toHex(r.frame)).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 10 })))
   })
 
   it('caps weight per cable', () => {
-    expect(checkPlan(plan({ kgPerCable: 41 }), L, 38).ok).toBe(false)
-    expect(checkPlan(plan({ kgPerCable: 40 }), L, 38).ok).toBe(true)
+    expect(checkPlan(plan({ kgPerCable: 41 }), L).ok).toBe(false)
+    expect(checkPlan(plan({ kgPerCable: 40 }), L).ok).toBe(true)
   })
 
-  it("caps a lifter's first set", () => {
-    expect(checkPlan(plan({ kgPerCable: 20 }), L, null).ok).toBe(true)
-    expect(checkPlan(plan({ kgPerCable: 20.5 }), L, null).ok).toBe(false)
-  })
-
-  it('caps the step up from the previous set, never a step down', () => {
-    expect(checkPlan(plan({ kgPerCable: 15 }), L, 10).ok).toBe(true)
-    expect(checkPlan(plan({ kgPerCable: 15.5 }), L, 10).ok).toBe(false)
-    expect(checkPlan(plan({ kgPerCable: 2 }), L, 30).ok).toBe(true)
+  it('no first-set or step-up limit: only the maximum (owner, 2026-12-11)', () => {
+    expect(checkPlan(plan({ kgPerCable: 40 }), L).ok).toBe(true)
+    const D = resolveLimits()
+    expect(checkPlan(plan({ kgPerCable: 100 }), D).ok).toBe(true)
+    const over = checkPlan(plan({ kgPerCable: 100.5 }), D)
+    expect(over.ok).toBe(false)
+    expect(over.errors.join(' ')).toMatch(/over the 100 kg per cable limit/)
   })
 
   it('refuses non-finite, zero or negative weight', () => {
-    for (const kg of [NaN, Infinity, 0, -5, undefined, '10']) expect(checkPlan(plan({ kgPerCable: kg }), L, null).ok).toBe(false)
+    for (const kg of [NaN, Infinity, 0, -5, undefined, '10']) expect(checkPlan(plan({ kgPerCable: kg }), L).ok).toBe(false)
   })
 
   it('refuses progression (UNVERIFIED semantics) and unknown modes', () => {
-    expect(checkPlan(plan({ progressionKg: -1 }), L, null).ok).toBe(false)
-    expect(checkPlan(plan({ progressionKg: 0 }), L, null).ok).toBe(true)
-    expect(checkPlan(plan({ mode: 'justLift' }), L, null).ok).toBe(false)
+    expect(checkPlan(plan({ progressionKg: -1 }), L).ok).toBe(false)
+    expect(checkPlan(plan({ progressionKg: 0 }), L).ok).toBe(true)
+    expect(checkPlan(plan({ mode: 'justLift' }), L).ok).toBe(false)
   })
 
   it('needs a lifter', () => {
-    expect(checkPlan(plan({ lifterName: '  ' }), L, null).ok).toBe(false)
-    expect(checkPlan(plan({ lifterId: '' }), L, null).ok).toBe(false)
+    expect(checkPlan(plan({ lifterName: '  ' }), L).ok).toBe(false)
+    expect(checkPlan(plan({ lifterId: '' }), L).ok).toBe(false)
   })
 
   it('passes protocol errors through (bad reps)', () => {
-    const r = checkPlan(plan({ reps: 0 }), L, null)
+    const r = checkPlan(plan({ reps: 0 }), L)
     expect(r.ok).toBe(false)
   })
 
   it('Echo: no weight, eccentric capped by the session limit', () => {
     const echo = { lifterId: 'b', lifterName: 'Ben', mode: 'echo', reps: 8, echoLevel: 'hard', eccentricPct: 100 }
-    expect(checkPlan(echo, L, null).ok).toBe(true)
-    expect(checkPlan({ ...echo, eccentricPct: 120 }, L, null).ok).toBe(false)
-    expect(checkPlan({ ...echo, eccentricPct: 120 }, resolveLimits({ maxEccentricPct: 150 }), null).ok).toBe(true)
-    expect(checkPlan({ ...echo, kgPerCable: 10 }, L, null).ok).toBe(false)
-    expect(checkPlan({ ...echo, echoLevel: undefined }, L, null).ok).toBe(false)
+    expect(checkPlan(echo, L).ok).toBe(true)
+    expect(checkPlan({ ...echo, eccentricPct: 120 }, L).ok).toBe(false)
+    expect(checkPlan({ ...echo, eccentricPct: 120 }, resolveLimits({ maxEccentricPct: 150 })).ok).toBe(true)
+    expect(checkPlan({ ...echo, kgPerCable: 10 }, L).ok).toBe(false)
+    expect(checkPlan({ ...echo, echoLevel: undefined }, L).ok).toBe(false)
   })
 })
 
@@ -125,11 +124,11 @@ describe('StallDetector (Cable FailureDetector, every-set rule)', () => {
 // Calibration reps (`warmupReps` in the protocol) are always 3: the machine does 3 whatever the
 // frame says (owner, TestFlight build 5: with 1 in the frame a 10-rep set let go after the 8th rep).
 describe('checkPlan: calibration reps are always 3', () => {
-  const L = resolveLimits({ maxKgPerCable: 40, firstSetMaxKg: 20 })
+  const L = resolveLimits({ maxKgPerCable: 40 })
   const frame3 = toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 10 }))
   it('whatever the plan carries, the frame and the count get 3 (reps + 3 at 0x04)', () => {
     for (const w of [1, 2, 3, 0, -4, 9, 2.4, NaN, '2', undefined]) {
-      const r = checkPlan(plan({ warmupReps: w }), L, null)
+      const r = checkPlan(plan({ warmupReps: w }), L)
       expect(r.ok, String(w)).toBe(true)
       expect(r.warmupReps, String(w)).toBe(3)
       expect(toHex(r.frame), String(w)).toBe(frame3)
@@ -138,7 +137,7 @@ describe('checkPlan: calibration reps are always 3', () => {
   })
   it('Echo too: 3 at 0x04 whatever the plan carries', () => {
     for (const w of [1, 2, undefined]) {
-      const r = checkPlan(plan({ mode: 'echo', kgPerCable: undefined, echoLevel: 'hard', eccentricPct: 75, warmupReps: w }), L, null)
+      const r = checkPlan(plan({ mode: 'echo', kgPerCable: undefined, echoLevel: 'hard', eccentricPct: 75, warmupReps: w }), L)
       expect(r.ok).toBe(true)
       expect(r.frame[4]).toBe(3)
     }

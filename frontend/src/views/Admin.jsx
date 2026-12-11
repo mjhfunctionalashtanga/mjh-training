@@ -84,7 +84,7 @@ function VitruvianSwitch({ u, onChanged }) {
       <span className="small" style={{ fontWeight: 600 }}>{adminT('May use the Vitruvian')}</span>
       <input type="checkbox" role="switch" checked={on} disabled={busy} onChange={flip} aria-checked={on} />
     </label>
-    <div className="adm-hint">{adminT('They can run sets on the Vitruvian cable machine from this app, with a {0} kg per cable cap and a 5 kg first set on each machine. Admins always can.', 15)}</div>
+    <div className="adm-hint">{adminT('They can run sets on the Vitruvian cable machine from this app. Admins always can.')}</div>
   </div>
 }
 

@@ -148,11 +148,15 @@ describe('a set', () => {
     expect($('[data-live]')).toBeNull()
   })
 
-  it('a first set ever cannot go over 5 kg per cable: + stops there', async () => {
+  it('a first set ever is not capped (owner, 2026-12-11): + goes past 5 kg, and no limit line shows', async () => {
     await connected()
     expect($('[data-kg]').textContent).toBe('5')
     const plus = [...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+')
-    expect(plus.disabled).toBe(true)
+    expect(plus.disabled).toBe(false)
+    for (let i = 0; i < 4; i++) await act(async () => plus.click())
+    expect($('[data-kg]').textContent).toBe('7')
+    expect($('[data-kg-limit]')).toBeNull()
+    expect(host.textContent).not.toMatch(/First set on this machine|Limit: /)
   })
 
   it('Echo eccentric starts at 100 %, steps by 5 up to 150 %; above 100 % one plain warning shows', async () => {
@@ -505,13 +509,13 @@ describe('voice entry: the mic fills in the idle lift view, never starts or chan
     expect($('[data-mic]')).toBeNull()
   })
 
-  it('"twenty kilos" on a first set: held to the 5 kg cap and said so; nothing is sent, no countdown', async () => {
+  it('"twenty kilos" on a first set: 20 kg, no first-set cap any more; nothing is sent, no countdown', async () => {
     const landed = await connected()
     await listen()
     await rec.say('twenty kilos')
-    expect($('[data-kg]').textContent).toBe('5')
-    expect($('[data-heard]').textContent).toContain('Heard: “twenty kilos” → 5 kg per cable')
-    expect($('[data-heard-clamped]')).not.toBeNull()
+    expect($('[data-kg]').textContent).toBe('20')
+    expect($('[data-heard]').textContent).toContain('Heard: “twenty kilos” → 20 kg per cable')
+    expect($('[data-heard-clamped]')).toBeNull()
     expect($('[data-countdown]')).toBeNull()
     expect(landed).toHaveLength(2)
   })
@@ -671,16 +675,17 @@ describe('voice start and stop (a setting, off by default)', () => {
     said.mockRestore()
   })
 
-  it('voice start keeps the plan check: a first set over 5 kg is refused, nothing is sent', async () => {
+  it('voice start on a first set on a machine: Echo goes too (no first-set rule since 2026-12-11)', async () => {
     commandsOn()
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } } }))
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ devices: { Vee_TEST1: { sets: 1, lastAt: 1 } } }))
     const landed = await connected()
     await act(async () => [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Echo').click())
-    // Echo is refused as anyone's first set on a machine (trainerPlan), voice or tap.
     await hear('start set')
     await tick(50)
-    expect(landed).toHaveLength(2)
-    expect($('[data-live]')).toBeNull()
+    expect(landed).toHaveLength(3)
+    expect(landed[2].startsWith('4e')).toBe(true)
+    expect($('[data-live]')).not.toBeNull()
+    await click('[data-stop]')
   })
 
   it('"start", "go" and a sentence around "start set" start nothing', async () => {
@@ -692,7 +697,7 @@ describe('voice start and stop (a setting, off by default)', () => {
     expect(landed).toHaveLength(2)
   })
 
-  it('"start set" does nothing while disconnected, during a set, or with a weight over the cap', async () => {
+  it('"start set" does nothing while disconnected or during a set', async () => {
     known(); commandsOn()
     await mount()
     await hear('start set')
@@ -707,20 +712,6 @@ describe('voice start and stop (a setting, off by default)', () => {
     await hear('start set')
     expect(landed.length).toBe(sent)
     await click('[data-stop]')
-    // 12 kg is fine at the 15 kg cap; then the person is new to the machine again (5 kg cap) and the
-    // 12 kg left on screen is over it: voice refuses, as the plan check would.
-    for (let i = 0; i < 14; i++) await act(async () => plus().click())
-    expect($('[data-kg]').textContent).toBe('12')
-    await click('.vt-status .btn')
-    await tick(50)
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: {} }))
-    await click('[data-connect]')
-    await tick(100)
-    const before = fake.command.landed.length
-    await hear('start set')
-    await tick(4000)
-    expect($('[data-countdown]')).toBeNull()
-    expect(fake.command.landed.length).toBe(before)
   })
 
   it('"stop" anywhere in what is said, interim included: the countdown is cancelled, a set is released', async () => {
@@ -899,16 +890,16 @@ async function liftASet() {
 const MEMBER = { user: { id: 'u2', name: 'Andrea Person', vitruvian: true } }
 
 describe('who may use the trainer (the screen side of gate.test.js)', () => {
-  it('a member with "May use the Vitruvian" trains: no coach mode, no cap setting, 15 kg per cable at most', async () => {
+  it('a member with "May use the Vitruvian" trains: no coach mode, no cap (none for anyone now)', async () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
     api.mockResolvedValue(MEMBER)
     useStore.setState({ user: MEMBER.user })
-    // this browser stored a 40 kg cap and knows this person on this machine
+    // this browser stored a 40 kg cap (an older build) and knows this person on this machine
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 40, devices: { Vee_TEST1: { sets: 3, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu2': { sets: 3, lastAt: 1 } } }))
     await connected()
     expect($('[data-vitruvian-trainer]')).not.toBeNull()
     expect($('[data-load-members]')).toBeNull()
-    expect(host.textContent).toContain('Limit: 15 kg per cable.')
+    expect(host.textContent).not.toContain('Limit: ')
     await openSettings()
     expect(sheetHosts[0].textContent).toContain('Rep sounds')
     expect(sheetHosts[0].textContent).not.toContain('Admin limits')
@@ -936,13 +927,13 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     expect(host.innerHTML).toBe('')
   })
 
-  it('a member\'s first set on a machine is 5 kg per cable even where the machine has run before', async () => {
+  it('a member\'s first set on a machine is not capped either', async () => {
     api.mockResolvedValue(MEMBER)
     useStore.setState({ user: MEMBER.user })
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 9, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 9, lastAt: 1 } } }))
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ devices: { Vee_TEST1: { sets: 9, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 9, lastAt: 1 } } }))
     await connected()
-    expect(host.textContent).toContain('First set on this machine: 5 kg per cable at most.')
-    expect([...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+').disabled).toBe(true)
+    expect(host.textContent).not.toContain('First set on this machine')
+    expect([...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+').disabled).toBe(false)
   })
 })
 
@@ -1477,8 +1468,8 @@ describe('training together on one machine', () => {
     await tick(50)
     expect(own()).toHaveLength(1)
     expect($('[data-on-now]').textContent).toBe('On now: Guest 1')
-    // a guest is new to every machine: 5 kg at most
-    expect([...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+').disabled).toBe(true)
+    // a guest is new to every machine, and not capped for it
+    expect([...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+').disabled).toBe(false)
     await liftASet()
     await tick(50)
     expect(host.textContent).toContain('Guest sets are not saved. Make an account to keep these.')
@@ -2251,12 +2242,11 @@ describe('an lb profile', () => {
   beforeEach(() => { useStore.getState().update(s => { s.unit = 'lb' }) })
   afterEach(() => { useStore.getState().update(s => { s.unit = 'kg' }) })
 
-  it('sees lb, steps 1 lb, the cap floored in lb; the frame carries those pounds in kg; the set logs in lb', async () => {
+  it('sees lb, steps 1 lb; the frame carries those pounds in kg; the set logs in lb', async () => {
     known()
     const landed = await connected()
     expect($('[data-kg]').textContent).toBe('11')                     // 5 kg
     expect($('.vt-kg-v .sub').textContent).toBe('lb per cable · 22 lb total')
-    expect($('[data-kg-limit]').textContent).toBe('Limit: 33 lb per cable.')   // 15 kg, floored
     const shown = () => { const c = host.cloneNode(true); c.querySelectorAll('style').forEach(x => x.remove()); return c.textContent }
     expect(shown()).not.toMatch(/\bkg\b/)
     for (let i = 0; i < 14; i++) await act(async () => plus().click())
@@ -2274,28 +2264,24 @@ describe('an lb profile', () => {
     expect($('[data-last]').textContent).toContain('25 lb per cable')
   }, 30_000)
 
-  it('the + goes off at the cap, and never past it', async () => {
+  it('the + goes off at the protocol maximum, 220 lb (100 kg floored), and never past it', async () => {
     known()
     await connected()
-    for (let i = 0; i < 40; i++) await act(async () => plus().click())
-    expect($('[data-kg]').textContent).toBe('33')
+    for (let i = 0; i < 215; i++) await act(async () => plus().click())
+    expect($('[data-kg]').textContent).toBe('220')
     expect(plus().disabled).toBe(true)
-  })
+    expect(lbKg(220)).toBeLessThanOrEqual(100)
+  }, 30_000)
 
-  it('the admin cap is set in lb and kept in kg', async () => {
+  it('no admin cap setting, in lb or kg', async () => {
     await mount()
     await openSettings()
-    const cap = $('[data-cap-lb]')
-    expect(cap).not.toBeNull()
-    expect(cap.querySelector('input').value).toBe('33')
-    const up = [...cap.querySelectorAll('button')].find(b => b.textContent === '+' || b.getAttribute('aria-label')?.match(/increase|more|\+/i)) || cap.querySelectorAll('button')[1]
-    await act(async () => up.click())
-    await tick(10)
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)).capKg).toBeCloseTo(lbKg(34), 4)
+    expect($('[data-cap-lb]')).toBeNull()
+    expect($('[data-trainer-settings-sheet]').textContent).not.toMatch(/Weight cap|Admin limits/)
   })
 })
 
-describe('an lb profile: plan values load at or under the plan and the cap', () => {
+describe('an lb profile: plan values load at or under the plan', () => {
   const VIT = (kg, reps = 8) => ({ v: 1, mode: 'oldSchool', reps, kgPerCable: kg })
   const part = (sg, after, vit, ids) => [
     { id: '0861', reps: vit.reps, sg, sgName: `${sg} name`, sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3, after }, vitruvian: vit },
@@ -2309,8 +2295,8 @@ describe('an lb profile: plan values load at or under the plan and the cap', () 
   beforeEach(() => { useStore.getState().update(s => { s.unit = 'lb' }) })
   afterEach(() => { useStore.getState().update(s => { s.unit = 'kg'; s.routines = [] }) })
 
-  it('a 12.5 kg slot shows 27 lb (27.6 floored), a 15 kg slot at a 15 kg cap shows 33 lb, never above "Limit: 33"', async () => {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  it('a 12.5 kg slot shows 27 lb (27.6 floored), a 15 kg slot shows 33 lb (33.07 floored)', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
     useStore.getState().update(s => { s.routines = [klass([12.5, 15])] })
     await connected()
     await click('[data-way="group"]')
@@ -2319,7 +2305,6 @@ describe('an lb profile: plan values load at or under the plan and the cap', () 
     expect(Number($('[data-kg]').textContent) * 0.45359237).toBeLessThanOrEqual(12.5)
     await click('[data-next-circuit]')
     expect($('[data-kg]').textContent).toBe('33')
-    expect($('[data-kg-limit]').textContent).toBe('Limit: 33 lb per cable.')
   })
 })
 
@@ -2468,7 +2453,7 @@ describe('trainer settings: the gear and its sheet', () => {
 
   it('the lift view has no settings sections; the gear, before the camera, opens "Trainer settings" with them', async () => {
     await mount()
-    for (const title of ['Rep sounds', 'Voice start and stop', 'Admin limits', 'Vertical TV']) expect(host.textContent).not.toContain(title)
+    for (const title of ['Rep sounds', 'Voice start and stop', 'Vertical TV']) expect(host.textContent).not.toContain(title)
     expect($('[data-rep-sounds]')).toBeNull()
     const gear = $('[data-trainer-settings]')
     expect(gear.classList.contains('iconbtn')).toBe(true)
@@ -2476,7 +2461,7 @@ describe('trainer settings: the gear and its sheet', () => {
     await openSettings()
     expect(sheet().querySelector('h3').textContent).toBe('Trainer settings')
     expect(sheet().textContent).toContain('Rep sounds')
-    expect(sheet().textContent).toContain('Admin limits')
+    expect(sheet().textContent).not.toContain('Admin limits')
     expect($('[data-record-audio-setting]')).not.toBeNull()
   })
 
@@ -2491,23 +2476,6 @@ describe('trainer settings: the gear and its sheet', () => {
     expect($('[data-record-audio-setting] button.on').textContent).toBe('Sound on')
     await pick('[data-record-audio-setting]', 'Sound off')
     expect($('[data-record-audio-setting] button.on').textContent).toBe('Sound off')
-  })
-
-  it('the admin cap from the sheet; it is off while connected, live as the screen changes', async () => {
-    await mount()
-    await openSettings()
-    const stepper = () => sheet().querySelector('input')
-    expect(stepper().value).toBe('15')
-    const up = () => [...sheet().querySelectorAll('button')].find(b => /increase/i.test(b.getAttribute('aria-label') || ''))
-    await act(async () => up().click())
-    await tick(10)
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)).capKg).toBe(15.5)
-    expect(stepper().value).toBe('15.5')
-    await act(async () => { useUI.getState().closeAll() })
-    await click('[data-connect]')
-    await tick(100)
-    await openSettings()
-    expect(sheet().textContent).toContain('Disconnect to change the cap.')
   })
 
   it('the gear is off during the countdown and the set; a set that starts closes the sheet', async () => {

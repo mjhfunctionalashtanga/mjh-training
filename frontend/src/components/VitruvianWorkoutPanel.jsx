@@ -10,8 +10,8 @@
 // such a slot. Renders nothing unless the trainer's gate passes (flag, Web Bluetooth or the iPhone
 // plugin, a FRESH /api/me saying admin or "May use the Vitruvian"), asked again as the trainer asks.
 // Every set goes through the machine hook (components/VitruvianMachine.jsx) and so through the
-// control door's limits: the cap, the 5 kg first set per person per machine, the set-to-set step,
-// the live-change limits, the status bits, telemetry loss, hidden page and leaving.
+// control door's limits: the protocol's 100 kg per cable (no per-person caps), the live-change
+// limits, the status bits, telemetry loss, hidden page and leaving.
 //
 // Never starts by itself: one Start tap per set, never chained by a timer, a rest's end or a
 // circuit step. STOP is on screen whenever the machine is connected or counting down (in front of
@@ -29,7 +29,7 @@ import { exOr } from '../lib/exercises.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { Button, Stepper } from './ui.jsx'
 import { useVitruvianPass, useVitruvianMachine, RepCounter, StopButton, alarmText, fmtKg } from './VitruvianMachine.jsx'
-import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT, unitOf, unitToKg, fmtWeight, capInUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN } from '../lib/vitruvian/control.ts'
+import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT, unitOf, unitToKg, fmtWeight, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN } from '../lib/vitruvian/control.ts'
 
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
 const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
@@ -157,7 +157,6 @@ function MachineDock({ pass, onGateLost, onFill }) {
   const key = slot ? `${slot.wid}|${slot.idx}|${slot.exId}` : ''
   const a = adj.key === key ? adj : { key, kg: null, reps: null, ecc: null }
   const cap = machine.capFor(meId)
-  const firstSet = machine.firstSetFor(meId)
   const v = slot?.settings
   // Your own sets: the weights in your unit (S.unit); the machine and the caps stay in kg.
   const unit = useStore(s => unitOf(s.S.unit))
@@ -267,9 +266,6 @@ function MachineDock({ pass, onGateLost, onFill }) {
               <div className="vt-kg-v"><b data-vit-kg>{W(choice.kgPerCable)}</b><span className="sub">{perCable} · {unit === 'lb' ? t('{0} lb total', W(choice.kgPerCable * 2)) : t('{0} kg total', W(choice.kgPerCable * 2))}</span></div>
               <button className="vt-kg-b" onClick={() => change({ kg: stepWeight(choice.kgPerCable, 1, unit, cap) })} disabled={atCap(choice.kgPerCable, unit, cap)} aria-label={t('More weight')}>+</button>
             </div>
-            <p className="sub vt-center">{unit === 'lb'
-              ? (firstSet ? t('First set on this machine: {0} lb per cable at most.', capInUnit(cap, 'lb')) : t('Limit: {0} lb per cable.', capInUnit(cap, 'lb')))
-              : (firstSet ? t('First set on this machine: {0} kg per cable at most.', fmtKg(cap)) : t('Limit: {0} kg per cable.', fmtKg(cap)))}</p>
           </>}
         <Stepper label={t('Reps')} value={choice.reps} step={1} min={1} max={30} decimal={false} onChange={x => change({ reps: Math.round(x) })} />
         <Button variant="primary" className="vt-start" onClick={start} disabled={!connected || countdown !== null} data-vit-start>{t('Start set')}</Button>

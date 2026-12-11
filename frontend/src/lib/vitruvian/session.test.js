@@ -20,7 +20,7 @@ async function ready(opts = {}) {
   const t = new FakeTransport('Vee_A1')
   // These cases were written for Cable's web-app sequence (reset, 50 ms, frame) and wider limits;
   // the workoutmachineappfree default (frame alone) and the trainer limits are in control-session.test.js.
-  const s = createVitruvianSession(t, { pollMs: 100, resetBeforeStart: true, ...opts, limits: { maxKgPerCable: 40, firstSetMaxKg: 20, telemetryTimeoutMs: 3000, ...opts.limits } })
+  const s = createVitruvianSession(t, { pollMs: 100, resetBeforeStart: true, ...opts, limits: { maxKgPerCable: 40, telemetryTimeoutMs: 3000, ...opts.limits } })
   await s.connect()
   const alarms = []; s.on('alarm', a => alarms.push(a))
   const stops = []; s.on('stopped', r => stops.push(r))
@@ -166,30 +166,27 @@ describe('nothing is sent without explicit confirmation', () => {
   })
 })
 
-describe('caps', () => {
-  it('refuses weight over the cap and a first set over the first-set cap', async () => {
+describe('the maximum', () => {
+  it('refuses weight over the session maximum, before any write', async () => {
     const { t, s } = await ready()
-    expect(() => s.prepareSet(plan({ kgPerCable: 20.5 }))).toThrow(/first-set/)
+    expect(() => s.prepareSet(plan({ kgPerCable: 40.5 }))).toThrow(/40 kg per cable limit/)
     expect(() => s.prepareSet(plan({ kgPerCable: 1e9 }))).toThrow(RangeError)
     expect(() => s.prepareSet(plan({ kgPerCable: NaN }))).toThrow(RangeError)
     expect(t.writes).toEqual([])
   })
 
-  it("caps the step up from the same lifter's last started set, per lifter", async () => {
-    const { s } = await running({ kgPerCable: 20 })
+  it('no first-set or step-up limit: a first set and a big jump up both go (owner, 2026-12-11)', async () => {
+    const { s } = await running({ kgPerCable: 5 })
     await s.stop()
-    expect(() => s.prepareSet(plan({ kgPerCable: 25.5 }))).toThrow(/up from the last set/)
-    expect(s.prepareSet(plan({ kgPerCable: 25 })).kgPerCable).toBe(25)
-    // A different lifter starts from the first-set cap, not from Ana's weight.
-    expect(() => s.prepareSet(plan({ lifterId: 'ben', lifterName: 'Ben', kgPerCable: 25 }))).toThrow(/first-set/)
+    expect(s.prepareSet(plan({ kgPerCable: 40 })).kgPerCable).toBe(40)
+    expect(s.prepareSet(plan({ lifterId: 'ben', lifterName: 'Ben', kgPerCable: 40 })).kgPerCable).toBe(40)
   })
 
-  it('a refused or never-started set does not move the step-up reference', async () => {
-    const { s } = await ready()
-    const c = s.prepareSet(plan({ kgPerCable: 20 }))
-    s.confirm(c)
-    // never started
-    expect(() => s.prepareSet(plan({ kgPerCable: 21 }))).toThrow(/first-set/)
+  it('the default maximum is the protocol maximum, 100 kg per cable', async () => {
+    const t = new FakeTransport()
+    const s = createVitruvianSession(t, {})
+    expect(s.limits.maxKgPerCable).toBe(100)
+    expect(() => createVitruvianSession(t, { limits: { maxKgPerCable: 100.5 } })).toThrow(RangeError)
   })
 
   it('custom limits cannot exceed the ceilings', async () => {

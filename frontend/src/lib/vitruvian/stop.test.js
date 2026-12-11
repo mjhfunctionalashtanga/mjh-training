@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { fakeBluetooth } from './fake-bluetooth.test-helper.js'
 import { fakeBlePlugin } from './fake-ble-plugin.test-helper.js'
-import { controlGate, openControlLink, createTrainerSession, trainerPlan, loadTrainerSettings, saveCap, recordLoadedSet, DEFAULT_CAP_KG } from './control.ts'
+import { controlGate, openControlLink, createTrainerSession, trainerPlan, loadTrainerSettings, recordLoadedSet } from './control.ts'
 import { createVitruvianSession, RELEASE_RETRY_MS, RELEASE_CONFIRM_TRIES } from './session.ts'
 import { FakeTransport } from './transport.ts'
 import { programFrame, releaseFrame, toHex } from './protocol.ts'
@@ -31,20 +31,19 @@ async function trainer(kind, { strict = false } = {}) {
   const sample = () => sampleBytes(box.pos, box.load)
   const storage = memStorage()
   const pass = await controlGate(async () => ADMIN)
-  saveCap(pass, DEFAULT_CAP_KG, storage)
   recordLoadedSet('Vee_TEST1', 'u1', 1, storage)
   const settings = loadTrainerSettings(storage)
   let fake, ble
   if (kind === 'web') { fake = fakeBluetooth({ strict, sample }); setBluetooth(fake.bluetooth) } else ble = fakeBlePlugin({ sample })
-  const link = openControlLink(pass, { capKg: settings.capKg, ...(fake ? { bluetooth: fake.bluetooth } : { plugin: ble }) })
+  const link = openControlLink(pass, { ...(fake ? { bluetooth: fake.bluetooth } : { plugin: ble }) })
   await link.connect()
-  const s = createTrainerSession(pass, link, settings, storage)
+  const s = createTrainerSession(pass, link)
   const alarms = []; s.on('alarm', a => alarms.push(a))
   const landed = () => (fake ? fake.command.landed : ble.landed)
   return { fake, ble, box, settings, link, s, alarms, landed, storage }
 }
 async function go(t, kg = 10) {
-  const r = trainerPlan({ lifterId: 'u1', lifterName: 'Michael', mode: 'oldSchool', reps: 10, kgPerCable: kg, echoLevel: 'hard', eccentricPct: 75 }, t.settings, t.link.label)
+  const r = trainerPlan({ lifterId: 'u1', lifterName: 'Michael', mode: 'oldSchool', reps: 10, kgPerCable: kg, echoLevel: 'hard', eccentricPct: 75 })
   if (r.errors) throw new Error(r.errors.join(','))
   const c = t.s.prepareSet(r.plan)
   t.s.confirm(c)
@@ -140,7 +139,7 @@ describe('a release that does not get through is sent again', () => {
   const plan = { lifterId: 'ana', lifterName: 'Ana', mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 10 }
   async function session() {
     const t = new FakeTransport('Vee_A1')
-    const s = createVitruvianSession(t, { pollMs: 100, limits: { maxKgPerCable: 40, firstSetMaxKg: 20 } })
+    const s = createVitruvianSession(t, { pollMs: 100, limits: { maxKgPerCable: 40 } })
     await s.connect()
     return { t, s }
   }
@@ -221,7 +220,7 @@ describe('the telemetry after a release', () => {
     await go(t, 10)
     await t.s.stop('user')
     const sent = t.landed().length
-    const r = trainerPlan({ lifterId: 'u1', lifterName: 'Michael', mode: 'oldSchool', reps: 10, kgPerCable: 10, echoLevel: 'hard', eccentricPct: 75 }, t.settings, t.link.label)
+    const r = trainerPlan({ lifterId: 'u1', lifterName: 'Michael', mode: 'oldSchool', reps: 10, kgPerCable: 10, echoLevel: 'hard', eccentricPct: 75 })
     t.s.prepareSet(r.plan)   // the Start tap: the 3-2-1 begins
     await vi.advanceTimersByTimeAsync(RELEASE_RETRY_MS * 6)
     expect(t.landed().slice(sent)).toEqual([])   // no release, no soft stop
@@ -232,7 +231,7 @@ describe('the telemetry after a release', () => {
 describe('the soft stop follow-up never goes alone and never on a link without a STOP lane', () => {
   it('a FakeTransport (no writeUrgent): the release is resent, no 50 00', async () => {
     const t = new FakeTransport('Vee_A1')
-    const s = createVitruvianSession(t, { pollMs: 100, limits: { maxKgPerCable: 40, firstSetMaxKg: 20 } })
+    const s = createVitruvianSession(t, { pollMs: 100, limits: { maxKgPerCable: 40 } })
     await s.connect()
     await s.stop('user')
     await vi.advanceTimersByTimeAsync(RELEASE_RETRY_MS * 6)

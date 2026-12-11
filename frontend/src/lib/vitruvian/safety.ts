@@ -7,12 +7,8 @@ import {
 
 /** Per-session limits. Every one has a hard ceiling that configuration cannot raise. */
 export interface SafetyLimits {
-  /** Most kg per cable this session will ever send. Ceiling 100 (the protocol's own). */
+  /** Most kg per cable this session will ever send: the protocol's own 100, and never above it. */
   maxKgPerCable: number
-  /** Most kg per cable for a lifter's first set on this session (nothing to step up from). */
-  firstSetMaxKg: number
-  /** Most a lifter's weight may rise from their previous set on this session. Drops are always fine. */
-  maxStepUpKg: number
   /** Most Echo eccentric percent. Ceiling 150. Echo and Eccentric Only overload on the way down. */
   maxEccentricPct: number
   /** How long a confirmation stays good after it is shown. */
@@ -27,8 +23,6 @@ export interface SafetyLimits {
 
 export const LIMIT_CEILINGS: Readonly<SafetyLimits> = Object.freeze({
   maxKgPerCable: PROTOCOL_LIMITS.maxKgPerCable,
-  firstSetMaxKg: PROTOCOL_LIMITS.maxKgPerCable,
-  maxStepUpKg: 20,
   maxEccentricPct: PROTOCOL_LIMITS.maxEccentricPct,
   confirmTtlMs: 5 * 60_000,
   maxSetMs: 10 * 60_000,
@@ -37,15 +31,13 @@ export const LIMIT_CEILINGS: Readonly<SafetyLimits> = Object.freeze({
 })
 
 /**
- * Conservative defaults for the first, coach-supervised layer. The weight cap per cable is the
- * admin setting's default (15 kg); the trainer screen passes the admin's own value. The 5 kg cap on
- * the first set EVER on a machine is a separate rule (control.ts DEVICE_FIRST_SET_MAX_KG), passed
- * in as firstSetMaxKg; this default is the first set of a lifter on a session.
+ * The defaults. No weight cap per person (owner, 2026-12-11: "that cap and all caps like that go
+ * away"): the only ceiling on the weight is the protocol's own maximum, 100 kg per cable. No
+ * first-set limit and no step-up limit between sets either; the step limit DURING a set
+ * (maxLiveStepKg) stays, because it guards a load change under the hands mid-warm-up.
  */
 export const DEFAULT_LIMITS: Readonly<SafetyLimits> = Object.freeze({
-  maxKgPerCable: 15,
-  firstSetMaxKg: 15,
-  maxStepUpKg: 5,
+  maxKgPerCable: PROTOCOL_LIMITS.maxKgPerCable,
   maxEccentricPct: 100,
   confirmTtlMs: 60_000,
   maxSetMs: 3 * 60_000,
@@ -56,8 +48,7 @@ export const DEFAULT_LIMITS: Readonly<SafetyLimits> = Object.freeze({
 /**
  * A weight from outside the screen's own steppers (voice entry, lib/vitruvian/voice-entry.ts) made
  * into one the screen could have set: snapped to `step` (0.5 kg), at least one step, at most `capKg`
- * (the set's cap: 5 kg on a person's first set on a machine, the admin cap after) and never over the
- * protocol's 100 kg. `clamped` says it was held down (or up) to fit, so the screen can say so.
+ * and never over the protocol's 100 kg. `clamped` says it was held down (or up) to fit, so the screen can say so.
  * Null for anything that is not a positive finite number. The plan check still runs at Start.
  */
 export function clampKgPerCable(kg: number, capKg: number, step = 0.5): { kg: number, clamped: boolean } | null {
@@ -78,13 +69,12 @@ export function resolveLimits(partial: Partial<SafetyLimits> = {}): Readonly<Saf
       throw new RangeError(`limit ${k} must be > 0 and <= ${LIMIT_CEILINGS[k]}, got ${v}`)
     }
   }
-  if (out.firstSetMaxKg > out.maxKgPerCable) throw new RangeError('firstSetMaxKg cannot exceed maxKgPerCable')
   return Object.freeze(out)
 }
 
 /** A planned set as the coach picks it. */
 export interface SetPlan {
-  /** Who lifts. The step-up rule is per lifter. */
+  /** Who lifts. */
   lifterId: string
   lifterName: string
   mode: Mode
@@ -133,9 +123,8 @@ export const MACHINE_WARMUP_REPS = 3
 
 /**
  * Checks a plan against the limits and, if it passes, builds the exact frame that would be sent.
- * `previousKg` is this lifter's last started weight on the session, or null for their first set.
  */
-export function checkPlan(plan: SetPlan, limits: SafetyLimits, previousKg: number | null): PlanCheck {
+export function checkPlan(plan: SetPlan, limits: SafetyLimits): PlanCheck {
   const errors: string[] = []
   if (!plan || typeof plan !== 'object') return { ok: false, errors: ['no plan'] }
   if (typeof plan.lifterId !== 'string' || !plan.lifterId) errors.push('lifterId is required')
@@ -162,11 +151,6 @@ export function checkPlan(plan: SetPlan, limits: SafetyLimits, previousKg: numbe
     else {
       kg = w
       if (w > limits.maxKgPerCable) errors.push(`${w} kg is over the ${limits.maxKgPerCable} kg per cable limit`)
-      if (previousKg === null) {
-        if (w > limits.firstSetMaxKg) errors.push(`${w} kg is over the first-set limit of ${limits.firstSetMaxKg} kg`)
-      } else if (w - previousKg > limits.maxStepUpKg + 1e-9) {
-        errors.push(`${w} kg is more than ${limits.maxStepUpKg} kg up from the last set (${previousKg} kg)`)
-      }
     }
   }
   if (errors.length) return { ok: false, errors }
@@ -200,7 +184,7 @@ export function confirmationSummary(plan: SetPlan, machine: string): string {
 
 /**
  * A weight change while a set runs: refused (with the reasons) when it is not a finite weight
- * above 0, is over `capKg` (the session cap, or the first-set cap during a first set), or raises
+ * above 0, is over `capKg` (the session's maximum, the protocol's 100 kg), or raises
  * the load more than `limits.maxLiveStepKg` in one step. Lowering is always allowed.
  */
 export function checkLiveStep(currentKg: number, nextKg: number, capKg: number, limits: SafetyLimits): string[] {

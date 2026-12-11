@@ -23,8 +23,8 @@
 //   the bottom too (then it ends as at rest); only STOP, the faults (status bits, telemetry lost, link lost, backgrounded,
 //   a failed write) and the hard backstop (OPEN_HARD_LIMIT_FACTOR × the time limit) release
 //   anywhere else.
-// - Hard caps on weight, on the first set, on the step up between a lifter's sets and on a weight
-//   change during a set (safety.ts).
+// - The protocol's own maximum on weight (100 kg per cable) and a step limit on a weight change
+//   during a set (safety.ts). No per-person caps (owner, 2026-12-11).
 // - A disconnect cannot release anything (the link is gone). It raises an alarm; what the
 //   machine does with the load then is UNVERIFIED (docs/dev/vitruvian.md).
 //
@@ -174,12 +174,6 @@ export interface SessionOptions {
   pollMs?: number
   /** How long stop() waits for the release write before calling it not delivered. */
   releaseTimeoutMs?: number
-  /**
-   * The most a lifter's FIRST set on this session may carry, per lifter (kg per cable), on top of
-   * `limits.firstSetMaxKg` (the lower of the two wins). The trainer passes "5 kg for a person new
-   * to this machine", so the 5 kg first set holds per person per device, not per connection.
-   */
-  firstSetMaxKgFor?: (lifterId: string) => number
 }
 
 interface Pending {
@@ -194,8 +188,6 @@ interface RunningSet {
   plan: SetPlan
   mode: Mode
   kgPerCable: number | null
-  /** The most this set may carry: the first-set cap on a lifter's first set, else the session cap. */
-  capKg: number
   /** null: an open set, no rep target. */
   target: number | null
   warmupTarget: number
@@ -246,7 +238,6 @@ export class VitruvianSession {
   private readonly resetGapMs: number
   private readonly pollMs: number
   private readonly releaseTimeoutMs: number
-  private readonly firstSetMaxKgFor: ((lifterId: string) => number) | null
   private _state: SessionState = 'disconnected'
   private pending = new WeakMap<Confirmation, Pending>()
   private current: Confirmation | null = null
@@ -255,7 +246,6 @@ export class VitruvianSession {
   private stopGen = 0
   /** After a release: waiting for telemetry that shows the cables let go (watchRelease). */
   private releaseWatch: { gen: number, threshold: number, tries: number, timer: ReturnType<typeof setTimeout> | null } | null = null
-  private lastKgByLifter = new Map<string, number>()
   private watchdog: ReturnType<typeof setInterval> | null = null
   private unsubs: Array<() => void> = []
   private pushesSamples: boolean
@@ -275,7 +265,6 @@ export class VitruvianSession {
     this.resetGapMs = opts.resetGapMs ?? 50
     this.pollMs = opts.pollMs ?? 100
     this.releaseTimeoutMs = opts.releaseTimeoutMs ?? 1500
-    this.firstSetMaxKgFor = typeof opts.firstSetMaxKgFor === 'function' ? opts.firstSetMaxKgFor : null
     this.unsubs.push(
       transport.onDisconnect(() => this.handleDisconnect()),
       transport.onReps(b => this.handleReps(b)),
@@ -287,16 +276,6 @@ export class VitruvianSession {
   }
 
   get state(): SessionState { return this._state }
-
-  /** The first-set cap for one lifter: the session's, or lower when firstSetMaxKgFor says so. Fails closed. */
-  firstSetCapFor(lifterId: string): number {
-    if (!this.firstSetMaxKgFor) return this.limits.firstSetMaxKg
-    let own: number
-    try { own = this.firstSetMaxKgFor(lifterId) } catch { own = NaN }
-    // Anything that is not a number reads as the strictest first set there is.
-    if (typeof own !== 'number' || !Number.isFinite(own) || own < 0) own = 0
-    return Math.min(this.limits.firstSetMaxKg, own)
-  }
 
   /** The kg per cable on the machine now, or null when no weighted set runs. */
   get loadedKg(): number | null { return this.set?.kgPerCable ?? null }
@@ -375,15 +354,13 @@ export class VitruvianSession {
 
   /**
    * Checks the plan against the limits and returns the confirmation to show. Sends nothing.
-   * Throws RangeError listing every reason when the plan is refused (over a cap included: it is
+   * Throws RangeError listing every reason when the plan is refused (over the protocol's maximum included: it is
    * refused here, before any frame is encoded). Voids any earlier one.
    */
   prepareSet(plan: SetPlan): Confirmation {
     this.current = null
     this.stopReleaseWatch()
-    const prev = typeof plan?.lifterId === 'string' ? this.lastKgByLifter.get(plan.lifterId) ?? null : null
-    const lifter = typeof plan?.lifterId === 'string' ? plan.lifterId : ''
-    const check = checkPlan(plan, prev === null ? { ...this.limits, firstSetMaxKg: this.firstSetCapFor(lifter) } : this.limits, prev)
+    const check = checkPlan(plan, this.limits)
     if (!check.ok) throw new RangeError(`set refused: ${check.errors.join('; ')}`)
     const at = this.now()
     const c: Confirmation = Object.freeze({
@@ -437,7 +414,6 @@ export class VitruvianSession {
     // Single use from here on, whatever happens next.
     this.current = null
     this.pending.delete(c)
-    const firstSet = !this.lastKgByLifter.has(c.lifterId)
 
     const gen = this.stopGen
     this.setState('starting')
@@ -459,11 +435,9 @@ export class VitruvianSession {
       if (gen === this.stopGen) await this.stop('start-failed')
       throw e
     }
-    if (p.kgPerCable !== null) this.lastKgByLifter.set(c.lifterId, p.kgPerCable)
     const at = this.now()
     this.set = {
       lifterId: c.lifterId, plan: p.plan, mode: c.mode, kgPerCable: p.kgPerCable,
-      capKg: firstSet ? this.firstSetCapFor(c.lifterId) : this.limits.maxKgPerCable,
       target: c.reps, warmupTarget: c.warmupReps, warmup: 0, working: 0,
       lastReps: null, machineReps: false, counter: new PositionRepCounter(), peakKg: 0, repPeakNow: 0, lastRepPeak: null, loadSum: 0, loadN: 0,
       startedAt: at, lastTelemetryAt: at, stall: new StallDetector(), rest: new BottomRest(), endingAt: null, overtime: false, changing: false,
@@ -477,7 +451,7 @@ export class VitruvianSession {
    * Changes the weight of the running set, the way Cable's web app does (WebTrainerGateway.kt:519,
    * workoutmachineappfree has no such thing): only during the warm-up, by sending the reset, 50 ms,
    * and the same set's frame at the new weight; the warm-up and the counts start over. Refused
-   * (RangeError, nothing sent) after the warm-up, for Echo, over the set's cap, or more than
+   * (RangeError, nothing sent) after the warm-up, for Echo, over the protocol's maximum, or more than
    * `maxLiveStepKg` up in one step. A stop during the change wins.
    */
   async changeWeight(kgPerCable: number): Promise<void> {
@@ -486,9 +460,9 @@ export class VitruvianSession {
     if (s.kgPerCable === null) throw new RangeError('changeWeight: Echo carries no weight')
     if (s.warmup >= s.warmupTarget) throw new RangeError('changeWeight: only during the warm-up')
     if (s.changing) throw new RangeError('changeWeight: a change is already being sent')
-    const errors = checkLiveStep(s.kgPerCable, kgPerCable, s.capKg, this.limits)
+    const errors = checkLiveStep(s.kgPerCable, kgPerCable, this.limits.maxKgPerCable, this.limits)
     if (errors.length) throw new RangeError(`weight change refused: ${errors.join('; ')}`)
-    const check = checkPlan({ ...s.plan, kgPerCable }, { ...this.limits, maxStepUpKg: this.limits.maxLiveStepKg }, s.kgPerCable)
+    const check = checkPlan({ ...s.plan, kgPerCable }, this.limits)
     if (!check.ok) throw new RangeError(`weight change refused: ${check.errors.join('; ')}`)
     const gen = this.stopGen
     s.changing = true
@@ -507,7 +481,6 @@ export class VitruvianSession {
     }
     s.kgPerCable = kgPerCable
     s.plan = { ...s.plan, kgPerCable }
-    this.lastKgByLifter.set(s.lifterId, kgPerCable)
     s.warmup = 0; s.working = 0; s.lastReps = null; s.machineReps = false
     s.counter = new PositionRepCounter(); s.stall.reset(); s.rest.reset()
     s.lastTelemetryAt = this.now()

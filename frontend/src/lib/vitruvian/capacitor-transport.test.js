@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fakeBlePlugin } from './fake-ble-plugin.test-helper.js'
 import {
-  controlGate, openControlLink, createTrainerSession, trainerPlan, loadTrainerSettings, saveCap, recordLoadedSet,
-  bindControlLifecycle, bluetoothAvailable, DEFAULT_CAP_KG,
+  controlGate, openControlLink, createTrainerSession, trainerPlan, loadTrainerSettings, recordLoadedSet,
+  bindControlLifecycle, bluetoothAvailable,
 } from './control.ts'
 import { CapacitorControlTransport, nativeVitruvianBle, toBase64, fromBase64 } from './capacitor-transport.ts'
 import { ControlWriteRefusedError } from './control-transport.ts'
@@ -34,18 +34,17 @@ const asIphone = () => {
   globalThis.Capacitor = { getPlatform: () => 'ios', isPluginAvailable: n => n === 'VitruvianBLE' }
 }
 
-async function trainer({ known = true, cap = DEFAULT_CAP_KG, devices } = {}) {
+async function trainer({ known = true, devices } = {}) {
   const box = { pos: 0, status: 0 }
   const ble = fakeBlePlugin({ ...(devices ? { devices } : {}), sample: () => sampleBytes(box.pos, box.pos, box.status) })
   const storage = memStorage()
   const pass = await controlGate(async () => ADMIN)
-  saveCap(pass, cap, storage)
   if (known) recordLoadedSet('Vee_TEST1', 'u1', 1, storage)
   const settings = loadTrainerSettings(storage)
   const events = []
-  const link = openControlLink(pass, { capKg: settings.capKg, plugin: ble, onEvent: e => events.push(e) })
+  const link = openControlLink(pass, { plugin: ble, onEvent: e => events.push(e) })
   await link.connect()
-  const s = createTrainerSession(pass, link, settings, storage)
+  const s = createTrainerSession(pass, link)
   const alarms = []; s.on('alarm', a => alarms.push(a))
   const finished = []; s.on('finished', r => finished.push(r))
   return { ble, box, settings, pass, link, s, alarms, finished, events, storage }
@@ -54,7 +53,7 @@ async function trainer({ known = true, cap = DEFAULT_CAP_KG, devices } = {}) {
 const choice = (over = {}) => ({ lifterId: 'u1', lifterName: 'Michael', mode: 'oldSchool', reps: 3, kgPerCable: 5, echoLevel: 'hard', eccentricPct: 75, ...over })
 
 async function go(t, over = {}) {
-  const r = trainerPlan(choice(over), t.settings, t.link.label)
+  const r = trainerPlan(choice(over))
   if (r.errors) throw new Error(r.errors.join(','))
   const c = t.s.prepareSet(r.plan)
   t.s.confirm(c)
@@ -90,7 +89,7 @@ describe('picking the iPhone link', () => {
     const pass = await controlGate(async () => ADMIN)
     expect(pass).not.toBeNull()
     const ble = fakeBlePlugin()
-    const link = openControlLink(pass, { capKg: 15, plugin: ble })
+    const link = openControlLink(pass, { plugin: ble })
     expect(link).toBeInstanceOf(CapacitorControlTransport)
     expect(ble.scan).not.toHaveBeenCalled()
     expect(await controlGate(async () => ({ user: { admin: false } }))).toBeNull()
@@ -142,10 +141,10 @@ describe('connecting', () => {
 
   it('no machine, or several without a choice: refuses, names them, and stays disconnected', async () => {
     const pass = await controlGate(async () => ADMIN)
-    const none = openControlLink(pass, { capKg: 15, plugin: fakeBlePlugin({ devices: [] }) })
+    const none = openControlLink(pass, { plugin: fakeBlePlugin({ devices: [] }) })
     await expect(none.connect()).rejects.toThrow(/no Vitruvian found/)
     const two = fakeBlePlugin({ devices: [{ id: 'a', name: 'Vee_A', rssi: -40 }, { id: 'b', name: 'Vee_B', rssi: -60 }] })
-    const link = openControlLink(pass, { capKg: 15, plugin: two })
+    const link = openControlLink(pass, { plugin: two })
     await expect(link.connect()).rejects.toThrow(/Vee_A, Vee_B/)
     expect(two.connect).not.toHaveBeenCalled()
     expect(link.connected).toBe(false)
@@ -213,9 +212,12 @@ describe('STOP is a priority path', () => {
 })
 
 describe('a refused frame never reaches the plugin', () => {
-  it('over the cap, progression, or not a trainer frame: refused before the bridge', async () => {
-    const t = await trainer({ cap: 10 })
-    const over = programFrame({ mode: 'oldSchool', reps: 8, warmupReps: 3, kgPerCable: 20 })
+  it('over the protocol maximum, progression, or not a trainer frame: refused before the bridge', async () => {
+    const t = await trainer()
+    // 100 kg per cable is the most a frame may carry; the bytes of one at 100.5 kg are refused.
+    const over = programFrame({ mode: 'oldSchool', reps: 8, warmupReps: 3, kgPerCable: 100 })
+    const v = new DataView(over.buffer, over.byteOffset, over.byteLength)
+    v.setFloat32(0x54, 110.5, true); v.setFloat32(0x58, 100.5, true)
     await expect(t.link.write(over)).rejects.toBeInstanceOf(ControlWriteRefusedError)
     await expect(t.link.write(programFrame({ mode: 'oldSchool', reps: 8, warmupReps: 3, kgPerCable: 5, progressionKg: 1 }))).rejects.toBeInstanceOf(ControlWriteRefusedError)
     await expect(t.link.write(testerStartFrame())).rejects.toBeInstanceOf(ControlWriteRefusedError)
@@ -288,7 +290,7 @@ describe('leaving: backgrounded, hidden, a drop; no resume', () => {
     // writes after the drop fail; no polling either
     await expect(t.link.write(Uint8Array.of(0x0a, 0, 0, 0))).rejects.toThrow(/not connected/)
     await t.link.connect()
-    const again = createTrainerSession(t.pass, t.link, t.settings, t.storage)
+    const again = createTrainerSession(t.pass, t.link)
     expect(again.state).toBe('idle')
     t.box.pos = 100
     await vi.advanceTimersByTimeAsync(5000)
@@ -302,7 +304,7 @@ describe('leaving: backgrounded, hidden, a drop; no resume', () => {
     ble.connected = true
     ble.armed = RESET
     const pass = await controlGate(async () => ADMIN)
-    const link = openControlLink(pass, { capKg: 15, plugin: ble })
+    const link = openControlLink(pass, { plugin: ble })
     await link.connect()
     expect(ble.landed).toEqual([RESET])
     expect(link.connected).toBe(true)

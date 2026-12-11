@@ -9,17 +9,17 @@
 // the page comes back; a server that answers no stops the set, disconnects and empties the screen,
 // one that cannot be reached changes nothing). No Bluetooth is touched before Connect.
 //
-// Who may do what (decided by the pass, control.ts): an admin sets the cap and has coach mode
+// Who may do what (decided by the pass, control.ts): an admin has coach mode
 // (members from GET /api/trainer/tv/members, sets saved into their history); anyone the gate lets
 // in may train together: a partner session friends join from their own phone, or guests. Partner
 // and group sessions rotate the ONE machine (lib/machine-rotation.ts, components/VitruvianTogether.jsx);
-// every set still goes through the full safety flow below, with the 5 kg first set per person per
-// machine.
+// every set still goes through the full safety flow below. No per-person weight caps (owner,
+// 2026-12-11): the one ceiling is the protocol's 100 kg per cable.
 //
 // Safety on this screen (the rules themselves live in the session and are tested there):
 // STOP is always on screen, and the space bar and Escape stop too; Start runs a cancellable
 // countdown and never starts by itself; hiding or closing the page stops and disconnects; a
-// reconnect starts idle; weights over the cap are refused before anything is encoded.
+// reconnect starts idle; weights over 100 kg per cable are refused before anything is encoded.
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { nav } from '../lib/nav.js'
@@ -59,13 +59,13 @@ import { markDiscarded } from '../lib/watch-sync.js'
 import { finishWorkoutNow } from '../sheets.jsx'
 import { unlock } from '../lib/sound.js'
 import {
-  saveCap, passIsAdmin, coachTools, partnerTools,
+  coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, echoLoadOf, markEchoLoad,
   cleanVitruvianSettings,
   REP_SOUNDS, repSoundsOf, cablesForTv,
-  TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT,
+  TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, nameLift, workoutOf, stillUnnamed, parseVoiceEntry, clampKgPerCable,
-  unitOf, unitToKg, fmtWeight, KG_PER_LB, capInUnit, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
+  unitOf, unitToKg, fmtWeight, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
   parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang,
 } from '../lib/vitruvian/control.ts'
 
@@ -192,7 +192,6 @@ function Trainer({ pass, onGateLost }) {
   const update = useStore(s => s.update)
   const routines = useStore(s => s.S.routines)
   const toast = msg => { try { useUI.getState().toast(msg) } catch { /* no toast host */ } }
-  const isAdmin = passIsAdmin(pass)
   const coach = useMemo(() => coachTools(pass, api), [pass])
   const partnerApi = useMemo(() => partnerTools(pass, api), [pass])
   // Your own set, when nobody else is training.
@@ -249,7 +248,7 @@ function Trainer({ pass, onGateLost }) {
     // A set that was armed or starting and did not run: the rotation does not count it.
     onCancelled: () => { if (rotRef.current) setRot(x => setCancelled(x)) },
   })
-  const { connected, linkState, device, busy, running, alarm, setAlarm, countdown, count, live, loadedKg, problem, setProblem, settings, setSettings, connect, disconnect, stop, changeLive } = machine
+  const { connected, linkState, device, busy, running, alarm, setAlarm, countdown, count, live, loadedKg, problem, setProblem, connect, disconnect, stop, changeLive } = machine
 
   const user = useStore(s => s.user)
   const repSounds = useStore(s => repSoundsOf(s.S))
@@ -261,7 +260,6 @@ function Trainer({ pass, onGateLost }) {
   const lifterId = cur ? cur.id : meId
   const val = cur ? cur.choice : { exId, mode, kgPerCable: kg, reps, echoLevel, eccentricPct: ecc }
   const cap = machine.capFor(lifterId)
-  const firstSet = machine.firstSetFor(lifterId)
   // Weights on screen in the lifter's unit (the profile's S.unit for you and your guests, a member's
   // or a friend's own); the machine, the caps and the checks stay in kg (lib/vitruvian/units.ts).
   const myUnit = useStore(s => unitOf(s.S.unit))
@@ -614,10 +612,6 @@ function Trainer({ pass, onGateLost }) {
 
   /** The cable exercises the machine can do (components/CableExercisePicker.jsx): one tap sets it. */
   const pickExercise = () => cableExercisePicker({ current: val.exId, onPick: ex => patch({ exId: ex.id }) })
-
-  const saveAdminCap = v => {
-    try { setSettings(saveCap(pass, v)) } catch { /* the stepper keeps it in range; non-admins never see it */ }
-  }
 
   // ---------------------------------------------------------------------------------------------
   // Training together: who, how, and the rotation
@@ -1226,13 +1220,6 @@ function Trainer({ pass, onGateLost }) {
           <Segmented options={TV_ROTATIONS.map(v => ({ value: v, label: TV_ROTATION_NAMES[v]() }))} value={tvRotation} onChange={pickTvRotation} />
         </div>
       </Section>}
-
-      {isAdmin && <Section title={t('Admin limits')} footer={myUnit === 'lb' ? t('Saved in this browser. A person new to a machine starts at 11 lb per cable.') : t('Saved in this browser. A person new to a machine starts at 5 kg per cable.')}>
-        {myUnit === 'lb'
-          ? <div data-cap-lb><Stepper label={t('Weight cap per cable')} unit="lb" value={capInUnit(settings.capKg, 'lb')} step={1} min={Math.ceil(CAP_BOUNDS.min / KG_PER_LB)} max={capInUnit(CAP_BOUNDS.max, 'lb')} decimal={false} onChange={v => saveAdminCap(Math.min(CAP_BOUNDS.max, unitToKg(Math.round(v), 'lb')))} disabled={connected} /></div>
-          : <Stepper label={t('Weight cap per cable')} unit="kg" value={settings.capKg} step={0.5} min={CAP_BOUNDS.min} max={CAP_BOUNDS.max} onChange={saveAdminCap} disabled={connected} />}
-        {connected && <p className="sub">{t('Disconnect to change the cap.')}</p>}
-      </Section>}
     </>
   const settingsBus = useMemo(() => { const fns = new Set(); return { sub: f => { fns.add(f); return () => fns.delete(f) }, ping: () => { for (const f of fns) f() } } }, [])
   useEffect(() => { settingsBus.ping() })
@@ -1433,15 +1420,12 @@ function Trainer({ pass, onGateLost }) {
           <Segmented options={ECHO_LEVELS.map(l => ({ value: l, label: LEVEL_NAMES[l] }))} value={val.echoLevel} onChange={l => patch({ echoLevel: l })} />
           <Stepper label={t('Eccentric load')} unit="%" value={val.eccentricPct} step={5} min={0} max={ECHO_ECC_MAX} decimal={false} onChange={v => patch({ eccentricPct: Math.round(v) })} />
           {val.eccentricPct > ECHO_ECC_WARN_ABOVE && <p className="sub" data-ecc-warn>{t('Above 100% the way down is heavier than the way up. Build up slowly.')}</p>}
-          <p className="sub">{t('Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.')}</p>
+          <p className="sub">{t('Echo carries no set weight: the machine matches the load to the lifter.')}</p>
         </div> : <div className="vt-kg">
           <button className="vt-kg-b" onClick={() => patch({ kgPerCable: stepWeight(val.kgPerCable, -1, unit, cap) })} aria-label={t('Less weight')}>−</button>
           <div className="vt-kg-v"><b data-kg>{W(val.kgPerCable)}</b><span className="sub">{perCable} · {unit === 'lb' ? t('{0} lb total', W(val.kgPerCable * 2)) : t('{0} kg total', W(val.kgPerCable * 2))}</span></div>
           <button className="vt-kg-b" onClick={() => patch({ kgPerCable: stepWeight(val.kgPerCable, 1, unit, cap) })} disabled={atCap(val.kgPerCable, unit, cap)} aria-label={t('More weight')}>+</button>
         </div>}
-        {val.mode !== 'echo' && <p className="sub vt-center" data-kg-limit>{unit === 'lb'
-          ? (firstSet ? t('First set on this machine: {0} lb per cable at most.', capInUnit(cap, 'lb')) : t('Limit: {0} lb per cable.', capInUnit(cap, 'lb')))
-          : (firstSet ? t('First set on this machine: {0} kg per cable at most.', fmtKg(cap)) : t('Limit: {0} kg per cable.', fmtKg(cap)))}</p>}
         <Stepper label={t('Reps')} value={val.reps} step={1} min={1} max={30} decimal={false} onChange={v => patch({ reps: Math.round(v) })} />
         {!startUnderCamera && <div className="vt-pad">{startButton}</div>}
       </Section>}

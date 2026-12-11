@@ -131,9 +131,9 @@ describe('Vitruvian gate', () => {
 
   it('a session from the control door needs the pass its gate made', async () => {
     const { createTrainerSession, openControlLink } = await import('./control.ts')
-    expect(() => createTrainerSession(null, {}, { capKg: 15, devices: {} })).toThrow(/admins/)
-    expect(() => createTrainerSession({ control: true }, {}, { capKg: 15, devices: {} })).toThrow(/admins/)
-    expect(() => openControlLink({ admin: true }, { capKg: 15 })).toThrow(/admins/)
+    expect(() => createTrainerSession(null, {})).toThrow(/admins/)
+    expect(() => createTrainerSession({ control: true }, {})).toThrow(/admins/)
+    expect(() => openControlLink({ admin: true }, {})).toThrow(/admins/)
   })
 
   it('App.jsx loads both screens lazily, only in a VITE_VITRUVIAN=1 build with Web Bluetooth: the test screen for admins, the trainer for admins or the flag', () => {
@@ -173,7 +173,7 @@ describe('Vitruvian gate', () => {
 
   it('the trainer gate: the flag trains, nothing else does, and only true counts', async () => {
     buildWithBluetooth()
-    const { controlGate, passIsAdmin, coachTools, saveCap } = await import('./control.ts')
+    const { controlGate, passIsAdmin, coachTools } = await import('./control.ts')
     const member = await controlGate(async () => ({ user: { id: 'u1', vitruvian: true } }))
     expect(member).not.toBe(null)
     expect(passIsAdmin(member)).toBe(false)
@@ -181,8 +181,7 @@ describe('Vitruvian gate', () => {
       expect(await controlGate(async () => me), JSON.stringify(me)).toBe(null)
     }
     expect(await controlGate(async () => { throw new Error('offline') })).toBe(null)
-    // a non-admin pass: no coach mode, no cap setting
+    // a non-admin pass: no coach mode
     expect(coachTools(member, async () => ({}))).toBe(null)
-    expect(() => saveCap(member, 40, null)).toThrow(/admins/)
   })
 })

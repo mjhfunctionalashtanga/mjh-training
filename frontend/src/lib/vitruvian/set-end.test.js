@@ -22,7 +22,7 @@ const plan = (over = {}) => ({ lifterId: 'ana', lifterName: 'Ana', mode: 'oldSch
 
 async function running(over = {}) {
   const t = new FakeTransport('Vee_A1')
-  const s = createVitruvianSession(t, { pollMs: 100, limits: { maxKgPerCable: 20, firstSetMaxKg: 20 } })
+  const s = createVitruvianSession(t, { pollMs: 100, limits: { maxKgPerCable: 20 } })
   await s.connect()
   const stops = []; s.on('stopped', r => stops.push(r))
   const finished = []; s.on('finished', r => finished.push(r))
@@ -120,22 +120,22 @@ describe('the walk: calibration 1..3, working 1..N, the count and the cue after 
 
 describe('open sets (Just Lift with no limit)', () => {
   it('the frame: 0xFF at the rep byte, as the references send Just Lift', () => {
-    const ok = checkPlan({ ...plan({ reps: null, kgPerCable: 7 }), open: true }, DEFAULT_LIMITS, null)
+    const ok = checkPlan({ ...plan({ reps: null, kgPerCable: 7 }), open: true }, DEFAULT_LIMITS)
     // Cable-4-Vitruvian TrainerProtocolTest.kt:21 (OLD_SCHOOL, unlimited, 7.0 kg, progression 0).
     expect(toHex(ok.frame)).toBe('04000000ff0303000000a0400000a04000000000fa00fa00c8001e000000a04000000000fa00fa00c8001e00fa00500000001400000040404b00580200004842ecfa50fb0000c842fcfe92ff0000000000000000000088410000e04000000000')
     expect(toHex(ok.frame)).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 0, warmupReps: 3, unlimited: true, kgPerCable: 7 })))
     // Echo: 0xFF at 0x05 (workoutmachineappfree protocol.js:133-135; TrainerProtocol.kt:89).
-    const echo = checkPlan({ ...plan({ mode: 'echo', reps: null, kgPerCable: undefined, echoLevel: 'hard', eccentricPct: 75 }), open: true }, DEFAULT_LIMITS, 5)
+    const echo = checkPlan({ ...plan({ mode: 'echo', reps: null, kgPerCable: undefined, echoLevel: 'hard', eccentricPct: 75 }), open: true }, DEFAULT_LIMITS)
     expect(toHex(echo.frame).slice(8, 12)).toBe('03ff')
     // Cable TrainerProtocolTest.kt:47, echoControl(HARD, 3, 8, unlimited = true, 0).
-    const echo0 = checkPlan({ ...plan({ mode: 'echo', reps: null, kgPerCable: undefined, echoLevel: 'hard', eccentricPct: 0 }), open: true }, DEFAULT_LIMITS, 5)
+    const echo0 = checkPlan({ ...plan({ mode: 'echo', reps: null, kgPerCable: undefined, echoLevel: 'hard', eccentricPct: 0 }), open: true }, DEFAULT_LIMITS)
     expect(toHex(echo0.frame)).toBe('4e00000003ff000000003200cdcccc3d0000803f00004842000000000000c8c2')
     expect(toHex(echo.frame)).toBe(toHex(echoFrame({ level: 'hard', warmupReps: 3, reps: 0, unlimited: true, eccentricPct: 75 })))
     // Without `open`, a missing rep count is refused, never turned into "no limit".
-    expect(checkPlan(plan({ reps: null }), DEFAULT_LIMITS, null).ok).toBe(false)
-    expect(checkPlan(plan({ reps: 0 }), DEFAULT_LIMITS, null).ok).toBe(false)
-    // The caps still apply.
-    expect(checkPlan({ ...plan({ reps: null, kgPerCable: 30 }), open: true }, DEFAULT_LIMITS, null).ok).toBe(false)
+    expect(checkPlan(plan({ reps: null }), DEFAULT_LIMITS).ok).toBe(false)
+    expect(checkPlan(plan({ reps: 0 }), DEFAULT_LIMITS).ok).toBe(false)
+    // The maximum still applies.
+    expect(checkPlan({ ...plan({ reps: null, kgPerCable: 100.5 }), open: true }, DEFAULT_LIMITS).ok).toBe(false)
     expect(confirmationSummary({ ...plan({ reps: null }), open: true }, 'Vee_A1')).toBe('Ana · 5 kg per cable · Old School · No limit · Vee_A1. Go?')
   })
 

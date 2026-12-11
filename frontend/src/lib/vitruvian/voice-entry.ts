@@ -3,7 +3,7 @@
 // "seated row, twelve kilos". Pure: no recognition here (lib/speech-input.js hears it), no machine.
 //
 // It only ever FILLS IN the idle lift view. Nothing here starts, stops or changes a set; the weight
-// it finds still goes through the screen's cap (safety.ts clampKgPerCable) and the plan check, and
+// it finds still goes through the screen's maximum (safety.ts clampKgPerCable) and the plan check, and
 // the person still taps Start.
 //
 // Languages: each one is a table (VOICE_LANGS) of number words, unit words and the filler words to

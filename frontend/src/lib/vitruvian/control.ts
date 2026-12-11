@@ -5,15 +5,15 @@
 // which needs the pass controlGate() made (flag + Web Bluetooth or the iPhone plugin + a FRESH
 // /api/me answer saying admin, or "May use the Vitruvian") and a connected control link made with the
 // same pass. The session then refuses anything over the limits built here before a frame is encoded,
-// and the link refuses any frame over the cap again.
+// and the link refuses any frame over the protocol's maximum again.
 //
 // What the pass allows depends on who the fresh answer said this is (kept here, never on the pass
 // object, so nothing can edit it):
-//   admin             the cap setting (1..100 kg per cable), coach mode (tv/members, logging into a
-//                     member's history), partner and group sessions;
-//   "May use" only    the default cap (15 kg per cable, whatever this browser stored), partner and
-//                     group sessions with friends who join (or guests); no coach mode, no cap.
-// Everyone gets the 5 kg first set per person per machine.
+//   admin             coach mode (tv/members, logging into a member's history), partner and group
+//                     sessions;
+//   "May use" only    partner and group sessions with friends who join (or guests); no coach mode.
+// No per-person weight caps for anyone (owner, 2026-12-11: "that cap and all caps like that go
+// away"): the one ceiling is the protocol's own, MAX_KG_PER_CABLE.
 import { vitruvianEnabled } from './flag.ts'
 import { MODE_LABELS, ECHO_LEVELS, PROTOCOL_LIMITS, type EchoLevel, type Mode } from './protocol.ts'
 import { createVitruvianSession, bindControlLifecycle, type VitruvianSession, type SetResult, type Alarm, type LiveStats, type StopReason } from './session.ts'
@@ -62,12 +62,8 @@ export const TRAINER_MODES: readonly Mode[] = Object.freeze(['oldSchool', 'pump'
  * MACHINE_WARMUP_REPS). A stored S.vitWarmupReps from that build is ignored.
  */
 export const WARMUP_REPS = MACHINE_WARMUP_REPS
-/** The admin cap's default, kg per cable. */
-export const DEFAULT_CAP_KG = 15
-/** A person's first set EVER on a machine (as this browser knows it) carries at most this, kg per cable. */
-export const DEVICE_FIRST_SET_MAX_KG = 5
-/** Bounds of the admin cap. The upper one is the protocol's own (100 kg per cable). */
-export const CAP_BOUNDS = Object.freeze({ min: 1, max: 100 })
+/** The one ceiling on weight, kg per cable: the protocol's own maximum (protocol.ts PROTOCOL_LIMITS). */
+export const MAX_KG_PER_CABLE = PROTOCOL_LIMITS.maxKgPerCable
 /** Weight steps on the screen, and the most one live change may add (safety.ts maxLiveStepKg). */
 export const KG_STEP = 0.5
 export const LIVE_STEP_KG = 2.5
@@ -174,10 +170,10 @@ const needAdmin = (pass: ControlPass | null): void => {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Admin settings: the cap, and which machines have run a loaded set (this browser's localStorage)
+// Which machines and people have run a loaded set (this browser's localStorage). A cap stored by an
+// older build (capKg) is ignored.
 
 export interface TrainerSettings {
-  capKg: number
   /** Machines (by advertised name) that have run at least one loaded set from this browser. */
   devices: Record<string, { sets: number, lastAt: number }>
   /** People who have run a loaded set on a machine from this browser, keyed by personKey(). */
@@ -194,8 +190,6 @@ const defaultStorage = (): StorageLike | null => {
   try { return (globalThis as { localStorage?: StorageLike }).localStorage ?? null } catch { return null }
 }
 
-const validCap = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= CAP_BOUNDS.min && v <= CAP_BOUNDS.max
-
 /** The saved settings, or the defaults. Unreadable storage means defaults: every machine is new. */
 export function loadTrainerSettings(storage: StorageLike | null = defaultStorage()): TrainerSettings {
   let raw: unknown = null
@@ -210,24 +204,11 @@ export function loadTrainerSettings(storage: StorageLike | null = defaultStorage
     }
     return out
   }
-  return { capKg: validCap(o.capKg) ? o.capKg : DEFAULT_CAP_KG, devices: counts(o.devices), lifters: counts(o.lifters) }
+  return { devices: counts(o.devices), lifters: counts(o.lifters) }
 }
 
 function save(s: TrainerSettings, storage: StorageLike | null): boolean {
   try { storage?.setItem(SETTINGS_KEY, JSON.stringify(s)); return !!storage } catch { return false }
-}
-
-/**
- * Sets the admin cap (kg per cable). Admins only: throws for any other pass. Throws RangeError
- * outside CAP_BOUNDS. Returns the new settings.
- */
-export function saveCap(pass: ControlPass | null, kg: number, storage: StorageLike | null = defaultStorage()): TrainerSettings {
-  needAdmin(pass)
-  if (!validCap(kg)) throw new RangeError(`the cap must be ${CAP_BOUNDS.min}..${CAP_BOUNDS.max} kg per cable`)
-  const s = loadTrainerSettings(storage)
-  s.capKg = kg
-  save(s, storage)
-  return s
 }
 
 /**
@@ -257,23 +238,6 @@ export const deviceHasRun = (s: TrainerSettings, device: string): boolean => !!d
 export const lifterHasRun = (s: TrainerSettings, device: string, lifterId: string): boolean =>
   !!device && !!lifterId && !isGuestId(lifterId) && (s.lifters?.[personKey(device, lifterId)]?.sets ?? 0) > 0
 
-/** The cap a pass may use: the stored admin cap for an admin, the default for anyone else. */
-export function capFor(pass: ControlPass | null, s: TrainerSettings): number {
-  return passIsAdmin(pass) ? s.capKg : Math.min(DEFAULT_CAP_KG, s.capKg)
-}
-
-/** The settings as this pass may use them: a non-admin's cap is the default, whatever this browser stored. */
-export function effectiveSettings(pass: ControlPass | null, s: TrainerSettings): TrainerSettings {
-  return { ...s, capKg: capFor(pass, s) }
-}
-
-/**
- * The most kg per cable `lifterId`'s next set on `device` may carry: the cap, or 5 kg on that
- * person's first set ever on that machine (as this browser knows it).
- */
-export function setCapFor(s: TrainerSettings, device: string, lifterId: string): number {
-  return lifterHasRun(s, device, lifterId) ? s.capKg : Math.min(DEVICE_FIRST_SET_MAX_KG, s.capKg)
-}
 
 // ---------------------------------------------------------------------------------------------
 // Link, session, plan
@@ -290,29 +254,24 @@ function controlTransportFor(opts: { maxKgPerCable: number, onEvent?: (e: LinkEv
 }
 
 /**
- * The control link, capped at the pass's cap (a non-admin's is never above the default, whatever
- * `opts.capKg` says). Needs the gate's pass; touches no Bluetooth until connect().
+ * The control link, refusing any frame over the protocol's maximum. Needs the gate's pass; touches
+ * no Bluetooth until connect().
  */
-export function openControlLink(pass: ControlPass | null, opts: { capKg: number, onEvent?: (e: LinkEvent) => void, bluetooth?: BluetoothLike, plugin?: VitruvianBlePlugin }): ControlLink {
+export function openControlLink(pass: ControlPass | null, opts: { onEvent?: (e: LinkEvent) => void, bluetooth?: BluetoothLike, plugin?: VitruvianBlePlugin } = {}): ControlLink {
   needPass(pass)
-  const cap = passIsAdmin(pass) ? opts.capKg : Math.min(opts.capKg, DEFAULT_CAP_KG)
-  return controlTransportFor({ maxKgPerCable: cap, onEvent: opts.onEvent, ...(opts.bluetooth ? { bluetooth: opts.bluetooth } : {}), ...(opts.plugin ? { plugin: opts.plugin } : {}) })
+  return controlTransportFor({ maxKgPerCable: MAX_KG_PER_CABLE, onEvent: opts.onEvent, ...(opts.bluetooth ? { bluetooth: opts.bluetooth } : {}), ...(opts.plugin ? { plugin: opts.plugin } : {}) })
 }
 
 /**
- * A session on a CONNECTED control link, with the limits from the settings: the pass's cap per
- * cable (the default for a non-admin), 5 kg on each person's first set ever on this machine (read
- * fresh from this browser's storage for every new lifter), +2.5 kg per step during a set, 1.5 s
- * without telemetry while loaded. One per connection: a reconnect makes a new one, so nothing resumes.
+ * A session on a CONNECTED control link: the protocol's maximum per cable for everyone, +2.5 kg per
+ * step during a set, 1.5 s without telemetry while loaded. One per connection: a reconnect makes a
+ * new one, so nothing resumes.
  */
-export function createTrainerSession(pass: ControlPass | null, link: ControlLink, settings: TrainerSettings, storage: StorageLike | null = defaultStorage()): VitruvianSession {
+export function createTrainerSession(pass: ControlPass | null, link: ControlLink): VitruvianSession {
   needPass(pass)
   if (!link.connected) throw new Error('Vitruvian: connect first')
-  const cap = capFor(pass, settings)
-  const device = link.label
   return createVitruvianSession(link, {
-    limits: { maxKgPerCable: cap, firstSetMaxKg: cap, maxLiveStepKg: LIVE_STEP_KG, telemetryTimeoutMs: 1500, maxEccentricPct: ECHO_ECC_MAX },
-    firstSetMaxKgFor: lifterId => setCapFor({ ...loadTrainerSettings(storage), capKg: cap }, device, lifterId),
+    limits: { maxKgPerCable: MAX_KG_PER_CABLE, maxLiveStepKg: LIVE_STEP_KG, telemetryTimeoutMs: 1500, maxEccentricPct: ECHO_ECC_MAX },
   })
 }
 
@@ -330,21 +289,18 @@ export interface TrainerChoice {
 }
 
 /**
- * The SetPlan for a choice on the screen, calibration (warm-up) reps pinned to 3 and progression 0, or the reasons
- * it may not run. `settings` as effectiveSettings() gives them for the pass. Echo carries no weight,
- * so neither the cap nor the 5 kg first-set rule can bound it: Echo is refused as a person's first
- * set ever on a machine.
+ * The SetPlan for a choice on the screen, calibration (warm-up) reps pinned to 3 and progression 0, or
+ * the reasons it may not run: over the protocol's maximum ('over-max'). The session checks the plan
+ * again before a frame exists.
  */
-export function trainerPlan(choice: TrainerChoice, settings: TrainerSettings, device: string): { plan: SetPlan } | { errors: string[] } {
+export function trainerPlan(choice: TrainerChoice): { plan: SetPlan } | { errors: string[] } {
   if (!TRAINER_MODES.includes(choice.mode)) return { errors: [`mode ${String(choice.mode)} is not offered`] }
   const open = choice.open === true
   const base = { lifterId: choice.lifterId, lifterName: choice.lifterName, mode: choice.mode, reps: open ? null : choice.reps, ...(open ? { open: true } : {}), warmupReps: WARMUP_REPS, progressionKg: 0 }
   if (choice.mode === 'echo') {
-    if (!lifterHasRun(settings, device, choice.lifterId)) return { errors: ['echo-first-set'] }
     return { plan: { ...base, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct } }
   }
-  const cap = setCapFor(settings, device, choice.lifterId)
-  if (!(choice.kgPerCable <= cap)) return { errors: ['over-cap'] }
+  if (!(choice.kgPerCable <= MAX_KG_PER_CABLE)) return { errors: ['over-max'] }
   return { plan: { ...base, kgPerCable: choice.kgPerCable } }
 }
 
