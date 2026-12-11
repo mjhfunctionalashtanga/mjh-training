@@ -125,6 +125,9 @@ describe('open sets (Just Lift with no limit)', () => {
     // Echo: 0xFF at 0x05 (workoutmachineappfree protocol.js:133-135; TrainerProtocol.kt:89).
     const echo = checkPlan({ ...plan({ mode: 'echo', reps: null, kgPerCable: undefined, echoLevel: 'hard', eccentricPct: 75 }), open: true }, DEFAULT_LIMITS, 5)
     expect(toHex(echo.frame).slice(8, 12)).toBe('03ff')
+    // Cable TrainerProtocolTest.kt:47, echoControl(HARD, 3, 8, unlimited = true, 0).
+    const echo0 = checkPlan({ ...plan({ mode: 'echo', reps: null, kgPerCable: undefined, echoLevel: 'hard', eccentricPct: 0 }), open: true }, DEFAULT_LIMITS, 5)
+    expect(toHex(echo0.frame)).toBe('4e00000003ff000000003200cdcccc3d0000803f00004842000000000000c8c2')
     expect(toHex(echo.frame)).toBe(toHex(echoFrame({ level: 'hard', warmupReps: 3, reps: 0, unlimited: true, eccentricPct: 75 })))
     // Without `open`, a missing rep count is refused, never turned into "no limit".
     expect(checkPlan(plan({ reps: null }), DEFAULT_LIMITS, null).ok).toBe(false)
@@ -146,6 +149,15 @@ describe('open sets (Just Lift with no limit)', () => {
     for (let i = 0; i < 5; i++) await r.at(0)
     expect(r.released()).toEqual([RESET])
     expect(r.finished[0]).toMatchObject({ reason: 'rest', working: 23, warmup: 3, target: null })
+  })
+
+  it('a machine that counts working reps but never shows calibration: the rest still ends it', async () => {
+    const r = await running({ reps: null, open: true })
+    for (let n = 1; n <= 5; n++) { for (const p of UP) await r.at(p); await r.at(40); r.t.emitReps(reps24(0, n)); await r.at(0) }
+    expect(r.counts.at(-1)).toMatchObject({ warmup: 0, working: 5 })
+    for (let i = 0; i < REST.seconds * 10 + 5; i++) await r.at(0)
+    expect(r.released()).toEqual([RESET])
+    expect(r.finished[0]).toMatchObject({ reason: 'rest', working: 5 })
   })
 
   it('resting at the bottom during the calibration reps does not end it', async () => {
@@ -192,8 +204,8 @@ describe('open sets (Just Lift with no limit)', () => {
     await r.at(0)
     await r.at(0)
     expect(r.released()).toEqual([RESET])
-    // The hold at 75 % and the way down were one more rep.
-    expect(r.finished[0]).toMatchObject({ reason: 'set-timeout', working: 2 })
+    // The hold at 75 % and the way down were one more rep; a normal end (cued, logged).
+    expect(r.finished[0]).toMatchObject({ reason: 'rest', working: 2 })
   })
 })
 

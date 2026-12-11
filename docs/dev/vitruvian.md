@@ -208,7 +208,7 @@ session does not release at once: it waits for the handles in the bottom band (5
 range, workoutmachineappfree's bottom zone `app.js:919-930`) and releases there, or 3 s after the
 last rep at the latest (`COMPLETE_GRACE_MS`, a slow eccentric or an unknown range). The machine
 finishes a counted set at the bottom of the last rep on its own ("the machine thinks the set isn't
-finished until the bottom of the final rep", `app.js:1063`), so the two agree. The cues:
+finished until the bottom of the final rep", `app.js:1066`), so the two agree. The cues:
 after rep N-2 "Two more", after rep N-1 **"Last one"** (said as the last rep begins; "One more"
 was heard during rep N as "one more after this"), nothing on rep N, and "Done" (or the finish
 tones) only from the finished set, with the release delivered. The last-rep tone plays as the last
@@ -243,14 +243,15 @@ just go on") it is an **open set**:
   `isJustLift`) and Cable builds it (`TrainerProtocol.kt:60`, `89`; golden `TrainerProtocolTest.kt:21`;
   `ProtocolBuilderTest.kt:93-94` "Reps should be 0xFF for Just Lift mode"). The tvOS port does the
   same (`VitruvianProtocol.swift:114`, `146`). Same caps, plan check, countdown and 3 calibration reps
-  (the reference sets 3 for Just Lift too, `app.js:1258`).
+  (the reference sets 3 for Just Lift too, `app.js:1261`).
 - With 0xFF the machine never ends the set itself, so the session does (`session.ts`): **STOP**
   (button, space, Escape, voice "stop") at any time, or the **handles left at the bottom** for 5 s
-  after the calibration reps: within 5 % of the learned range above its bottom
+  after the calibration reps (or once a working rep was counted): within 5 % of the learned range above its bottom
   (workoutmachineappfree's Just Lift auto-stop, `app.js:898-968`; `BottomRest` in `safety.ts`). The
   release then comes with the handles down, so nobody holds the load when it goes.
 - It is never ended mid-rep on its own: the 5 s stall rule (handles still anywhere) does not apply,
-  and the 3-minute limit only arms an end at the next bottom. What still releases anywhere: STOP,
+  and the 3-minute set limit still holds but ends the set at the next bottom (a normal end: "Done",
+  logged). So an open set runs about 3 minutes at most. What still releases anywhere: STOP,
   the status bits, telemetry silent, the link lost, the app backgrounded, a failed write, and a
   backstop at twice the time limit (6 min) wherever the handles are.
 - The screen shows "Reps 7" with no target and "Rest the handles at the bottom to finish."; Voice

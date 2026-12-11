@@ -16,11 +16,11 @@
 //   back in the bottom band (5 % of the learned range, as workoutmachineappfree's bottom zone,
 //   app.js:919-930), or COMPLETE_GRACE_MS after the last rep counted, whichever comes first. The
 //   machine itself finishes a counted set at the bottom of the last rep ("the machine thinks the set
-//   isn't finished until the bottom of the final rep", workoutmachineappfree app.js:1063).
+//   isn't finished until the bottom of the final rep", workoutmachineappfree app.js:1066).
 // - Open sets (Just Lift with no limit, frame rep byte 0xFF): the machine never ends them, so the
 //   session does, only with the handles down: 5 s in the bottom band after the calibration reps
 //   (workoutmachineappfree app.js:898-968). No stall stop mid-range, and the time limit waits for
-//   the bottom too; only STOP, the faults (status bits, telemetry lost, link lost, backgrounded,
+//   the bottom too (then it ends as at rest); only STOP, the faults (status bits, telemetry lost, link lost, backgrounded,
 //   a failed write) and the hard backstop (OPEN_HARD_LIMIT_FACTOR × the time limit) release
 //   anywhere else.
 // - Hard caps on weight, on the first set, on the step up between a lifter's sets and on a weight
@@ -646,9 +646,12 @@ export class VitruvianSession {
       return
     }
     if (s.target === null) {
-      // Open set: it ends only with the handles down (never mid-rep on its own).
-      if (s.overtime && bottom) { void this.stop('set-timeout'); return }
-      if (s.warmup >= s.warmupTarget) {
+      // Open set: it ends only with the handles down (never mid-rep on its own). Past the time
+      // limit it ends at the next bottom, as a normal end (the finish cue, the set logged).
+      if (s.overtime && bottom) { void this.stop('rest'); return }
+      // Armed after the calibration reps, or once any working rep was counted (a machine whose
+      // calibration count never shows still ends at rest).
+      if (s.warmup >= s.warmupTarget || s.working > 0) {
         s.rest.update(bottom, at)
         if (s.rest.shouldStop) void this.stop('rest')
       }
