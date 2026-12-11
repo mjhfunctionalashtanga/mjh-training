@@ -6335,4 +6335,7 @@ export default {
   "Solo": "혼자",
   "Group": "그룹",
   "Run a routine…": "루틴 실행…",
+  // --- Vitruvian voice: failures said, one microphone ---
+  "Voice could not start listening. Try again.": "음성 듣기를 시작할 수 없습니다. 다시 시도하세요.",
+  "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "음성으로 시작과 정지가 켜져 있는 동안 동영상은 소리 없이 녹화되어, 마이크는 음성에 계속 쓰입니다.",
 }

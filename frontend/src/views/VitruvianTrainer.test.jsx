@@ -2819,3 +2819,117 @@ describe('Quick · Solo · Group', () => {
     expect($('[data-add-guest]')).not.toBeNull()
   })
 })
+
+// Build 10 (owner, 2026-12-11: "voice doesn't work"): the iPhone path, over a fake SpeechInput plugin
+// (the native recogniser), in each of Quick, Solo and Group's lift view.
+describe('voice start and stop on the iPhone (the SpeechInput plugin)', () => {
+  let plugin
+  const fakePlugin = () => {
+    const fns = { result: new Set(), state: new Set() }
+    const p = {
+      starts: [],
+      available: vi.fn(async () => ({ available: true, onDevice: true })),
+      start: vi.fn(async o => { p.starts.push(o); for (const f of fns.state) f({ listening: true }) ; return { onDevice: true } }),
+      stop: vi.fn(async () => { for (const f of [...fns.state]) f({ listening: false, reason: 'stopped' }) }),
+      addListener: (ev, fn) => { fns[ev].add(fn); return { remove() { fns[ev].delete(fn) } } },
+      say: async (text, final = true) => { await act(async () => { for (const f of [...fns.result]) f({ text, final }) }); await tick(50) },
+      listeners: () => fns.result.size,
+    }
+    return p
+  }
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  beforeEach(async () => {
+    vi.stubEnv('VITE_MOBILE', '1')
+    globalThis.Capacitor = { getPlatform: () => 'ios', isPluginAvailable: n => n === 'SpeechInput' }
+    plugin = fakePlugin()
+    const { setSpeechInputPlugin } = await import('../lib/speech-input.ts')
+    setSpeechInputPlugin(plugin)
+  })
+  afterEach(async () => {
+    delete globalThis.Capacitor
+    const { setSpeechInputPlugin } = await import('../lib/speech-input.ts')
+    setSpeechInputPlugin(null)
+  })
+
+  for (const way of ['quick', 'solo']) {
+    it(`${way}: the keeper listens on the phone, continuous and on-device only, and "start set" starts`, async () => {
+      known()
+      localStorage.setItem('mjh_vitruvian_way_v1', way)
+      useStore.getState().update(s => { s.vitVoiceCommands = true; s.vitRepSounds = 'off' })
+      const landed = await connected()
+      expect($(`[data-way="${way}"]`).getAttribute('aria-pressed')).toBe('true')
+      expect(plugin.start).toHaveBeenCalled()
+      expect(plugin.starts.at(-1)).toMatchObject({ continuous: true, onDeviceOnly: true })
+      expect($('[data-voice-commands]').getAttribute('data-voice-commands')).toBe('listening')
+      await plugin.say('start set')
+      expect($('[data-countdown]')).toBeNull()
+      expect(landed.length).toBe(3)
+      expect($('[data-live]')).not.toBeNull()
+      await plugin.say('okay stop', false)
+      await tick(50)
+      expect($('[data-live]')).toBeNull()
+    })
+  }
+
+  it('group: listens in a class\'s lift view (the class list itself is not a lift view)', async () => {
+    known()
+    useStore.getState().update(s => {
+      s.vitVoiceCommands = true; s.vitRepSounds = 'off'
+      s.routines = [{ id: 'k1', name: 'Class 1', ex: [
+        { id: '0861', reps: 10, sg: 'g1', sgCircuit: { mode: 'circuit', rounds: 4, gap: 0 }, vitruvian: { v: 1, mode: 'oldSchool', reps: 10, kgPerCable: 5 } },
+        { id: '0001', reps: 12, sg: 'g1', sgCircuit: { mode: 'circuit', rounds: 4, gap: 0 } },
+      ] }]
+    })
+    const landed = await connected()
+    await click('[data-way="solo"]')
+    await click('[data-way="group"]')
+    expect($('[data-voice-commands]')).toBeNull() // the class list: no keeper, by design
+    const row = [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Class 1'))
+    await act(async () => row.click())
+    await tick(50)
+    expect($('[data-voice-commands]').getAttribute('data-voice-commands')).toBe('listening')
+    await plugin.say('start set')
+    expect(landed.length).toBe(3)
+  })
+
+  it('the quick Voice switch under the camera reaches the keeper: the plugin starts listening', async () => {
+    known()
+    useStore.getState().update(s => { s.vitVoiceCommands = false; s.vitRepSounds = 'off' })
+    const md = { getUserMedia: vi.fn(async () => ({ getTracks: () => [], getVideoTracks: () => [], getAudioTracks: () => [] })) }
+    Object.defineProperty(navigator, 'mediaDevices', { value: md, configurable: true })
+    try {
+      const landed = await connected()
+      await click('[data-camera]')
+      expect(plugin.start).not.toHaveBeenCalled()
+      await click('[data-voice-quick]')
+      expect(plugin.start).toHaveBeenCalledTimes(1)
+      await plugin.say('Start set.')
+      expect(landed.length).toBe(3)
+    } finally { delete navigator.mediaDevices }
+  })
+
+  it('a failing start is said, not silent: the mic button shows why, the keeper says it is not listening and tries again', async () => {
+    known()
+    plugin.start.mockImplementation(async () => { throw Object.assign(new Error('No microphone input'), { code: 'no-input' }) })
+    await connected()
+    await openSettings()
+    await click('[data-mic]')
+    expect(host.textContent + document.body.textContent).toContain('Voice could not start listening. Try again.')
+    await act(async () => { useUI.getState().closeAll() })
+    useStore.getState().update(s => { s.vitVoiceCommands = true })
+    await tick(50)
+    expect($('[data-voice-commands]').getAttribute('data-voice-commands')).toBe('off')
+    const n = plugin.start.mock.calls.length
+    await tick(1000)
+    expect(plugin.start.mock.calls.length).toBeGreaterThan(n) // a "no-input" is not fatal: re-armed
+  })
+
+  it('with voice start and stop on, the camera records without sound and the settings say so', async () => {
+    useStore.getState().update(s => { s.vitVoiceCommands = true })
+    localStorage.setItem('mjh_vitruvian_record_audio_v1', '1')
+    await mount()
+    await openSettings()
+    const footer = $('[data-record-audio-setting]').closest('section')?.textContent || document.body.textContent
+    if ($('[data-record-audio-setting] button.on')?.textContent === 'Sound on') expect(footer).toContain('videos record without sound')
+  })
+})

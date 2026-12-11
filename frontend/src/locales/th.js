@@ -6346,4 +6346,7 @@ export default {
   "Solo": "เดี่ยว",
   "Group": "กลุ่ม",
   "Run a routine…": "เล่นตามรูทีน…",
+  // --- Vitruvian voice: failures said, one microphone ---
+  "Voice could not start listening. Try again.": "เสียงเริ่มฟังไม่ได้ ลองอีกครั้ง",
+  "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "ขณะเปิดเริ่มและหยุดด้วยเสียง วิดีโอจะบันทึกโดยไม่มีเสียง เพื่อให้ไมโครโฟนอยู่กับการสั่งด้วยเสียง",
 }

@@ -6390,4 +6390,7 @@ export default {
   "Solo": "فردي",
   "Group": "مجموعة",
   "Run a routine…": "شغّل روتينًا…",
+  // --- Vitruvian voice: failures said, one microphone ---
+  "Voice could not start listening. Try again.": "تعذّر على الصوت بدء الاستماع. حاول مرة أخرى.",
+  "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "أثناء تشغيل البدء والإيقاف بالصوت، تُسجَّل الفيديوهات بلا صوت، ليبقى الميكروفون للصوت.",
 }

@@ -63,7 +63,12 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         func append(_ b: AVAudioPCMBuffer) { lock.lock(); let r = request; lock.unlock(); r?.append(b) }
     }
 
-    private let engine = AVAudioEngine()
+    /// A fresh engine for every start, made only once the session records (begin). An engine whose
+    /// inputNode was first touched while the session was still the resting .ambient keeps a 0 Hz input
+    /// format for good, even after .playAndRecord (build 10: every start failed with "No microphone
+    /// input", so voice never listened). So nothing reads inputNode before the session is set.
+    private var engine: AVAudioEngine?
+    private var engineObserver: NSObjectProtocol?
     private let box = RequestBox()
     private var recognizer: SFSpeechRecognizer?
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -86,7 +91,6 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         nc.addObserver(self, selector: #selector(resignActive), name: UIApplication.willResignActiveNotification, object: nil)
         nc.addObserver(self, selector: #selector(resignActive), name: UIApplication.didEnterBackgroundNotification, object: nil)
         nc.addObserver(self, selector: #selector(audioInterrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
-        nc.addObserver(self, selector: #selector(engineChanged), name: .AVAudioEngineConfigurationChange, object: engine)
     }
 
     deinit { NotificationCenter.default.removeObserver(self) }
@@ -185,16 +189,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
         try session.setActive(true)
 
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else {
-            throw StartError(code: "unavailable", message: "No microphone input")
-        }
-        input.removeTap(onBus: 0)
-        let box = self.box
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in box.append(buffer) }
-        engine.prepare()
-        try engine.start()
+        try startEngine()
         listening = true
         newUtterance()
         notifyListeners("state", data: ["listening": true])
@@ -203,6 +198,36 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
             maxTimer = w
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(maxMs), execute: w)
         }
+    }
+
+    /// A new engine on the recording session: the tap on the microphone, started. Throws if the
+    /// microphone gives no audio.
+    private func startEngine() throws {
+        dropEngine()
+        let e = AVAudioEngine()
+        engine = e
+        engineObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: e, queue: .main) { [weak self] _ in
+            self?.engineChanged()
+        }
+        let input = e.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            dropEngine()
+            throw StartError(code: "no-input", message: "No microphone input")
+        }
+        let box = self.box
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in box.append(buffer) }
+        e.prepare()
+        do { try e.start() } catch { dropEngine(); throw error }
+    }
+
+    /// Stops and forgets the engine, if there is one; never creates one.
+    private func dropEngine() {
+        if let o = engineObserver { NotificationCenter.default.removeObserver(o); engineObserver = nil }
+        guard let e = engine else { return }
+        engine = nil
+        if e.isRunning { e.stop() }
+        e.inputNode.removeTap(onBus: 0)
     }
 
     /// A fresh request and task on the running microphone.
@@ -307,8 +332,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         task?.cancel(); task = nil
         request?.endAudio(); request = nil
         box.set(nil)
-        if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
+        dropEngine()
         let was = listening
         listening = false
         if SpeechInputPlugin.holdsAudio {
@@ -332,9 +356,20 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { if self.listening { self.finish(reason: "interrupted") } }
     }
 
-    /// The route or format changed under the engine (headphones in or out): it has stopped; so do we, and the
-    /// page starts again if it still wants to.
-    @objc private func engineChanged() {
-        DispatchQueue.main.async { if self.listening && !self.engine.isRunning { self.finish(reason: "interrupted") } }
+    /// The route or format changed under the engine (headphones in or out, another sound changing the
+    /// session): it has stopped. The session is set again and a new engine starts in place, with the same
+    /// utterance going on; only if that fails does it end (the page starts again if it still wants to).
+    private func engineChanged() {
+        guard listening, let e = engine, !e.isRunning else { return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            if session.category != .playAndRecord {
+                try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            }
+            try session.setActive(true)
+            try startEngine()
+        } catch {
+            finish(reason: "interrupted")
+        }
     }
 }

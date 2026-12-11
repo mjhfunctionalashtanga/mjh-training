@@ -6338,4 +6338,7 @@ export default {
   "Solo": "Egyéni",
   "Group": "Csoport",
   "Run a routine…": "Rutin indítása…",
+  // --- Vitruvian voice: failures said, one microphone ---
+  "Voice could not start listening. Try again.": "A hang nem tudta elkezdeni a figyelést. Próbáld újra.",
+  "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Amíg a hangos indítás és leállítás be van kapcsolva, a videók hang nélkül készülnek, hogy a mikrofon a hangvezérlésnél maradjon.",
 }

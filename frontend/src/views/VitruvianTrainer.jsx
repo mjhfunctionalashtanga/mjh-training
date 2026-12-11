@@ -888,7 +888,8 @@ function Trainer({ pass, onGateLost }) {
         if (final && text) { done = true; stopMic(); applyHeard(text) }
       },
       onState: on => { if (micRef.current === l) { setMicOn(on); if (!on) { micRef.current = null; setMicHeld(false) } } },
-      onError: e => { if (e === 'not-allowed') setProblem(t('Voice needs the microphone and speech recognition. Allow them in Settings, then try again.')) },
+      // Every failure says so (build 10 failed silently: "voice doesn't work").
+      onError: e => setProblem(e === 'not-allowed' ? t('Voice needs the microphone and speech recognition. Allow them in Settings, then try again.') : t('Voice could not start listening. Try again.')),
     })
     micRef.current = l
     try { await l.start() } catch { if (micRef.current === l) stopMic() }
@@ -1035,6 +1036,13 @@ function Trainer({ pass, onGateLost }) {
   // Back camera / Record; otherwise it ends the Set card. The same start(), the same guards.
   const startButton = <Button variant="primary" className="vt-start" onClick={() => start()} disabled={!connected || countdown !== null || (rot && !cur)} data-start>{cur ? t('Start set for {0}', cur.name) : t('Start set')}</Button>
   const startUnderCamera = cameraOn && shownView === 'lift' && (!rot || !!cur)
+  // One microphone (owner, 2026-12-11: "voice may not work when the camera is on"): the camera's
+  // picture never takes it (cameraConstraints audio: false; the TV's capture adds a mic only for
+  // sound), but a recording with sound opens a second capture of it (WebKit's getUserMedia, or the
+  // TV's AVCaptureSession), which can take it from the recogniser. While voice start and stop is on
+  // in the iPhone app, a recording is made without sound, and the settings say so.
+  const voiceHoldsMic = commandsOn && voiceKind === 'native'
+  const recordSound = recAudio && !voiceHoldsMic
   /** The quick Voice switch beside Start: the same setting as "Voice start and stop" below. */
   const toggleVoice = () => {
     const on = !commandsOn
@@ -1086,7 +1094,7 @@ function Trainer({ pass, onGateLost }) {
       </Section>}
 
       {/* Recording with sound: a setting kept on this device; the camera's own bar has Record only. */}
-      <Section title={t('Camera')} footer={recAudio ? t('With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.') : t('Videos stay on this device. Nothing is uploaded.')}>
+      <Section title={t('Camera')} footer={recAudio && voiceHoldsMic ? t('While voice start and stop is on, videos record without sound, so the microphone stays with voice.') : recAudio ? t('With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.') : t('Videos stay on this device. Nothing is uploaded.')}>
         <div className="vt-pad" data-record-audio-setting>
           <Segmented options={[{ value: 'off', label: t('Sound off') }, { value: 'on', label: t('Sound on') }]} value={recAudio ? 'on' : 'off'} onChange={v => setRecAudio(v === 'on')} />
         </div>
@@ -1132,7 +1140,7 @@ function Trainer({ pass, onGateLost }) {
     </div>
 
     {cameraOn && shownView === 'lift' && <LiftCamera facing={facing} onFacing={setFacing} onClose={() => setCameraOn(false)}
-      overlay={overlay} inSet={inSet} nativeCamera={tv.connected} tv={tv.plugin} audio={recAudio}
+      overlay={overlay} inSet={inSet} nativeCamera={tv.connected} tv={tv.plugin} audio={recordSound}
       bars={running ? <CableBars cables={machine.cables} className="lc-cables" /> : null}
       action={startUnderCamera && !inSet ? <div className="vt-cam-start" data-start-under-camera>
         {startButton}

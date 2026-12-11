@@ -6301,4 +6301,7 @@ export default {
   "Solo": "تکی",
   "Group": "گروهی",
   "Run a routine…": "اجرای یک روتین…",
+  // --- Vitruvian voice: failures said, one microphone ---
+  "Voice could not start listening. Try again.": "صدا نتوانست گوش دادن را شروع کند. دوباره امتحان کنید.",
+  "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "وقتی شروع و توقف با صدا روشن است، ویدیوها بدون صدا ضبط می‌شوند تا میکروفون در اختیار صدا بماند.",
 }

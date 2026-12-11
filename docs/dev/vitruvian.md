@@ -367,6 +367,20 @@ picked on the row (Just Lift does not change it).
   `RestAlertPlugin` leaves the session alone (`holdsAudio`), so a rep cue plays in it without the
   duck instead of switching the category and cutting the mic off. This is reasoned from Apple's
   documentation, not yet heard on the phone.
+- **Build 10 never listened** (owner, 2026-12-11: "voice doesn't work"). `start()` first ran `finish()`,
+  which read `engine.inputNode` of the plugin's one `AVAudioEngine` while the session was still the
+  resting `.ambient`. An input node made then keeps a 0 Hz format after `.playAndRecord` (seen on the
+  iOS 26.5 simulator: 2 ch 0 Hz before and after; a fresh engine after the switch: 1 ch 48 kHz), so
+  every start threw "No microphone input" ('unavailable'): fatal for voice start and stop ("not
+  available here") and silent for the mic. Now each start makes a fresh engine after the session
+  records and nothing reads `inputNode` before; a configuration change while listening (a route
+  change, WebKit's own audio changing the session) sets the session again and restarts the engine in
+  place, and only ends if that fails. A start that fails now says so on the mic as well.
+- **One microphone with the camera.** The camera's picture never opens the mic (`cameraConstraints`
+  asks `audio: false`; the TV's AVCaptureSession adds a mic only to record sound, with
+  `automaticallyConfiguresApplicationAudioSession = false`). A recording with sound opens a second
+  capture of it, so while voice start and stop is on in the iPhone app a recording is made without
+  sound, and the Camera setting says so.
 - The plugin stops by itself when the app resigns active or goes to the background, on an audio
   interruption (a call, Siri) and on a route change (headphones in or out).
 - On the phone, the first use asks twice: **Speech Recognition** ("Used to turn what you say to the

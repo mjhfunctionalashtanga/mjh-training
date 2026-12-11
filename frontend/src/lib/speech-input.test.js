@@ -127,6 +127,27 @@ describe('the Swift plugin and how the app builds it', () => {
     expect(swift).toMatch(/willResignActiveNotification/)
   })
 
+  // Build 10 never listened: start() ran finish() first, and finish() read engine.inputNode while the
+  // session was still the resting .ambient. An engine whose input node is made then keeps a 0 Hz input
+  // format after .playAndRecord (seen on the iOS 26.5 simulator), so every start threw "No microphone
+  // input". Now the engine is made fresh in begin(), after the session records, and nothing else makes one.
+  it('never touches the microphone before the session records: a fresh engine after setActive', () => {
+    const code = swift.split('\n').filter(l => !/^\s*(\*|\/\/|\/\*\*)/.test(l)).join('\n')
+    expect(code).not.toMatch(/let engine = AVAudioEngine\(\)/)
+    expect(code.match(/AVAudioEngine\(\)/g)).toHaveLength(1)
+    const begin = code.slice(code.indexOf('private func begin('), code.indexOf('private func newUtterance('))
+    expect(begin.indexOf('setActive(true)')).toBeGreaterThan(0)
+    expect(begin.indexOf('try startEngine()')).toBeGreaterThan(begin.indexOf('setActive(true)'))
+    // inputNode is read only on an engine that exists: in startEngine and dropEngine (guarded).
+    expect(code.match(/\.inputNode/g)).toHaveLength(2)
+    expect(code).toMatch(/guard let e = engine else \{ return \}\s*engine = nil\s*if e\.isRunning \{ e\.stop\(\) \}\s*e\.inputNode\.removeTap/)
+    // finish() never makes an engine
+    const finish = code.slice(code.indexOf('private func finish('), code.indexOf('@objc private func resignActive'))
+    expect(finish).not.toMatch(/inputNode|AVAudioEngine\(\)/)
+    // A configuration change restarts in place before it gives up.
+    expect(code).toMatch(/private func engineChanged\(\) \{[\s\S]*try startEngine\(\)[\s\S]*finish\(reason: "interrupted"\)/)
+  })
+
   it('is registered with the bridge and compiled into the App target', () => {
     expect(read('App/MainViewController.swift')).toMatch(/registerPluginInstance\(SpeechInputPlugin\(\)\)/)
     const pbx = read('App.xcodeproj/project.pbxproj')
