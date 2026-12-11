@@ -7032,6 +7032,402 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/together/sessions:
+    post:
+      tags: [data]
+      operationId: togetherSessionCreate
+      summary: 'Together session: start one (the host)'
+      description: >-
+        A live session across the studio and people at home (MJH Training fork, docs/dev/partner-session.md):
+        whose turn it is at the Vitruvian, the live count, set results and the leaderboard. Display only:
+        nothing here reaches a machine. Admins and people with "May use the Vitruvian" host; a new one ends
+        the host's last. 3 hours at most; kept in DATA_DIR/together.json across a restart (the live count is
+        memory only). Audit event `together.create` (the session id only). Budget `together.host`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: The snapshot (TogetherSession).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TogetherSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`not-allowed`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate-limited` (with `retryAfter`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/together/join:
+    post:
+      tags: [data]
+      operationId: togetherJoin
+      summary: 'Together session: join by code'
+      description: >-
+        Without `confirm`: whose session it is (`host`, a first name), joins nothing. With `confirm: true`:
+        joins as a remote person (at most 4), who gets an opaque key (`you`). The host's own account answers
+        `self: true` with the id (the house iPad or the TV page reads the session as the host). Wrong codes
+        back off per address and account. Audit event `together.join`. Budget `together.join`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string }
+                confirm: { type: boolean }
+      responses:
+        '200':
+          description: Whose session, and whether you are in.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  joined: { type: boolean }
+                  self: { type: boolean }
+                  id: { type: string }
+                  you: { type: string }
+                  host: { type: string }
+                  expires: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: '`no-session`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: '`full`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate-limited` (with `retryAfter`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/together/sessions/{id}:
+    get:
+      tags: [data]
+      operationId: togetherSessionGet
+      summary: 'Together session: the snapshot'
+      description: >-
+        For the host and joined people (anyone else: 404 `no-session`). With `since=<rev>` and
+        `wait=<seconds>` (at most 25) the answer is held until the revision moves or the wait is over (a long
+        poll through any proxy). The host's answer also has the code, the link and each studio person's `ref`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      responses:
+        '200':
+          description: The snapshot (TogetherSession).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TogetherSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: '`no-session`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/together/sessions/{id}/people:
+    post:
+      tags: [data]
+      operationId: togetherSessionPeople
+      summary: 'Together session: studio people, order, class (the host)'
+      description: >-
+        `studio`: the people at the studio machine, as the host's device has them (`ref`, `name`, `status` on,
+        next, stations, rest, done; `station`), at most 6; `order`: every person's key once; `cls`: the class
+        on (name, part of parts, round of rounds, station names). Budget `together.host.update`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                studio: { type: array, items: { type: object } }
+                order: { type: array, items: { type: string } }
+                cls: { type: [object, 'null'] }
+      responses:
+        '200':
+          description: The snapshot (TogetherSession).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TogetherSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400':
+          description: '`too-many`, `bad-person`, `bad-order`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: '`not-host`, `ended`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`no-session`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate-limited` (with `retryAfter`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/together/sessions/{id}/turn:
+    post:
+      tags: [data]
+      operationId: togetherSessionTurn
+      summary: 'Together session: whose turn (the host)'
+      description: >-
+        `{key}` (a key in the order, or null) or `{next: true}`. A remote person is only told it is their
+        turn: they start their own set themselves. Budget `together.host.update`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                key: { type: [string, 'null'] }
+                next: { type: boolean }
+      responses:
+        '200':
+          description: The snapshot (TogetherSession).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TogetherSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400':
+          description: '`bad-key`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: '`not-host`, `ended`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`no-session`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate-limited` (with `retryAfter`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/together/sessions/{id}/live:
+    post:
+      tags: [data]
+      operationId: togetherSessionLive
+      summary: 'Together session: the live count'
+      description: >-
+        The lifter's own device: the host for a studio person (`key`), a remote person for themselves.
+        `live`: phase (countdown, calibrating, working), reps, of, warmup, kgPerCable, mode, bpm, zone; null
+        when the set is over. Display only, memory only, stale after 30 s. Budget `together.live`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                key: { type: string }
+                live: { type: [object, 'null'] }
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  rev: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`not-yours`, `ended`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`no-session`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate-limited` (with `retryAfter`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/together/sessions/{id}/results:
+    post:
+      tags: [data]
+      operationId: togetherSessionResult
+      summary: 'Together session: one finished set'
+      description: >-
+        Who may: as for /live. `result`: id (idempotent: the same id again answers `duplicate: true`), at,
+        reps, loadKg (both cables, kg), mode, echoPeakKg, bpm, zone, sec. The turn moves on when it was
+        this person's. At most 120 sets a person. Budget `together.result`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result]
+              properties:
+                key: { type: string }
+                result: { type: object }
+      responses:
+        '200':
+          description: Kept (or kept before).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  id: { type: string }
+                  duplicate: { type: boolean }
+                  rev: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400':
+          description: '`bad-result`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: '`not-yours`, `ended`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`no-session`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: '`full`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate-limited` (with `retryAfter`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/together/sessions/{id}/leave:
+    post:
+      tags: [data]
+      operationId: togetherSessionLeave
+      summary: 'Together session: leave (a remote person)'
+      description: >-
+        Out of the order; sets already on the board stay there until the session ends. Audit event `together.leave`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      responses:
+        '200':
+          description: Left.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400':
+          description: '`host`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`no-session`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/together/sessions/{id}/end:
+    post:
+      tags: [data]
+      operationId: togetherSessionEnd
+      summary: 'Together session: end it (the host)'
+      description: >-
+        Ends it for everyone: posts are refused, the snapshot says `ended`. Audit event `together.end`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      responses:
+        '200':
+          description: Ended.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  id: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`not-host`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`no-session`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
 components:
   securitySchemes:
     cookieAuth:
@@ -7227,6 +7623,51 @@ components:
           example: { error: "that code is wrong, used or expired", code: "link-invalid" }
 
   schemas:
+    TogetherSession:
+      type: object
+      description: A together session as one person sees it (docs/dev/partner-session.md).
+      properties:
+        id: { type: string }
+        rev: { type: integer }
+        ended: { type: boolean }
+        expires: { type: integer }
+        host: { type: string, description: The host's first name. }
+        role: { type: string, enum: [host, remote] }
+        you: { type: [string, 'null'], description: Your key (remote people). }
+        code: { type: string, description: The host only. }
+        url: { type: string, description: The host only. }
+        people:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              name: { type: string }
+              where: { type: string, enum: [studio, remote] }
+              status: { type: string }
+              station: { type: string }
+              gone: { type: boolean }
+              ref: { type: string, description: The host only. }
+        order: { type: array, items: { type: string } }
+        turn: { type: [string, 'null'] }
+        turnAt: { type: integer }
+        cls: { type: [object, 'null'] }
+        live: { type: object, additionalProperties: { type: object } }
+        board:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              name: { type: string }
+              where: { type: string }
+              rank: { type: integer }
+              points: { type: integer }
+              sets: { type: integer }
+              reps: { type: integer }
+              movedKg: { type: integer }
+              echoPeakKg: { type: number }
+              heartPoints: { type: integer }
     IntegrationEvent:
       type: string
       enum: [workout.started, workout.finished, workout.pr, weighin.logged]

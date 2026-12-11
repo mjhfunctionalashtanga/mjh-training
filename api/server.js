@@ -60,6 +60,7 @@ import { createToken, findToken, touchToken, listTokens, revokeTokens, scopedSta
 import * as oauth from './oauth.js';
 import { createBudgets, createCodeGuard } from './budgets.js';
 import { partnerRoutes, SESSION_PATH as PARTNER_PATH } from './partner-sessions.js';
+import { togetherRoutes, TOGETHER_PATH } from './together.js';
 import { libraryConfig, publicLibraryConfig } from './library/config.js';
 import { createLibraryStore } from './library/store.js';
 import { libraryRoutes } from './library/routes.js';
@@ -3981,6 +3982,17 @@ const routes = {
     state: { read: uid => readStateCached(uid), write: writeStateAs }
   }),
 
+  /* ---------- together sessions: the studio and people at home (MJH Training fork) ---------- */
+  // together.js (docs/dev/partner-session.md): turns, live counts and the leaderboard; display only.
+  ...togetherRoutes({
+    json, readBody, readSession, isAdmin, audit, origin: ORIGIN, budgets, backoff: createCodeGuard(),
+    addressOf: req => limitAddress(req), userById: id => db.users.find(u => u.id === id) || null,
+    store: {
+      load: () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'together.json'), 'utf8')); } catch { return null; } },
+      save: list => durableWrite(path.join(DATA, 'together.json'), JSON.stringify(list), 0o600),
+    },
+  }),
+
   /* ---------- the community library ---------- */
   // library/routes.js and library/moderation.js; with LIBRARY off they answer 404 'sharing-off'.
   ...library.routes,
@@ -4089,6 +4101,8 @@ const server = http.createServer(async (req, res) => {
   if (lu) { key = req.method + ' /api/admin/users/{uid}/sharing'; req.targetUid = lu[1]; }
   const ps = PARTNER_PATH.exec(url.pathname);
   if (ps) { key = `${req.method} /api/partner/sessions/{id}${ps[2] || ''}`; req.partnerId = ps[1]; }
+  const tg = TOGETHER_PATH.exec(url.pathname);
+  if (tg) { key = `${req.method} /api/together/sessions/{id}${tg[2] || ''}`; req.togetherId = tg[1]; }
   const handler = routes[key];
   if (!handler) return json(res, 404, { error: 'not found' });
   if (OIDC_ONLY_SIGNUPS.has(key) && oidcOnlyRefused(res, null)) return;
