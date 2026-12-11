@@ -29,16 +29,16 @@ export function TogetherSetup({
           data-person={c.id} onClick={() => onToggle(c.id)} disabled={!picked.includes(c.id) && n >= MAX_PEOPLE}>{c.name}</button>)}
       </div>
       <div className="vt-row">
-        {onLoadMembers && !membersLoaded && <Button size="small" onClick={onLoadMembers} data-load-members>{t('Load my members')}</Button>}
-        {!partner && <Button size="small" onClick={onStartPartner} data-partner-start>{t('Start a partner session')}</Button>}
-        <Button size="small" onClick={onAddGuest} data-add-guest>{t('Add a guest')}</Button>
+        {onLoadMembers && !membersLoaded && <Button size="sm" onClick={onLoadMembers} data-load-members>{t('Load my members')}</Button>}
+        {!partner && <Button size="sm" onClick={onStartPartner} data-partner-start>{t('Start a partner session')}</Button>}
+        <Button size="sm" onClick={onAddGuest} data-add-guest>{t('Add a guest')}</Button>
       </div>
       {partner && <div className="vt-partner" data-partner-code={partner.code}>
         <QrCanvas value={partner.url} size={160} />
         <div>
           <div className="vt-code">{partner.code}</div>
           <p className="sub">{t('Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.')}</p>
-          <Button size="small" onClick={onEndPartner} data-partner-end>{t('End partner session')}</Button>
+          <Button size="sm" onClick={onEndPartner} data-partner-end>{t('End partner session')}</Button>
         </div>
       </div>}
       {group && <Segmented options={[{ value: 'partner', label: t('Partner') }, { value: 'group', label: t('Group circuit') }]} value={pattern} onChange={onPattern} />}
@@ -81,8 +81,8 @@ export function RotationBoard({ rows, stations, stationName, onMark, isMarked, o
       </li>)}
     </ul>
     <div className="vt-row">
-      <Button size="small" onClick={onSkip} disabled={!canSkip} data-skip>{t('Skip')}</Button>
-      <Button size="small" onClick={onEnd} data-end-session>{t('End session')}</Button>
+      <Button size="sm" onClick={onSkip} disabled={!canSkip} data-skip>{t('Skip')}</Button>
+      <Button size="sm" onClick={onEnd} data-end-session>{t('End session')}</Button>
     </div>
   </div>
 }

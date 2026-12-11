@@ -114,10 +114,10 @@ describe('the gate', () => {
     expect(fake.bluetooth.requestDevice).not.toHaveBeenCalled()
   })
 
-  it('an admin sees the screen and STOP, and nothing is touched before Connect', async () => {
+  it('an admin sees the screen, no STOP before a link, and nothing is touched before Connect', async () => {
     await mount()
     expect($('[data-vitruvian-trainer]')).not.toBeNull()
-    expect($('[data-stop]').textContent).toContain('STOP')
+    expect($('[data-stop]')).toBeNull()
     expect(fake.bluetooth.requestDevice).not.toHaveBeenCalled()
   })
 })
@@ -2231,8 +2231,10 @@ describe('STOP by touch, from every state', () => {
       expect($('[data-stop]').textContent).toBe('STOP')
       expect($('[data-stop]').hasAttribute('data-stop-button')).toBe(true)
       const css = [...host.querySelectorAll('style')].map(s => s.textContent).join('\n')
-      expect(css).toMatch(/\.vt-stop-bar \{ position: fixed;[^}]*z-index: 160/)
-      expect(css).toMatch(/\.vt-stop \{[^}]*min-height: 96px/)
+      expect(css).toMatch(/\.vt-stop-bar \{ position: fixed; right: [^}]*z-index: 160/)
+      // a compact pill, 44 pt or more in both directions
+      expect(css).toMatch(/\.vt-stop \{[^}]*min-width: 96px; min-height: 48px;[^}]*border-radius: 999px/)
+      expect(css).not.toMatch(/\.vt-stop-bar \{[^}]*left: 0/)
     } finally {
       window.matchMedia = real
       if (touchPoints) Object.defineProperty(Navigator.prototype, 'maxTouchPoints', touchPoints)
@@ -2963,5 +2965,74 @@ describe('the group circuit chooser: one readable row per routine', () => {
     await tick(10)
     expect($('[data-circuit="c2"]').getAttribute('aria-checked')).toBe('true')
     expect($('[data-circuit="c1"]').getAttribute('aria-checked')).toBe('false')
+  })
+})
+
+// Owner, 2026-12-11: "STOP doesn't do much anyway. The Vitruvian isn't even connected", and the
+// full-width bar "is using all that real estate". A compact pill, only while there is a link.
+describe('the STOP pill: only with a link, small, in the corner', () => {
+  it('hidden while disconnected and idle; no room kept for it', async () => {
+    await mount()
+    expect($('[data-stop]')).toBeNull()
+    expect($('[data-vitruvian-trainer]').classList.contains('vt-has-stop')).toBe(false)
+    const css = [...host.querySelectorAll('style')].map(s => s.textContent).join('\n')
+    expect(css).not.toMatch(/#modal-root, \.cp-screen \{ bottom/)
+  })
+
+  it('shows the moment Connect is tapped, before the link is up, and stays while connected', async () => {
+    let release
+    const gate = new Promise(r => { release = r })
+    const orig = fake.bluetooth.requestDevice
+    fake.bluetooth.requestDevice = vi.fn(async (...a) => { await gate; return orig(...a) })
+    await mount()
+    await act(async () => { $('[data-connect]').click() })
+    await tick(1)
+    expect($('[data-stop]')).not.toBeNull() // connecting
+    release()
+    await tick(100)
+    expect($('[data-stop]')).not.toBeNull() // connected
+    expect($('[data-vitruvian-trainer]').classList.contains('vt-has-stop')).toBe(true)
+  })
+
+  it('a tap acts on pointerdown: the release goes out', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    const n = landed.length
+    await act(async () => { $('[data-stop]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })) })
+    await tick(50)
+    expect(landed.slice(n)).toContain(RESET)
+  })
+
+  it('stays if the link drops during a set, until the next Connect', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3200)
+    expect($('[data-live]')).not.toBeNull()
+    expect(landed.length).toBeGreaterThan(2)
+    await act(async () => { fake.device.drop() })
+    await tick(10)
+    expect($("[data-live]")).toBeNull()
+    await tick(100)
+    expect($('[data-stop]')).not.toBeNull()
+  })
+
+  it('is not in the way of the mode row: fixed in the corner, and the page keeps room below its last control', async () => {
+    await connected()
+    const bar = $('[data-stop-bar]')
+    expect(bar).not.toBeNull()
+    const css = [...host.querySelectorAll('style')].map(s => s.textContent).join('\n')
+    expect(css).toMatch(/\.vt\.vt-has-stop \{ padding-bottom: calc\(80px/)
+    // the pill (48 + 2 × 4 padding + 12 from the edge = 68) fits inside the 80 px kept below the page
+  })
+})
+
+describe('compact buttons (build 10: the class card squeezed to one word a line)', () => {
+  it('every trainer button meant small is the app\'s .btn.sm (width auto), never the undefined "small"', async () => {
+    await connected()
+    expect(host.querySelectorAll('.btn.small')).toHaveLength(0)
+    expect($('[data-vitruvian-trainer] .vt-status .btn').classList.contains('sm')).toBe(true)
+    const css = [...host.querySelectorAll('style')].map(s => s.textContent).join('\n')
+    expect(css).toMatch(/\.vt-part > \.btn \{ flex: none; width: auto; \}/)
+    expect(css).toMatch(/\.vt-part-t \{ flex: 1; min-width: 0;/)
   })
 })

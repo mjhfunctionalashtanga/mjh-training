@@ -229,8 +229,8 @@ function MachineDock({ pass, onGateLost, onFill }) {
       <span className={'vt-dot' + (connected ? ' on' : '')} aria-hidden="true" />
       <b>{stateText}</b>{device && <span className="sub"> · {device}</span>}
       {connected
-        ? <Button size="small" onClick={machine.disconnect} disabled={running || countdown !== null}>{t('Disconnect')}</Button>
-        : <Button variant="primary" size="small" onClick={machine.connect} disabled={busy} data-vit-connect>{busy ? t('Connecting…') : t('Connect')}</Button>}
+        ? <Button size="sm" onClick={machine.disconnect} disabled={running || countdown !== null}>{t('Disconnect')}</Button>
+        : <Button variant="primary" size="sm" onClick={machine.connect} disabled={busy} data-vit-connect>{busy ? t('Connecting…') : t('Connect')}</Button>}
     </div>
 
     {alarm && <div role="alert" className="vt-alarm" data-alarm={alarm.kind}>

@@ -298,11 +298,11 @@ export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCa
     </div>
     {action}
     <div className="lc-bar">
-      <Button size="small" icon="swap" onClick={() => onFacing(facing === 'user' ? 'environment' : 'user')} disabled={recording} data-camera-flip>{facing === 'user' ? t('Back camera') : t('Front camera')}</Button>
-      <Button size="small" icon="camera" variant={armed || recording ? 'primary' : 'tinted'} aria-pressed={armed || recording} onClick={tapRecord} disabled={!cameraOn} data-record={recording ? 'recording' : armed ? 'armed' : 'off'}>
+      <Button size="sm" icon="swap" onClick={() => onFacing(facing === 'user' ? 'environment' : 'user')} disabled={recording} data-camera-flip>{facing === 'user' ? t('Back camera') : t('Front camera')}</Button>
+      <Button size="sm" icon="camera" variant={armed || recording ? 'primary' : 'tinted'} aria-pressed={armed || recording} onClick={tapRecord} disabled={!cameraOn} data-record={recording ? 'recording' : armed ? 'armed' : 'off'}>
         {recording ? t('Stop recording') : armed ? t('Records this set') : t('Record')}
       </Button>
-      <Button size="small" icon="xmark" onClick={onClose} data-camera-off>{t('Camera off')}</Button>
+      <Button size="sm" icon="xmark" onClick={onClose} data-camera-off>{t('Camera off')}</Button>
     </div>
     <p className="sub lc-note" data-camera-note>{note || (audio ? t('With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.') : t('Videos stay on this device. Nothing is uploaded.'))}</p>
   </div>

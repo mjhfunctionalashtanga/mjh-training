@@ -151,9 +151,9 @@ function ClassPartBar({ cls, part, onNext, onList }) {
   const more = part + 1 < cls.parts.length
   const ss = p?.superset
   return <div className="vt-part" data-class-part={part + 1}>
-    {onList && <Button size="small" icon="chevronLeft" onClick={onList} data-class-list aria-label={t('Classes')} />}
+    {onList && <Button size="sm" icon="chevronLeft" onClick={onList} data-class-list aria-label={t('Classes')} />}
     <div className="vt-part-t"><b>{ss ? [ss.tag, ss.side ? t('Side {0}', ss.side) : '', t('Round {0} of {1}', ss.round, ss.rounds)].filter(Boolean).join(' · ') : cls.parts.length > 1 ? t('Circuit {0} of {1}', part + 1, cls.parts.length) : cls.name}</b>{p?.name ? <span className="sub"> · {p.name}</span> : null}</div>
-    {more && <Button size="small" onClick={onNext || undefined} disabled={!onNext} data-next-circuit>{ss ? t('Next set') : t('Next circuit')}</Button>}
+    {more && <Button size="sm" onClick={onNext || undefined} disabled={!onNext} data-next-circuit>{ss ? t('Next set') : t('Next circuit')}</Button>}
   </div>
 }
 const newId = () => `vt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
@@ -976,6 +976,16 @@ function Trainer({ pass, onGateLost }) {
 
   const exName = nameOf(val.exId)
   const inWarmup = machine.inWarmup
+  // STOP shows while there is a link to act on (owner, 2026-12-11: "STOP doesn't do much anyway. The
+  // Vitruvian isn't even connected."): from the moment Connect is tapped (busy), while connecting,
+  // connected or reconnecting, and during a countdown or a set. A link that drops mid-set keeps it
+  // (droppedInSet) until the next connect, so nobody loses STOP at the moment it may matter; its
+  // release still goes down whatever link object exists. Space and Escape are the machine's own
+  // (VitruvianMachine captureKeys) and do not depend on the button showing.
+  const droppedInSet = useRef(false)
+  if (inSet) droppedInSet.current = true
+  else if (connected || busy || linkState === 'connecting') droppedInSet.current = false
+  const stopShown = busy || inSet || connected || linkState === 'connecting' || linkState === 'reconnecting' || droppedInSet.current
   const stateText = connected ? t('Connected') : linkState === 'connecting' ? t('Connecting…') : t('Not connected')
   const describe = p => (p.choice.mode === 'echo' ? `${p.choice.reps} × ${MODE_NAMES.echo}` : `${p.choice.reps} × ${fmtWeight(p.choice.kgPerCable, unitOf(p.unit))} ${unitOf(p.unit)}/cable, ${MODE_NAMES[p.choice.mode] || p.choice.mode}`)
   const next = rot ? upNext(rot) : null
@@ -1073,7 +1083,7 @@ function Trainer({ pass, onGateLost }) {
               {[heard.exId ? nameOf(heard.exId) : '', heard.kg !== null ? `${W(heard.kg)} ${perCable}` : ''].filter(Boolean).join(', ')}</span>
             {heard.clamped && <span className="sub" data-heard-clamped>{t('That is the limit for this set.')}</span>}
             {!heard.prev && <span className="sub">{t('Nothing to set from that.')}</span>}
-            {heard.prev && <Button size="small" onClick={undoHeard} disabled={inSet} data-heard-undo>{t('Undo')}</Button>}
+            {heard.prev && <Button size="sm" onClick={undoHeard} disabled={inSet} data-heard-undo>{t('Undo')}</Button>}
           </div>}
         </div>
       </Section>}
@@ -1125,8 +1135,8 @@ function Trainer({ pass, onGateLost }) {
   useEffect(() => { if (inSet && settingsSheet.current) { const h = settingsSheet.current; settingsSheet.current = null; h.close() } }, [inSet])
   useEffect(() => () => { settingsSheet.current?.close(); settingsSheet.current = null }, [])
 
-  return <div className="narrow vt" data-vitruvian-trainer>
-    <style>{CSS + TOGETHER_CSS}</style>
+  return <div className={'narrow vt' + (stopShown ? ' vt-has-stop' : '')} data-vitruvian-trainer>
+    <style>{CSS + TOGETHER_CSS + (stopShown ? STOP_ROOM_CSS : '')}</style>
     {/* The way out, in every state (owner, 2026-12-10: after a set on the iPhone there was none:
         no browser back in the app, and STOP's bar covered the tab bar). Sticky, above the
         countdown; leaving sends STOP first, then goes home without waiting for the machine. */}
@@ -1161,8 +1171,8 @@ function Trainer({ pass, onGateLost }) {
       <span className={'vt-dot' + (connected ? ' on' : '')} aria-hidden="true" />
       <b>{stateText}</b>{device && <span className="sub"> · {device}</span>}
       {connected
-        ? <Button size="small" onClick={disconnect} disabled={running}>{t('Disconnect')}</Button>
-        : <Button variant="primary" size="small" onClick={connect} disabled={busy} data-connect>{busy ? t('Connecting…') : t('Connect')}</Button>}
+        ? <Button size="sm" onClick={disconnect} disabled={running}>{t('Disconnect')}</Button>
+        : <Button variant="primary" size="sm" onClick={connect} disabled={busy} data-connect>{busy ? t('Connecting…') : t('Connect')}</Button>}
     </div>
 
     {/* Voice start and stop: what it is doing right now, never "listening" when it is not, and off in one tap. */}
@@ -1170,7 +1180,7 @@ function Trainer({ pass, onGateLost }) {
       <Icon name="mic" />
       <span className="vt-listen-t">{cmdProblem || (cmdListening ? t('Listening for “start set” and “stop”') : t('Not listening right now'))}
         {voiceNote && <span className="sub" data-voice-note-commands> {voiceNote}</span>}</span>
-      <Button size="small" onClick={() => update(st => { st.vitVoiceCommands = false })} data-voice-commands-off>{t('Turn off')}</Button>
+      <Button size="sm" onClick={() => update(st => { st.vitVoiceCommands = false })} data-voice-commands-off>{t('Turn off')}</Button>
     </div>}
 
     {alarm && <div role="alert" className="vt-alarm" data-alarm={alarm.kind}>
@@ -1261,10 +1271,10 @@ function Trainer({ pass, onGateLost }) {
       {shownView === 'lift' && <>
       {/* Solo: a routine (today's first) run set by set, or no routine: one exercise, below. */}
       {shownWay === 'solo' && !rot && (soloRt ? <div className="vt-part" data-solo-run={soloRt.id}>
-        <Button size="small" icon="chevronLeft" onClick={() => setSolo(null)} disabled={inSet} aria-label={t('Your routines')} data-solo-list />
+        <Button size="sm" icon="chevronLeft" onClick={() => setSolo(null)} disabled={inSet} aria-label={t('Your routines')} data-solo-list />
         <div className="vt-part-t"><b>{soloRt.name}</b><span className="sub" data-solo-where> · {runFinished(solo, soloRt.steps) ? t('Done')
           : `${t('Exercise {0} of {1}', solo.step + 1, soloRt.steps.length)} · ${t('Set {0} of {1}', solo.done + 1, soloRt.steps[solo.step].sets)}`}</span></div>
-        {solo.step + 1 < soloRt.steps.length && <Button size="small" onClick={soloNext} disabled={inSet} data-solo-next>{t('Next exercise')}</Button>}
+        {solo.step + 1 < soloRt.steps.length && <Button size="sm" onClick={soloNext} disabled={inSet} data-solo-next>{t('Next exercise')}</Button>}
       </div> : soloList.length > 0 && <Section>
         {/* Today's routine is one tap; every other is in a sheet (no row per routine on the screen). */}
         {soloList.filter(r => r.today).map(r => <div key={`solo-${r.id}`} data-solo-routine={r.id}><Row icon="calendar" title={r.name} subtitle={t('Today')} onClick={() => pickSolo(r)} accessory="chevron" /></div>)}
@@ -1323,21 +1333,29 @@ function Trainer({ pass, onGateLost }) {
       </>}
     </>}
 
-    <div className="vt-stop-bar">
+    {/* A compact red pill in the bottom-right corner (owner, 2026-12-11: the full-width bar "is using all
+        that real estate"; the lifter cannot reach the phone mid-set and the machine lets go when held
+        still, so the on-screen STOP is the coach's). Same StopButton: pointerdown, the click swallowed,
+        writeUrgent and its retries; 44 pt high at least. */}
+    {stopShown && <div className="vt-stop-bar" data-stop-bar>
       <StopButton onStop={stop} data-stop />
-    </div>
+    </div>}
   </div>
 }
 
+/** Room kept for the STOP pill while it shows: the page ends above it, and the sheets and the toast
+ *  stand above it, so it never covers a control and nothing covers it. */
+const STOP_ROOM_CSS = `
+.vt.vt-has-stop { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+#modal-root, .cp-screen { bottom: calc(72px + env(safe-area-inset-bottom)); }
+#modal-root .sheet { max-height: min(90vh, calc(100dvh - var(--sat) - 8px - 72px - env(safe-area-inset-bottom) - var(--native-kb, 0px))); }
+#modal-root .sheet:has(.picker-search), #modal-root .sheet:has(.kb-lift) { max-height: min(90vh, calc(100dvh - var(--sat) - 8px - 72px - env(safe-area-inset-bottom) - var(--native-kb, 0px)), calc(var(--picker-visual-height, 100vh) - var(--sat) - 8px)); }
+#modal-root .center { max-height: calc(100dvh - 2 * var(--sat) - 24px - 72px - env(safe-area-inset-bottom)); }
+#toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+`
+
 const CSS = `
-.vt { padding-bottom: 140px; }
-/* STOP is above everything (z 160); the sheets and the toast stand on top of its bar, never under it,
-   so their buttons stay reachable and nothing covers STOP (the workout panel's --vwp-h rules, with the bar's height). */
-#modal-root, .cp-screen { bottom: calc(116px + env(safe-area-inset-bottom)); }
-#modal-root .sheet { max-height: min(90vh, calc(100dvh - var(--sat) - 8px - 116px - env(safe-area-inset-bottom) - var(--native-kb, 0px))); }
-#modal-root .sheet:has(.picker-search), #modal-root .sheet:has(.kb-lift) { max-height: min(90vh, calc(100dvh - var(--sat) - 8px - 116px - env(safe-area-inset-bottom) - var(--native-kb, 0px)), calc(var(--picker-visual-height, 100vh) - var(--sat) - 8px)); }
-#modal-root .center { max-height: calc(100dvh - 2 * var(--sat) - 24px - 116px - env(safe-area-inset-bottom)); }
-#toast { bottom: calc(126px + env(safe-area-inset-bottom)); }
+.vt { padding-bottom: 24px; }
 .vt-hdr { position: sticky; top: var(--sat, 0px); z-index: 55; justify-content: flex-start; align-items: center; margin: 0 -4px 6px; padding: 6px 4px; background: var(--bg, #fff); }
 .vt-gear { margin-left: auto; flex: none; }
 .vt-cam-b { flex: none; }
@@ -1359,7 +1377,8 @@ const CSS = `
 .vt-pad .input { width: 100%; box-sizing: border-box; }
 .vt-views { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 0 0 12px; }
 .vt-views .btn { min-height: 56px; font-size: 18px; font-weight: 700; justify-content: center; }
-.vt-part-t { flex: 1; min-width: 0; }
+.vt-part-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vt-part > .btn { flex: none; width: auto; }
 .vt-part { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 14px; padding: 10px 14px; margin: 8px 0; background: color-mix(in srgb, var(--acc) 12%, transparent); font-size: 17px; }
 .vt-center { text-align: center; }
 .vt-count { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: color-mix(in srgb, var(--bg, #000) 88%, transparent); }
@@ -1397,7 +1416,7 @@ const CSS = `
 .vt-just { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .vt-just .btn { min-height: 48px; font-size: 17px; font-weight: 700; }
 .vt-last { border-radius: 16px; padding: 12px 14px; margin: 8px 0; background: color-mix(in srgb, var(--acc) 12%, transparent); }
-.vt-stop-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 160; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg, #fff) 30%); }
-.vt-stop { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 720px; margin: 0 auto; min-height: 96px; border: 0; border-radius: 20px; background: var(--red, #d00); color: #fff; font-size: 38px; font-weight: 900; letter-spacing: .06em; box-shadow: 0 6px 24px rgba(200,0,0,.35); }
-.vt-stop-k { pointer-events: none; font-size: 13px; font-weight: 600; letter-spacing: 0; opacity: .85; }
+.vt-stop-bar { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 160; padding: 4px; }
+.vt-stop { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 96px; min-height: 48px; padding: 6px 20px; border: 0; border-radius: 999px; background: var(--red, #d00); color: #fff; font-size: 20px; font-weight: 900; letter-spacing: .06em; box-shadow: 0 4px 16px rgba(200,0,0,.35); }
+.vt-stop-k { pointer-events: none; font-size: 11px; font-weight: 600; letter-spacing: 0; opacity: .85; }
 `
