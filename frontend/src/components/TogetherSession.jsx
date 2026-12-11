@@ -34,6 +34,8 @@ export function useTogether({ api, meId }) {
   const [problem, setProblem] = useState('')
   const snapRef = useRef(null)
   snapRef.current = snap
+  const joinedRef = useRef(joined)
+  joinedRef.current = joined
   const channel = useRef(null)
   const lastStudio = useRef('')
   const queue = useRef(null)
@@ -49,7 +51,7 @@ export function useTogether({ api, meId }) {
     const ch = createChannel({
       get: (since, wait) => tg.current.get(joined.id, since, wait),
       onSnap: take,
-      onEnd: () => { setEnded(true); writeJoined(storeKey, null); queue.current.dropSession(joined.id) },
+      onEnd: () => { setEnded(true); writeJoined(storeKey, null); queue.current.dropSession(joined.id); setJoined(null) },
     })
     channel.current = ch
     void queue.current.flush()
@@ -74,7 +76,7 @@ export function useTogether({ api, meId }) {
     /** Start a session here, as the host. */
     async start() {
       setProblem('')
-      try { const s = await tg.current.create(); enter({ id: s.id, role: 'host' }); setSnap(s) } catch (e) { setProblem(words(e)) }
+      try { const s = await tg.current.create(); enter({ id: s.id, role: 'host', owner: true }); setSnap(s) } catch (e) { setProblem(words(e)) }
     },
     /** What a code is (whose session), without joining. */
     async preview(code) {
@@ -102,7 +104,8 @@ export function useTogether({ api, meId }) {
     /** The host: the people at the studio machine (and the class on). Sent only when it changed. */
     publishStudio(studio, cls) {
       const s = snapRef.current
-      if (!s || s.role !== 'host' || s.ended) return
+      // Only the phone that started it runs the studio machine; the host's other devices only show.
+      if (!s || s.role !== 'host' || s.ended || !joinedRef.current?.owner) return
       const k = JSON.stringify([s.id, studio, cls])
       if (k === lastStudio.current) return
       lastStudio.current = k
@@ -111,7 +114,7 @@ export function useTogether({ api, meId }) {
     /** The host: the turn follows the studio machine, unless someone at home has it. */
     followStudio(ref) {
       const s = snapRef.current
-      if (!s || s.role !== 'host' || s.ended) return
+      if (!s || s.role !== 'host' || s.ended || !joinedRef.current?.owner) return
       const k = keyOfRef(s, ref)
       const holder = personOf(s, s.turn)
       if (k && k !== s.turn && (!holder || holder.where === 'studio')) tg.current.turn(s.id, { key: k }).then(take, () => {})

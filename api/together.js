@@ -103,7 +103,9 @@ export function togetherRoutes({
     remote: [...s.remote.entries()], people: s.people, order: s.order, turn: s.turn, turnAt: s.turnAt, cls: s.cls,
     results: [...s.results.entries()],
   });
-  const fromDisk = d => ({ ...d, remote: new Map(d.remote || []), results: new Map(d.results || []), live: new Map() });
+  // The revision jumps on a restart: live counts moved it on without a save, and a device that saw
+  // a higher one must still see the next answer as new.
+  const fromDisk = d => ({ ...d, rev: (Number(d.rev) || 0) + 10000, remote: new Map(d.remote || []), results: new Map(d.results || []), live: new Map() });
   try {
     const kept = store.load();
     for (const d of Array.isArray(kept) ? kept : []) if (d && typeof d.id === 'string' && d.expires > now() && !d.ended) sessions.set(d.id, fromDisk(d));
