@@ -133,7 +133,11 @@ export interface TvState {
   /** When the running set started (epoch ms; the TV runs its own clock), or 0. */
   setStart: number
   heart: { text: string, color: string | null, live: boolean } | null
+  /** The cable bars during a set (vitruvian/cable-bars.ts cablesForTv), or null. Sent at most every 100 ms. */
+  cables?: { a: TvCableBar, b: TvCableBar, calibrated: boolean } | null
 }
+/** One TV cable bar: fractions of the bar (-1: no band yet) and the fill's colour. */
+export interface TvCableBar { f: number, lo: number, hi: number, color: string }
 
 /** Only these change with the heart rate; a change to anything else is pushed at once. */
 const sameButHeart = (a: TvState, b: TvState): boolean => {

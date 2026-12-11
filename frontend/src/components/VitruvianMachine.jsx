@@ -31,6 +31,7 @@ import {
   repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, FINISH_PHRASE, WARMUP_REPS,
   controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
   loadTrainerSettings, recordLoadedSet, setCapFor, lifterHasRun, effectiveSettings, vitruvianEnabled, bluetoothAvailable, capInUnit,
+  createCableTracker, BAR_COLORS,
 } from '../lib/vitruvian/control.ts'
 
 const GATE_RECHECK_MS = 30_000
@@ -164,6 +165,69 @@ export function useVitruvianPass(enabled = true) {
   return [pass, setPass]
 }
 
+/**
+ * The cable bars (owner, 2026-12-11: "so you know to stay within the safety reps"): a thin bar on
+ * each side, left cable left, right cable right, filled from the bottom with how far it is out; the
+ * form check's range shaded as a band, ticks at its ends once learned; neutral inside it, green at
+ * the top, amber outside. Drawn from the machine hook's `cables` by writing styles at most once an
+ * animation frame: no React render per reading. `className` places them (the lift view, the camera).
+ */
+export function CableBars({ cables, className = '' }) {
+  const refs = { a: useRef(null), b: useRef(null) }
+  const box = useRef(null)
+  useEffect(() => {
+    if (!cables) return undefined
+    let frame = null
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : f => setTimeout(f, 16)
+    const caf = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : clearTimeout
+    const draw = () => {
+      frame = null
+      const v = cables.get()
+      if (box.current) {
+        box.current.dataset.calibrated = v?.calibrated ? 'yes' : 'no'
+        box.current.dataset.rangeSource = v ? v.source : ''
+      }
+      for (const k of ['a', 'b']) {
+        const el = refs[k].current
+        if (!el) continue
+        const s = v?.[k]
+        const fill = el.querySelector('[data-fill]'), bandEl = el.querySelector('[data-band]')
+        const pct = x => `${Math.round((x ?? 0) * 1000) / 10}%`
+        fill.style.height = pct(s?.f ?? 0)
+        fill.style.background = BAR_COLORS[s?.tone ?? 'neutral']
+        el.dataset.tone = s?.tone ?? 'neutral'
+        el.dataset.f = String(s?.f ?? 0)
+        if (s && s.lo !== null && s.hi !== null) {
+          bandEl.hidden = false
+          bandEl.style.bottom = pct(s.lo)
+          bandEl.style.height = pct(Math.max(0, s.hi - s.lo))
+          bandEl.dataset.ticks = v.calibrated ? 'yes' : 'no'
+        } else { bandEl.hidden = true }
+      }
+    }
+    draw()
+    const off = cables.subscribe(() => { if (frame === null) frame = raf(draw) })
+    return () => { off(); if (frame !== null) caf(frame) }
+  }, [cables])
+  const bar = k => <div ref={refs[k]} className={`vt-cable vt-cable-${k}`} data-cable-bar={k} aria-hidden="true">
+    <span className="vt-cable-band" data-band hidden />
+    <span className="vt-cable-fill" data-fill />
+  </div>
+  return <div ref={box} className={'vt-cables ' + className} data-cable-bars>
+    <style>{CABLE_CSS}</style>
+    {bar('a')}{bar('b')}
+  </div>
+}
+const CABLE_CSS = `
+.vt-cables { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.vt-cable { position: absolute; top: 8px; bottom: 8px; width: 10px; border-radius: 5px; background: rgba(127,127,127,.22); overflow: visible; }
+.vt-cable-a { left: 3px; }
+.vt-cable-b { right: 3px; }
+.vt-cable-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 5px; transition: height .08s linear; }
+.vt-cable-band { position: absolute; left: -3px; right: -3px; background: rgba(48,209,88,.18); border-radius: 3px; }
+.vt-cable-band[data-ticks="yes"] { border-top: 3px solid #fff; border-bottom: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+`
+
 export function RangeBar({ label, fraction }) {
   const p = pct(fraction)
   return <div className="vt-range" data-range={label}>
@@ -204,6 +268,17 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   const [live, setLive] = useState(null)
   const [loadedKg, setLoadedKg] = useState(null)
   const [problem, setProblem] = useState('')
+  // The cable bars (lib/vitruvian/cable-bars.ts): fed every sample, outside React state, so a
+  // reading never draws the screen again; <CableBars> and the TV subscribe.
+  const cableTracker = useRef(null)
+  if (!cableTracker.current) cableTracker.current = createCableTracker()
+  const cableFns = useRef(new Set())
+  const cableNow = useRef(null)
+  const cables = useRef({
+    subscribe: fn => { cableFns.current.add(fn); return () => cableFns.current.delete(fn) },
+    get: () => cableNow.current,
+  }).current
+  const tellCables = v => { cableNow.current = v; for (const fn of [...cableFns.current]) { try { fn(v) } catch { /* a bar never gets in the way */ } } }
   const connected = linkState === 'connected' && !!sessionRef.current
   const running = state === 'running' || state === 'starting'
   useWakeLock(connected)
@@ -326,7 +401,13 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
       const s = createTrainerSession(pass, linkRef.current, st)
       s.on('state', setState)
       s.on('alarm', a => setAlarm(a))
-      s.on('reps', r => { setCount(r); repCue(r) })
+      s.on('reps', r => {
+        setCount(r); repCue(r)
+        // The form check is over: the bars' band is frozen (the machine's own range, when it fits).
+        if (r.range) cableTracker.current.machineRange(r.range.top, r.range.bottom)
+        if (r.warmup >= (cueRef.current.warmup ?? WARMUP_REPS)) { cableTracker.current.formCheckDone(); tellCables(cableTracker.current.view()) }
+      })
+      s.on('sample', smp => { if (smp) tellCables(cableTracker.current.sample(smp.positionA, smp.positionB)) })
       s.on('live', l => { setLive(l); setLoadedKg(l.kgPerCable) })
       s.on('finished', r => { finishCue(r); cb.current.onFinished?.(r) })
       sessionRef.current = s
@@ -416,6 +497,8 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
       setWarmupTarget(c.warmupReps ?? WARMUP_REPS)
       setLive(null)
       setLoadedKg(c.kgPerCable)
+      cableTracker.current.reset()
+      tellCables(null)
       s.startSet(c).then(() => {
         if (s.state === 'running') setSettings(recordLoadedSet(device, lifter.id))
       }, e => { setProblem(e?.message || String(e)); cb.current.onCancelled?.() })
@@ -449,7 +532,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
 
   return {
     connected, linkState, device, busy, state, running, alarm, setAlarm, countdown, count, live, loadedKg, inWarmup, warmupTarget,
-    problem, setProblem, settings, setSettings, eff, capFor, firstSetFor, canStart,
+    problem, setProblem, settings, setSettings, eff, capFor, firstSetFor, canStart, cables,
     connect, disconnect, stop, start, changeLive,
   }
 }

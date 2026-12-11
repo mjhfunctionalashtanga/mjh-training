@@ -41,6 +41,7 @@ export { KG_PER_LB, unitOf, kgToUnit, unitToKg, fmtWeight, capInUnit, snapToUnit
 export { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise }
 export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }
 export { echoLoadOf, markEchoLoad, type EchoLoad } from './log-set.ts'
+export { createCableTracker, cablesForTv, BAR_COLORS, type CableView, type CableTracker } from './cable-bars.ts'
 export type { VitruvianSession, SetResult, Alarm, LiveStats, StopReason, LinkEvent, WebBluetoothControlTransport, EchoLevel, Mode, LogInput, VitruvianSettings, RemoteWorkout, LogOutcome }
 
 /** The control link: Web Bluetooth in Chrome and Edge, the VitruvianBLE plugin in the iPhone app. */

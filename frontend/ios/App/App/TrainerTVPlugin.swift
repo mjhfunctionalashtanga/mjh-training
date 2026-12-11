@@ -403,6 +403,9 @@ final class TrainerTVView: UIView {
     private let metaLabel = UILabel()
     private let timeLabel = UILabel()
     private let heartLabel = UILabel()
+    /// The cable bars (left cable, right cable) on the canvas's edges, during a set.
+    private let cableA = TrainerTVCableBar()
+    private let cableB = TrainerTVCableBar()
     private var rotation = "off"
     private var cameraWanted = false
     private var setStart: Double = 0
@@ -431,6 +434,7 @@ final class TrainerTVView: UIView {
             l.numberOfLines = 1
             panel.addSubview(l)
         }
+        for bar in [cableA, cableB] { bar.isHidden = true; canvas.addSubview(bar) }
         ofLabel.textColor = UIColor(white: 0.75, alpha: 1)
         metaLabel.textColor = UIColor(white: 0.85, alpha: 1)
         clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
@@ -475,6 +479,16 @@ final class TrainerTVView: UIView {
         } else {
             heartLabel.isHidden = true
             heartLabel.text = nil
+        }
+        if let c = s["cables"] as? [String: Any] {
+            let calibrated = (c["calibrated"] as? Bool) == true
+            cableA.apply(c["a"] as? [String: Any], calibrated: calibrated)
+            cableB.apply(c["b"] as? [String: Any], calibrated: calibrated)
+            cableA.isHidden = false
+            cableB.isHidden = false
+        } else {
+            cableA.isHidden = true
+            cableB.isHidden = true
         }
         tick()
         updatePlaceholder()
@@ -521,6 +535,13 @@ final class TrainerTVView: UIView {
         CATransaction.setDisableActions(true)
         preview?.frame = videoBox.bounds
         CATransaction.commit()
+        // The cable bars: thin, on the canvas's left and right edges (they turn with it on a Vertical TV).
+        let bw = max(10, min(w, h) * 0.022)
+        let m = bw * 0.7
+        cableA.frame = CGRect(x: m, y: h * 0.06, width: bw, height: h * 0.88)
+        cableB.frame = CGRect(x: w - m - bw, y: h * 0.06, width: bw, height: h * 0.88)
+        canvas.bringSubviewToFront(cableA)
+        canvas.bringSubviewToFront(cableB)
         let vb = videoBox.bounds
         let ps = min(vb.width, vb.height) * 0.45
         placeholder.frame = CGRect(x: vb.midX - ps / 2, y: vb.midY - ps / 2, width: ps, height: ps)
@@ -556,5 +577,63 @@ final class TrainerTVView: UIView {
         if s.hasPrefix("#") { s.removeFirst() }
         guard s.count == 6, let v = UInt32(s, radix: 16) else { return nil }
         return UIColor(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
+    }
+}
+
+/**
+ * One cable bar on the TV (frontend/src/lib/vitruvian/cable-bars.ts, cablesForTv): filled from the
+ * bottom with how far the cable is out, the form check's range as a band, ticks at its ends once it
+ * is learned, the fill in the colour the page chose (neutral, green at the top, amber outside).
+ * Fractions of the bar; -1 for a band not known yet.
+ */
+final class TrainerTVCableBar: UIView {
+    private let band = UIView()
+    private let fill = UIView()
+    private let tickTop = UIView()
+    private let tickBottom = UIView()
+    private var f: CGFloat = 0
+    private var lo: CGFloat = -1
+    private var hi: CGFloat = -1
+    private var ticks = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        backgroundColor = UIColor(white: 0.5, alpha: 0.25)
+        layer.cornerRadius = 4
+        band.backgroundColor = UIColor(red: 48 / 255, green: 209 / 255, blue: 88 / 255, alpha: 0.22)
+        fill.layer.cornerRadius = 4
+        tickTop.backgroundColor = .white
+        tickBottom.backgroundColor = .white
+        for v in [band, fill, tickTop, tickBottom] { addSubview(v) }
+    }
+
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    func apply(_ c: [String: Any]?, calibrated: Bool) {
+        let num = { (k: String) -> CGFloat in CGFloat((c?[k] as? NSNumber)?.doubleValue ?? -1) }
+        f = max(0, min(1, num("f")))
+        lo = num("lo")
+        hi = num("hi")
+        ticks = calibrated
+        fill.backgroundColor = TrainerTVView.color(c?["color"] as? String ?? "") ?? UIColor(white: 0.56, alpha: 1)
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let b = bounds
+        let y = { (x: CGFloat) -> CGFloat in b.height * (1 - max(0, min(1, x))) }
+        fill.frame = CGRect(x: 0, y: y(f), width: b.width, height: b.height - y(f))
+        let known = lo >= 0 && hi >= 0
+        band.isHidden = !known
+        tickTop.isHidden = !(known && ticks)
+        tickBottom.isHidden = tickTop.isHidden
+        guard known else { return }
+        let o = b.width * 0.35
+        band.frame = CGRect(x: -o, y: y(hi), width: b.width + 2 * o, height: max(0, y(lo) - y(hi)))
+        let th = max(2, b.width * 0.3)
+        tickTop.frame = CGRect(x: -o, y: y(hi) - th / 2, width: b.width + 2 * o, height: th)
+        tickBottom.frame = CGRect(x: -o, y: y(lo) - th / 2, width: b.width + 2 * o, height: th)
     }
 }

@@ -29,7 +29,7 @@ const RESET = '0a000000'
 const ADMIN = { user: { id: 'u1', name: 'Michael', admin: true } }
 const setBluetooth = bt => Object.defineProperty(navigator, 'bluetooth', { value: bt, configurable: true, writable: true })
 // A machine sample: both cables at `pos` mm, each carrying `la` / `lb` hundredths of a kg (2.5 kg unless a test says).
-const sampleBytes = (pos, la = 250, lb = 250) => { const b = new Uint8Array(26); const v = new DataView(b.buffer); v.setInt16(4, pos * 10, true); v.setInt16(10, pos * 10, true); v.setUint16(8, la, true); v.setUint16(14, lb, true); return b }
+const sampleBytes = (pos, la = 250, lb = 250, posB = pos) => { const b = new Uint8Array(26); const v = new DataView(b.buffer); v.setInt16(4, pos * 10, true); v.setInt16(10, posB * 10, true); v.setUint16(8, la, true); v.setUint16(14, lb, true); return b }
 
 const roots = []
 let host, fake, box
@@ -83,7 +83,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_VITRUVIAN', '1')
   vi.useFakeTimers()
   box = { pos: 0 }
-  fake = fakeBluetooth({ name: 'Vee_TEST1', strict: true, sample: () => sampleBytes(box.pos, box.la, box.lb) })
+  fake = fakeBluetooth({ name: 'Vee_TEST1', strict: true, sample: () => sampleBytes(box.pos, box.la, box.lb, box.posB) })
   setBluetooth(fake.bluetooth)
   api.mockReset()
   api.mockResolvedValue(ADMIN)
@@ -1801,10 +1801,16 @@ describe('the camera mirror and the TV', () => {
     expect(last()).toMatchObject({ phase: 'calibrating', big: '0' })
     expect(last().setStart).toBeGreaterThan(0)
     const before = tv.update.mock.calls.length
-    // A rep is nine handle readings 110 ms apart; only the counted rep sends anything.
+    // A rep is nine handle readings 110 ms apart; only the counted rep changes the count, the line
+    // or anything else; the readings in between move the cable bars only (at most every 100 ms).
+    const { cables: _c, ...was } = last()
     await rep()
     expect(last()).toMatchObject({ line: 'Form check 1/3', big: '1' })
-    expect(tv.update.mock.calls.length).toBe(before + 1)
+    const sent = tv.update.mock.calls.slice(before).map(c => { const { cables, ...rest } = c[0]; return { rest, cables } })
+    expect(sent.length).toBeLessThanOrEqual(11)
+    expect(sent.every(x => x.cables && typeof x.cables.a.f === 'number')).toBe(true)
+    const changed = sent.filter((x, i) => JSON.stringify(x.rest) !== JSON.stringify(i ? sent[i - 1].rest : was))
+    expect(changed).toHaveLength(1)
     await click('[data-stop]')
     for (const r of roots.splice(0)) await act(async () => r.unmount())
     expect(last()).toMatchObject({ active: false, camera: false })
@@ -2574,8 +2580,8 @@ describe('Echo: the load the machine measures', () => {
     const kgs = () => tv.update.mock.calls.map(c => c[0].kg)
     const n0 = kgs().length
     for (let i = 0; i < 20; i++) { box.pos = 50; box.la = 3000 + i * 50; box.lb = 2000; await tick(110) }
-    const sent = kgs().slice(n0).filter(k => /best/.test(k))
-    // 2.2 s of readings at ~9 a second: at most 3 sends, and the newest one goes
+    const sent = kgs().slice(n0).filter((k, i, all) => /best/.test(k) && k !== (i ? all[i - 1] : kgs()[n0 - 1]))
+    // 2.2 s of readings at ~9 a second: the line changes at most 3 times, and the newest one goes
     expect(sent.length).toBeGreaterThanOrEqual(1)
     expect(sent.length).toBeLessThanOrEqual(3)
     await tick(1100)
@@ -2612,4 +2618,88 @@ describe('Echo: the load the machine measures', () => {
     expect($('[data-live]')).not.toBeNull()
     expect($('[data-echo-load]')).toBeNull()
   })
+})
+
+// Owner, 2026-12-11: "a line on each side that shows how long the cable has gone ... so you know to
+// stay within the safety reps". The form check's range is the band; the fill says where you are.
+describe('the cable bars', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const bar = (k, root = host) => root.querySelector(`[data-cable-bar="${k}"]`)
+  const fillOf = (k, root) => parseFloat(bar(k, root).querySelector('[data-fill]').style.height)
+  const at = async (a, b = a) => { box.pos = a; box.posB = b; await tick(110) }
+  const rep = async (topA = 140, topB = topA) => { for (const f of [0, 0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25, 0]) await at(topA * f, topB * f) }
+  afterEach(() => { box.posB = undefined; setTrainerTVPlugin(null) })
+
+  it('only during a set; the fill follows each cable, left and right on their own', async () => {
+    known()
+    await connected()
+    expect($('[data-cable-bars]')).toBeNull()
+    await click('[data-start]')
+    await tick(3100)
+    expect($('[data-live] [data-cable-bars]')).not.toBeNull()
+    await at(30, 10)
+    const a1 = fillOf('a'), b1 = fillOf('b')
+    expect(a1).toBeGreaterThan(b1)
+    await at(10, 40)
+    expect(fillOf('a')).toBeLessThan(a1)
+    expect(fillOf('b')).toBeGreaterThan(b1)
+    expect(fillOf('b')).toBeGreaterThan(fillOf('a'))
+    await click('[data-stop]')
+    await tick(50)
+    expect($('[data-cable-bars]')).toBeNull()
+  })
+
+  it('the band builds up in the form check, its ticks come after it; green at the top, amber past it', async () => {
+    known()
+    await connected()
+    await click('[data-start]')
+    await tick(3100)
+    await at(0)
+    await at(20)
+    const band = () => bar('a').querySelector('[data-band]')
+    expect(band().hidden).toBe(false)
+    expect(band().dataset.ticks).toBe('no')
+    const h1 = parseFloat(band().style.height)
+    await at(140)
+    expect(parseFloat(band().style.height)).toBeGreaterThan(h1)
+    expect(bar('a').dataset.tone).toBe('neutral')
+    await at(0)
+    await rep(); await rep()
+    expect($('[data-count-line]').textContent).toContain('3/3')
+    expect(band().dataset.ticks).toBe('yes')
+    expect($('[data-cable-bars]').dataset.calibrated).toBe('yes')
+    expect($('[data-cable-bars]').dataset.rangeSource).toBe('trainer')
+    await at(70)
+    expect(bar('a').dataset.tone).toBe('neutral')
+    expect(bar('a').querySelector('[data-fill]').style.background).toMatch(/8e8e93|142, 142, 147/)
+    await at(139)
+    expect(bar('a').dataset.tone).toBe('top')
+    await at(170, 60)
+    expect(bar('a').dataset.tone).toBe('out')
+    expect(bar('a').querySelector('[data-fill]').style.background).toMatch(/ff9f0a|255, 159, 10/)
+    expect(bar('b').dataset.tone).toBe('neutral')
+  }, 30_000)
+
+  it('on the camera\'s edges too, and the TV gets them at most every 100 ms', async () => {
+    known()
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [], getVideoTracks: () => [], getAudioTracks: () => [] })) }, configurable: true, writable: true })
+    const tv = { status: vi.fn(async () => ({ supported: true, connected: true })), update: vi.fn(async () => {}), camera: vi.fn(async o => ({ on: !!o.on })), startRecording: vi.fn(), stopRecording: vi.fn(), saveRecording: vi.fn(), addListener: vi.fn(() => ({ remove: vi.fn() })) }
+    setTrainerTVPlugin(tv)
+    await connected()
+    await click('[data-camera]')
+    await click('[data-start]')
+    await tick(3100)
+    const cam = $('[data-lift-camera]')
+    expect(cam.querySelector('[data-cable-bars]')).not.toBeNull()
+    const n = tv.update.mock.calls.length
+    for (let i = 0; i < 10; i++) { box.pos = 10 + i * 5; box.posB = 5; await tick(40) }
+    const sent = tv.update.mock.calls.slice(n).map(c => c[0].cables).filter(Boolean)
+    // 400 ms of readings every 40 ms: about 4 sends, never one per reading
+    expect(sent.length).toBeGreaterThanOrEqual(2)
+    expect(sent.length).toBeLessThanOrEqual(6)
+    await tick(200)
+    const lastC = tv.update.mock.calls.at(-1)[0].cables
+    expect(lastC.a.f).toBeGreaterThan(lastC.b.f)
+    expect(lastC.a.color).toMatch(/^#/)
+  }, 30_000)
 })

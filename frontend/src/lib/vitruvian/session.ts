@@ -154,7 +154,8 @@ export interface SessionEvents {
   state: (s: SessionState) => void
   alarm: (a: Alarm) => void
   command: (c: CommandLogEntry) => void
-  reps: (r: { warmup: number, working: number, target: number | null, source: 'machine' | 'position' }) => void
+  /** `range`: the machine's own learned range (24-byte notifications only; unit UNVERIFIED, cable-bars.ts). */
+  reps: (r: { warmup: number, working: number, target: number | null, source: 'machine' | 'position', range?: { top: number, bottom: number } }) => void
   sample: (s: Sample) => void
   live: (l: LiveStats) => void
   stopped: (r: StopResult) => void
@@ -713,7 +714,8 @@ export class VitruvianSession {
     }
     s.lastReps = r
     if (s.warmup + s.working > before) this.repDone(s)
-    this.emit('reps', { warmup: s.warmup, working: s.working, target: s.target, source: 'machine' })
+    const range = !r.isLegacy && Number.isFinite(r.rangeTop) && Number.isFinite(r.rangeBottom) && r.rangeTop > r.rangeBottom ? { top: r.rangeTop, bottom: r.rangeBottom } : undefined
+    this.emit('reps', { warmup: s.warmup, working: s.working, target: s.target, source: 'machine', ...(range ? { range } : {}) })
     this.reachedTarget(s)
   }
 

@@ -42,7 +42,7 @@ import { Button, Row, Section, Segmented, Stepper } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
-import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopButton, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import { LiftCamera, useTrainerTV, useRecordAudio } from '../components/LiftCamera.jsx'
 import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView } from '../lib/lift-camera.ts'
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
@@ -55,7 +55,7 @@ import {
   saveCap, passIsAdmin, coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, echoLoadOf, markEchoLoad,
   cleanVitruvianSettings,
-  REP_SOUNDS, repSoundsOf,
+  REP_SOUNDS, repSoundsOf, cablesForTv,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, parseVoiceEntry, clampKgPerCable,
   unitOf, unitToKg, fmtWeight, KG_PER_LB, capInUnit, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
@@ -77,6 +77,8 @@ function SaveToRoutineSheet({ targets, onPick }) {
 
 const PARTNER_POLL_MS = 4000
 const OUTBOX_TICK_MS = 5000
+/** The TV's cable bars: at most this often (about 10 a second). */
+const TV_CABLES_MS = 100
 /** Sets for someone else that wait to be saved, kept on this device (per signed-in person). */
 const OUTBOX_KEY = 'mjh_vitruvian_outbox_v1'
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
@@ -879,8 +881,23 @@ function Trainer({ pass, onGateLost }) {
   }
   // The camera shows only in the lift view (the same rule as shownView, below).
   const liftShown = !!(rot || running || countdown !== null || !classes.length || view === 'lift')
+  // The cable bars on the TV: the newest reading at most every 100 ms (smooth, and cheap: the
+  // trainer screen itself is not drawn again for it). Off between sets.
   const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart })
   const overlay = { ...liftView, ...(echoKgText !== null ? { kg: echoKgText } : {}), time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
+  useEffect(() => {
+    const push = tv.pushCables
+    if (!running || !tv.available) { push(null); return undefined }
+    let last = 0
+    let timer = null
+    const send = () => { timer = null; last = Date.now(); push(cablesForTv(machine.cables.get())) }
+    const off = machine.cables.subscribe(() => {
+      const wait = TV_CABLES_MS - (Date.now() - last)
+      if (wait <= 0) send()
+      else if (timer === null) timer = setTimeout(send, wait)
+    })
+    return () => { off(); if (timer !== null) clearTimeout(timer) }
+  }, [running, tv.available])
   const pickTvRotation = v => { setTvRotation(v); writeTvRotation(v) }
 
   const exName = nameOf(val.exId)
@@ -1043,6 +1060,7 @@ function Trainer({ pass, onGateLost }) {
 
     {cameraOn && shownView === 'lift' && <LiftCamera facing={facing} onFacing={setFacing} onClose={() => setCameraOn(false)}
       overlay={overlay} inSet={inSet} nativeCamera={tv.connected} tv={tv.plugin} audio={recAudio}
+      bars={running ? <CableBars cables={machine.cables} className="lc-cables" /> : null}
       action={startUnderCamera && !inSet ? <div className="vt-cam-start" data-start-under-camera>
         {startButton}
         {voiceKind && <Button variant={commandsOn ? 'primary' : 'tinted'} icon="mic" className="vt-voice-q" aria-pressed={commandsOn} onClick={toggleVoice} data-voice-quick>{t('Voice')}</Button>}
@@ -1112,6 +1130,7 @@ function Trainer({ pass, onGateLost }) {
     {rot && selClass && selClass.parts.length > 1 && circuitId === selClass.id && <ClassPartBar cls={selClass} part={classSel.part} onNext={running || countdown !== null ? null : nextCircuit} />}
 
     {running ? <div className="vt-live" data-live>
+      <CableBars cables={machine.cables} className="vt-live-cables" />
       {cur && <div className="vt-live-who">{cur.name}</div>}
       <RepCounter count={count} warmupTarget={machine.warmupTarget} numAttr="data-reps" />
       <div className="sub vt-center">
@@ -1254,7 +1273,7 @@ const CSS = `
 .vt-count { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: color-mix(in srgb, var(--bg, #000) 88%, transparent); }
 .vt-count-n { font-size: 160px; font-weight: 800; color: var(--acc); line-height: 1; font-variant-numeric: tabular-nums; }
 .vt-count-who, .vt-live-who { font-size: 44px; font-weight: 800; text-align: center; }
-.vt-live { border-radius: 20px; padding: 18px 16px; margin: 8px 0 16px; background: var(--card, rgba(127,127,127,.08)); }
+.vt-live { position: relative; border-radius: 20px; padding: 18px 22px; margin: 8px 0 16px; background: var(--card, rgba(127,127,127,.08)); }
 .vt-reps { display: flex; justify-content: center; align-items: baseline; gap: 10px; }
 .vt-reps-n { font-size: 112px; font-weight: 800; line-height: 1; color: var(--acc); font-variant-numeric: tabular-nums; }
 .vt-reps-of { font-size: 32px; opacity: .6; }

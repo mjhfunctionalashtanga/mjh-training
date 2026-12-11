@@ -72,6 +72,14 @@ export function useTrainerTV(state) {
   const pusher = useRef(null)
   const stateRef = useRef(state)
   stateRef.current = state
+  // The cable bars (lib/vitruvian/cable-bars.ts cablesForTv): sent between the screen's own pushes,
+  // by the trainer at its own pace; every push carries the newest.
+  const cablesRef = useRef(null)
+  const pushCables = useRef(c => {
+    if (c === cablesRef.current) return
+    cablesRef.current = c
+    pusher.current?.push({ ...stateRef.current, cables: c })
+  }).current
   useEffect(() => {
     if (!tv) return undefined
     let live = true
@@ -90,8 +98,8 @@ export function useTrainerTV(state) {
   }, [tv])
   // Pushed with or without a TV: the native side keeps the newest, so a TV that connects mid-set
   // shows the count at once.
-  useEffect(() => { if (tv) pusher.current?.push(state) })
-  return { available: !!tv, connected: !!tv && connected, plugin: tv }
+  useEffect(() => { if (tv) pusher.current?.push({ ...state, cables: cablesRef.current }) })
+  return { available: !!tv, connected: !!tv && connected, plugin: tv, pushCables }
 }
 
 /** Keeps a finished video on this device only. Resolves the line to show. */
@@ -117,9 +125,9 @@ async function keepVideo(blob, name) {
  * from the trainer (lib/lift-camera.ts countParts), `inSet` a countdown or a set running,
  * `nativeCamera` the TV has the camera (useTrainerTV), `tv` its plugin, `action` what goes right under
  * the picture, above its buttons (the trainer's Start set while idle), `audio` whether a recording
- * takes sound (the trainer's settings sheet, useRecordAudio).
+ * takes sound (the trainer's settings sheet, useRecordAudio), `bars` the cable bars on the picture's edges.
  */
-export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCamera = false, tv = null, action = null, audio = false }) {
+export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCamera = false, tv = null, action = null, audio = false, bars = null }) {
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const [status, setStatus] = useState('starting')
@@ -267,6 +275,7 @@ export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCa
       {!nativeCamera && <video ref={videoRef} className={'lc-video' + (mirror ? ' lc-mirror' : '')} data-camera-video data-mirrored={mirror ? 'yes' : 'no'} playsInline muted autoPlay />}
       {nativeCamera && <div className="lc-msg" data-camera-on-tv>{t('The camera is showing on the TV.')}</div>}
       {problem && <div className="lc-msg" role="status" data-camera-problem={status}>{problem}</div>}
+      {bars}
       <div className="lc-over" data-camera-overlay>
         <div className="lc-top">
           {overlay.who ? <span className="lc-who">{overlay.who}</span> : <span />}
