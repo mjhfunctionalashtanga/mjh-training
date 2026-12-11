@@ -6197,7 +6197,6 @@ export default {
   "No class matches that.": "Nincs ilyen óra.",
   "Circuit {0} of {1}": "{0}. kör / {1}",
   "Next circuit": "Következő kör",
-  "Next set": "Következő sorozat",
   "Side {0}": "{0}. oldal",
   "{0} supersets": "{0} szuperszett",
   "Vitruvian only": "Csak Vitruvian",

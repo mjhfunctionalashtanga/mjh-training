@@ -6249,7 +6249,6 @@ export default {
   "No class matches that.": "لا توجد حصة تطابق ذلك.",
   "Circuit {0} of {1}": "الدائرة {0} من {1}",
   "Next circuit": "الدائرة التالية",
-  "Next set": "المجموعة التالية",
   "Side {0}": "الجانب {0}",
   "{0} supersets": "{0} مجموعات مركّبة",
   "Vitruvian only": "Vitruvian فقط",

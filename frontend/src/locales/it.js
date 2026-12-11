@@ -6204,7 +6204,6 @@ export default {
   "No class matches that.": "Nessuna lezione corrisponde.",
   "Circuit {0} of {1}": "Circuito {0} di {1}",
   "Next circuit": "Circuito successivo",
-  "Next set": "Serie successiva",
   "Side {0}": "Lato {0}",
   "{0} supersets": "{0} superserie",
   "Vitruvian only": "Solo Vitruvian",

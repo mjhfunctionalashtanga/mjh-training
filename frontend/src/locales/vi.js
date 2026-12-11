@@ -6160,7 +6160,6 @@ export default {
   "No class matches that.": "Không có lớp nào khớp.",
   "Circuit {0} of {1}": "Vòng {0}/{1}",
   "Next circuit": "Vòng tiếp theo",
-  "Next set": "Hiệp tiếp theo",
   "Side {0}": "Bên {0}",
   "{0} supersets": "{0} superset",
   "Vitruvian only": "Chỉ Vitruvian",

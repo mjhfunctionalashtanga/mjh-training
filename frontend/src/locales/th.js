@@ -6205,7 +6205,6 @@ export default {
   "No class matches that.": "ไม่มีคลาสที่ตรงกัน",
   "Circuit {0} of {1}": "เซอร์กิต {0} จาก {1}",
   "Next circuit": "เซอร์กิตถัดไป",
-  "Next set": "เซตถัดไป",
   "Side {0}": "ข้าง {0}",
   "{0} supersets": "{0} ซูเปอร์เซต",
   "Vitruvian only": "เฉพาะ Vitruvian",

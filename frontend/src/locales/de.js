@@ -6214,7 +6214,6 @@ export default {
   "No class matches that.": "Kein Kurs passt dazu.",
   "Circuit {0} of {1}": "Zirkel {0} von {1}",
   "Next circuit": "Nächster Zirkel",
-  "Next set": "Nächster Satz",
   "Side {0}": "Seite {0}",
   "{0} supersets": "{0} Supersätze",
   "Vitruvian only": "Nur Vitruvian",

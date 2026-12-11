@@ -6198,7 +6198,6 @@ export default {
   "No class matches that.": "Таких занятий нет.",
   "Circuit {0} of {1}": "Круг {0} из {1}",
   "Next circuit": "Следующий круг",
-  "Next set": "Следующий подход",
   "Side {0}": "Сторона {0}",
   "{0} supersets": "Суперсетов: {0}",
   "Vitruvian only": "Только Vitruvian",

@@ -6194,7 +6194,6 @@ export default {
   "No class matches that.": "Żadne zajęcia nie pasują.",
   "Circuit {0} of {1}": "Obwód {0} z {1}",
   "Next circuit": "Następny obwód",
-  "Next set": "Następna seria",
   "Side {0}": "Strona {0}",
   "{0} supersets": "Superserie: {0}",
   "Vitruvian only": "Tylko Vitruvian",

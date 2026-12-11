@@ -6194,7 +6194,6 @@ export default {
   "No class matches that.": "没有符合的课程。",
   "Circuit {0} of {1}": "第 {0} 个循环，共 {1} 个",
   "Next circuit": "下一个循环",
-  "Next set": "下一组",
   "Side {0}": "第 {0} 侧",
   "{0} supersets": "{0} 组超级组",
   "Vitruvian only": "仅 Vitruvian",

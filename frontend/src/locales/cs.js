@@ -6160,7 +6160,6 @@ export default {
   "No class matches that.": "Žádná lekce tomu neodpovídá.",
   "Circuit {0} of {1}": "Okruh {0} z {1}",
   "Next circuit": "Další okruh",
-  "Next set": "Další série",
   "Side {0}": "Strana {0}",
   "{0} supersets": "{0} supersérií",
   "Vitruvian only": "Jen Vitruvian",

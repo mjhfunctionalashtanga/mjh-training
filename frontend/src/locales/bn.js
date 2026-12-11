@@ -6273,7 +6273,6 @@ export default {
   "No class matches that.": "এমন কোনো ক্লাস নেই।",
   "Circuit {0} of {1}": "সার্কিট {0}/{1}",
   "Next circuit": "পরের সার্কিট",
-  "Next set": "পরের সেট",
   "Side {0}": "দিক {0}",
   "{0} supersets": "{0}টি সুপারসেট",
   "Vitruvian only": "শুধু Vitruvian",

@@ -6194,7 +6194,6 @@ export default {
   "No class matches that.": "맞는 수업이 없어요.",
   "Circuit {0} of {1}": "서킷 {0}/{1}",
   "Next circuit": "다음 서킷",
-  "Next set": "다음 세트",
   "Side {0}": "{0}번째 쪽",
   "{0} supersets": "슈퍼세트 {0}개",
   "Vitruvian only": "Vitruvian 전용",
