@@ -88,9 +88,10 @@ const tone = (freq, dur, when, { peak = 0.35, hold = 0, bright = false, timbre =
   sleepAfter(when + dur + 0.05)
 }
 
-export function beep(enabled, freq, dur, when) {
+// `peak` (0..1, optional): a quieter or louder tone than the usual 0.35 (the Vitruvian's rep sounds).
+export function beep(enabled, freq, dur, when, peak) {
   if (!enabled) return
-  try { tone(freq || 880, dur || 0.18, when || 0) } catch (e) { /* */ }
+  try { tone(freq || 880, dur || 0.18, when || 0, peak > 0 && peak <= 1 ? { peak } : undefined) } catch (e) { /* */ }
 }
 
 // A run of beeps queued at once ([freq, dur, when] each, `when` in seconds from now), all through

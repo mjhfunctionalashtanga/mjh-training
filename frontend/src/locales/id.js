@@ -6204,4 +6204,9 @@ export default {
   "Instruction": "Petunjuk",
   "e.g. then press Unlock": "mis. lalu tekan Unlock",
   "Remove door code": "Hapus kode pintu",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "Suara repetisi",
+  "Tones": "Nada",
+  "Two more": "Dua lagi",
+  "Last one": "Yang terakhir",
 };

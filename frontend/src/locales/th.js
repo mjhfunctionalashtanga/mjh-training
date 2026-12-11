@@ -6250,4 +6250,9 @@ export default {
   "Instruction": "คำแนะนำ",
   "e.g. then press Unlock": "เช่น จากนั้นกด Unlock",
   "Remove door code": "ลบรหัสประตู",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "เสียงนับครั้ง",
+  "Tones": "เสียงบี๊บ",
+  "Two more": "อีกสองครั้ง",
+  "Last one": "ครั้งสุดท้าย",
 }

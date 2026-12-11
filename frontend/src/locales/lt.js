@@ -6235,4 +6235,9 @@ export default {
   "Instruction": "Nurodymas",
   "e.g. then press Unlock": "pvz., tada spausk Unlock",
   "Remove door code": "Pašalinti durų kodą",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "Pakartojimų garsai",
+  "Tones": "Signalai",
+  "Two more": "Dar du",
+  "Last one": "Paskutinis",
 }

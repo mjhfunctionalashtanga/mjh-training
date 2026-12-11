@@ -6239,4 +6239,9 @@ export default {
   "Instruction": "Instrução",
   "e.g. then press Unlock": "p. ex. depois carrega em Unlock",
   "Remove door code": "Remover código da porta",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "Sons das repetições",
+  "Tones": "Bipes",
+  "Two more": "Mais duas",
+  "Last one": "A última",
 }

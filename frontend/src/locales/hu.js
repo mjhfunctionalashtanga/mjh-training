@@ -6242,4 +6242,9 @@ export default {
   "Instruction": "Útmutatás",
   "e.g. then press Unlock": "pl. utána nyomd meg: Unlock",
   "Remove door code": "Ajtókód eltávolítása",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "Ismétlés hangjai",
+  "Tones": "Hangjelzés",
+  "Two more": "Még kettő",
+  "Last one": "Az utolsó",
 }

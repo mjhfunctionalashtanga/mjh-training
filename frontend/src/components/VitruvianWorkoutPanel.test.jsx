@@ -13,10 +13,13 @@ import { programFrame, toHex } from '../lib/vitruvian/protocol.ts'
 import { SETTINGS_KEY } from '../lib/vitruvian/control.ts'
 
 vi.mock('../lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), chime: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn() }))
+vi.mock('../lib/speech.js', async orig => ({ ...(await orig()), speak: vi.fn(async () => true) }))
 vi.mock('../lib/api.js', () => ({ api: vi.fn(), beacon: vi.fn(), appBase: () => '/' }))
 // The panel exists only in a VITE_VITRUVIAN=1 build: decided when Workout.jsx loads.
 vi.stubEnv('VITE_VITRUVIAN', '1')
 const { api } = await import('../lib/api.js')
+const { beep, unlock } = await import('../lib/sound.js')
+const { speak } = await import('../lib/speech.js')
 const { default: Workout, _resetHintQuiet } = await import('../views/Workout.jsx')
 const { DEF, useStore } = await import('../store/useStore.js')
 const { useUI } = await import('../store/useUI.js')
@@ -370,6 +373,48 @@ describe('the way out after a set', () => {
     expect($('[data-compact]')).toBeNull()
     expect($('[data-vit-live]')).not.toBeNull()
     expect($('[data-vit-stop]')).not.toBeNull()
+  }, 30_000)
+})
+
+// Rep sounds (lib/vitruvian/rep-cues.ts): Off, Tones (the default) or Voice, from the profile.
+describe('rep sounds', () => {
+  // The workout's own set tick (1040 Hz) is not a rep sound.
+  const ours = () => beep.mock.calls.map(c => c[1]).filter(f => f !== 1040)
+  const runSet = async sounds => {
+    session(plain())
+    if (sounds) useStore.getState().update(s => { s.vitRepSounds = sounds })
+    await mount()
+    await connect()
+    beep.mockClear(); unlock.mockClear(); speak.mockClear()
+    await click('[data-vit-start]')
+    await tick(3100)
+    await lift(3 + 4)
+    await tick(50)
+    expect($('[data-vit-live]')).toBeNull()
+  }
+
+  it('Tones by default: started in the Start tap; 3 soft warm-up beeps, 3 rep beeps, a two-note last rep, the finish', async () => {
+    await runSet(null)
+    expect(unlock).toHaveBeenCalled()
+    const freqs = ours()
+    expect(freqs.filter(f => f === 523)).toHaveLength(3)
+    expect(freqs.filter(f => f === 1047)).toHaveLength(3)
+    expect(freqs.filter(f => f === 1319 || f === 1760)).toHaveLength(2)
+    expect(freqs.slice(-3)).toEqual([880, 1175, 1568])
+    expect(speak).not.toHaveBeenCalled()
+  }, 30_000)
+
+  it('Voice: Go, the count, One more, Done; never a tone', async () => {
+    await runSet('voice')
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!', '1', 'Two more', 'One more', 'Done'])
+    expect(speak.mock.calls.every(c => c[1].queue === false)).toBe(true)
+    expect(ours()).toEqual([])
+  }, 30_000)
+
+  it('Off: nothing', async () => {
+    await runSet('off')
+    expect(ours()).toEqual([])
+    expect(speak).not.toHaveBeenCalled()
   }, 30_000)
 })
 

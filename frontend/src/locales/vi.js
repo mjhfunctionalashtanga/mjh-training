@@ -6205,4 +6205,9 @@ export default {
   "Instruction": "Hướng dẫn",
   "e.g. then press Unlock": "vd: sau đó bấm Unlock",
   "Remove door code": "Xóa mã cửa",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "Âm thanh mỗi lần lặp",
+  "Tones": "Tiếng bíp",
+  "Two more": "Thêm hai lần",
+  "Last one": "Lần cuối",
 };

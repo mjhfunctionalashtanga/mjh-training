@@ -6232,4 +6232,9 @@ export default {
   "Instruction": "說明",
   "e.g. then press Unlock": "例如：然後按 Unlock",
   "Remove door code": "移除門禁密碼",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "次數提示音",
+  "Tones": "提示音",
+  "Two more": "再兩下",
+  "Last one": "最後一下",
 }

@@ -6205,4 +6205,9 @@ export default {
   "Instruction": "Pokyn",
   "e.g. then press Unlock": "např. pak stiskni Unlock",
   "Remove door code": "Odebrat kód ke dveřím",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "Zvuky opakování",
+  "Tones": "Tóny",
+  "Two more": "Ještě dvě",
+  "Last one": "Poslední",
 }

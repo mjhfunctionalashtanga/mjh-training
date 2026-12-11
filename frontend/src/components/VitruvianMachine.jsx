@@ -20,7 +20,12 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
 import { useWakeLock } from '../lib/wakelock.js'
+import { beep, unlock } from '../lib/sound.js'
+import { speak, voiceOpts, speechLang, voiceSpeaks } from '../lib/speech.js'
+import { MOBILE } from '../lib/mobile.js'
+import { useStore } from '../store/useStore.js'
 import {
+  repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES,
   controlGate, gateStillHolds, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
   loadTrainerSettings, recordLoadedSet, setCapFor, lifterHasRun, effectiveSettings, vitruvianEnabled, bluetoothAvailable,
 } from '../lib/vitruvian/control.ts'
@@ -29,6 +34,34 @@ const GATE_RECHECK_MS = 30_000
 const COUNTDOWN_FROM = 3
 export const fmtKg = v => (Math.round(v * 10) / 10).toString()
 const pct = f => (typeof f === 'number' ? Math.round(f * 100) : null)
+
+// ---------------------------------------------------------------------------------------------
+// Rep sounds (lib/vitruvian/rep-cues.ts): Off, Tones or Voice, from the synced profile. Tones are
+// Web Audio, which the iPhone app keeps 'ambient' (lib/sound.js): it mixes with music and never
+// stops it, and keeps to the ring/silent switch. Voice is speak() (lib/speech.js): the phone's own
+// voice in the apps (native, music turned down for a moment, then back), speechSynthesis on the web.
+
+/** Speaks in English when the browser lists voices and none speaks the app's language. */
+function englishOnly() {
+  if (MOBILE) return false
+  try {
+    const synth = typeof window !== 'undefined' ? window.speechSynthesis : null
+    const voices = synth?.getVoices?.() || []
+    return voices.length > 0 && !voices.some(v => voiceSpeaks(v.lang, speechLang()))
+  } catch { return false }
+}
+function sayCue(p) {
+  try {
+    const S = useStore.getState().S
+    const en = englishOnly()
+    const text = 'n' in p ? String(p.n) : en ? p.text : t(p.text)
+    void speak(text, { ...voiceOpts(S), queue: false, ...(en ? { lang: 'en-US' } : {}) })
+  } catch { /* a cue never gets in the way of a set */ }
+}
+const playTones = tones => { for (const [f, d, w, peak] of tones) beep(true, f, d, w, peak) }
+const soundsNow = () => { try { return repSoundsOf(useStore.getState().S) } catch { return 'off' } }
+/** Set ends that get the finish sound (the safety stops have their own alarm). */
+const FINISH_REASONS = new Set(['complete', 'user', 'stall'])
 
 /** The gate's pass, asked once on mount: null until (and unless) the server says so. */
 export function useVitruvianPass(enabled = true) {
@@ -146,6 +179,27 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     cb.current.onCancelled?.()
   }
 
+  // The rep sounds of the set running: the last count heard, its warm-up and target, Done said.
+  const cueRef = useRef({ prev: null, warmup: 3, target: null, done: false })
+  const repCue = r => {
+    const c = cueRef.current
+    const prev = c.prev
+    c.prev = r
+    const mode = soundsNow()
+    if (mode === 'off') return
+    for (const e of repEvents(prev, r, c.warmup)) {
+      if (mode === 'tones') { const tn = toneFor(e); if (tn) playTones(tn) }
+      else { const p = phraseFor(e, c.target); if (p) { if ('text' in p && p.text === 'Done') c.done = true; sayCue(p) } }
+    }
+  }
+  const finishCue = r => {
+    const c = cueRef.current
+    const mode = soundsNow()
+    if (mode === 'off' || !FINISH_REASONS.has(r?.reason)) return
+    if (mode === 'tones') playTones(FINISH_TONES)
+    else if (!c.done) sayCue({ text: 'Done' })
+  }
+
   const connect = async () => {
     if (busy || connected) return
     setBusy(true)
@@ -167,9 +221,9 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
       const s = createTrainerSession(pass, linkRef.current, st)
       s.on('state', setState)
       s.on('alarm', a => setAlarm(a))
-      s.on('reps', r => setCount(r))
+      s.on('reps', r => { setCount(r); repCue(r) })
       s.on('live', l => { setLive(l); setLoadedKg(l.kgPerCable) })
-      s.on('finished', r => cb.current.onFinished?.(r))
+      s.on('finished', r => { finishCue(r); cb.current.onFinished?.(r) })
       sessionRef.current = s
       setState(s.state)
       setLinkState('connected')
@@ -241,6 +295,8 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     try { c = s.prepareSet(r.plan) } catch (e) { setProblem(e?.message || String(e)); return false }
     setProblem('')
     onArmed?.()
+    // Inside the Start tap: the audio context starts here, so the rep sounds can play later (iOS).
+    if (soundsNow() === 'tones') unlock(true)
     let n = COUNTDOWN_FROM
     setCountdown(n)
     const timer = setInterval(() => {
@@ -251,6 +307,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
       setCountdown(null)
       if (!s.confirm(c)) { setProblem(t('The set was cancelled.')); cb.current.onCancelled?.(); return }
       setCount({ warmup: 0, working: 0, target: c.reps, source: 'position' })
+      cueRef.current = { prev: { warmup: 0, working: 0, target: c.reps }, warmup: c.warmupReps ?? 3, target: c.reps, done: false }
       setLive(null)
       setLoadedKg(c.kgPerCable)
       s.startSet(c).then(() => {

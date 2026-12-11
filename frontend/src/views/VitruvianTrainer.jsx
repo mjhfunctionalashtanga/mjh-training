@@ -43,6 +43,7 @@ import {
   saveCap, passIsAdmin, coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
   cleanVitruvianSettings,
+  REP_SOUNDS, repSoundsOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX,
 } from '../lib/vitruvian/control.ts'
 
@@ -50,6 +51,7 @@ const PARTNER_POLL_MS = 4000
 const OUTBOX_TICK_MS = 5000
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
 const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
+const SOUND_NAMES = { off: () => t('Off'), tones: () => t('Tones'), voice: () => t('Voice') }
 /** Set ends that log on their own; the safety stops offer a button instead. */
 const AUTO_LOG = new Set(['complete', 'user', 'stall'])
 /** From this many classes on, the list gets a search box and a "Next class" row instead of every class. */
@@ -153,6 +155,7 @@ function Trainer({ pass, onGateLost }) {
   const { connected, linkState, device, busy, running, alarm, setAlarm, countdown, count, live, loadedKg, problem, setProblem, settings, setSettings, connect, disconnect, stop, changeLive } = machine
 
   const user = useStore(s => s.user)
+  const repSounds = useStore(s => repSoundsOf(s.S))
   const meId = user?.id || 'me'
   const cur = rot ? onMachine(rot) : null
   const lifterId = cur ? cur.id : meId
@@ -643,6 +646,13 @@ function Trainer({ pass, onGateLost }) {
         partner={partner} onStartPartner={startPartner} onEndPartner={endPartner} onAddGuest={addGuest}
         onStart={startTogether} problem={setupProblem}
       />}
+
+      {/* Rep sounds: one of Off, Tones, Voice (lib/vitruvian/rep-cues.ts), in the synced profile. */}
+      <Section title={t('Rep sounds')}>
+        <div className="vt-pad" data-rep-sounds>
+          <Segmented options={REP_SOUNDS.map(m => ({ value: m, label: SOUND_NAMES[m]() }))} value={repSounds} onChange={m => update(s => { s.vitRepSounds = m })} />
+        </div>
+      </Section>
 
       {isAdmin && <Section title={t('Admin limits')} footer={t('Saved in this browser. A person new to a machine starts at 5 kg per cable.')}>
         <Stepper label={t('Weight cap per cable')} unit="kg" value={settings.capKg} step={0.5} min={CAP_BOUNDS.min} max={CAP_BOUNDS.max} onChange={saveAdminCap} disabled={connected} />

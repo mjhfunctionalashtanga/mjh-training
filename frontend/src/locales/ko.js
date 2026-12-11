@@ -6239,4 +6239,9 @@ export default {
   "Instruction": "안내",
   "e.g. then press Unlock": "예: 그다음 Unlock 누르기",
   "Remove door code": "출입문 비밀번호 삭제",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "반복 소리",
+  "Tones": "신호음",
+  "Two more": "두 번 더",
+  "Last one": "마지막",
 }

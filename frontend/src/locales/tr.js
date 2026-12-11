@@ -6239,4 +6239,9 @@ export default {
   "Instruction": "Açıklama",
   "e.g. then press Unlock": "örn. sonra Unlock tuşuna bas",
   "Remove door code": "Kapı kodunu kaldır",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "Tekrar sesleri",
+  "Tones": "Bip sesleri",
+  "Two more": "İki tane daha",
+  "Last one": "Son bir tane",
 }

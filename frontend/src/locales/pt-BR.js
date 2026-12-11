@@ -4647,6 +4647,11 @@ export const PT_BR_OVERRIDES = {
   "Instruction": "Instrução",
   "e.g. then press Unlock": "ex.: depois aperte Unlock",
   "Remove door code": "Remover código da porta",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "Sons das repetições",
+  "Tones": "Bipes",
+  "Two more": "Mais duas",
+  "Last one": "A última",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

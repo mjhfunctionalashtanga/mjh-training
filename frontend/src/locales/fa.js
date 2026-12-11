@@ -6205,4 +6205,9 @@ export default {
   "Instruction": "راهنما",
   "e.g. then press Unlock": "مثلاً: بعد Unlock را بزن",
   "Remove door code": "حذف رمز در",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "صدای تکرارها",
+  "Tones": "بوق",
+  "Two more": "دو تای دیگر",
+  "Last one": "آخری",
 }

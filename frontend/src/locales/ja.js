@@ -6171,4 +6171,9 @@ export default {
   "Instruction": "説明",
   "e.g. then press Unlock": "例：そのあと Unlock を押す",
   "Remove door code": "ドアの暗証番号を削除",
+  // --- Vitruvian rep sounds (MJH Training fork, lib/vitruvian/rep-cues.ts) ---
+  "Rep sounds": "レップの音",
+  "Tones": "トーン",
+  "Two more": "あと2回",
+  "Last one": "ラスト1回",
 }
