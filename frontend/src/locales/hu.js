@@ -6356,4 +6356,6 @@ export default {
   // --- Vitruvian group circuit: who is where ---
   "Station {0} · {1}": "{0}. állomás · {1}",
   "Waiting for the machine": "A gépre vár",
+  // --- Vitruvian trainer: the cable picker's filter chips (MJH Training fork) ---
+  "Filter by target area": "Szűrés célterület szerint",
 }

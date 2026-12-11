@@ -6319,4 +6319,6 @@ export default {
   // --- Vitruvian group circuit: who is where ---
   "Station {0} · {1}": "Trạm {0} · {1}",
   "Waiting for the machine": "Đang chờ máy",
+  // --- Vitruvian trainer: the cable picker's filter chips (MJH Training fork) ---
+  "Filter by target area": "Lọc theo vùng tập",
 };

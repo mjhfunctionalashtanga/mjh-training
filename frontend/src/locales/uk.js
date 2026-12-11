@@ -6350,4 +6350,6 @@ export default {
   // --- Vitruvian group circuit: who is where ---
   "Station {0} · {1}": "Станція {0} · {1}",
   "Waiting for the machine": "Чекає на тренажер",
+  // --- Vitruvian trainer: the cable picker's filter chips (MJH Training fork) ---
+  "Filter by target area": "Фільтрувати за зоною",
 }

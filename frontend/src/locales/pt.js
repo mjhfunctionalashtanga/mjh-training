@@ -6353,4 +6353,6 @@ export default {
   // --- Vitruvian group circuit: who is where ---
   "Station {0} · {1}": "Estação {0} · {1}",
   "Waiting for the machine": "À espera da máquina",
+  // --- Vitruvian trainer: the cable picker's filter chips (MJH Training fork) ---
+  "Filter by target area": "Filtrar por zona-alvo",
 }

@@ -4761,6 +4761,8 @@ export const PT_BR_OVERRIDES = {
   // --- Vitruvian group circuit: who is where ---
   "Station {0} · {1}": "Estação {0} · {1}",
   "Waiting for the machine": "Esperando a máquina",
+  // --- Vitruvian trainer: the cable picker's filter chips (MJH Training fork) ---
+  "Filter by target area": "Filtrar por área-alvo",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

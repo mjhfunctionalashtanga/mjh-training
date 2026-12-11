@@ -6319,4 +6319,6 @@ export default {
   // --- Vitruvian group circuit: who is where ---
   "Station {0} · {1}": "ایستگاه {0} · {1}",
   "Waiting for the machine": "در انتظار دستگاه",
+  // --- Vitruvian trainer: the cable picker's filter chips (MJH Training fork) ---
+  "Filter by target area": "فیلتر بر اساس ناحیه هدف",
 }

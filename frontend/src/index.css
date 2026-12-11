@@ -2435,6 +2435,17 @@ body.no-tabbar #timer.countin{box-shadow:inset 0 var(--hair) 0 var(--acc),0 -10p
   background:var(--bg-el);
 }
 :root[data-theme="light"] .picker-search{background:var(--bg)}
+/* The Vitruvian cable picker (components/CableExercisePicker.jsx): the search and the filter chips
+   are one sticky bar; each section's header sticks just under it (--cxp-top, the bar's measured
+   height). The chips scroll sideways inside their row, never the sheet; a long name wraps. */
+.cxp-bar{z-index:3;display:flex;flex-direction:column;gap:8px;min-width:0;box-shadow:0 -8px 0 var(--bg-el)}
+:root[data-theme="light"] .cxp-bar{box-shadow:0 -8px 0 var(--bg)}
+.cxp-chips{min-width:0;max-width:100%;padding-bottom:2px}
+.cxp-chips .chip{white-space:nowrap}
+h4.sec.cxp-head{position:sticky;top:var(--cxp-top,0px);z-index:2;margin:0;padding:14px 4px 8px;background:var(--bg-el)}
+:root[data-theme="light"] h4.sec.cxp-head{background:var(--bg)}
+.cxp .item-open{min-width:0}
+.cxp .item .tt,.cxp .item .ss{min-width:0;overflow-wrap:anywhere}
 /* The swap picker's way to the Coach (#1003): full width above the lists, the accent on its icon. */
 .picker-coach{width:100%;margin:0 0 10px}
 .picker-coach .icn{color:var(--acc-ink)}
