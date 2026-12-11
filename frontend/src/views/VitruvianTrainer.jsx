@@ -57,7 +57,7 @@ import {
   REP_SOUNDS, repSoundsOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, parseVoiceEntry, clampKgPerCable,
-  unitOf, unitToKg, fmtWeight, KG_PER_LB, capInUnit, snapToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
+  unitOf, unitToKg, fmtWeight, KG_PER_LB, capInUnit, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
   parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang,
 } from '../lib/vitruvian/control.ts'
 
@@ -212,8 +212,13 @@ function Trainer({ pass, onGateLost }) {
   const say = (text, kind = 'info') => setLines(ls => [...ls.slice(-4), { id: Math.random(), text, kind }])
 
   /** One change to the settings of whoever is on (you, when nobody else trains). */
-  const patch = p => {
+  const patch = p0 => {
     const c = rotRef.current ? onMachine(rotRef.current) : null
+    // A planned weight on an lb screen: the whole pound at or under it (never more than the plan or
+    // the cap). The steppers and voice already hand whole pounds, which this leaves as they are.
+    const u = c ? unitOf(c.unit) : unitOf(useStore.getState().S.unit)
+    const p = 'kgPerCable' in p0 && u === 'lb' && typeof p0.kgPerCable === 'number'
+      ? { ...p0, kgPerCable: floorToUnit(p0.kgPerCable, 'lb', machine.capFor(c ? c.id : meId)) } : p0
     if (c) { setRot(r => adjust(r, c.id, p)); return }
     if ('exId' in p) setExId(p.exId)
     if ('mode' in p) setMode(p.mode)
@@ -588,7 +593,7 @@ function Trainer({ pass, onGateLost }) {
     const v = own?.v || base?.v
     const capC = machine.capFor(c.id)
     const kgRaw = startingKg({ slotKg: v?.kgPerCable ?? null, lastTopW: top, unit: c.unit, cap: capC })
-    const kgStart = unitOf(c.unit) === 'lb' ? snapToUnit(kgRaw, 'lb', capC) : kgRaw
+    const kgStart = floorToUnit(kgRaw, unitOf(c.unit), capC)
     return {
       exId: ex0, mode: v ? v.mode : mode, reps: v?.reps ?? reps, kgPerCable: kgStart, echoLevel: v?.echoLevel ?? echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v?.eccentricPct ?? ecc),
       // Only your own slot is ever a place to save to.
@@ -1078,10 +1083,13 @@ function Trainer({ pass, onGateLost }) {
 
 const CSS = `
 .vt { padding-bottom: 140px; }
-/* STOP is above everything (z 160); the sheets stand on top of its bar so their buttons stay reachable. */
-#modal-root { bottom: calc(116px + env(safe-area-inset-bottom)); }
-#modal-root .sheet { max-height: min(90vh, calc(100dvh - var(--sat, 0px) - 8px - 116px - env(safe-area-inset-bottom))); }
-#modal-root .center { max-height: calc(100dvh - 2 * var(--sat, 0px) - 24px - 116px - env(safe-area-inset-bottom)); }
+/* STOP is above everything (z 160); the sheets and the toast stand on top of its bar, never under it,
+   so their buttons stay reachable and nothing covers STOP (the workout panel's --vwp-h rules, with the bar's height). */
+#modal-root, .cp-screen { bottom: calc(116px + env(safe-area-inset-bottom)); }
+#modal-root .sheet { max-height: min(90vh, calc(100dvh - var(--sat) - 8px - 116px - env(safe-area-inset-bottom) - var(--native-kb, 0px))); }
+#modal-root .sheet:has(.picker-search), #modal-root .sheet:has(.kb-lift) { max-height: min(90vh, calc(100dvh - var(--sat) - 8px - 116px - env(safe-area-inset-bottom) - var(--native-kb, 0px)), calc(var(--picker-visual-height, 100vh) - var(--sat) - 8px)); }
+#modal-root .center { max-height: calc(100dvh - 2 * var(--sat) - 24px - 116px - env(safe-area-inset-bottom)); }
+#toast { bottom: calc(126px + env(safe-area-inset-bottom)); }
 .vt-hdr { position: sticky; top: var(--sat, 0px); z-index: 55; justify-content: flex-start; align-items: center; margin: 0 -4px 6px; padding: 6px 4px; background: var(--bg, #fff); }
 .vt-cam-b { margin-left: auto; }
 .vt-status { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }

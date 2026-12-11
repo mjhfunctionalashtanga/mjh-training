@@ -36,7 +36,7 @@ export { parseVoiceEntry, voiceLangFor, voiceRecognitionLang, type VoiceEntry } 
 export { parseVoiceCommand, voiceCommandsOf, stopWordsIn, type VoiceCommand } from './voice-entry.ts'
 export { clampKgPerCable }
 // The lifter's unit (units.ts): kg stays inside, lb at the edge, whole pounds, never over a cap.
-export { KG_PER_LB, unitOf, kgToUnit, unitToKg, fmtWeight, capInUnit, snapToUnit, stepWeight, atCap, liveStep, liveAtCap, STEP_IN, LIVE_STEP_IN, MIN_IN, type WeightUnit } from './units.ts'
+export { KG_PER_LB, unitOf, kgToUnit, unitToKg, fmtWeight, capInUnit, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, STEP_IN, LIVE_STEP_IN, MIN_IN, type WeightUnit } from './units.ts'
 // Just Lift (just-lift.ts): a set with no exercise picked, filed under the profile's own "Vitruvian lift".
 export { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise }
 export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }

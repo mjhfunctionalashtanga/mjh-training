@@ -21,6 +21,8 @@ export const LIVE_STEP_IN: Readonly<Record<WeightUnit, number>> = Object.freeze(
 export const MIN_IN: Readonly<Record<WeightUnit, number>> = Object.freeze({ kg: 0.5, lb: 2 })
 
 const EPS = 1e-6
+/** A whole pound stored to 4 places in kg reads back a hair under it (33 lb: 32.99989): still that pound. */
+const LB_EPS = 1e-3
 const r4 = (x: number): number => Math.round(x * 1e4) / 1e4
 
 /** kg as a number in the unit, to the tenth. */
@@ -45,7 +47,9 @@ export function fmtWeight(kg: number, unit: WeightUnit): string {
  */
 export function capInUnit(capKg: number, unit: WeightUnit): number {
   if (unit === 'kg') return capKg
-  return Math.floor(capKg / KG_PER_LB / STEP_IN.lb + EPS) * STEP_IN.lb
+  const n = Math.floor(capKg / KG_PER_LB / STEP_IN.lb + LB_EPS) * STEP_IN.lb
+  // The epsilon only forgives the 4-place rounding of a cap set in pounds; never a pound over the cap.
+  return unitToKg(n, 'lb') > capKg + EPS ? n - STEP_IN.lb : n
 }
 
 /** The grid value nearest to `kg` in the unit (whole pounds for lb), at least the minimum. */
@@ -64,6 +68,20 @@ export function snapToUnit(kg: number, unit: WeightUnit, capKg: number): number 
   const top = capInUnit(capKg, unit)
   const v = Math.min(onGrid(kg, unit), Math.max(MIN_IN[unit], top))
   return Math.min(unitToKg(v, unit), Math.max(capKg, unitToKg(MIN_IN[unit], unit)))
+}
+
+/**
+ * A planned weight (a routine slot, a class, a member's plan, a starting weight) as an lb lifter's
+ * steppers show it: the whole pound at or UNDER it, never more than the plan, never over `capKg`.
+ * A plan in kg is on the 0.5 kg grid, finer steps than none: kg comes back as it was (within the cap).
+ */
+export function floorToUnit(kg: number, unit: WeightUnit, capKg: number): number {
+  if (!Number.isFinite(kg)) return unitToKg(MIN_IN[unit], unit)
+  if (unit === 'kg') return Math.min(kg, capKg)
+  let under = Math.floor(kg / KG_PER_LB + LB_EPS)
+  if (unitToKg(under, 'lb') > kg + EPS) under--   // never a pound over the plan
+  const lb = Math.max(MIN_IN.lb, Math.min(under, capInUnit(capKg, 'lb')))
+  return Math.min(unitToKg(lb, 'lb'), Math.max(capKg, unitToKg(MIN_IN.lb, 'lb')))
 }
 
 /**

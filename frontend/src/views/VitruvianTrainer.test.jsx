@@ -2132,3 +2132,31 @@ describe('an lb profile', () => {
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)).capKg).toBeCloseTo(lbKg(34), 4)
   })
 })
+
+describe('an lb profile: plan values load at or under the plan and the cap', () => {
+  const VIT = (kg, reps = 8) => ({ v: 1, mode: 'oldSchool', reps, kgPerCable: kg })
+  const part = (sg, after, vit, ids) => [
+    { id: '0861', reps: vit.reps, sg, sgName: `${sg} name`, sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3, after }, vitruvian: vit },
+    ...ids.map(id => ({ id, reps: 10, sg, sgName: `${sg} name`, sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3, after } })),
+  ]
+  const klass = (kgs) => ({ id: 'k1', name: 'Class 001 · Lower · Studio', ex: [
+    ...part('w', 285, VIT(kgs[0]), ['0001', '0002']),
+    ...part('s', 15, VIT(kgs[1]), ['0004', '0005']),
+  ] })
+  const classRows = () => [...host.querySelectorAll('button, [role=button]')].filter(b => b.querySelector('.lrow-t')?.textContent.startsWith('Class '))
+  beforeEach(() => { useStore.getState().update(s => { s.unit = 'lb' }) })
+  afterEach(() => { useStore.getState().update(s => { s.unit = 'kg'; s.routines = [] }) })
+
+  it('a 12.5 kg slot shows 27 lb (27.6 floored), a 15 kg slot at a 15 kg cap shows 33 lb, never above "Limit: 33"', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+    useStore.getState().update(s => { s.routines = [klass([12.5, 15])] })
+    await connected()
+    await click('[data-view="classes"]')
+    await act(async () => classRows()[0].click()); await tick(10)
+    expect($('[data-kg]').textContent).toBe('27')
+    expect(Number($('[data-kg]').textContent) * 0.45359237).toBeLessThanOrEqual(12.5)
+    await click('[data-next-circuit]')
+    expect($('[data-kg]').textContent).toBe('33')
+    expect($('[data-kg-limit]').textContent).toBe('Limit: 33 lb per cable.')
+  })
+})

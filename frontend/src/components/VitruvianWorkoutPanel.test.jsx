@@ -514,3 +514,40 @@ describe('an lb profile', () => {
     expect(entries()[0].sets[0]).toMatchObject({ w: 24, r: 4, done: true, src: 'vitruvian' })
   }, 20_000)
 })
+
+describe('the panel\'s STOP by touch', () => {
+  it('a touch on the real button mid-set sends the release at once, and a 12.5 kg slot shows 27 lb on an lb screen', async () => {
+    session([{ id: '0861', target: { sets: 2, reps: 10, weight: 20, vitruvian: { v: 1, mode: 'oldSchool', kgPerCable: 12.5, reps: 4 } }, sets: [row(), row()] }])
+    useStore.getState().update(s => { s.unit = 'lb' })
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+    await mount()
+    const landed = await connect()
+    expect($('[data-vit-kg]').textContent).toBe('27')
+    await click('[data-vit-start]')
+    await tick(3100)
+    await rep(); box.pos = 105; await tick(110)
+    expect($('[data-vit-live]')).not.toBeNull()
+    const sent = landed.length
+    await act(async () => { $('[data-vit-stop]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch', button: 0 })) })
+    await tick(10)
+    expect(landed.slice(sent)).toEqual([RESET])
+    expect($('[data-vit-live]')).toBeNull()
+  })
+
+  it('after Disconnect, Escape raises no "did not reach the machine" alarm (nothing is loaded)', async () => {
+    session(plain())
+    await mount()
+    await connect()
+    await click('[data-vit-start]')
+    await tick(3100)
+    await act(async () => { $('[data-vit-stop]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch', button: 0 })) })
+    await tick(1000)
+    const off = [...document.querySelectorAll('.vwp button')].find(b => b.textContent === 'Disconnect')
+    await act(async () => off.click()); await tick(100)
+    const before = $('[data-alarm]')?.getAttribute('data-alarm') ?? null
+    await key('Escape')
+    // whatever Disconnect itself said stays; STOP adds no "did not reach the machine"
+    expect($('[data-alarm]')?.getAttribute('data-alarm') ?? null).toBe(before)
+    expect(before).not.toBe('release-not-delivered')
+  })
+})

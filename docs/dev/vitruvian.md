@@ -174,7 +174,7 @@ screen's `VitruvianTrainer.test.jsx`):
 
 | Rule | How it works | Tested by |
 |---|---|---|
-| STOP always works, at once | Huge button always on screen, above sheets and toasts (z 160; the sheets stand on top of its bar); it acts on `pointerdown` (`StopButton`), swallows the click after it, and the edge swipe-back never claims it; space and Escape too (keydown captured, a held key stops once, space never clicks a focused button while loaded). It goes through `writeUrgent`: not behind the queue, retried every 20 ms while Chrome says "operation already in progress", queued reads wait for it. A stop during a start is followed by a second release. | "STOP is a priority path" (program write held, sample read hung, strict per-characteristic busy), screen: button, space, Escape |
+| STOP always works, at once | Huge button always on screen, above the sheets (z 160; the sheets, the circuit player and the toast stand on top of its bar, never over it); it acts on `pointerdown` (`StopButton`), swallows the click after it, and the edge swipe-back never claims it; space and Escape too (keydown captured, a held key stops once, space never clicks a focused button while loaded). It goes through `writeUrgent`: not behind the queue, retried every 20 ms while Chrome says "operation already in progress", queued reads wait for it. A stop during a start is followed by a second release. | "STOP is a priority path" (program write held, sample read hung, strict per-characteristic busy), screen: button, space, Escape |
 | Weight cap per cable | Admin setting in the screen, default 15 kg, 1..100, this browser's localStorage. Anyone else gets 15 kg at most whatever is stored, and no setting (`capFor`, at the link and the session). Refused in `trainerPlan` and again in `prepareSet` before any frame is encoded; the link refuses a frame over the cap again. | "hard weight cap per cable" |
 | First set ever on a machine | 5 kg per cable at most (or the cap, if lower), Echo refused, for **each person on each machine**: recorded per machine name and person (`lifters`, keyed machine + person id) once a set actually started. Guests are never recorded, so every guest set is a first set. Unreadable storage = everyone is new. Records made before this (per machine only) do not count, so each person does one 5 kg set again. | same, "a known machine, a new person", the screen's + button |
 | Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. "Start set" said aloud (a setting, off by default, "Voice") goes through the same start, only when connected, idle and within the cap. | screen: countdown, cancel, "voice start and stop" |
@@ -250,8 +250,8 @@ a friend: their own) sees lb in the steppers (1 lb steps, at least 2 lb; 5 lb du
 reps, never more than 2.5 kg up), the live weight, the limits, "Last", the camera overlay and the TV,
 and an lb admin sets the cap in lb. The kg sent is that many pounds exactly; caps stay kg and are shown
 floored (15 kg is 33 lb, 14.97 kg), and a stepped weight is clamped to the cap in kg, so no rounding
-ever passes a cap. The shared settings shape keeps 0.5 kg steps (the api's copy checks it too), so a
-saved setting takes the nearest 0.5 kg; the logged weight is exact. `units.test.js`, the trainer's and
+ever passes a cap. A planned weight (a routine slot, a class, a member's plan, the starting weight) loads as the whole pound at or under it (12.5 kg shows 27 lb), never above the plan. The shared settings shape keeps 0.5 kg steps (the api's copy checks it too), so a
+saved setting takes the nearest 0.5 kg (and can come back a pound lower); the logged weight is exact. `units.test.js`, the trainer's and
 the panel's "an lb profile".
 
 **Calibration reps are always 3 (SAFETY, owner, 2026-12-11).** TestFlight build 5 made them a

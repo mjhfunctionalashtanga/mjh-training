@@ -219,15 +219,13 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     }
     const s = sessionRef.current
     s?.cancelConfirmation()
-    // Never a silent no-op: the session's stop sends the release, or says loudly why it could not.
-    // With no session (the link up, the session gone), the release goes straight down the link.
+    // The session's stop sends the release, or says loudly why it could not (not connected, no answer).
+    // With no session but the link still up, the release goes straight down the link. With neither
+    // (never connected, or after Disconnect) there is nothing loaded and nothing to say; a link that
+    // dropped mid-set has already raised its own alarm.
     if (s) { void s.stop('user'); return }
     const link = linkRef.current
-    if (link?.connected && link.writeUrgent) {
-      link.writeUrgent(RELEASE).catch(() => setAlarm({ kind: 'release-not-delivered' }))
-      return
-    }
-    if (link) setAlarm({ kind: 'release-not-delivered' })
+    if (link?.connected && link.writeUrgent) link.writeUrgent(RELEASE).catch(() => setAlarm({ kind: 'release-not-delivered' }))
   }
   const stopRef = useRef(stop)
   stopRef.current = stop

@@ -115,3 +115,18 @@ describe('logged sets in the lifter\'s unit', () => {
     expect(remoteWorkoutOf(res(10), { id: 'x', exerciseId: '0861', unit: 'lb' }).entries[0].sets[0].w).toBe(44.1)
   })
 })
+
+describe('a planned weight on an lb screen: the pound at or under it', () => {
+  it('floors, never past the plan or the cap', async () => {
+    const { floorToUnit } = await import('./units.ts')
+    expect(fmtWeight(floorToUnit(12.5, 'lb', 40), 'lb')).toBe('27')
+    expect(floorToUnit(12.5, 'lb', 40)).toBeLessThanOrEqual(12.5)
+    expect(fmtWeight(floorToUnit(15, 'lb', 15), 'lb')).toBe('33')
+    expect(fmtWeight(floorToUnit(20, 'lb', 15), 'lb')).toBe('33')
+    // a whole pound already (the steppers, voice) stays that pound
+    for (let lb = 2; lb <= 200; lb++) expect(fmtWeight(floorToUnit(unitToKg(lb, 'lb'), 'lb', 100), 'lb')).toBe(String(lb))
+    // kg screens: the plan as it was, within the cap
+    expect(floorToUnit(12.5, 'kg', 40)).toBe(12.5)
+    expect(floorToUnit(20, 'kg', 15)).toBe(15)
+  })
+})
