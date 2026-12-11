@@ -40,6 +40,7 @@ export { KG_PER_LB, unitOf, kgToUnit, unitToKg, fmtWeight, capInUnit, snapToUnit
 // Just Lift (just-lift.ts): a set with no exercise picked, filed under the profile's own "Vitruvian lift".
 export { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise }
 export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }
+export { echoLoadOf, markEchoLoad, type EchoLoad } from './log-set.ts'
 export type { VitruvianSession, SetResult, Alarm, LiveStats, StopReason, LinkEvent, WebBluetoothControlTransport, EchoLevel, Mode, LogInput, VitruvianSettings, RemoteWorkout, LogOutcome }
 
 /** The control link: Web Bluetooth in Chrome and Edge, the VitruvianBLE plugin in the iPhone app. */

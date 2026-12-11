@@ -6267,4 +6267,9 @@ export default {
   "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Sig “start set” for at starte sættet med det samme, uden 3-2-1, eller “stop” for at stoppe (på engelsk). Stemmen er et ekstra: STOP-knappen, mellemrumstasten og Escape stopper altid og er den sikre vej.",
   // --- Vitruvian trainer: the settings sheet (MJH Training fork) ---
   "Trainer settings": "Træner-indstillinger",
+  // --- Vitruvian trainer: the load on Echo (MJH Training fork) ---
+  "Load now": "Belastning nu",
+  "Rep peak": "Gentagelsens top",
+  "Best peak": "Bedste top",
+  "best {0}": "bedst {0}",
 }

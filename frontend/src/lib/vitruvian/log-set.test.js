@@ -1,7 +1,7 @@
 // A finished Vitruvian set into the normal workout history, through the app's own logging helpers
 // (lib/log-workout.js buildLoggedWorkout + appendLoggedWorkout, as the typed-workout sheet uses them).
 import { describe, it, expect } from 'vitest'
-import { setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, DEFAULT_EXERCISE_ID } from './log-set.ts'
+import { setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, echoLoadOf, markEchoLoad, DEFAULT_EXERCISE_ID } from './log-set.ts'
 import { buildLoggedWorkout, appendLoggedWorkout } from '../log-workout.js'
 import { EXIDX } from '../exercises.js'
 
@@ -117,5 +117,26 @@ describe('logOutcome: what the screen does after a save', () => {
     for (const [s, c] of [[400, 'bad-op'], [413, 'too-big'], [404, 'not-found'], [409, 'deleted'], [409, 'not-synced'], [403, 'not-joined'], [403, 'ended']]) {
       expect(logOutcome(err(s, c))).toEqual({ kind: 'fail', code: c })
     }
+  })
+})
+
+describe('Echo: the measured load is logged with the set', () => {
+  const echo = (over = {}) => result({ mode: 'echo', kgPerCable: null, echoLevel: 'hard', eccentricPct: 75, peakKg: 40, avgKg: 31.25, ...over })
+  it('peak and average per cable in the note, in the lifter\'s unit', () => {
+    expect(setLogInput(echo(), DEFAULT_EXERCISE_ID, NOW).note).toMatch(/^Vitruvian · Echo · peak 40 kg, average 31\.3 kg per cable · /)
+    expect(setLogInput(echo(), DEFAULT_EXERCISE_ID, NOW, 'lb').note).toMatch(/^Vitruvian · Echo · peak 88\.2 lb, average 68\.9 lb per cable · /)
+    // no loaded sample: the note as before
+    expect(setLogInput(echo({ peakKg: 0, avgKg: 0 }), DEFAULT_EXERCISE_ID, NOW).note).toMatch(/^Vitruvian · Echo · \d\d:/)
+  })
+  it('echoLoadOf: Echo only; markEchoLoad stamps each row', () => {
+    expect(echoLoadOf(result())).toBe(null)
+    expect(echoLoadOf(echo(), 'lb')).toMatchObject({ peak: 88.2, avg: 68.9, unit: 'lb' })
+    const w = markEchoLoad({ entries: [{ sets: [{ w: 0, r: 8 }] }] }, echoLoadOf(echo()))
+    expect(w.entries[0].sets[0].vitLoad).toEqual({ peak: 40, avg: 31.3, unit: 'kg' })
+    expect(markEchoLoad({ entries: [{ sets: [{ r: 1 }] }] }, null).entries[0].sets[0]).toEqual({ r: 1 })
+  })
+  it('a member\'s or a friend\'s Echo set carries it in the note', () => {
+    const w = remoteWorkoutOf(echo(), { id: 'x1', exerciseId: DEFAULT_EXERCISE_ID, unit: 'kg', now: NOW })
+    expect(w.note).toContain('peak 40 kg, average 31.3 kg per cable')
   })
 })

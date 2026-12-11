@@ -6323,4 +6323,9 @@ export default {
   "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Sakykite „start set“, kad serija prasidėtų iš karto, be 3-2-1, arba „stop“, kad sustabdytumėte (angliškai). Balsas tik priedas: STOP mygtukas, tarpo klavišas ir Escape visada sustabdo ir yra patikimas būdas.",
   // --- Vitruvian trainer: the settings sheet (MJH Training fork) ---
   "Trainer settings": "Treniruoklio nustatymai",
+  // --- Vitruvian trainer: the load on Echo (MJH Training fork) ---
+  "Load now": "Apkrova dabar",
+  "Rep peak": "Pakartojimo pikas",
+  "Best peak": "Didžiausias pikas",
+  "best {0}": "daugiausia {0}",
 }

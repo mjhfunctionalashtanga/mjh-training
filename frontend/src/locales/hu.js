@@ -6330,4 +6330,9 @@ export default {
   "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Mondd: „start set”, és a sorozat azonnal indul, 3-2-1 nélkül, vagy „stop” a megállításhoz (angolul). A hang csak extra: a STOP gomb, a szóköz és az Escape mindig megállít, és ezek a biztos út.",
   // --- Vitruvian trainer: the settings sheet (MJH Training fork) ---
   "Trainer settings": "Edzőgép beállításai",
+  // --- Vitruvian trainer: the load on Echo (MJH Training fork) ---
+  "Load now": "Terhelés most",
+  "Rep peak": "Ismétlés csúcsa",
+  "Best peak": "Legnagyobb csúcs",
+  "best {0}": "csúcs {0}",
 }

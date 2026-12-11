@@ -53,7 +53,7 @@ import { finishWorkoutNow } from '../sheets.jsx'
 import { unlock } from '../lib/sound.js'
 import {
   saveCap, passIsAdmin, coachTools, partnerTools,
-  setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
+  setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, echoLoadOf, markEchoLoad,
   cleanVitruvianSettings,
   REP_SOUNDS, repSoundsOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE,
@@ -94,6 +94,27 @@ const voiceNoteSeen = () => { try { return localStorage.getItem(VOICE_NOTE_KEY) 
 const markVoiceNoteSeen = () => { try { localStorage.setItem(VOICE_NOTE_KEY, '1') } catch { /* shown again next time */ } }
 const readLastClass = () => { try { return localStorage.getItem(LAST_CLASS_KEY) } catch { return null } }
 const writeLastClass = id => { try { localStorage.setItem(LAST_CLASS_KEY, id) } catch { /* the pointer just does not move */ } }
+
+/**
+ * `value`, changed at most once every `ms` (the newest one, on a trailing timer): what the TV gets
+ * of a reading that changes every sample. null passes at once (the set is over).
+ */
+function useAtMostEvery(value, ms) {
+  const [out, setOut] = useState(value)
+  const lastAt = useRef(0)
+  const timer = useRef(null)
+  const latest = useRef(value)
+  latest.current = value
+  useEffect(() => {
+    if (value === out) return undefined
+    const wait = value === null ? 0 : ms - (Date.now() - lastAt.current)
+    if (wait <= 0) { lastAt.current = Date.now(); setOut(value); return undefined }
+    if (timer.current === null) timer.current = setTimeout(() => { timer.current = null; lastAt.current = Date.now(); setOut(latest.current) }, wait)
+    return undefined
+  }, [value, out, ms])
+  useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current) }, [])
+  return out
+}
 
 /** The trainer settings sheet: what the screen hands it, drawn again whenever the screen draws. */
 function TrainerSettingsSheet({ view, bus }) {
@@ -360,7 +381,7 @@ function Trainer({ pass, onGateLost }) {
     if (p?.sessionId) {
       if (isJustLift(r.exId)) update(st => { st.customEx = withJustLift(st.customEx) })
       const at = Number.isFinite(r.endedAt) && r.endedAt > 0 ? Math.min(now, r.endedAt) : now
-      const joined = joinSession(p.sessionId, input, at, w => markLoggedWorkout(w, settingsOfResult(r)))
+      const joined = joinSession(p.sessionId, input, at, w => { markLoggedWorkout(w, settingsOfResult(r)); markEchoLoad(w, echoLoadOf(r, input.unit)) })
       if (joined === true) { toast(t('Set logged')); return true }
       if (joined === false) { setProblem(t('Could not log this set.')); return false }
     }
@@ -372,6 +393,7 @@ function Trainer({ pass, onGateLost }) {
     if (built.problems) { setProblem(t('Could not log this set.')); return false }
     if (jl) built.customEx = [...(built.customEx || []), justLiftExercise()]
     markLoggedWorkout(built.workout, settingsOfResult(r))
+    markEchoLoad(built.workout, echoLoadOf(r, input.unit))
     update(st => { appendLoggedWorkout(st, built, { now, allowDuplicate: true }) })
     toast(t('Set logged'))
     return true
@@ -837,6 +859,13 @@ function Trainer({ pass, onGateLost }) {
   const parts = countParts(count, machine.warmupTarget)
   const phase = liftPhase({ running, countdown, calibrating: parts.calibrating })
   const kgShown = running ? loadedKg : val.mode === 'echo' ? null : val.kgPerCable
+  // Echo sets its load itself (owner, 2026-12-11: "It would be nice to see the weight being pushed on
+  // Echo"): the machine's measured load, per cable in the lifter's unit, with the set's best peak.
+  // The screen follows every reading (the poll is 100 ms, so about 10 a second); the TV gets it at
+  // most once a second, like the heart rate.
+  const echoRunning = running && val.mode === 'echo' && loadedKg === null
+  const echoKgText = echoRunning && live ? `${W(live.loadKg ?? 0)} ${perCable} · ${t('best {0}', W(live.peakKg ?? 0))}` : null
+  const echoKgTv = useAtMostEvery(echoKgText, 1000)
   const liftView = {
     big: countdown !== null ? String(countdown) : String(parts.big),
     of: countdown === null && parts.of !== null ? `/ ${parts.of}` : '',
@@ -850,8 +879,8 @@ function Trainer({ pass, onGateLost }) {
   }
   // The camera shows only in the lift view (the same rule as shownView, below).
   const liftShown = !!(rot || running || countdown !== null || !classes.length || view === 'lift')
-  const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, setStart })
-  const overlay = { ...liftView, time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
+  const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart })
+  const overlay = { ...liftView, ...(echoKgText !== null ? { kg: echoKgText } : {}), time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
   const pickTvRotation = v => { setTvRotation(v); writeTvRotation(v) }
 
   const exName = nameOf(val.exId)
@@ -1089,6 +1118,14 @@ function Trainer({ pass, onGateLost }) {
         {count.source === 'machine' ? t('counted by the machine') : t('counted from the handles')}
         {count.target == null && <>{' · '}{t('Rest the handles at the bottom to finish.')}</>}
       </div>
+      {echoRunning && <div className="vt-echo" data-echo-load>
+        <span className="sub">{t('Load now')}</span>
+        <div className="vt-echo-now"><b data-echo-load-now>{live ? W(live.loadKg ?? 0) : '–'}</b> <span className="sub">{perCable}</span></div>
+        <div className="vt-echo-peaks">
+          <span>{t('Rep peak')} <b data-echo-rep-peak>{live ? W(live.repPeakKg ?? 0) : '–'}</b></span>
+          <span>{t('Best peak')} <b data-echo-best>{live ? W(live.peakKg ?? 0) : '–'}</b></span>
+        </div>
+      </div>}
       <RangeBar label={t('Left')} fraction={live?.rangeA ?? null} />
       <RangeBar label={t('Right')} fraction={live?.rangeB ?? null} />
       <div className="vt-stats">
@@ -1233,6 +1270,9 @@ const CSS = `
 .vt-kg-v { display: flex; flex-direction: column; align-items: center; min-width: 120px; }
 .vt-kg-v b { font-size: 48px; font-variant-numeric: tabular-nums; }
 .vt-start { width: 100%; min-height: 56px; font-size: 19px; }
+.vt-echo { text-align: center; margin: 10px 0 4px; }
+.vt-echo-now b { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--acc); }
+.vt-echo-peaks { display: flex; justify-content: center; gap: 18px; font-size: 18px; font-variant-numeric: tabular-nums; }
 .vt-cam-start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
 .vt-cam-start .vt-start { flex: 1; width: auto; min-width: 0; }
 .vt-voice-q { flex: none; min-height: 56px; }

@@ -55,6 +55,8 @@ export type StopReason =
  * bottom band before it releases anyway (a slow eccentric, or a range it never learned).
  */
 export const COMPLETE_GRACE_MS = 3_000
+/** A sample counts toward the set's mean load from this load on, kg per cable (the slack between reps does not). */
+export const LOADED_KG = 0.5
 /** An open set past its time limit ends at the next bottom; past this many times the limit, anywhere. */
 export const OPEN_HARD_LIMIT_FACTOR = 2
 
@@ -115,6 +117,13 @@ export interface LiveStats {
   peakKg: number
   /** The kg per cable now on the machine (null for Echo). */
   kgPerCable: number | null
+  /**
+   * The load the machine measures on the cable carrying more, kg, this sample (parseSample: u16 / 100).
+   * Echo sets its load itself, so this is the only weight there is to show (owner, 2026-12-11).
+   */
+  loadKg: number
+  /** The highest load of the last rep counted (of the rep under way before the first), kg. */
+  repPeakKg: number
 }
 
 /** How a set ended, for the screen and the workout log. */
@@ -132,6 +141,8 @@ export interface SetResult {
   startedAt: number
   endedAt: number
   peakKg: number
+  /** The mean measured load while the cables were loaded, kg per cable (0 with no loaded sample). */
+  avgKg: number
   /** Where the counts came from: the machine's notifications or the positions. */
   repSource: 'machine' | 'position'
   /** Echo only: the level and eccentric percent it ran. */
@@ -193,6 +204,12 @@ interface RunningSet {
   machineReps: boolean
   counter: PositionRepCounter
   peakKg: number
+  /** This rep's highest load so far, and the last counted rep's (LiveStats.repPeakKg). */
+  repPeakNow: number
+  lastRepPeak: number | null
+  /** The loaded samples' sum and count, for the set's mean load. */
+  loadSum: number
+  loadN: number
   startedAt: number
   lastTelemetryAt: number
   stall: StallDetector
@@ -447,7 +464,7 @@ export class VitruvianSession {
       lifterId: c.lifterId, plan: p.plan, mode: c.mode, kgPerCable: p.kgPerCable,
       capKg: firstSet ? this.firstSetCapFor(c.lifterId) : this.limits.maxKgPerCable,
       target: c.reps, warmupTarget: c.warmupReps, warmup: 0, working: 0,
-      lastReps: null, machineReps: false, counter: new PositionRepCounter(), peakKg: 0,
+      lastReps: null, machineReps: false, counter: new PositionRepCounter(), peakKg: 0, repPeakNow: 0, lastRepPeak: null, loadSum: 0, loadN: 0,
       startedAt: at, lastTelemetryAt: at, stall: new StallDetector(), rest: new BottomRest(), endingAt: null, overtime: false, changing: false,
     }
     this.setState('running')
@@ -630,7 +647,7 @@ export class VitruvianSession {
     this.emit('finished', {
       reason: r.reason, delivered: r.delivered, lifterId: s.lifterId, mode: s.mode, kgPerCable: s.kgPerCable,
       warmup: s.warmup, working: s.working, target: s.target, startedAt: s.startedAt, endedAt: this.now(),
-      peakKg: s.peakKg, repSource: s.machineReps ? 'machine' : 'position',
+      peakKg: s.peakKg, avgKg: s.loadN ? s.loadSum / s.loadN : 0, repSource: s.machineReps ? 'machine' : 'position',
       ...(s.mode === 'echo' ? { echoLevel: s.plan.echoLevel, eccentricPct: s.plan.eccentricPct } : {}),
     })
   }
@@ -682,6 +699,7 @@ export class VitruvianSession {
     if (!s.machineReps) { s.machineReps = true; s.lastReps = s.lastReps ?? null }
     // The last rep is in: the counts stay where they are until the release.
     if (s.endingAt !== null) { s.lastReps = r; return }
+    const before = s.warmup + s.working
     if (r.isLegacy) {
       // Legacy firmware: count the BOTTOM (rep complete) counter, warm-ups first, as
       // workoutmachineappfree does (app.js:1070-1141, u16[2]). Cable counts the top counter
@@ -694,6 +712,7 @@ export class VitruvianSession {
       s.working = r.setCount
     }
     s.lastReps = r
+    if (s.warmup + s.working > before) this.repDone(s)
     this.emit('reps', { warmup: s.warmup, working: s.working, target: s.target, source: 'machine' })
     this.reachedTarget(s)
   }
@@ -701,6 +720,12 @@ export class VitruvianSession {
   /** The target is in: mark the set as ending (the release waits for the bottom band, handleSample). */
   private reachedTarget(s: RunningSet): void {
     if (s.target !== null && s.endingAt === null && s.working >= s.target) s.endingAt = this.now()
+  }
+
+  /** A rep was counted: its peak load is kept for the screen, and the next rep's starts. */
+  private repDone(s: RunningSet): void {
+    s.lastRepPeak = s.repPeakNow
+    s.repPeakNow = 0
   }
 
   /** One sample reading (the poll loop or the transport feeds this; exposed for tests). */
@@ -720,14 +745,18 @@ export class VitruvianSession {
       void this.stop(sample.deloadOccurred ? 'deload' : 'status')
       return
     }
-    s.peakKg = Math.max(s.peakKg, sample.loadA, sample.loadB)
+    const loadKg = Math.max(sample.loadA, sample.loadB)
+    s.peakKg = Math.max(s.peakKg, loadKg)
+    s.repPeakNow = Math.max(s.repPeakNow, loadKg)
+    if (loadKg >= LOADED_KG) { s.loadSum += loadKg; s.loadN++ }
     const u = s.counter.update(sample.positionA, sample.positionB, at)
     const f = s.counter.fractions(sample.positionA, sample.positionB)
     const bottom = s.counter.atBottom(sample.positionA, sample.positionB, REST.bottomFrac)
-    this.emit('live', { rangeA: f.a, rangeB: f.b, tempo: s.counter.lastTempo, peakKg: s.peakKg, kgPerCable: s.kgPerCable })
+    this.emit('live', { rangeA: f.a, rangeB: f.b, tempo: s.counter.lastTempo, peakKg: s.peakKg, kgPerCable: s.kgPerCable, loadKg, repPeakKg: s.lastRepPeak ?? s.repPeakNow })
     if (u.rep && !s.machineReps && s.endingAt === null) {
       if (s.warmup < s.warmupTarget) s.warmup++
       else s.working++
+      this.repDone(s)
       this.emit('reps', { warmup: s.warmup, working: s.working, target: s.target, source: 'position' })
       this.reachedTarget(s)
     }

@@ -456,3 +456,29 @@ describe('command log', () => {
     ])
   })
 })
+
+describe('the measured load (Echo shows it; every set carries it)', () => {
+  const loaded = (mm, la, lb) => { const b = sampleAt(mm); const v = new DataView(b.buffer); v.setUint16(8, Math.round(la * 100), true); v.setUint16(14, Math.round(lb * 100), true); return b }
+  it('load now (the cable carrying more), the last rep\'s peak, the best peak, and the mean while loaded', async () => {
+    const { s } = await running()
+    const live = []; s.on('live', l => live.push(l))
+    const done = []; s.on('finished', r => done.push(r))
+    s.handleSample(loaded(10, 12, 9))
+    expect(live.at(-1)).toMatchObject({ loadKg: 12, repPeakKg: 12, peakKg: 12 })
+    s.handleSample(loaded(50, 30, 31))
+    expect(live.at(-1)).toMatchObject({ loadKg: 31, repPeakKg: 31, peakKg: 31 })
+    // the machine counts a rep: its peak stays on screen while the next one starts
+    s.handleReps(reps24(1, 0))
+    s.handleSample(loaded(10, 8, 8))
+    expect(live.at(-1)).toMatchObject({ loadKg: 8, repPeakKg: 31, peakKg: 31 })
+    s.handleSample(loaded(40, 20, 19))
+    s.handleReps(reps24(2, 0))
+    s.handleSample(loaded(5, 0.2, 0.1))
+    expect(live.at(-1)).toMatchObject({ repPeakKg: 20, peakKg: 31 })
+    expect(live.at(-1).loadKg).toBeCloseTo(0.2, 5)
+    await s.stop('user')
+    // the slack sample (0.2 kg) is left out of the mean: (12 + 31 + 8 + 20) / 4
+    expect(done.at(-1).avgKg).toBeCloseTo(17.75, 5)
+    expect(done.at(-1).peakKg).toBe(31)
+  })
+})

@@ -30,6 +30,32 @@ export function markLoggedWorkout<W extends { entries?: Array<{ sets?: object[] 
   return workout
 }
 
+/**
+ * An Echo set's measured load (the machine sets it, so it is the only weight there is): the peak and
+ * the mean while loaded, kg per cable, and the same in `unit` to the tenth. Null for any other mode
+ * or a set with no loaded sample.
+ */
+export interface EchoLoad { peakKg: number, avgKg: number, peak: number, avg: number, unit: 'kg' | 'lb' }
+export function echoLoadOf(r: SetResult, unit: 'kg' | 'lb' = 'kg'): EchoLoad | null {
+  if (r.mode !== 'echo' || r.kgPerCable !== null) return null
+  const peakKg = Number(r.peakKg), avgKg = Number(r.avgKg)
+  if (!(peakKg > 0)) return null
+  const u = unit === 'lb' ? 'lb' : 'kg'
+  const a = avgKg > 0 ? avgKg : 0
+  const tenth = (v: number) => Math.round(kgToUnit(v, u) * 10) / 10
+  return { peakKg, avgKg: a, peak: tenth(peakKg), avg: tenth(a), unit: u }
+}
+
+/**
+ * Stamps an Echo set's rows with its measured load in the lifter's unit (`vitLoad: { peak, avg,
+ * unit }`, per cable), beside `vit`. Mutates and returns the workout; nothing for other modes.
+ */
+export function markEchoLoad<W extends { entries?: Array<{ sets?: object[] }> }>(workout: W, load: EchoLoad | null): W {
+  if (!load) return workout
+  for (const e of workout.entries ?? []) e.sets = (e.sets ?? []).map(row => ({ ...row, vitLoad: { peak: load.peak, avg: load.avg, unit: load.unit } }))
+  return workout
+}
+
 /** The library's "cable seated row" (catalogue/exercises/0861.json), the default exercise. */
 export const DEFAULT_EXERCISE_ID = '0861'
 
@@ -51,7 +77,7 @@ export interface LogInput {
  * rep). Weight = kg per cable × 2 in `unit` (the lifter's, kg by default), to the tenth from the
  * exact kg, so 33 lb per cable logs 66 lb, not 65.9 from a rounded 29.9 kg; the note names the
  * weight per cable in the same unit. Echo carries no set weight, so it logs 0 and says Echo in the
- * note. The note carries the set's clock time to the second, so two identical sets on one day are
+ * note, with the machine's measured peak and average load per cable in the same unit (echoLoadOf). The note carries the set's clock time to the second, so two identical sets on one day are
  * two workouts, not one dropped as a repeat.
  */
 export function setLogInput(r: SetResult, exerciseId: string, now: number = r.endedAt, unit: 'kg' | 'lb' = 'kg'): LogInput | null {
@@ -59,8 +85,9 @@ export function setLogInput(r: SetResult, exerciseId: string, now: number = r.en
   if (!(reps >= 1) || !exerciseId) return null
   const u = unit === 'lb' ? 'lb' : 'kg'
   const weight = r.kgPerCable === null ? 0 : kgToUnit(r.kgPerCable * 2, u)
+  const echo = echoLoadOf(r, u)
   const what = r.kgPerCable === null
-    ? `Vitruvian · ${MODE_LABELS[r.mode]}`
+    ? `Vitruvian · ${MODE_LABELS[r.mode]}${echo ? ` · peak ${fmtWeight(echo.peakKg, u)} ${u}, average ${fmtWeight(echo.avgKg, u)} ${u} per cable` : ''}`
     : `Vitruvian · ${MODE_LABELS[r.mode]} · ${fmtWeight(r.kgPerCable, u)} ${u} per cable`
   return {
     date: localIso(now),

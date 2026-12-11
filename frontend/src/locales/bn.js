@@ -6406,4 +6406,9 @@ export default {
   "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "কোনো 3-2-1 ছাড়াই সঙ্গে সঙ্গে সেট শুরু করতে “start set” বলুন, অথবা থামাতে “stop” (ইংরেজিতে)। ভয়েস একটি বাড়তি সুবিধা: STOP বোতাম, স্পেস বার আর Escape সবসময় থামায়, এবং সেগুলোই নিশ্চিত উপায়।",
   // --- Vitruvian trainer: the settings sheet (MJH Training fork) ---
   "Trainer settings": "ট্রেনার সেটিংস",
+  // --- Vitruvian trainer: the load on Echo (MJH Training fork) ---
+  "Load now": "এখনকার লোড",
+  "Rep peak": "রেপের সর্বোচ্চ",
+  "Best peak": "সেরা সর্বোচ্চ",
+  "best {0}": "সেরা {0}",
 }

@@ -28,7 +28,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const RESET = '0a000000'
 const ADMIN = { user: { id: 'u1', name: 'Michael', admin: true } }
 const setBluetooth = bt => Object.defineProperty(navigator, 'bluetooth', { value: bt, configurable: true, writable: true })
-const sampleBytes = pos => { const b = new Uint8Array(26); const v = new DataView(b.buffer); v.setInt16(4, pos * 10, true); v.setInt16(10, pos * 10, true); v.setUint16(8, 250, true); v.setUint16(14, 250, true); return b }
+// A machine sample: both cables at `pos` mm, each carrying `la` / `lb` hundredths of a kg (2.5 kg unless a test says).
+const sampleBytes = (pos, la = 250, lb = 250) => { const b = new Uint8Array(26); const v = new DataView(b.buffer); v.setInt16(4, pos * 10, true); v.setInt16(10, pos * 10, true); v.setUint16(8, la, true); v.setUint16(14, lb, true); return b }
 
 const roots = []
 let host, fake, box
@@ -82,7 +83,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_VITRUVIAN', '1')
   vi.useFakeTimers()
   box = { pos: 0 }
-  fake = fakeBluetooth({ name: 'Vee_TEST1', strict: true, sample: () => sampleBytes(box.pos) })
+  fake = fakeBluetooth({ name: 'Vee_TEST1', strict: true, sample: () => sampleBytes(box.pos, box.la, box.lb) })
   setBluetooth(fake.bluetooth)
   api.mockReset()
   api.mockResolvedValue(ADMIN)
@@ -2513,5 +2514,102 @@ describe('trainer settings: the gear and its sheet', () => {
       expect(sheet()).toBeNull()
       expect(useUI.getState().sheets).toHaveLength(0)
     } finally { delete globalThis.SpeechRecognition; useStore.getState().update(s => { s.vitVoiceCommands = false }) }
+  })
+})
+
+// Owner, 2026-12-11: "It would be nice to see the weight being pushed on Echo." The machine's measured
+// load, big, per cable in the lifter's unit, with this rep's and the set's best peak; on the camera
+// and (at most once a second) the TV; and logged with the set.
+describe('Echo: the load the machine measures', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const fakeTv = () => ({
+    status: vi.fn(async () => ({ supported: true, connected: true })),
+    update: vi.fn(async () => {}),
+    camera: vi.fn(async o => ({ on: !!o.on })),
+    startRecording: vi.fn(), stopRecording: vi.fn(), saveRecording: vi.fn(),
+    addListener: vi.fn(() => ({ remove: vi.fn() })),
+  })
+  // one rep; the load rises to `peak` (hundredths of a kg) at the top, on the left cable
+  const rep = async peak => {
+    for (const [p, f] of [[0, 0.2], [35, 0.5], [70, 0.8], [105, 0.9], [140, 1], [105, 0.9], [70, 0.8], [35, 0.5], [0, 0.2]]) {
+      box.pos = p; box.la = Math.round(peak * f); box.lb = Math.round(peak * f * 0.9); await tick(110)
+    }
+  }
+  const echo = async () => {
+    known()
+    useStore.getState().update(s => { s.vitRepSounds = 'off' })
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [], getVideoTracks: () => [], getAudioTracks: () => [] })) }, configurable: true, writable: true })
+    const tv = fakeTv()
+    setTrainerTVPlugin(tv)
+    await connected()
+    await act(async () => [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Echo').click())
+    await click('[data-camera]')
+    await click('[data-start]')
+    await tick(3100)
+    return tv
+  }
+  afterEach(() => { setTrainerTVPlugin(null); useStore.getState().update(s => { s.unit = 'kg'; s.active = null }) })
+
+  it('the load now, big, per cable; the rep peak and the best peak; on the camera too', async () => {
+    await echo()
+    expect($('[data-echo-load]')).not.toBeNull()
+    box.pos = 0; box.la = 4000; box.lb = 3000
+    await tick(110)
+    expect($('[data-echo-load-now]').textContent).toBe('40')
+    expect($('[data-echo-load]').textContent).toContain('kg per cable')
+    await rep(5000)
+    expect($('[data-echo-rep-peak]').textContent).toBe('50')
+    expect($('[data-echo-best]').textContent).toBe('50')
+    await rep(4200)
+    expect($('[data-echo-rep-peak]').textContent).toBe('42')
+    expect($('[data-echo-best]').textContent).toBe('50')
+    // the camera's line says the load in place of a set weight
+    const meta = [...host.querySelectorAll('[data-overlay-meta]')].map(x => x.textContent)
+    expect(meta[0]).toMatch(/^[\d.]+ kg per cable · best 50$/)
+    expect(meta[1]).toBe('Echo')
+  }, 30_000)
+
+  it('the readings change every sample; the TV gets them at most once a second', async () => {
+    const tv = await echo()
+    const kgs = () => tv.update.mock.calls.map(c => c[0].kg)
+    const n0 = kgs().length
+    for (let i = 0; i < 20; i++) { box.pos = 50; box.la = 3000 + i * 50; box.lb = 2000; await tick(110) }
+    const sent = kgs().slice(n0).filter(k => /best/.test(k))
+    // 2.2 s of readings at ~9 a second: at most 3 sends, and the newest one goes
+    expect(sent.length).toBeGreaterThanOrEqual(1)
+    expect(sent.length).toBeLessThanOrEqual(3)
+    await tick(1100)
+    expect(kgs().at(-1)).toMatch(/^39\.5 kg per cable · best 39\.5$/)
+  }, 30_000)
+
+  it('in pounds for an lb lifter', async () => {
+    useStore.getState().update(s => { s.unit = 'lb' })
+    await echo()
+    box.pos = 0; box.la = 4000; box.lb = 3000
+    await tick(110)
+    expect($('[data-echo-load-now]').textContent).toBe('88.2')
+    expect($('[data-echo-load]').textContent).toContain('lb per cable')
+  }, 30_000)
+
+  it('the set is logged with its peak and average load, in the lifter\'s unit', async () => {
+    await echo()
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let r = 0; r < 3 + target; r++) await rep(5000)
+    await tick(4000)
+    expect($('[data-live]')).toBeNull()
+    const rows = own().flatMap(w => w.entries).flatMap(e => e.sets).filter(x => x.done)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].vitLoad).toMatchObject({ peak: 50, unit: 'kg' })
+    expect(rows[0].vitLoad.avg).toBeGreaterThan(10)
+    expect(rows[0].vitLoad.avg).toBeLessThan(50)
+  }, 60_000)
+
+  it('Old School shows no Echo load (the set weight is the weight)', async () => {
+    known()
+    await connected()
+    await click('[data-start]')
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    expect($('[data-echo-load]')).toBeNull()
   })
 })

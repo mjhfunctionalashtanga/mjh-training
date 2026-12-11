@@ -6293,4 +6293,9 @@ export default {
   "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Nói “start set” để bắt đầu hiệp ngay, không cần 3-2-1, hoặc “stop” để dừng (bằng tiếng Anh). Giọng nói chỉ là phần thêm: nút STOP, phím cách và Escape luôn dừng được, và đó là cách chắc chắn.",
   // --- Vitruvian trainer: the settings sheet (MJH Training fork) ---
   "Trainer settings": "Cài đặt máy tập",
+  // --- Vitruvian trainer: the load on Echo (MJH Training fork) ---
+  "Load now": "Tải hiện tại",
+  "Rep peak": "Đỉnh của lần lặp",
+  "Best peak": "Đỉnh cao nhất",
+  "best {0}": "cao nhất {0}",
 };
