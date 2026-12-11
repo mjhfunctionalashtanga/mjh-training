@@ -6190,6 +6190,8 @@ export default {
   "No class matches that.": "Tokios treniruotės nėra.",
   "Circuit {0} of {1}": "Ratas {0} iš {1}",
   "Next circuit": "Kitas ratas",
+  "{0} supersets": "Supersetų: {0}",
+  "Vitruvian only": "Tik Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Svečių serijos neišsaugomos. Susikurk paskyrą, kad jas išlaikytum.",
   "Guest {0}": "Svečias {0}",
   "Join a partner session": "Prisijungti prie bendros treniruotės",

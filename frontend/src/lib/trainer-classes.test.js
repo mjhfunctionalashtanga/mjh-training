@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { classOf, classesOf, nextClass, findClasses } from './trainer-classes.ts'
+import { classOf, classesOf, nextClass, findClasses, shelvesOf, shelfOf, supersetCount } from './trainer-classes.ts'
 
 const machine = e => !!e?.vitruvian
 const IV = after => ({ mode: 'intervals', work: 45, rest: 15, rounds: 3, ...(after ? { after } : {}) })
@@ -23,7 +23,8 @@ describe('trainer classes', () => {
     const ok = grp('a', '', IV(), '0861', ['1', '2'])
     expect(classOf({ id: 'x', ex: [{ id: '0002', reps: 10 }, ...ok] }, machine)).toBe(null)
     expect(classOf({ id: 'x', ex: [...ok, ...grp('b', '', IV(), '0861', ['3']).slice(1)] }, machine)).toBe(null)
-    const two = grp('b', '', IV(), '0861', ['3']); two[1].vitruvian = { v: 1, mode: 'pump', reps: 10, kgPerCable: 5 }
+    // two machine slots and a station off the machine: neither a circuit nor a machine superset
+    const two = grp('b', '', IV(), '0861', ['3', '4']); two[1].vitruvian = { v: 1, mode: 'pump', reps: 10, kgPerCable: 5 }
     expect(classOf({ id: 'x', ex: [...ok, ...two] }, machine)).toBe(null)
     expect(classOf({ id: 'x', ex: [ok[0], ...grp('b', '', IV(), '0861', ['3']), ok[1], ok[2]] }, machine)).toBe(null)
     expect(classOf({ id: 'x', ex: [{ id: '1', sg: 's', vitruvian: {} }, { id: '2', sg: 's' }] }, machine)).toBe(null)
@@ -45,5 +46,35 @@ describe('trainer classes', () => {
     expect(findClasses(cs, 'lower').map(c => c.id)).toEqual(['k7', 'k70'])
     expect(findClasses(cs, 'Lower foundation').map(c => c.id)).toEqual(['k70'])
     expect(findClasses(cs, '  ')).toHaveLength(3)
+  })
+
+  // The "Vitruvian only" shelf (owner, 2026-12-11): supersets of machine slots only.
+  const SS = after => ({ mode: 'intervals', work: 50, rest: 15, rounds: 3, ...(after ? { after } : {}) })
+  const pair = (sg, name, cfg, a, b) => [a, b].map(id => ({ id, reps: 10, sg, sgName: name, sgCircuit: cfg, vitruvian: { v: 1, mode: 'oldSchool', reps: 10, kgPerCable: 7.5 } }))
+  it('a group of machine slots only is a superset: its parts are its sets in order, A1 A2 each round, one set each, no stations', () => {
+    const rt = { id: 'v1', name: 'Vitruvian · Lower · 20 min · 1', ex: [...pair('a', 'Squat and hinge', SS(45), '6544', '6552'), ...pair('b', 'Glutes', SS(20), '0228', '2756')] }
+    const c = classOf(rt, machine)
+    expect(c.parts).toHaveLength(12)
+    expect(c.parts.slice(0, 6).map(p => [p.superset.tag, p.superset.round, p.exId, p.slot])).toEqual([
+      ['A1', 1, '6544', 0], ['A2', 1, '6552', 1], ['A1', 2, '6544', 0], ['A2', 2, '6552', 1], ['A1', 3, '6544', 0], ['A2', 3, '6552', 1],
+    ])
+    expect(c.parts[6]).toEqual({ sg: 'b', name: 'Glutes', slot: 2, exId: '0228', rounds: 1, stations: [], superset: { tag: 'B1', round: 1, rounds: 3 } })
+    expect(supersetCount(c)).toBe(2)
+    // a class of circuits has none, and its parts no superset field
+    const k = classOf({ id: 'k', name: 'Class 1', ex: grp('g', '', IV(), '0861', ['1']) }, machine)
+    expect(supersetCount(k)).toBe(0)
+    expect(k.parts[0].superset).toBeUndefined()
+  })
+  it('a lone machine slot is still not a class (a superset needs two)', () => {
+    expect(classOf({ id: 'x', ex: [pair('a', '', SS(), '6544', '6552')[0]] }, machine)).toBe(null)
+  })
+  it('shelves: names starting "Vitruvian · " are on the Vitruvian only shelf, after the classes; empty shelves left out', () => {
+    const v = n => ({ id: `v${n}`, name: `Vitruvian · Upper Pull · 30 min · ${n}`, ex: pair('a', '', SS(), '0861', '3859') })
+    const k = n => ({ id: `k${n}`, name: `Class 00${n} · Lower · Studio`, ex: grp('g', '', IV(), '0861', ['1']) })
+    const cs = classesOf([v(1), k(1), v(2), k(2)], machine)
+    expect(shelvesOf(cs).map(s => [s.key, s.items.map(c => c.id)])).toEqual([['classes', ['k1', 'k2']], ['vitruvian', ['v1', 'v2']]])
+    expect(shelvesOf(classesOf([v(1)], machine)).map(s => s.key)).toEqual(['vitruvian'])
+    expect(shelvesOf([])).toEqual([])
+    expect(shelfOf({ id: 'x', name: 'Vitruvian trainer test', parts: [] })).toBe('classes')
   })
 })

@@ -1254,6 +1254,62 @@ describe('classes of several circuits (MJH Training)', () => {
   })
 })
 
+describe('the Vitruvian only shelf: machine supersets (MJH Training)', () => {
+  const buttons = () => [...host.querySelectorAll('button, [role=button]')]
+  const ss = (sg, name, after, a, b) => [a, b].map(([id, vit]) => ({ id, reps: vit.reps, sg, sgName: name, sgCircuit: { mode: 'intervals', work: 50, rest: 15, rounds: 3, after }, sgRest: 40, vitruvian: vit }))
+  const supersets = (id, name) => ({ id, name, ex: [
+    ...ss('a', 'Squat · hinge', 45, ['6544', { v: 1, mode: 'oldSchool', reps: 10, kgPerCable: 7.5 }], ['6552', { v: 1, mode: 'tut', reps: 8, kgPerCable: 6 }]),
+    ...ss('b', 'Glutes', 20, ['0228', { v: 1, mode: 'oldSchool', reps: 12, kgPerCable: 4 }], ['2756', { v: 1, mode: 'oldSchool', reps: 15, kgPerCable: 3 }]),
+  ] })
+  const circuitClass = { id: 'k1', name: 'Class 001 · Lower · Studio', ex: [
+    { id: '0861', reps: 8, sg: 'g', sgName: 'Strength', sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3 }, vitruvian: { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 10 } },
+    { id: '0001', reps: 10, sg: 'g', sgName: 'Strength', sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3 } },
+  ] }
+  const headings = () => [...host.querySelectorAll('.sect-t')].map(h => h.textContent)
+
+  it('its own heading after the classes; one tap loads A1, Next set walks A2, A1 round 2 and on to B', async () => {
+    useStore.getState().update(s => { s.routines = [supersets('v1', 'Vitruvian · Lower · 20 min · 1'), circuitClass] })
+    await connected()
+    await click('[data-view="classes"]') // Load a Class
+    expect(headings().indexOf('Classes')).toBeGreaterThanOrEqual(0)
+    expect(headings().indexOf('Vitruvian only')).toBeGreaterThan(headings().indexOf('Classes'))
+    const shelf = host.querySelector('.vt-shelf-vitruvian')
+    expect(shelf.textContent).toContain('Vitruvian · Lower · 20 min · 1')
+    expect(shelf.textContent).toContain('2 supersets')
+    expect(shelf.textContent).not.toContain('Class 001')
+    await act(async () => buttons().find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
+    await tick(10)
+    expect($('[data-class-part]').textContent).toContain('A1 · Round 1 of 3')
+    expect($('[data-next-circuit]').textContent).toBe('Next set')
+    expect($('[data-kg]').textContent).toBe('7.5')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('A2 · Round 1 of 3')
+    expect($('[data-kg]').textContent).toBe('6')
+    expect(host.textContent).toContain('TUT')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('A1 · Round 2 of 3')
+    for (let i = 0; i < 4; i++) await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('B1 · Round 1 of 3')
+    expect($('[data-class-part]').textContent).toContain('Glutes')
+  })
+
+  it('two people on a superset take turns on each set (no stations needed), and go on together to the next set', async () => {
+    useStore.getState().update(s => { s.routines = [supersets('v1', 'Vitruvian · Lower · 20 min · 1')] })
+    await connected()
+    await click('[data-view="classes"]')
+    await act(async () => buttons().find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
+    await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    expect(host.textContent).not.toContain('needs at least one station')
+    expect(host.querySelector('[data-on-now]')).not.toBeNull()
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('A2 · Round 1 of 3')
+    expect(host.textContent).toMatch(/8 × [\d.]+ kg\/cable, TUT/)
+  })
+})
+
 describe('training together on one machine', () => {
   it('two people take turns: up next, each set goes to its own place, a guest\'s is not saved', async () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))

@@ -7,6 +7,15 @@
 // rounds. A one-circuit class is the old single-circuit class; a 45-minute class is three of them
 // (warm up, strength, conditioning). A client's routine with a plain warm-up exercise first is not
 // a class, and neither is a version of a class with no machine (home, gym).
+//
+// A machine superset (owner, 2026-12-11, the "Vitruvian only" shelf): a clock group made ONLY of
+// machine slots (A1, A2, ...), no other station. One machine, one lifter: its parts are its sets in
+// the order they are done, A1 round 1, A2 round 1, A1 round 2, ..., each loaded with one tap of
+// Next, each started with a tap as always. Such a part has no stations and one set (`rounds` 1).
+//
+// Shelves: a routine whose name starts "Vitruvian · " is on the Vitruvian only shelf, every other
+// class on the classes shelf. The name, because a plan import keeps only a routine's id, name,
+// emoji and exercises.
 import { cleanCircuit } from './circuit.js'
 
 export interface ClassStation { id: string, reps: number, sec: number }
@@ -18,6 +27,8 @@ export interface ClassPart {
   exId: string
   rounds: number
   stations: ClassStation[]
+  /** A machine superset's set: its tag (A1, B2: superset letter, place in it) and its round. */
+  superset?: { tag: string, round: number, rounds: number }
 }
 export interface TrainerClass { id: string, name: string, parts: ClassPart[] }
 
@@ -41,15 +52,24 @@ export function classOf(rt: RoutineLike | null | undefined, isMachine: (e: Slot)
     else groups.push({ sg: e.sg, idx: [i] })
   }
   const parts: ClassPart[] = []
+  let letter = 0
   for (const g of groups) {
     const machine = g.idx.filter(i => isMachine(ex[i] as Slot))
-    if (machine.length !== 1 || g.idx.length < 2) return null
-    const slot = machine[0] as number
     const first = ex[g.idx[0] as number] as Slot
     const cfg = cleanCircuit(first.sgCircuit) as { rounds: number }
+    const name = typeof first.sgName === 'string' ? first.sgName : ''
+    if (machine.length >= 2 && machine.length === g.idx.length) {
+      const L = String.fromCharCode(65 + (letter++ % 26))
+      for (let r = 1; r <= cfg.rounds; r++) {
+        machine.forEach((slot, k) => parts.push({ sg: g.sg, name, slot, exId: String((ex[slot] as Slot).id), rounds: 1, stations: [], superset: { tag: `${L}${k + 1}`, round: r, rounds: cfg.rounds } }))
+      }
+      continue
+    }
+    if (machine.length !== 1 || g.idx.length < 2) return null
+    const slot = machine[0] as number
     parts.push({
       sg: g.sg,
-      name: typeof first.sgName === 'string' ? first.sgName : '',
+      name,
       slot,
       exId: String((ex[slot] as Slot).id),
       rounds: cfg.rounds,
@@ -85,6 +105,20 @@ export function findClasses(classes: TrainerClass[], query: string): TrainerClas
     const text = [c.name, ...c.parts.map(p => p.name)].join(' ').toLowerCase()
     return words.every(w => (/^\d+$/.test(w) ? new RegExp(`(^|\\D)0*${Number(w)}(\\D|$)`).test(c.name) : text.includes(w)))
   })
+}
+
+/** How many supersets a class has (0 for a class of circuits). */
+export function supersetCount(c: TrainerClass): number {
+  return new Set(c.parts.filter(p => p.superset).map(p => p.sg)).size
+}
+
+export type Shelf = 'classes' | 'vitruvian'
+export const VITRUVIAN_SHELF_PREFIX = 'Vitruvian · '
+export const shelfOf = (c: TrainerClass): Shelf => (c.name.startsWith(VITRUVIAN_SHELF_PREFIX) ? 'vitruvian' : 'classes')
+
+/** The classes on their shelves, each in the routines' order: classes first, then Vitruvian only; empty shelves left out. */
+export function shelvesOf(classes: TrainerClass[]): Array<{ key: Shelf, items: TrainerClass[] }> {
+  return (['classes', 'vitruvian'] as Shelf[]).map(key => ({ key, items: classes.filter(c => shelfOf(c) === key) })).filter(s => s.items.length > 0)
 }
 
 export const LAST_CLASS_KEY = 'vt_last_class_v1'

@@ -6134,6 +6134,8 @@ export default {
   "No class matches that.": "Intet hold passer til det.",
   "Circuit {0} of {1}": "Runde {0} af {1}",
   "Next circuit": "Næste runde",
+  "{0} supersets": "{0} supersæt",
+  "Vitruvian only": "Kun Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Gæsters sæt gemmes ikke. Opret en konto for at beholde dem.",
   "Guest {0}": "Gæst {0}",
   "Join a partner session": "Deltag i en fællestræning",

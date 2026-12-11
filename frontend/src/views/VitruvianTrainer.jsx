@@ -40,7 +40,7 @@ import {
 } from '../lib/machine-rotation.ts'
 import { Button, Row, Section, Segmented, Stepper } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
-import { classesOf, nextClass, findClasses, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
+import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
 import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopKeys, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import {
@@ -92,14 +92,15 @@ export default function VitruvianTrainer() {
 
 const secs = ms => (Math.round(ms / 100) / 10).toFixed(1)
 
-/** Where a class is: "Circuit 2 of 3", its name, and Next circuit (null while a set runs). */
+/** Where a class is: "Circuit 2 of 3" (a superset's set: "A1 · Round 2 of 3"), its name, and Next (null while a set runs). */
 function ClassPartBar({ cls, part, onNext, onList }) {
   const p = cls.parts[part]
   const more = part + 1 < cls.parts.length
+  const ss = p?.superset
   return <div className="vt-part" data-class-part={part + 1}>
     {onList && <Button size="small" icon="chevronLeft" onClick={onList} data-class-list aria-label={t('Classes')} />}
-    <div className="vt-part-t"><b>{cls.parts.length > 1 ? t('Circuit {0} of {1}', part + 1, cls.parts.length) : cls.name}</b>{p?.name ? <span className="sub"> · {p.name}</span> : null}</div>
-    {more && <Button size="small" onClick={onNext || undefined} disabled={!onNext} data-next-circuit>{t('Next circuit')}</Button>}
+    <div className="vt-part-t"><b>{ss ? `${ss.tag} · ${t('Round {0} of {1}', ss.round, ss.rounds)}` : cls.parts.length > 1 ? t('Circuit {0} of {1}', part + 1, cls.parts.length) : cls.name}</b>{p?.name ? <span className="sub"> · {p.name}</span> : null}</div>
+    {more && <Button size="small" onClick={onNext || undefined} disabled={!onNext} data-next-circuit>{ss ? t('Next set') : t('Next circuit')}</Button>}
   </div>
 }
 const newId = () => `vt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
@@ -164,7 +165,8 @@ function Trainer({ pass, onGateLost }) {
   const [classSel, setClassSel] = useState(null)
   /** Which of the two entry points is open: 'lift' (the default) or 'classes'. */
   const [view, setView] = useState('lift')
-  const [classQuery, setClassQuery] = useState('')
+  /** The search on each shelf of the class list: { [shelf]: text }. */
+  const [classQuery, setClassQuery] = useState({})
   const [lastClass, setLastClass] = useState(readLastClass)
   const [setupProblem, setSetupProblem] = useState('')
   const [lines, setLines] = useState([])
@@ -397,7 +399,8 @@ function Trainer({ pass, onGateLost }) {
     const p = cls.parts[part]
     if (!rt || !p) return
     usePlanned({ rt, e: rt.ex[p.slot], i: p.slot })
-    setPattern('group')
+    // A machine superset's set has no stations: people together take turns on it (partner).
+    setPattern(p.stations.length ? 'group' : 'partner')
     setCircuitId(cls.id)
     setSetsEach(p.rounds)
     setClassSel({ id: cls.id, part })
@@ -414,15 +417,23 @@ function Trainer({ pass, onGateLost }) {
     const p = selClass.parts[part]
     const base = partBase(selClass, part)
     try {
-      setRot(newRotation({ pattern: r0.pattern, people: r0.people.map(c => ({ id: c.id, name: c.name, kind: c.kind, unit: c.unit, choice: choiceFor(c, base) })), setsEach: p.rounds, stations: p.stations }))
+      const pat = p.stations.length || r0.pattern !== 'group' ? r0.pattern : 'partner'
+      setRot(newRotation({ pattern: pat, people: r0.people.map(c => ({ id: c.id, name: c.name, kind: c.kind, unit: c.unit, choice: choiceFor(c, base) })), setsEach: p.rounds, stations: p.stations }))
       stationLogged.current = new Set()
       setLast(null)
     } catch (e) { setSetupProblem(e?.message || String(e)) }
   }
-  const upcoming = nextClass(classes, lastClass)
-  const manyClasses = classes.length >= CLASS_SEARCH_FROM
-  const shownClasses = manyClasses ? (classQuery.trim() ? findClasses(classes, classQuery).slice(0, CLASS_LIST_MAX) : []) : classes
-  const classSubtitle = c => [exerciseNameText(exOr(c.parts[0].exId)), c.parts.length > 1 ? t('{0} circuits', c.parts.length) : ''].filter(Boolean).join(' · ')
+  // Shelves (owner, 2026-12-11): the classes, then "Vitruvian only" (lib/trainer-classes.ts shelvesOf),
+  // each with its own search and "Next class" once it holds CLASS_SEARCH_FROM or more.
+  const shelves = shelvesOf(classes).map(sh => {
+    const q = classQuery[sh.key] || ''
+    const many = sh.items.length >= CLASS_SEARCH_FROM
+    return { ...sh, q, many, upcoming: nextClass(sh.items, lastClass), shown: many ? (q.trim() ? findClasses(sh.items, q).slice(0, CLASS_LIST_MAX) : []) : sh.items }
+  })
+  const classSubtitle = c => {
+    const ss = supersetCount(c)
+    return [exerciseNameText(exOr(c.parts[0].exId)), ss ? t('{0} supersets', ss) : c.parts.length > 1 ? t('{0} circuits', c.parts.length) : ''].filter(Boolean).join(' · ')
+  }
 
   const loadMembers = async () => {
     if (!coach) return
@@ -785,14 +796,14 @@ function Trainer({ pass, onGateLost }) {
       {/* MJH Training fork: a class is a circuit routine with one machine slot. One tap loads the
           machine's exercise and settings from that slot, and the routine's other exercises as the
           group circuit's stations with its rounds; then people are added and Start training. */}
-      {shownView === 'classes' && !rot && classes.length > 0 && <Section title={t('Classes')} footer={t('One tap loads the machine exercise and the stations. Then add people and tap Start training.')}>
-        {manyClasses && <div className="vt-pad">
-          <input className="input" type="search" value={classQuery} onChange={e => setClassQuery(e.target.value)} placeholder={t('Search classes: number, focus or level')} aria-label={t('Search classes: number, focus or level')} data-class-search />
+      {shownView === 'classes' && !rot && shelves.map(sh => <Section key={sh.key} title={sh.key === 'vitruvian' ? t('Vitruvian only') : t('Classes')} footer={sh.key === 'classes' ? t('One tap loads the machine exercise and the stations. Then add people and tap Start training.') : undefined} className={`vt-shelf-${sh.key}`}>
+        {sh.many && <div className="vt-pad">
+          <input className="input" type="search" value={sh.q} onChange={e => { const v = e.target.value; setClassQuery(q => ({ ...q, [sh.key]: v })) }} placeholder={t('Search classes: number, focus or level')} aria-label={t('Search classes: number, focus or level')} data-class-search={sh.key} />
         </div>}
-        {manyClasses && upcoming && !classQuery.trim() && <Row key="class-next" icon="list" title={t('Next class: {0}', upcoming.name)} subtitle={classSubtitle(upcoming)} onClick={() => pickClass(upcoming)} accessory="chevron" className="vt-next-class" />}
-        {shownClasses.map(c => <Row key={`class-${c.id}`} icon="list" title={c.name} subtitle={classSubtitle(c)} onClick={() => pickClass(c)} accessory="chevron" />)}
-        {manyClasses && classQuery.trim() && !shownClasses.length && <div className="vt-pad sub">{t('No class matches that.')}</div>}
-      </Section>}
+        {sh.many && sh.upcoming && !sh.q.trim() && <Row key="class-next" icon="list" title={t('Next class: {0}', sh.upcoming.name)} subtitle={classSubtitle(sh.upcoming)} onClick={() => pickClass(sh.upcoming)} accessory="chevron" className="vt-next-class" />}
+        {sh.shown.map(c => <Row key={`class-${c.id}`} icon="list" title={c.name} subtitle={classSubtitle(c)} onClick={() => pickClass(c)} accessory="chevron" />)}
+        {sh.many && sh.q.trim() && !sh.shown.length && <div className="vt-pad sub">{t('No class matches that.')}</div>}
+      </Section>)}
       {!rot && selClass && (shownView === 'lift' || selClass.parts.length > 1) && <ClassPartBar cls={selClass} part={classSel.part} onNext={nextCircuit} onList={shownView === 'lift' && classes.length ? () => setView('classes') : null} />}
 
       {shownView === 'lift' && <>

@@ -6160,6 +6160,8 @@ export default {
   "No class matches that.": "هیچ کلاسی با این جور نیست.",
   "Circuit {0} of {1}": "سیرکیت {0} از {1}",
   "Next circuit": "سیرکیت بعدی",
+  "{0} supersets": "{0} سوپرست",
+  "Vitruvian only": "فقط Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "ست‌های مهمان ذخیره نمی‌شوند. برای نگه‌داشتنشان یک حساب بسازید.",
   "Guest {0}": "مهمان {0}",
   "Join a partner session": "پیوستن به جلسهٔ مشترک",
