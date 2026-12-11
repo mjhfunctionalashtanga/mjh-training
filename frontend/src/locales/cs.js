@@ -6212,4 +6212,7 @@ export default {
   "Last one": "Poslední",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "Zahřívací opakování",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "Začít cvičit",
+  "Load a Class": "Načíst lekci",
 }

@@ -6249,4 +6249,7 @@ export default {
   "Last one": "Az utolsó",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "Bemelegítő ismétlések",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "Emelés indítása",
+  "Load a Class": "Óra betöltése",
 }

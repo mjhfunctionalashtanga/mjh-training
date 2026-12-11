@@ -331,6 +331,7 @@ describe('a group circuit', () => {
       ]
     })
     await connected()
+    await click('[data-view="classes"]') // Load a Class
     const rows = [...host.querySelectorAll('button, [role=button]')].filter(b => b.textContent.includes('Class 1'))
     expect(rows.length).toBeGreaterThan(0)
     expect([...host.querySelectorAll('button, [role=button]')].some(b => b.textContent.startsWith('Other circuit'))).toBe(false) // no machine slot: not a class
@@ -442,6 +443,7 @@ describe('classes of several circuits (MJH Training)', () => {
       ]
     })
     await connected()
+    await click('[data-view="classes"]') // Load a Class
     expect(buttons().some(b => b.textContent.includes('Class 001 · Lower · Home'))).toBe(false)
     const row = buttons().find(b => b.textContent.includes('Class 001 · Lower · Studio'))
     expect(row.textContent).toContain('3 circuits')
@@ -474,6 +476,7 @@ describe('classes of several circuits (MJH Training)', () => {
       ]
     })
     await connected()
+    await click('[data-view="classes"]') // Load a Class
     await act(async () => buttons().find(b => b.textContent.includes('Class 002')).click())
     await tick(10)
     await click('[data-person="u1"]')
@@ -482,6 +485,65 @@ describe('classes of several circuits (MJH Training)', () => {
     expect(host.textContent).toMatch(/14 × [\d.]+ kg\/cable, Pump/)
     expect(host.textContent).not.toMatch(/6 × [\d.]+ kg\/cable, Old School/)
   })
+
+  it('two ways in: Start Lifting by default, Load a Class shows the list, a picked class comes back to lift loaded; the way out in both', async () => {
+    useStore.getState().update(s => { s.routines = [threeCircuits('k1', 'Class 001 · Lower · Studio', [VIT('tut', 5, 10), VIT('oldSchool', 5, 8), VIT('pump', 5, 15)])] })
+    await mount()
+    expect($('[data-view="lift"]').getAttribute('aria-pressed')).toBe('true')
+    expect($('[data-view="lift"]').textContent).toBe('Start Lifting')
+    expect($('[data-view="classes"]').textContent).toBe('Load a Class')
+    expect($('[data-start]')).not.toBeNull()
+    expect(classRows()).toHaveLength(0)
+    expect($('[data-exit]')).not.toBeNull()
+    await click('[data-view="classes"]')
+    expect($('[data-view="classes"]').getAttribute('aria-pressed')).toBe('true')
+    expect(classRows()).toHaveLength(1)
+    expect($('[data-start]')).toBeNull()
+    expect($('[data-exit]')).not.toBeNull()
+    await act(async () => classRows()[0].click()); await tick(10)
+    expect($('[data-view="lift"]').getAttribute('aria-pressed')).toBe('true')
+    expect($('[data-class-part]').textContent).toContain('Circuit 1 of 3')
+    expect($('[data-start]')).not.toBeNull()
+    expect(host.textContent).toContain('TUT')
+    // the small way back to the list
+    await click('[data-class-list]')
+    expect(classRows()).toHaveLength(1)
+  })
+
+  it('a whole class done: Done ends it and leaves, and the back is there all along', async () => {
+    const go = vi.fn(); setNav(go)
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+    useStore.getState().update(s => { s.routines = [threeCircuits('k1', 'Class 001 · Lower · Studio', [VIT('oldSchool', 5, 2), VIT('oldSchool', 5, 2), VIT('oldSchool', 5, 2)])] })
+    await connected()
+    await click('[data-view="classes"]')
+    await act(async () => classRows()[0].click()); await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-together-start]')
+    // circuit 1 of 3 done: no Done yet (Next circuit goes on), the back is there
+    for (let r = 0; r < 3; r++) {
+      await liftASet(); await tick(50)
+      for (const b of [...host.querySelectorAll('[data-station^="u1:"]')]) if (b.getAttribute('aria-pressed') !== 'true') { await act(async () => b.click()); await tick(10) }
+    }
+    expect($('[data-on-now]').textContent).toBe('Everyone is done. Nice work.')
+    expect($('[data-finish]')).toBeNull()
+    expect($('[data-exit]')).not.toBeNull()
+    await click('[data-board] [data-end-session]')
+    await click('[data-next-circuit]')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('Circuit 3 of 3')
+    await click('[data-together-start]')
+    for (let r = 0; r < 3; r++) {
+      expect($('[data-exit]')).not.toBeNull()
+      await liftASet(); await tick(50)
+      for (const b of [...host.querySelectorAll('[data-station^="u1:"]')]) if (b.getAttribute('aria-pressed') !== 'true') { await act(async () => b.click()); await tick(10) }
+    }
+    expect($('[data-on-now]').textContent).toBe('Everyone is done. Nice work.')
+    expect($('[data-exit]')).not.toBeNull()
+    fake.command.holdNextWrite = true // the machine stops answering: Done still leaves
+    await click('[data-finish]')
+    expect(go).toHaveBeenCalledWith('/home')
+    fake.command.releaseWrites()
+  }, 60_000)
 
   it('many classes: a search box and the class after the last one run', async () => {
     useStore.getState().update(s => {
@@ -492,6 +554,7 @@ describe('classes of several circuits (MJH Training)', () => {
     })
     localStorage.setItem('vt_last_class_v1', 'k004')
     await connected()
+    await click('[data-view="classes"]') // Load a Class
     expect($('[data-class-search]')).not.toBeNull()
     expect($('.vt-next-class').textContent).toContain('Next class: Class 005 · Lower · Studio')
     // not the whole list until you search
@@ -633,6 +696,23 @@ describe('the way out', () => {
     go.mockImplementation(() => { sentAtLeave = landed[landed.length - 1] })
     await leave()
     expect(sentAtLeave).toBe(RESET)
+  })
+
+  it('mid-set with a machine that does not answer (STOP hangs): it still leaves at once', async () => {
+    await connected()
+    await click('[data-start]')
+    await tick(3100)
+    fake.command.holdNextWrite = true
+    await leave()
+    fake.command.releaseWrites()
+  })
+
+  it('mid-set with a machine that refuses every write: it still leaves', async () => {
+    await connected()
+    await click('[data-start]')
+    await tick(3100)
+    fake.command.writeValueWithResponse.mockImplementation(async () => { throw Object.assign(new Error('GATT Server is disconnected.'), { name: 'NetworkError' }) })
+    await leave()
   })
 
   it('after a set', async () => {

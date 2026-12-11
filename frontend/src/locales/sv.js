@@ -6293,4 +6293,7 @@ export default {
   "Last one": "Sista",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "Uppvärmningsrepetitioner",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "Börja lyfta",
+  "Load a Class": "Ladda ett pass",
 }

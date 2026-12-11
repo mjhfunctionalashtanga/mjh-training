@@ -4654,6 +4654,9 @@ export const PT_BR_OVERRIDES = {
   "Last one": "A última",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "Repetições de aquecimento",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "Começar a levantar",
+  "Load a Class": "Carregar uma aula",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

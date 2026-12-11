@@ -6246,4 +6246,7 @@ export default {
   "Last one": "La dernière",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "Répétitions d'échauffement",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "Commencer à soulever",
+  "Load a Class": "Charger un cours",
 }

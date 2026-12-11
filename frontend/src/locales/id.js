@@ -6211,4 +6211,7 @@ export default {
   "Last one": "Yang terakhir",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "Repetisi pemanasan",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "Mulai angkat",
+  "Load a Class": "Muat kelas",
 };

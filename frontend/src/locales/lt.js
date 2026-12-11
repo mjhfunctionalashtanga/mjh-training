@@ -6242,4 +6242,7 @@ export default {
   "Last one": "Paskutinis",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "Apšilimo pakartojimai",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "Pradėti kelti",
+  "Load a Class": "Įkelti užsiėmimą",
 }

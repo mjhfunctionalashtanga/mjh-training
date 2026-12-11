@@ -6239,4 +6239,7 @@ export default {
   "Last one": "最後一下",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "熱身次數",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "開始訓練",
+  "Load a Class": "載入課程",
 }

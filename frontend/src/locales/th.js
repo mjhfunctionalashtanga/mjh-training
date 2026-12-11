@@ -6257,4 +6257,7 @@ export default {
   "Last one": "ครั้งสุดท้าย",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "จำนวนครั้งวอร์มอัป",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "เริ่มยก",
+  "Load a Class": "โหลดคลาส",
 }

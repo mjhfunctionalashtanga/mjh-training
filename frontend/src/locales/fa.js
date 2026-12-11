@@ -6212,4 +6212,7 @@ export default {
   "Last one": "آخری",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "تکرارهای گرم‌کردن",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "شروع وزنه زدن",
+  "Load a Class": "بارگذاری یک کلاس",
 }

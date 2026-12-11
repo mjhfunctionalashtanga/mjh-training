@@ -6186,4 +6186,7 @@ export default {
   "Last one": "Sidste",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "Opvarmningsgentagelser",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "Start løft",
+  "Load a Class": "Indlæs en klasse",
 }

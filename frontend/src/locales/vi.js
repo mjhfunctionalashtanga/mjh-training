@@ -6212,4 +6212,7 @@ export default {
   "Last one": "Lần cuối",
   // --- Vitruvian warm-up reps (MJH Training fork) ---
   "Warm-up reps": "Số lần khởi động",
+  // --- Vitruvian trainer: two ways in (MJH Training fork) ---
+  "Start Lifting": "Bắt đầu tập",
+  "Load a Class": "Tải một lớp",
 };

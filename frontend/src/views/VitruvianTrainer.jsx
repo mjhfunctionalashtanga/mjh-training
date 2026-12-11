@@ -70,11 +70,12 @@ export default function VitruvianTrainer() {
 const secs = ms => (Math.round(ms / 100) / 10).toFixed(1)
 
 /** Where a class is: "Circuit 2 of 3", its name, and Next circuit (null while a set runs). */
-function ClassPartBar({ cls, part, onNext }) {
+function ClassPartBar({ cls, part, onNext, onList }) {
   const p = cls.parts[part]
   const more = part + 1 < cls.parts.length
   return <div className="vt-part" data-class-part={part + 1}>
-    <div><b>{t('Circuit {0} of {1}', part + 1, cls.parts.length)}</b>{p?.name ? <span className="sub"> · {p.name}</span> : null}</div>
+    {onList && <Button size="small" icon="chevronLeft" onClick={onList} data-class-list aria-label={t('Classes')} />}
+    <div className="vt-part-t"><b>{cls.parts.length > 1 ? t('Circuit {0} of {1}', part + 1, cls.parts.length) : cls.name}</b>{p?.name ? <span className="sub"> · {p.name}</span> : null}</div>
     {more && <Button size="small" onClick={onNext || undefined} disabled={!onNext} data-next-circuit>{t('Next circuit')}</Button>}
   </div>
 }
@@ -136,6 +137,8 @@ function Trainer({ pass, onGateLost }) {
   const [circuitId, setCircuitId] = useState('')
   /** The class loaded with one tap, and which of its circuits: { id, part }. */
   const [classSel, setClassSel] = useState(null)
+  /** Which of the two entry points is open: 'lift' (the default) or 'classes'. */
+  const [view, setView] = useState('lift')
   const [classQuery, setClassQuery] = useState('')
   const [lastClass, setLastClass] = useState(readLastClass)
   const [setupProblem, setSetupProblem] = useState('')
@@ -362,6 +365,8 @@ function Trainer({ pass, onGateLost }) {
     setSetsEach(p.rounds)
     setClassSel({ id: cls.id, part })
   }
+  /** A class picked from the list: loaded, and back to the lift view with it. */
+  const pickClass = cls => { useClass(cls); setView('lift') }
   /** Next circuit of the class: before the start it just loads; during a group session the same people go on. */
   const nextCircuit = () => {
     if (!selClass || classSel.part + 1 >= selClass.parts.length) return
@@ -511,6 +516,7 @@ function Trainer({ pass, onGateLost }) {
   const target = count.target || val.reps
   const describe = p => (p.choice.mode === 'echo' ? `${p.choice.reps} × ${MODE_NAMES.echo}` : `${p.choice.reps} × ${fmtKg(p.choice.kgPerCable)} kg/cable, ${MODE_NAMES[p.choice.mode] || p.choice.mode}`)
   const next = rot ? upNext(rot) : null
+  const shownView = rot || running || countdown !== null || !classes.length ? 'lift' : view
   const together = rot && rot.pattern !== 'single'
 
   return <div className="narrow vt" data-vitruvian-trainer>
@@ -521,6 +527,13 @@ function Trainer({ pass, onGateLost }) {
     <div className="hdr vt-hdr">
       <button type="button" className="iconbtn" data-exit data-back="/home" onClick={leave} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
       <h1 style={{ margin: 0 }}>{t('Vitruvian trainer')}</h1>
+    </div>
+
+    {/* The two ways in (owner, 2026-12-10): Start Lifting (the default) and Load a Class, always
+        at the top so it is clear where you are. A set, its countdown or a session keeps the lift view. */}
+    <div className="vt-views" role="group">
+      <Button variant={shownView === 'lift' ? 'primary' : 'tinted'} icon="dumbbell" aria-pressed={shownView === 'lift'} onClick={() => setView('lift')} data-view="lift">{t('Start Lifting')}</Button>
+      <Button variant={shownView === 'classes' ? 'primary' : 'tinted'} icon="list" aria-pressed={shownView === 'classes'} onClick={() => setView('classes')} disabled={!classes.length || !!rot || running || countdown !== null} data-view="classes">{t('Load a Class')}</Button>
     </div>
 
     <div className="vt-status">
@@ -560,7 +573,9 @@ function Trainer({ pass, onGateLost }) {
       waitingText={!cur && !finished(rot) ? t('Nobody can take the machine yet: finish your stations.') : ''}
     />}
 
-    {rot && finished(rot) && !running && countdown === null && <div className="vt-pad">
+    {/* Done when nothing is left: the session, or a class's last circuit (before that, Next circuit
+        goes on; the back above still leaves at any time). */}
+    {rot && finished(rot) && !running && countdown === null && !(selClass && circuitId === selClass.id && classSel.part + 1 < selClass.parts.length) && <div className="vt-pad">
       <Button variant="primary" className="vt-start" onClick={() => { endTogether(); leave() }} data-finish>{t('Done')}</Button>
     </div>}
 
@@ -598,16 +613,17 @@ function Trainer({ pass, onGateLost }) {
       {/* MJH Training fork: a class is a circuit routine with one machine slot. One tap loads the
           machine's exercise and settings from that slot, and the routine's other exercises as the
           group circuit's stations with its rounds; then people are added and Start training. */}
-      {!rot && classes.length > 0 && <Section title={t('Classes')} footer={t('One tap loads the machine exercise and the stations. Then add people and tap Start training.')}>
+      {shownView === 'classes' && !rot && classes.length > 0 && <Section title={t('Classes')} footer={t('One tap loads the machine exercise and the stations. Then add people and tap Start training.')}>
         {manyClasses && <div className="vt-pad">
           <input className="input" type="search" value={classQuery} onChange={e => setClassQuery(e.target.value)} placeholder={t('Search classes: number, focus or level')} aria-label={t('Search classes: number, focus or level')} data-class-search />
         </div>}
-        {manyClasses && upcoming && !classQuery.trim() && <Row key="class-next" icon="list" title={t('Next class: {0}', upcoming.name)} subtitle={classSubtitle(upcoming)} onClick={() => useClass(upcoming)} accessory="chevron" className="vt-next-class" />}
-        {shownClasses.map(c => <Row key={`class-${c.id}`} icon="list" title={c.name} subtitle={classSubtitle(c)} onClick={() => useClass(c)} accessory="chevron" />)}
+        {manyClasses && upcoming && !classQuery.trim() && <Row key="class-next" icon="list" title={t('Next class: {0}', upcoming.name)} subtitle={classSubtitle(upcoming)} onClick={() => pickClass(upcoming)} accessory="chevron" className="vt-next-class" />}
+        {shownClasses.map(c => <Row key={`class-${c.id}`} icon="list" title={c.name} subtitle={classSubtitle(c)} onClick={() => pickClass(c)} accessory="chevron" />)}
         {manyClasses && classQuery.trim() && !shownClasses.length && <div className="vt-pad sub">{t('No class matches that.')}</div>}
       </Section>}
-      {!rot && selClass && selClass.parts.length > 1 && <ClassPartBar cls={selClass} part={classSel.part} onNext={nextCircuit} />}
+      {!rot && selClass && (shownView === 'lift' || selClass.parts.length > 1) && <ClassPartBar cls={selClass} part={classSel.part} onNext={nextCircuit} onList={shownView === 'lift' && classes.length ? () => setView('classes') : null} />}
 
+      {shownView === 'lift' && <>
       {(!rot || cur) && <Section title={cur ? t('Set for {0}', cur.name) : t('Set')}>
         {!together && <Row icon="dumbbell" iconTint="var(--acc)" title={t('Exercise')} value={exName} accessory="chevron" onClick={pickExercise} />}
         {together && <div className="vt-pad sub">{exName}</div>}
@@ -665,6 +681,7 @@ function Trainer({ pass, onGateLost }) {
         <Stepper label={t('Weight cap per cable')} unit="kg" value={settings.capKg} step={0.5} min={CAP_BOUNDS.min} max={CAP_BOUNDS.max} onChange={saveAdminCap} disabled={connected} />
         {connected && <p className="sub">{t('Disconnect to change the cap.')}</p>}
       </Section>}
+      </>}
     </>}
 
     <div className="vt-stop-bar">
@@ -690,6 +707,9 @@ const CSS = `
 .vt-mono { font-family: ui-monospace, Menlo, monospace; }
 .vt-pad { padding: 10px 14px; }
 .vt-pad .input { width: 100%; box-sizing: border-box; }
+.vt-views { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+.vt-views .btn { min-height: 56px; font-size: 18px; font-weight: 700; justify-content: center; }
+.vt-part-t { flex: 1; min-width: 0; }
 .vt-part { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 14px; padding: 10px 14px; margin: 8px 0; background: color-mix(in srgb, var(--acc) 12%, transparent); font-size: 17px; }
 .vt-center { text-align: center; }
 .vt-count { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: color-mix(in srgb, var(--bg, #000) 88%, transparent); }
