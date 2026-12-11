@@ -6231,8 +6231,6 @@ export default {
   "Two more": "Ještě dvě",
   "Last one": "Poslední",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "Začít cvičit",
-  "Load a Class": "Načíst lekci",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Rukojeti",
   "Ankle straps": "Kotníkové popruhy",
@@ -6298,4 +6296,9 @@ export default {
   "Rep peak": "Vrchol opakování",
   "Best peak": "Nejvyšší vrchol",
   "best {0}": "nejvíc {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "Rychle",
+  "Solo": "Sólo",
+  "Group": "Skupina",
+  "Run a routine…": "Spustit rutinu…",
 }

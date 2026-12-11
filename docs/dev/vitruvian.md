@@ -67,8 +67,8 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
    0xFF itself is sent only for an open set, asked for explicitly (`SetPlan.open`); a missing or 0
    rep count is refused, never read as "no limit".
 6. **Not allowed yet:** progression/regression (its meaning is unverified, see below). The
-   machine's own Just Lift mode (no rep target) runs only from the trainer's Just Lift button with
-   "No limit" ("Just Lift" below), and the session ends it.
+   machine's own Just Lift mode (no rep target) runs only from Quick's Start set with "No limit"
+   ("Just Lift" below), and the session ends it.
 7. **Command log.** Every command written or attempted is kept with time, lifter, weight and whether
    it was delivered, for incident review.
 
@@ -281,8 +281,18 @@ workout "Vitruvian", the chosen exercise (default: cable seated row, `0861`), we
 × 2, in the profile's unit (exact to the tenth: 33 lb per cable logs 66 lb), the working reps, a note with the mode, the weight per cable in that unit and the set's time.
 A set ended by a safety stop offers "Log these reps" instead. Echo logs weight 0.
 
-**Just Lift** (owner, 2026-12-11). A button under the Exercise row of your own set (not while
-people take turns): a set with only the weight and mode on screen, and no exercise. Its reps:
+**Quick · Solo · Group** (owner, 2026-12-11, his names). Three buttons at the top replace Start
+Lifting / Load a Class; the last one chosen is kept (`mjh_vitruvian_way_v1`), and a set, its
+countdown or a session keeps its view (the other two are off). **Quick** is Just Lift (below): no
+exercise row, no plan, Start set runs it. **Solo** is your own plan: today's routine is one tap, any
+other is in a sheet ("Run a routine…"); the routine's machine slots (a cable exercise, or a slot with
+saved machine settings) run set by set ("Exercise 1 of 2 · Set 1 of 2"), each set you log moves it
+on, Next exercise skips (`solo-plan.ts`); without a routine it is one exercise from the picker, as
+before. Save to a routine is in Solo and Group. **Group** is the class list, the Vitruvian only shelf
+and training together (members, partners, rotation).
+
+**Just Lift** (owner, 2026-12-11). Quick (not while people take turns): a set with only the weight
+and mode on screen, and no exercise. Its reps:
 **No limit** (the default) or the number below ("10 reps"). With a number it is a normal set with
 the ordinary program frame. With No limit ("Just lift should be able to not use any preset reps and
 just go on") it is an **open set**:

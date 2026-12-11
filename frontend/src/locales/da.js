@@ -6205,8 +6205,6 @@ export default {
   "Two more": "To mere",
   "Last one": "Sidste",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "Start løft",
-  "Load a Class": "Indlæs en klasse",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Håndtag",
   "Ankle straps": "Ankelstropper",
@@ -6272,4 +6270,9 @@ export default {
   "Rep peak": "Gentagelsens top",
   "Best peak": "Bedste top",
   "best {0}": "bedst {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "Hurtig",
+  "Solo": "Solo",
+  "Group": "Gruppe",
+  "Run a routine…": "Kør en rutine…",
 }

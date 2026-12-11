@@ -48,6 +48,9 @@ import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRo
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
 import { isTrainerSession, canJoin, newTrainerSession, doneRows, sessionIdle, sessionEntryOf, appendToSession } from '../lib/trainer-session.ts'
 import { honestEnd } from '../lib/forgotten-workout.js'
+import { soloRoutines, startRun, afterSet, nextStep, runFinished } from '../lib/solo-plan.ts'
+import { effectiveRoutines } from '../lib/history.js'
+import { todayISO } from '../lib/format.js'
 import { markDiscarded } from '../lib/watch-sync.js'
 import { finishWorkoutNow } from '../sheets.jsx'
 import { unlock } from '../lib/sound.js'
@@ -94,6 +97,11 @@ const CLASS_LIST_MAX = 12
 const VOICE_NOTE_KEY = 'mjh_vitruvian_voice_note_v1'
 const voiceNoteSeen = () => { try { return localStorage.getItem(VOICE_NOTE_KEY) === '1' } catch { return false } }
 const markVoiceNoteSeen = () => { try { localStorage.setItem(VOICE_NOTE_KEY, '1') } catch { /* shown again next time */ } }
+/** The three ways in (owner, 2026-12-11): Quick · Solo · Group; the last one chosen is kept. */
+const WAYS = ['quick', 'solo', 'group']
+const WAY_KEY = 'mjh_vitruvian_way_v1'
+const readWay = () => { try { const v = localStorage.getItem(WAY_KEY); return WAYS.includes(v) ? v : 'solo' } catch { return 'solo' } }
+const writeWay = v => { try { localStorage.setItem(WAY_KEY, v) } catch { /* for this visit */ } }
 const readLastClass = () => { try { return localStorage.getItem(LAST_CLASS_KEY) } catch { return null } }
 const writeLastClass = id => { try { localStorage.setItem(LAST_CLASS_KEY, id) } catch { /* the pointer just does not move */ } }
 
@@ -210,8 +218,16 @@ function Trainer({ pass, onGateLost }) {
   const [circuitId, setCircuitId] = useState('')
   /** The class loaded with one tap, and which of its circuits: { id, part }. */
   const [classSel, setClassSel] = useState(null)
-  /** Which of the two entry points is open: 'lift' (the default) or 'classes'. */
+  /**
+   * The way in (owner, 2026-12-11): 'quick' (straight to lifting, no exercise or plan: Just Lift),
+   * 'solo' (your own plan: a routine or today's, set by set, or one exercise) or 'group' (a class,
+   * the Vitruvian only shelf, training together). Kept between visits.
+   */
+  const [way, setWay] = useState(readWay)
+  /** In Group: the class list ('classes') or the class loaded ('lift'). */
   const [view, setView] = useState('lift')
+  /** Solo: the routine being run and where in it (lib/solo-plan.ts), or null. */
+  const [solo, setSolo] = useState(null)
   /** The search on each shelf of the class list: { [shelf]: text }. */
   const [classQuery, setClassQuery] = useState({})
   const [lastClass, setLastClass] = useState(readLastClass)
@@ -278,7 +294,8 @@ function Trainer({ pass, onGateLost }) {
     const r0 = rotRef.current
     const who = r0 ? onMachine(r0) : null
     if (r0 && !who) return
-    const justLift = opts?.justLift === true && !r0
+    // Quick is Just Lift: no exercise, no plan, the weight, mode and reps on screen.
+    const justLift = (opts?.justLift === true || wayRef.current === 'quick') && !r0
     setAlarm(null)
     setLast(null)
     const lifter = who ? { id: who.id, name: who.name } : { id: meId, name: user?.name || t('Me') }
@@ -303,8 +320,6 @@ function Trainer({ pass, onGateLost }) {
     })
   }
 
-  /** Just Lift: a set with only the weight, mode and reps on screen, no exercise (lib/vitruvian/just-lift.ts). */
-  const startJustLift = () => start({ justLift: true })
 
   const cancelCountdown = () => stop()
 
@@ -489,6 +504,7 @@ function Trainer({ pass, onGateLost }) {
     pendingRef.current = null
     const res = { ...r, exId: p?.exId ?? exRef.current, logged: false, pending: p }
     if (AUTO_LOG.has(r.reason) && r.working >= 1) res.logged = fileSet(res, p)
+    if (res.logged && !rotRef.current && wayRef.current === 'solo' && (!p || p.who.kind === 'me')) soloAfterSet()
     if (rotRef.current) setRot(x => setFinished(x, { reps: r.working, kgPerCable: r.kgPerCable }))
     setLast(res)
   }
@@ -583,6 +599,63 @@ function Trainer({ pass, onGateLost }) {
   }
   /** A class picked from the list: loaded, and back to the lift view with it. */
   const pickClass = cls => { supersetDial.current.clear(); useClass(cls); setView('lift') }
+  // A set, its countdown or a session keeps its view: a rotation is Group.
+  const shownWay = rot ? 'group' : way
+  const wayRef = useRef(shownWay)
+  wayRef.current = shownWay
+  const pickWay = w => {
+    if (!WAYS.includes(w)) return
+    setWay(w)
+    writeWay(w)
+    if (w === 'group') setView(classes.length && !selClass ? 'classes' : 'lift')
+  }
+
+  // Solo: your routines (today's first) with the slots the machine can run: a cable exercise, or
+  // machine settings saved on the slot. One tap loads the first; each logged set moves it on.
+  const cableIds = useMemo(() => new Set(cableExercises(allExercises({ customEx: useStore.getState().S.customEx, exMerged: useStore.getState().S.exMerged })).map(c => String(c.ex.id))), [routines])
+  const soloList = useMemo(() => {
+    let today = []
+    try { today = effectiveRoutines(useStore.getState().S, todayISO()).map(r => String(r.id)) } catch { today = [] }
+    return soloRoutines(routines, e => isMachineSlot(e) || cableIds.has(String(e.id)), today).map(r => ({ ...r, today: today.includes(r.id) }))
+  }, [routines, cableIds])
+  const soloRt = solo ? soloList.find(r => r.id === solo.routineId) || null : null
+  /** Loads a step of the routine being run onto the screen (the slot's machine settings, or its reps). */
+  const applyStep = run => {
+    const rt = soloList.find(r => r.id === run?.routineId)
+    const st = rt?.steps[run.step]
+    if (!st) return
+    const v = cleanVitruvianSettings(st.vitruvian)
+    const capNow = machine.capFor(meId)
+    if (v && TRAINER_MODES.includes(v.mode) && !v.justLift) {
+      patch({ exId: st.exId, routineId: rt.id, slot: st.slot, mode: v.mode, reps: v.reps, ...(v.mode === 'echo' ? { echoLevel: v.echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v.eccentricPct) } : { kgPerCable: Math.min(capNow, v.kgPerCable) }) })
+    } else {
+      patch({ exId: st.exId, routineId: rt.id, slot: st.slot, ...(st.reps ? { reps: Math.min(30, st.reps) } : {}) })
+    }
+  }
+  const pickSolo = rt => { const run = startRun(rt.id); setSolo(run); applyStep(run) }
+  const openSoloSheet = () => {
+    const list = soloList
+    useUI.getState().openSheet(close => <div data-solo-sheet>
+      <h3 style={{ marginBottom: 10 }}>{t('Your routines')}</h3>
+      <div className="list">
+        {list.map(r => <button key={`solo-sheet-${r.id}`} type="button" className="item" onClick={() => { close(); pickSolo(r) }} data-solo-routine={r.id}>
+          <span className="grow item-open"><span className="tt">{r.name}</span>{r.today ? <span className="sub"> · {t('Today')}</span> : null}</span>
+        </button>)}
+      </div>
+    </div>)
+  }
+  const soloNext = () => { if (!solo || inSetRef.current) return; const run = nextStep(solo); setSolo(run); applyStep(run) }
+  /** A set of yours was logged while a routine runs: the next set, or the next exercise. */
+  const soloAfterSet = () => {
+    const run = soloRef.current
+    const rt = run ? soloList.find(r => r.id === run.routineId) : null
+    if (!rt) return
+    const next = afterSet(run, rt.steps)
+    setSolo(next)
+    if (next.step !== run.step) applyStep(next)
+  }
+  const soloRef = useRef(solo)
+  soloRef.current = solo
   /** Next circuit of the class: before the start it just loads; during a group session the same people go on. */
   const nextCircuit = () => {
     if (!selClass || classSel.part + 1 >= selClass.parts.length) return
@@ -880,7 +953,7 @@ function Trainer({ pass, onGateLost }) {
     heart: heart ? { text: heart.text, color: heart.color, live: heart.live } : null,
   }
   // The camera shows only in the lift view (the same rule as shownView, below).
-  const liftShown = !!(rot || running || countdown !== null || !classes.length || view === 'lift')
+  const liftShown = !!(rot || running || countdown !== null || way !== 'group' || !classes.length || view === 'lift')
   // The cable bars on the TV: the newest reading at most every 100 ms (smooth, and cheap: the
   // trainer screen itself is not drawn again for it). Off between sets.
   const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart })
@@ -905,7 +978,7 @@ function Trainer({ pass, onGateLost }) {
   const stateText = connected ? t('Connected') : linkState === 'connecting' ? t('Connecting…') : t('Not connected')
   const describe = p => (p.choice.mode === 'echo' ? `${p.choice.reps} × ${MODE_NAMES.echo}` : `${p.choice.reps} × ${fmtWeight(p.choice.kgPerCable, unitOf(p.unit))} ${unitOf(p.unit)}/cable, ${MODE_NAMES[p.choice.mode] || p.choice.mode}`)
   const next = rot ? upNext(rot) : null
-  const shownView = rot || running || countdown !== null || !classes.length ? 'lift' : view
+  const shownView = rot || running || countdown !== null || shownWay !== 'group' || !classes.length ? 'lift' : view
   const together = rot && rot.pattern !== 'single'
 
   // ---------------------------------------------------------------------------------------------
@@ -1069,11 +1142,11 @@ function Trainer({ pass, onGateLost }) {
         </div>}
       </div> : null} />}
 
-    {/* The two ways in (owner, 2026-12-10): Start Lifting (the default) and Load a Class, always
-        at the top so it is clear where you are. A set, its countdown or a session keeps the lift view. */}
+    {/* The three ways in (owner, 2026-12-11): Quick · Solo · Group, always at the top so it is
+        clear where you are; the last one is kept. A set, its countdown or a session keeps its view. */}
     <div className="vt-views" role="group">
-      <Button variant={shownView === 'lift' ? 'primary' : 'tinted'} icon="dumbbell" aria-pressed={shownView === 'lift'} onClick={() => setView('lift')} data-view="lift">{t('Start Lifting')}</Button>
-      <Button variant={shownView === 'classes' ? 'primary' : 'tinted'} icon="list" aria-pressed={shownView === 'classes'} onClick={() => setView('classes')} disabled={!classes.length || !!rot || running || countdown !== null} data-view="classes">{t('Load a Class')}</Button>
+      {WAYS.map(w => <Button key={w} variant={shownWay === w ? 'primary' : 'tinted'} icon={w === 'quick' ? 'bolt' : w === 'solo' ? 'person' : 'personCircle'} aria-pressed={shownWay === w}
+        onClick={() => pickWay(w)} disabled={shownWay !== w && (!!rot || running || countdown !== null)} data-way={w}>{w === 'quick' ? t('Quick') : w === 'solo' ? t('Solo') : t('Group')}</Button>)}
     </div>
 
     <div className="vt-status">
@@ -1175,15 +1248,26 @@ function Trainer({ pass, onGateLost }) {
         {sh.shown.map(c => <Row key={`class-${c.id}`} icon="list" title={c.name} subtitle={classSubtitle(c)} onClick={() => pickClass(c)} accessory="chevron" />)}
         {sh.many && sh.q.trim() && !sh.shown.length && <div className="vt-pad sub">{t('No class matches that.')}</div>}
       </Section>)}
-      {!rot && selClass && (shownView === 'lift' || selClass.parts.length > 1) && <ClassPartBar cls={selClass} part={classSel.part} onNext={nextCircuit} onList={shownView === 'lift' && classes.length ? () => setView('classes') : null} />}
+      {shownWay === 'group' && !rot && selClass && (shownView === 'lift' || selClass.parts.length > 1) && <ClassPartBar cls={selClass} part={classSel.part} onNext={nextCircuit} onList={shownView === 'lift' && classes.length ? () => setView('classes') : null} />}
 
       {shownView === 'lift' && <>
+      {/* Solo: a routine (today's first) run set by set, or no routine: one exercise, below. */}
+      {shownWay === 'solo' && !rot && (soloRt ? <div className="vt-part" data-solo-run={soloRt.id}>
+        <Button size="small" icon="chevronLeft" onClick={() => setSolo(null)} disabled={inSet} aria-label={t('Your routines')} data-solo-list />
+        <div className="vt-part-t"><b>{soloRt.name}</b><span className="sub" data-solo-where> · {runFinished(solo, soloRt.steps) ? t('Done')
+          : `${t('Exercise {0} of {1}', solo.step + 1, soloRt.steps.length)} · ${t('Set {0} of {1}', solo.done + 1, soloRt.steps[solo.step].sets)}`}</span></div>
+        {solo.step + 1 < soloRt.steps.length && <Button size="small" onClick={soloNext} disabled={inSet} data-solo-next>{t('Next exercise')}</Button>}
+      </div> : soloList.length > 0 && <Section>
+        {/* Today's routine is one tap; every other is in a sheet (no row per routine on the screen). */}
+        {soloList.filter(r => r.today).map(r => <div key={`solo-${r.id}`} data-solo-routine={r.id}><Row icon="calendar" title={r.name} subtitle={t('Today')} onClick={() => pickSolo(r)} accessory="chevron" /></div>)}
+        <div data-solo-pick><Row icon="list" title={t('Run a routine…')} onClick={openSoloSheet} accessory="chevron" /></div>
+      </Section>)}
       {(!rot || cur) && <Section title={cur ? t('Set for {0}', cur.name) : t('Set')}>
-        {!together && <Row icon="dumbbell" iconTint="var(--acc)" title={t('Exercise')} value={exName} accessory="chevron" onClick={pickExercise} />}
-        {/* Just Lift (owner, 2026-12-11): your own set with the weight, mode and reps below and no
-            exercise; logged as "Vitruvian lift". The same countdown, caps and STOP as Start. */}
-        {!rot && <div className="vt-pad vt-just">
-          <Button variant="tinted" icon="dumbbell" onClick={startJustLift} disabled={!connected || countdown !== null} data-just-lift>{t('Just Lift')}</Button>
+        {!together && shownWay !== 'quick' && <Row icon="dumbbell" iconTint="var(--acc)" title={t('Exercise')} value={exName} accessory="chevron" onClick={pickExercise} />}
+        {/* Quick is Just Lift (owner, 2026-12-11): your own set with the weight, mode and reps below
+            and no exercise; logged as "Vitruvian lift". Start set runs it: the same countdown, caps
+            and STOP. */}
+        {!rot && shownWay === 'quick' && <div className="vt-pad vt-just" data-quick>
           <span className="sub">{justLiftOpen ? t('No exercise and no rep target: lift until you rest the handles at the bottom for 5 seconds, or press STOP.') : t('No exercise: the weight, mode and reps below.')}</span>
           {/* Just Lift's reps: no limit (an open set, the default) or the number below. */}
           <div data-just-lift-reps><Segmented options={[{ value: 'open', label: t('No limit') }, { value: 'reps', label: t('{0} reps', val.reps) }]}
@@ -1211,7 +1295,7 @@ function Trainer({ pass, onGateLost }) {
       </Section>}
 
       {/* One button (owner, 2026-12-11), hidden when no routine has this exercise; the sheet lists them. */}
-      {!rot && canSave && saveTargets.length > 0 && <Section>
+      {shownWay !== 'quick' && !rot && canSave && saveTargets.length > 0 && <Section>
         <Row icon="download" title={t('Save to a routine…')} onClick={openSaveSheet} accessory="chevron" />
       </Section>}
       {rot && cur && cur.kind === 'member' && memberSlots.length > 0 && <Section title={t('Their plans')}>
@@ -1219,7 +1303,7 @@ function Trainer({ pass, onGateLost }) {
           onClick={() => { const v = cleanVitruvianSettings(x.e.vitruvian); patch({ exId: x.e.id, mode: v.mode, reps: v.reps, ...(v.mode === 'echo' ? { echoLevel: v.echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v.eccentricPct) } : { kgPerCable: Math.min(cap, v.kgPerCable) }) }) }} />)}
       </Section>}
 
-      {!rot && <TogetherSetup
+      {shownWay === 'group' && !rot && <TogetherSetup
         candidates={candidates} picked={picked} onToggle={toggle}
         pattern={pattern} onPattern={setPattern} setsEach={setsEach} onSetsEach={setSetsEach}
         circuits={circuits} circuitId={circuitId || circuits[0]?.id || ''} onCircuit={setCircuitId}
@@ -1265,7 +1349,7 @@ const CSS = `
 .vt-mono { font-family: ui-monospace, Menlo, monospace; }
 .vt-pad { padding: 10px 14px; }
 .vt-pad .input { width: 100%; box-sizing: border-box; }
-.vt-views { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+.vt-views { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 0 0 12px; }
 .vt-views .btn { min-height: 56px; font-size: 18px; font-weight: 700; justify-content: center; }
 .vt-part-t { flex: 1; min-width: 0; }
 .vt-part { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 14px; padding: 10px 14px; margin: 8px 0; background: color-mix(in srgb, var(--acc) 12%, transparent); font-size: 17px; }

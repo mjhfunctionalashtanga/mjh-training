@@ -6276,8 +6276,6 @@ export default {
   "Two more": "อีกสองครั้ง",
   "Last one": "ครั้งสุดท้าย",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "เริ่มยก",
-  "Load a Class": "โหลดคลาส",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "ด้ามจับ",
   "Ankle straps": "สายรัดข้อเท้า",
@@ -6343,4 +6341,9 @@ export default {
   "Rep peak": "ค่าสูงสุดของครั้งนี้",
   "Best peak": "ค่าสูงสุดของเซ็ต",
   "best {0}": "สูงสุด {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "ด่วน",
+  "Solo": "เดี่ยว",
+  "Group": "กลุ่ม",
+  "Run a routine…": "เล่นตามรูทีน…",
 }

@@ -6344,8 +6344,6 @@ export default {
   "Two more": "আর দুটো",
   "Last one": "শেষটা",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "তোলা শুরু করুন",
-  "Load a Class": "একটি ক্লাস লোড করুন",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "হ্যান্ডেল",
   "Ankle straps": "অ্যাঙ্কল স্ট্র্যাপ",
@@ -6411,4 +6409,9 @@ export default {
   "Rep peak": "রেপের সর্বোচ্চ",
   "Best peak": "সেরা সর্বোচ্চ",
   "best {0}": "সেরা {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "দ্রুত",
+  "Solo": "একা",
+  "Group": "দল",
+  "Run a routine…": "একটি রুটিন চালান…",
 }

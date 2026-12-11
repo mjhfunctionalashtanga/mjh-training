@@ -6265,8 +6265,6 @@ export default {
   "Two more": "두 번 더",
   "Last one": "마지막",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "운동 시작",
-  "Load a Class": "수업 불러오기",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "핸들",
   "Ankle straps": "발목 스트랩",
@@ -6332,4 +6330,9 @@ export default {
   "Rep peak": "반복 최고치",
   "Best peak": "최고 피크",
   "best {0}": "최고 {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "빠르게",
+  "Solo": "혼자",
+  "Group": "그룹",
+  "Run a routine…": "루틴 실행…",
 }

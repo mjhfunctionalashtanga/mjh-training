@@ -300,6 +300,8 @@ describe('the STOP key hint: only where a keyboard is likely', () => {
 })
 
 describe('Just Lift with no limit: an open set', () => {
+  // Just Lift is Quick now (owner, 2026-12-11: Quick · Solo · Group).
+  beforeEach(() => { localStorage.setItem('mjh_vitruvian_way_v1', 'quick') })
   const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
   const reps = async n => { for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
   const plus = () => [...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+')
@@ -314,7 +316,7 @@ describe('Just Lift with no limit: an open set', () => {
     expect(pressed.textContent).toBe('No limit')
     for (let i = 0; i < 4; i++) await act(async () => plus().click())
     expect($('[data-kg]').textContent).toBe('7')
-    await click('[data-just-lift]')
+    await click('[data-way="quick"]'); await click('[data-start]')
     await tick(3100)
     expect(landed[2]).toBe(CABLE_JUST_LIFT_7KG)
     expect(landed[2].slice(8, 10)).toBe('ff')
@@ -323,7 +325,7 @@ describe('Just Lift with no limit: an open set', () => {
   it('3 calibration reps + 23 working reps, then the handles at rest: it ends, 23 logged', async () => {
     known()
     const landed = await connected()
-    await click('[data-just-lift]')
+    await click('[data-way="quick"]'); await click('[data-start]')
     await tick(3100)
     const sent = landed.length
     expect($('[data-rep-target]').dataset.repTarget).toBe('open')
@@ -355,7 +357,7 @@ describe('Just Lift with no limit: an open set', () => {
   it('STOP mid open set: released at once, the reps done are logged', async () => {
     known()
     const landed = await connected()
-    await click('[data-just-lift]')
+    await click('[data-way="quick"]'); await click('[data-start]')
     await tick(3100)
     await reps(3 + 5)
     box.pos = 105
@@ -370,7 +372,7 @@ describe('Just Lift with no limit: an open set', () => {
   it('never released mid-rep on its own: a long hold out of the bottom, even past the time limit, waits for the bottom', async () => {
     known()
     const landed = await connected()
-    await click('[data-just-lift]')
+    await click('[data-way="quick"]'); await click('[data-start]')
     await tick(3100)
     await reps(3 + 2)
     const sent = landed.length
@@ -394,7 +396,7 @@ describe('Just Lift with no limit: an open set', () => {
     known()
     const landed = await connected()
     await act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
-    await click('[data-just-lift]')
+    await click('[data-way="quick"]'); await click('[data-start]')
     await tick(3100)
     expect(landed[2].slice(8, 10)).toBe('0d')
     expect($('[data-rep-target]').dataset.repTarget).toBe('10')
@@ -402,15 +404,19 @@ describe('Just Lift with no limit: an open set', () => {
 })
 
 describe('Just Lift: a set with only weight, mode and reps, no exercise', () => {
+  beforeEach(() => { localStorage.setItem('mjh_vitruvian_way_v1', 'quick') })
   const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
   const reps = async n => {
     for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
   }
 
-  it('is under the Exercise row, off until connected', async () => {
+  it('is Quick: no Exercise row, no plan; Start set is off until connected', async () => {
     await mount()
-    expect($('[data-just-lift]').textContent).toBe('Just Lift')
-    expect($('[data-just-lift]').disabled).toBe(true)
+    expect($('[data-way="quick"]').getAttribute('aria-pressed')).toBe('true')
+    expect($('[data-quick]')).not.toBeNull()
+    expect([...host.querySelectorAll('.lrow-t')].map(x => x.textContent)).not.toContain('Exercise')
+    expect($('[data-solo-routine]')).toBeNull()
+    expect($('[data-start]').disabled).toBe(true)
   })
 
   it('with a number of reps: starts with the weight, mode and reps on screen, after the same 3-2-1, and logs as "Vitruvian lift"', async () => {
@@ -420,7 +426,7 @@ describe('Just Lift: a set with only weight, mode and reps, no exercise', () => 
     for (let i = 0; i < 5; i++) await act(async () => plus().click())
     expect($('[data-kg]').textContent).toBe('7.5')
     await act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
-    await click('[data-just-lift]')
+    await click('[data-way="quick"]'); await click('[data-start]')
     expect($('[data-countdown]').getAttribute('data-countdown')).toBe('3')
     expect(landed).toHaveLength(2)
     await tick(3100)
@@ -433,13 +439,14 @@ describe('Just Lift: a set with only weight, mode and reps, no exercise', () => 
     expect(S.workouts[0].entries[0].sets[0]).toMatchObject({ w: 15, r: 10, src: 'vitruvian' })
     expect(S.customEx.find(c => c.id === JUST_LIFT_ID)?.n).toBe('Vitruvian lift')
     expect($('[data-last]').textContent).toContain('Vitruvian lift')
-    // The exercise picked on the row is untouched: the next Start logs it again.
+    // The exercise picked on the row is untouched: Solo's next Start logs it again.
+    await click('[data-way="solo"]')
     expect(host.textContent).toMatch(/cable seated row/i)
   }, 20_000)
 
   it('its countdown is cancelled by STOP like any other: nothing but a release is sent', async () => {
     const landed = await connected()
-    await click('[data-just-lift]')
+    await click('[data-way="quick"]'); await click('[data-start]')
     expect($('[data-countdown]')).not.toBeNull()
     await click('[data-stop]')
     expect($('[data-countdown]')).toBeNull()
@@ -450,13 +457,13 @@ describe('Just Lift: a set with only weight, mode and reps, no exercise', () => 
     known()
     const go = vi.fn(); setNav(go)
     const landed = await connected()
-    await click('[data-just-lift]')
+    await click('[data-way="quick"]'); await click('[data-start]')
     await tick(3100)
     expect($('[data-live]')).not.toBeNull()
     await click('[data-stop]')
     expect(landed[landed.length - 1]).toBe(RESET)
     expect($('[data-live]')).toBeNull()
-    await click('[data-just-lift]')
+    await click('[data-way="quick"]'); await click('[data-start]')
     await tick(3100)
     expect($('[data-live]')).not.toBeNull()
     let sentAtLeave = null
@@ -853,7 +860,7 @@ describe('settings on a routine slot: only ever the one slot', () => {
     twoRoutines()
     const ts1 = useStore.getState().S.routines.find(r => r.id === 'r1')._ts || 0
     await mount()
-    await click('[data-view="classes"]') // Load a Class
+    await click('[data-way="group"]') // Group
     await act(async () => rows('Pull day')[0].click())
     expect($('[data-kg]').textContent).toBe('4')
     expect([...host.querySelectorAll('.seg button')].find(b => !b.closest('[data-just-lift-reps]') && b.getAttribute('aria-pressed') === 'true').textContent).toBe('Pump')
@@ -895,6 +902,7 @@ const MEMBER = { user: { id: 'u2', name: 'Andrea Person', vitruvian: true } }
 
 describe('who may use the trainer (the screen side of gate.test.js)', () => {
   it('a member with "May use the Vitruvian" trains: no coach mode, no cap setting, 15 kg per cable at most', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
     api.mockResolvedValue(MEMBER)
     useStore.setState({ user: MEMBER.user })
     // this browser stored a 40 kg cap and knows this person on this machine
@@ -942,6 +950,7 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
 
 describe('coach mode (admins)', () => {
   it('a member\'s set goes to their history; a 403 level keeps it in the coach\'s own and says so', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
     const posted = []
     api.mockImplementation(async (path, opts) => {
       if (path === '/api/me') return ADMIN
@@ -971,6 +980,7 @@ describe('coach mode (admins)', () => {
 
 describe('a partner session (anyone the gate lets in hosts)', () => {
   it('a member hosts: the code shows, a friend who joined appears by first name, their set is saved through the session', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
     const posted = []
     const PS = { id: 'ps_abcdefghijklmnop', code: 'K7M2QX', url: 'https://x.test/#/partner/K7M2QX', expires: 0, ended: false }
     api.mockImplementation(async (path, opts) => {
@@ -1066,7 +1076,7 @@ describe('the lift view: no plans list, the Exercise row opens the cable picker'
     expect(own().at(-1).entries[0].id).toBe('0868')
   }, 20_000)
 
-  it('the back, Start Lifting and Load a Class are where they were', async () => {
+  it('the back and Quick · Solo · Group are where they were', async () => {
     const go = vi.fn(); setNav(go)
     useStore.getState().update(s => {
       s.routines = [{ id: 'k1', name: 'Class 1', ex: [
@@ -1075,17 +1085,16 @@ describe('the lift view: no plans list, the Exercise row opens the cable picker'
       ] }]
     })
     await mount()
-    expect($('[data-view="lift"]').textContent).toBe('Start Lifting')
-    expect($('[data-view="lift"]').getAttribute('aria-pressed')).toBe('true')
-    expect($('[data-view="classes"]').textContent).toBe('Load a Class')
-    expect($('[data-view="classes"]').disabled).toBe(false)
+    expect([...host.querySelectorAll('[data-way]')].map(b => b.textContent)).toEqual(['Quick', 'Solo', 'Group'])
+    expect($('[data-way="solo"]').getAttribute('aria-pressed')).toBe('true')
+    expect($('[data-way="group"]').disabled).toBe(false)
     await act(async () => exerciseRow().click())
     await renderSheet()
     await act(async () => sheetHost.querySelector('[data-cable-ex="0868"]').click())
     await tick(10)
-    await click('[data-view="classes"]')
+    await click('[data-way="group"]')
     expect([...host.querySelectorAll('.lrow')].some(r => r.textContent.includes('Class 1'))).toBe(true)
-    await click('[data-view="lift"]')
+    await click('[data-way="solo"]')
     expect($('[data-start]')).not.toBeNull()
     await click('[data-exit]')
     expect(go).toHaveBeenCalledWith('/home')
@@ -1109,7 +1118,7 @@ describe('a group circuit', () => {
       ]
     })
     await connected()
-    await click('[data-view="classes"]') // Load a Class
+    await click('[data-way="group"]') // Group
     const rows = [...host.querySelectorAll('button, [role=button]')].filter(b => b.textContent.includes('Class 1'))
     expect(rows.length).toBeGreaterThan(0)
     expect([...host.querySelectorAll('button, [role=button]')].some(b => b.textContent.startsWith('Other circuit'))).toBe(false) // no machine slot: not a class
@@ -1127,6 +1136,7 @@ describe('a group circuit', () => {
   })
 
   it('the other stations come from a circuit routine; a ticked station is logged for that person once', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
     useStore.getState().update(s => {
       s.routines = [{ id: 'c1', name: 'Circuit A', ex: [{ id: '0001', reps: 12, sgCircuit: { mode: 'circuit', rounds: 3, gap: 15 } }, { id: '0861', reps: 10 }] }]
     })
@@ -1156,6 +1166,7 @@ describe('a group circuit', () => {
   })
 
   it('a coached member\'s ticked station goes to their history, at their own slot weight; a station with nothing to count says so', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
     const posted = []
     api.mockImplementation(async (path, opts) => {
       if (path === '/api/me') return ADMIN
@@ -1221,7 +1232,7 @@ describe('classes of several circuits (MJH Training)', () => {
       ]
     })
     await connected()
-    await click('[data-view="classes"]') // Load a Class
+    await click('[data-way="group"]') // Group
     expect(buttons().some(b => b.textContent.includes('Class 001 · Lower · Home'))).toBe(false)
     const row = buttons().find(b => b.textContent.includes('Class 001 · Lower · Studio'))
     expect(row.textContent).toContain('3 circuits')
@@ -1254,7 +1265,7 @@ describe('classes of several circuits (MJH Training)', () => {
       ]
     })
     await connected()
-    await click('[data-view="classes"]') // Load a Class
+    await click('[data-way="group"]') // Group
     await act(async () => buttons().find(b => b.textContent.includes('Class 002')).click())
     await tick(10)
     await click('[data-person="u1"]')
@@ -1264,22 +1275,24 @@ describe('classes of several circuits (MJH Training)', () => {
     expect(host.textContent).not.toMatch(/6 × [\d.]+ kg\/cable, Old School/)
   })
 
-  it('two ways in: Start Lifting by default, Load a Class shows the list, a picked class comes back to lift loaded; the way out in both', async () => {
+  it('Group shows the class list, a picked class comes back loaded; Solo and Quick lift; the way out in each', async () => {
     useStore.getState().update(s => { s.routines = [threeCircuits('k1', 'Class 001 · Lower · Studio', [VIT('tut', 5, 10), VIT('oldSchool', 5, 8), VIT('pump', 5, 15)])] })
     await mount()
-    expect($('[data-view="lift"]').getAttribute('aria-pressed')).toBe('true')
-    expect($('[data-view="lift"]').textContent).toBe('Start Lifting')
-    expect($('[data-view="classes"]').textContent).toBe('Load a Class')
+    expect($('[data-way="solo"]').getAttribute('aria-pressed')).toBe('true')
     expect($('[data-start]')).not.toBeNull()
     expect(classRows()).toHaveLength(0)
     expect($('[data-exit]')).not.toBeNull()
-    await click('[data-view="classes"]')
-    expect($('[data-view="classes"]').getAttribute('aria-pressed')).toBe('true')
+    await click('[data-way="quick"]')
+    expect($('[data-quick]')).not.toBeNull()
+    expect($('[data-start]')).not.toBeNull()
+    expect(classRows()).toHaveLength(0)
+    await click('[data-way="group"]')
+    expect($('[data-way="group"]').getAttribute('aria-pressed')).toBe('true')
     expect(classRows()).toHaveLength(1)
     expect($('[data-start]')).toBeNull()
     expect($('[data-exit]')).not.toBeNull()
     await act(async () => classRows()[0].click()); await tick(10)
-    expect($('[data-view="lift"]').getAttribute('aria-pressed')).toBe('true')
+    expect($('[data-way="group"]').getAttribute('aria-pressed')).toBe('true')
     expect($('[data-class-part]').textContent).toContain('Circuit 1 of 3')
     expect($('[data-start]')).not.toBeNull()
     expect(host.textContent).toContain('TUT')
@@ -1293,7 +1306,7 @@ describe('classes of several circuits (MJH Training)', () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
     useStore.getState().update(s => { s.routines = [threeCircuits('k1', 'Class 001 · Lower · Studio', [VIT('oldSchool', 5, 2), VIT('oldSchool', 5, 2), VIT('oldSchool', 5, 2)])] })
     await connected()
-    await click('[data-view="classes"]')
+    await click('[data-way="group"]')
     await act(async () => classRows()[0].click()); await tick(10)
     await click('[data-person="u1"]')
     await click('[data-together-start]')
@@ -1332,7 +1345,7 @@ describe('classes of several circuits (MJH Training)', () => {
     })
     localStorage.setItem('vt_last_class_v1', 'k004')
     await connected()
-    await click('[data-view="classes"]') // Load a Class
+    await click('[data-way="group"]') // Group
     expect($('[data-class-search]')).not.toBeNull()
     expect($('.vt-next-class').textContent).toContain('Next class: Class 005 · Lower · Studio')
     // not the whole list until you search
@@ -1370,7 +1383,7 @@ describe('the Vitruvian only shelf: machine supersets (MJH Training)', () => {
   it('its own heading after the classes; one tap loads A1, Next set walks A2, A1 round 2 and on to B', async () => {
     useStore.getState().update(s => { s.routines = [supersets('v1', 'Vitruvian · Lower · 20 min · 1'), circuitClass] })
     await connected()
-    await click('[data-view="classes"]') // Load a Class
+    await click('[data-way="group"]') // Group
     expect(headings().indexOf('Classes')).toBeGreaterThanOrEqual(0)
     expect(headings().indexOf('Vitruvian only')).toBeGreaterThan(headings().indexOf('Classes'))
     const shelf = host.querySelector('.vt-shelf-vitruvian')
@@ -1397,7 +1410,7 @@ describe('the Vitruvian only shelf: machine supersets (MJH Training)', () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
     useStore.getState().update(s => { s.routines = [supersets('v1', 'Vitruvian · Lower · 20 min · 1')] })
     await connected()
-    await click('[data-view="classes"]')
+    await click('[data-way="group"]')
     await act(async () => buttons().find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
     await tick(10)
     expect($('[data-kg]').textContent).toBe('7.5')
@@ -1424,7 +1437,7 @@ describe('the Vitruvian only shelf: machine supersets (MJH Training)', () => {
     const ex = ['4421', '4421', '0873'].map(id => ({ id, reps: 12, sg: 'a', sgName: 'Kickback + crunch', sgCircuit: { mode: 'intervals', work: 50, rest: 15, rounds: 3 }, vitruvian: vit }))
     useStore.getState().update(s => { s.routines = [{ id: 'v2', name: 'Vitruvian · Glutes + Core · 20 min · 1', ex }] })
     await connected()
-    await click('[data-view="classes"]')
+    await click('[data-way="group"]')
     await act(async () => buttons().find(b => b.textContent.includes('Vitruvian · Glutes + Core')).click())
     await tick(10)
     expect($('[data-class-part]').textContent).toContain('A1 · Side 1 · Round 1 of 3')
@@ -1437,7 +1450,7 @@ describe('the Vitruvian only shelf: machine supersets (MJH Training)', () => {
   it('two people on a superset take turns on each set (no stations needed), and go on together to the next set', async () => {
     useStore.getState().update(s => { s.routines = [supersets('v1', 'Vitruvian · Lower · 20 min · 1')] })
     await connected()
-    await click('[data-view="classes"]')
+    await click('[data-way="group"]')
     await act(async () => buttons().find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
     await tick(10)
     await click('[data-person="u1"]')
@@ -1453,6 +1466,7 @@ describe('the Vitruvian only shelf: machine supersets (MJH Training)', () => {
 
 describe('training together on one machine', () => {
   it('two people take turns: up next, each set goes to its own place, a guest\'s is not saved', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
     await connected()
     await click('[data-person="u1"]')
@@ -1611,6 +1625,7 @@ describe('the way out', () => {
   })
 
   it('a session that is done: Done ends it and leaves, and the back is still there', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
     await connected()
     await click('[data-person="u1"]')
@@ -2158,7 +2173,7 @@ describe('STOP by touch, from every state', () => {
   it('an open Just Lift set (0xFF): released at the touch', async () => {
     known()
     const landed = await connected()
-    await click('[data-just-lift]')
+    await click('[data-way="quick"]'); await click('[data-start]')
     await tick(3100)
     await rep(); await rep(); await rep(); await rep()
     box.pos = 105; await tick(110)
@@ -2298,7 +2313,7 @@ describe('an lb profile: plan values load at or under the plan and the cap', () 
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
     useStore.getState().update(s => { s.routines = [klass([12.5, 15])] })
     await connected()
-    await click('[data-view="classes"]')
+    await click('[data-way="group"]')
     await act(async () => classRows()[0].click()); await tick(10)
     expect($('[data-kg]').textContent).toBe('27')
     expect(Number($('[data-kg]').textContent) * 0.45359237).toBeLessThanOrEqual(12.5)
@@ -2363,6 +2378,7 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
   })
 
   it('a member\'s set that meets a 502 waits, is kept on the device, and is sent again with the same id', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
     const posted = []
     let down = true
     api.mockImplementation(async (path, opts) => {
@@ -2702,4 +2718,104 @@ describe('the cable bars', () => {
     expect(lastC.a.f).toBeGreaterThan(lastC.b.f)
     expect(lastC.a.color).toMatch(/^#/)
   }, 30_000)
+})
+
+// Owner, 2026-12-11: the top is Quick · Solo · Group (his names). Quick is Just Lift; Solo is his own
+// plan, a routine or today's, set by set; Group is a class or training together. The last one is kept.
+describe('Quick · Solo · Group', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const lift = async () => {
+    await click('[data-start]'); await tick(3100)
+    const n = 3 + Number($('[data-rep-target]').dataset.repTarget)
+    for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+    await tick(50)
+  }
+  let sheetHost
+  const renderSheet = async () => {
+    const sh = useUI.getState().sheets.at(-1)
+    sheetHost = document.createElement('div'); document.body.appendChild(sheetHost)
+    const r = createRoot(sheetHost); roots.push(r)
+    await act(async () => r.render(sh.render(() => useUI.getState().closeSheet(sh.id))))
+  }
+  beforeEach(() => { useUI.setState({ sheets: [] }) })
+
+  it('the last choice is kept; a set keeps its view (the others are off)', async () => {
+    known()
+    await connected()
+    await click('[data-way="quick"]')
+    expect(localStorage.getItem('mjh_vitruvian_way_v1')).toBe('quick')
+    await click('[data-start]')
+    expect($('[data-way="solo"]').disabled).toBe(true)
+    expect($('[data-way="group"]').disabled).toBe(true)
+    await click('[data-stop]')
+    await tick(50)
+    for (const r of roots.splice(0)) await act(async () => r.unmount())
+    await mount()
+    expect($('[data-way="quick"]').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('Quick: no exercise, Start set is Just Lift, logged as "Vitruvian lift"', async () => {
+    known()
+    await connected()
+    await click('[data-way="quick"]')
+    expect($('[data-together-start]')).toBeNull()
+    await act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
+    await lift()
+    expect(own()[0].entries[0].id).toBe(JUST_LIFT_ID)
+  }, 30_000)
+
+  it('Solo: a routine from the sheet runs set by set: its settings, Set 1 of 2, then the next exercise', async () => {
+    known()
+    useStore.getState().update(s => { s.routines = [{ id: 'r1', name: 'Pull day', ex: [
+      { id: '0861', sets: 2, reps: 8, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 8 } },
+      { id: '0001', sets: 3, reps: 12 },
+      { id: '0868', sets: 1, reps: 6 },
+    ] }] })
+    await connected()
+    expect($('[data-together-start]')).toBeNull()
+    expect(host.textContent).not.toContain('Pull day')
+    await act(async () => $('[data-solo-pick] button').click())
+    await renderSheet()
+    await act(async () => sheetHost.querySelector('[data-solo-routine="r1"]').click())
+    await tick(10)
+    expect($('[data-solo-run]').textContent).toContain('Pull day')
+    expect($('[data-solo-where]').textContent).toContain('Exercise 1 of 2 · Set 1 of 2')
+    expect($('[data-kg]').textContent).toBe('6')
+    expect($('[data-solo-where]').textContent).not.toContain('0001')
+    await lift()
+    expect($('[data-solo-where]').textContent).toContain('Exercise 1 of 2 · Set 2 of 2')
+    await lift()
+    expect($('[data-solo-where]').textContent).toContain('Exercise 2 of 2 · Set 1 of 1')
+    expect(host.textContent).toMatch(/cable curl/i)
+    expect($('[data-solo-next]')).toBeNull()
+    await lift()
+    expect($('[data-solo-where]').textContent).toContain('Done')
+    // all three sets in the one session workout
+    expect(own().flatMap(w => w.entries).flatMap(e => e.sets).filter(x => x.done)).toHaveLength(3)
+    await click('[data-solo-list]')
+    expect($('[data-solo-run]')).toBeNull()
+  }, 60_000)
+
+  it('Solo: today\'s routine is one tap', async () => {
+    useStore.getState().update(s => { s.routines = [{ id: 'r9', name: 'Today pull', ex: [{ id: '0861', sets: 1, reps: 10 }] }, { id: 'r8', name: 'Other day', ex: [{ id: '0861', sets: 1 }] }] })
+    const history = await import('../lib/history.js')
+    const spy = vi.spyOn(history, 'effectiveRoutines').mockImplementation(() => [{ id: 'r9', name: 'Today pull' }])
+    try {
+      await mount()
+      expect($('[data-solo-routine="r9"]').textContent).toContain('Today')
+      // only today's on the screen; the others are in the sheet
+      expect($('[data-solo-routine="r8"]')).toBeNull()
+      await act(async () => $('[data-solo-routine="r9"] button').click())
+      expect($('[data-solo-where]').textContent).toContain('Exercise 1 of 1 · Set 1 of 1')
+    } finally { spy.mockRestore() }
+  })
+
+  it('Group: the class list and training together; Solo and Quick have neither', async () => {
+    await mount()
+    expect($('[data-add-guest]')).toBeNull()
+    await click('[data-way="quick"]')
+    expect($('[data-add-guest]')).toBeNull()
+    await click('[data-way="group"]')
+    expect($('[data-add-guest]')).not.toBeNull()
+  })
 })

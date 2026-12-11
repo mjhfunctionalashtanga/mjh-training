@@ -6230,8 +6230,6 @@ export default {
   "Two more": "Dua lagi",
   "Last one": "Yang terakhir",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "Mulai angkat",
-  "Load a Class": "Muat kelas",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Pegangan",
   "Ankle straps": "Tali pergelangan kaki",
@@ -6297,4 +6295,9 @@ export default {
   "Rep peak": "Puncak repetisi",
   "Best peak": "Puncak terbaik",
   "best {0}": "terbaik {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "Cepat",
+  "Solo": "Solo",
+  "Group": "Grup",
+  "Run a routine…": "Jalankan rutinitas…",
 };

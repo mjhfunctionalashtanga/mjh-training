@@ -6262,8 +6262,6 @@ export default {
   "Two more": "Ще два",
   "Last one": "Останній",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "Почати підхід",
-  "Load a Class": "Завантажити заняття",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Рукоятки",
   "Ankle straps": "Манжети на щиколотки",
@@ -6329,4 +6327,9 @@ export default {
   "Rep peak": "Пік повторення",
   "Best peak": "Найвищий пік",
   "best {0}": "найкраще {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "Швидко",
+  "Solo": "Соло",
+  "Group": "Група",
+  "Run a routine…": "Виконати програму…",
 }

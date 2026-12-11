@@ -6265,8 +6265,6 @@ export default {
   "Two more": "İki tane daha",
   "Last one": "Son bir tane",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "Kaldırmaya başla",
-  "Load a Class": "Ders yükle",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Tutamaklar",
   "Ankle straps": "Ayak bileği kayışları",
@@ -6332,4 +6330,9 @@ export default {
   "Rep peak": "Tekrar zirvesi",
   "Best peak": "En yüksek zirve",
   "best {0}": "en iyi {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "Hızlı",
+  "Solo": "Solo",
+  "Group": "Grup",
+  "Run a routine…": "Bir rutin çalıştır…",
 }

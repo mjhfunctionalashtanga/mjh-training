@@ -6231,8 +6231,6 @@ export default {
   "Two more": "Thêm hai lần",
   "Last one": "Lần cuối",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "Bắt đầu tập",
-  "Load a Class": "Tải một lớp",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Tay cầm",
   "Ankle straps": "Dây đeo cổ chân",
@@ -6298,4 +6296,9 @@ export default {
   "Rep peak": "Đỉnh của lần lặp",
   "Best peak": "Đỉnh cao nhất",
   "best {0}": "cao nhất {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "Nhanh",
+  "Solo": "Một mình",
+  "Group": "Nhóm",
+  "Run a routine…": "Chạy một bài tập…",
 };

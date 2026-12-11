@@ -6231,8 +6231,6 @@ export default {
   "Two more": "دو تای دیگر",
   "Last one": "آخری",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "شروع وزنه زدن",
-  "Load a Class": "بارگذاری یک کلاس",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "دستگیره‌ها",
   "Ankle straps": "بندهای مچ پا",
@@ -6298,4 +6296,9 @@ export default {
   "Rep peak": "اوج تکرار",
   "Best peak": "بهترین اوج",
   "best {0}": "بیشترین {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "سریع",
+  "Solo": "تکی",
+  "Group": "گروهی",
+  "Run a routine…": "اجرای یک روتین…",
 }

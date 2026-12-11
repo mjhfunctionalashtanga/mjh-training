@@ -6268,8 +6268,6 @@ export default {
   "Two more": "Még kettő",
   "Last one": "Az utolsó",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "Emelés indítása",
-  "Load a Class": "Óra betöltése",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Fogantyúk",
   "Ankle straps": "Bokapántok",
@@ -6335,4 +6333,9 @@ export default {
   "Rep peak": "Ismétlés csúcsa",
   "Best peak": "Legnagyobb csúcs",
   "best {0}": "csúcs {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "Gyors",
+  "Solo": "Egyéni",
+  "Group": "Csoport",
+  "Run a routine…": "Rutin indítása…",
 }

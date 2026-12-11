@@ -6261,8 +6261,6 @@ export default {
   "Two more": "Dar du",
   "Last one": "Paskutinis",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "Pradėti kelti",
-  "Load a Class": "Įkelti užsiėmimą",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Rankenos",
   "Ankle straps": "Kulkšnių dirželiai",
@@ -6328,4 +6326,9 @@ export default {
   "Rep peak": "Pakartojimo pikas",
   "Best peak": "Didžiausias pikas",
   "best {0}": "daugiausia {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "Greitai",
+  "Solo": "Vienas",
+  "Group": "Grupė",
+  "Run a routine…": "Vykdyti rutiną…",
 }

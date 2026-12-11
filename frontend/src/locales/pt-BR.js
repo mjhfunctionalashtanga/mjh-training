@@ -4673,8 +4673,6 @@ export const PT_BR_OVERRIDES = {
   "Two more": "Mais duas",
   "Last one": "A última",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "Começar a levantar",
-  "Load a Class": "Carregar uma aula",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Pegadores",
   "Ankle straps": "Tornozeleiras",
@@ -4740,6 +4738,11 @@ export const PT_BR_OVERRIDES = {
   "Rep peak": "Pico da repetição",
   "Best peak": "Maior pico",
   "best {0}": "maior {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "Rápido",
+  "Solo": "Solo",
+  "Group": "Grupo",
+  "Run a routine…": "Fazer uma rotina…",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

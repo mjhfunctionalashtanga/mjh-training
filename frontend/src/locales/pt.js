@@ -6265,8 +6265,6 @@ export default {
   "Two more": "Mais duas",
   "Last one": "A última",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
-  "Start Lifting": "Começar a levantar",
-  "Load a Class": "Carregar uma aula",
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Pegas",
   "Ankle straps": "Tornozeleiras",
@@ -6332,4 +6330,9 @@ export default {
   "Rep peak": "Pico da repetição",
   "Best peak": "Maior pico",
   "best {0}": "maior {0}",
+  // --- Vitruvian trainer: Quick · Solo · Group ---
+  "Quick": "Rápido",
+  "Solo": "Sozinho",
+  "Group": "Grupo",
+  "Run a routine…": "Fazer uma rotina…",
 }
