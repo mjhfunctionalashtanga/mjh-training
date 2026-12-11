@@ -57,6 +57,7 @@ import {
   REP_SOUNDS, repSoundsOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, parseVoiceEntry, clampKgPerCable,
+  unitOf, unitToKg, fmtWeight, KG_PER_LB, capInUnit, snapToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
   parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang,
 } from '../lib/vitruvian/control.ts'
 
@@ -202,6 +203,12 @@ function Trainer({ pass, onGateLost }) {
   const val = cur ? cur.choice : { exId, mode, kgPerCable: kg, reps, echoLevel, eccentricPct: ecc }
   const cap = machine.capFor(lifterId)
   const firstSet = machine.firstSetFor(lifterId)
+  // Weights on screen in the lifter's unit (the profile's S.unit for you and your guests, a member's
+  // or a friend's own); the machine, the caps and the checks stay in kg (lib/vitruvian/units.ts).
+  const myUnit = useStore(s => unitOf(s.S.unit))
+  const unit = cur ? unitOf(cur.unit) : myUnit
+  const W = kgv => fmtWeight(kgv, unit)
+  const perCable = unit === 'lb' ? t('lb per cable') : t('kg per cable')
   const say = (text, kind = 'info') => setLines(ls => [...ls.slice(-4), { id: Math.random(), text, kind }])
 
   /** One change to the settings of whoever is on (you, when nobody else trains). */
@@ -234,6 +241,7 @@ function Trainer({ pass, onGateLost }) {
     machine.start({
       lifter,
       choice: { mode: val.mode, reps: val.reps, open: justLift && justLiftOpen, kgPerCable: val.kgPerCable, echoLevel: val.echoLevel, eccentricPct: val.eccentricPct },
+      unit,
       onArmed: () => {
         // Your own set (alone, or your turn in a rotation) runs inside the session workout, so the
         // phone's workout session (live heart rate) is already on while you lift.
@@ -241,7 +249,7 @@ function Trainer({ pass, onGateLost }) {
         // Who this set is for, and the id its workout keeps through every retry.
         pendingRef.current = {
           sessionId,
-          who: who ? { id: who.id, name: who.name, kind: who.kind, unit: who.unit } : { id: meId, name: lifter.name, kind: 'me', unit: 'kg' },
+          who: who ? { id: who.id, name: who.name, kind: who.kind, unit: who.unit } : { id: meId, name: lifter.name, kind: 'me', unit: myUnit },
           exId: justLift ? JUST_LIFT_ID : val.exId,
           routineId: justLift ? null : who ? who.choice.routineId ?? null : fromSlot?.routineId ?? null, workoutId: newId(),
         }
@@ -324,7 +332,8 @@ function Trainer({ pass, onGateLost }) {
    */
   const logOwn = (r, p = null) => {
     const now = Date.now()
-    const input = setLogInput(r, r.exId, now)
+    // In your unit (S.unit): logged exactly as your steppers showed it.
+    const input = setLogInput(r, r.exId, now, unitOf(useStore.getState().S.unit))
     if (!input) return false
     if (p?.sessionId) {
       if (isJustLift(r.exId)) update(st => { st.customEx = withJustLift(st.customEx) })
@@ -387,7 +396,7 @@ function Trainer({ pass, onGateLost }) {
 
   /** Files a finished set for the person it was for. True when it was filed (or is on its way). */
   const fileSet = (res, p) => {
-    const who = p?.who || { id: meId, name: user?.name || t('Me'), kind: 'me', unit: 'kg' }
+    const who = p?.who || { id: meId, name: user?.name || t('Me'), kind: 'me', unit: myUnit }
     if (who.kind === 'me') return logOwn(res, p)
     if (who.kind === 'guest') { say(t('Guest sets are not saved. Make an account to keep these.'), 'info'); return false }
     const workout = remoteWorkoutOf(res, { id: p.workoutId, exerciseId: res.exId, unit: who.unit, routineId: p.routineId })
@@ -424,7 +433,8 @@ function Trainer({ pass, onGateLost }) {
   const nameOf = (id, who = cur) => (who && peopleData.current.get(who.id)?.exNames?.[id]) || exerciseNameText(exOr(id))
 
   const saveSlot = (routineId, slot) => {
-    const v = cleanVitruvianSettings(mode === 'echo' ? { mode, reps, echoLevel, eccentricPct: ecc } : { mode, reps, kgPerCable: kg })
+    // The shared shape is in 0.5 kg steps: whole pounds go in as the nearest (log-set.ts settingsOfResult).
+    const v = cleanVitruvianSettings(mode === 'echo' ? { mode, reps, echoLevel, eccentricPct: ecc } : { mode, reps, kgPerCable: Math.max(0.5, Math.round(kg * 2) / 2) })
     if (!v || !slotMatches(useStore.getState().S.routines, routineId, slot, exId)) { toast(t('No routine has this exercise yet.')); return }
     let name = ''
     update(st => {
@@ -456,7 +466,7 @@ function Trainer({ pass, onGateLost }) {
   // ---------------------------------------------------------------------------------------------
   // Training together: who, how, and the rotation
 
-  const meCand = { id: meId, name: t('Me'), kind: 'me', unit: useStore.getState().S.unit === 'lb' ? 'lb' : 'kg' }
+  const meCand = { id: meId, name: t('Me'), kind: 'me', unit: myUnit }
   const candidates = [
     meCand,
     ...(members || []).map(m => ({ id: m.id, name: m.firstName, kind: 'member', unit: m.unit === 'lb' ? 'lb' : 'kg' })),
@@ -560,7 +570,8 @@ function Trainer({ pass, onGateLost }) {
 
   const addGuest = () => {
     const n = guests.length + 1
-    const g = { id: `guest:${Date.now().toString(36)}${n}`, name: t('Guest {0}', n), kind: 'guest', unit: 'kg' }
+    // A guest has no profile: the weights show in yours.
+    const g = { id: `guest:${Date.now().toString(36)}${n}`, name: t('Guest {0}', n), kind: 'guest', unit: myUnit }
     setGuests(gs => [...gs, g])
     setPicked(ids => (ids.length < 6 ? [...ids, g.id] : ids))
   }
@@ -575,7 +586,9 @@ function Trainer({ pass, onGateLost }) {
     const own = c.kind === 'me' && base?.v ? { v: base.v, routineId: base.routineId, slot: base.slot } : slotSettings(data.routines, ex0)
     const top = c.kind === 'me' ? ownTopW(useStore.getState().S.workouts, ex0) : lastTopW(data.workouts, ex0)
     const v = own?.v || base?.v
-    const kgStart = startingKg({ slotKg: v?.kgPerCable ?? null, lastTopW: top, unit: c.unit, cap: machine.capFor(c.id) })
+    const capC = machine.capFor(c.id)
+    const kgRaw = startingKg({ slotKg: v?.kgPerCable ?? null, lastTopW: top, unit: c.unit, cap: capC })
+    const kgStart = unitOf(c.unit) === 'lb' ? snapToUnit(kgRaw, 'lb', capC) : kgRaw
     return {
       exId: ex0, mode: v ? v.mode : mode, reps: v?.reps ?? reps, kgPerCable: kgStart, echoLevel: v?.echoLevel ?? echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v?.eccentricPct ?? ecc),
       // Only your own slot is ever a place to save to.
@@ -669,7 +682,7 @@ function Trainer({ pass, onGateLost }) {
   const inSet = running || countdown !== null
   inSetRef.current = inSet
   const voiceNow = useRef({})
-  voiceNow.current = { inSet, cap, val, fromSlot, together: !!rot && rot.pattern !== 'single' }
+  voiceNow.current = { inSet, cap, val, fromSlot, unit, together: !!rot && rot.pattern !== 'single' }
   const customEx = useStore(s => s.S.customEx)
   const exMerged = useStore(s => s.S.exMerged)
   const findCable = useMemo(() => cableExerciseFinder(cableExercises(allExercises({ customEx, exMerged })), searchExercises), [customEx, exMerged])
@@ -683,7 +696,7 @@ function Trainer({ pass, onGateLost }) {
     let clamped = false
     if (r.kgPerCable !== undefined) {
       const c = clampKgPerCable(r.kgPerCable, now.cap, KG_STEP)
-      if (c) { p.kgPerCable = c.kg; clamped = c.clamped }
+      if (c) { p.kgPerCable = now.unit === 'lb' ? snapToUnit(r.kgPerCable, 'lb', now.cap) : c.kg; clamped = c.clamped }
     }
     if (r.exerciseId && !now.together) p.exId = r.exerciseId
     // Undo puts back only what voice changed (a weight alone keeps the exercise and its routine slot).
@@ -774,7 +787,7 @@ function Trainer({ pass, onGateLost }) {
     big: countdown !== null ? String(countdown) : String(parts.big),
     of: countdown === null && parts.of !== null ? `/ ${parts.of}` : '',
     line: parts.line,
-    kg: kgShown !== null && kgShown !== undefined ? `${fmtKg(kgShown)} ${t('kg per cable')}` : '',
+    kg: kgShown !== null && kgShown !== undefined ? `${W(kgShown)} ${perCable}` : '',
     mode: MODE_NAMES[val.mode] || '',
     who: cur ? cur.name : '',
     phase,
@@ -790,7 +803,7 @@ function Trainer({ pass, onGateLost }) {
   const exName = nameOf(val.exId)
   const inWarmup = machine.inWarmup
   const stateText = connected ? t('Connected') : linkState === 'connecting' ? t('Connecting…') : t('Not connected')
-  const describe = p => (p.choice.mode === 'echo' ? `${p.choice.reps} × ${MODE_NAMES.echo}` : `${p.choice.reps} × ${fmtKg(p.choice.kgPerCable)} kg/cable, ${MODE_NAMES[p.choice.mode] || p.choice.mode}`)
+  const describe = p => (p.choice.mode === 'echo' ? `${p.choice.reps} × ${MODE_NAMES.echo}` : `${p.choice.reps} × ${fmtWeight(p.choice.kgPerCable, unitOf(p.unit))} ${unitOf(p.unit)}/cable, ${MODE_NAMES[p.choice.mode] || p.choice.mode}`)
   const next = rot ? upNext(rot) : null
   const shownView = rot || running || countdown !== null || !classes.length ? 'lift' : view
   const together = rot && rot.pattern !== 'single'
@@ -929,17 +942,17 @@ function Trainer({ pass, onGateLost }) {
       <RangeBar label={t('Right')} fraction={live?.rangeB ?? null} />
       <div className="vt-stats">
         <div><span className="sub">{t('Tempo')}</span><b>{live?.tempo ? t('{0} s up · {1} s down', secs(live.tempo.upMs), secs(live.tempo.downMs)) : '–'}</b></div>
-        <div><span className="sub">{t('Peak load')}</span><b>{live ? `${fmtKg(live.peakKg)} kg` : '–'}</b></div>
+        <div><span className="sub">{t('Peak load')}</span><b>{live ? `${W(live.peakKg)} ${unit}` : '–'}</b></div>
       </div>
       {loadedKg !== null && <div className="vt-kg vt-kg-live">
-        <button className="vt-kg-b" onClick={() => changeLive(Math.max(KG_STEP, loadedKg - LIVE_STEP_KG))} disabled={!inWarmup} aria-label={t('Less weight')}>−</button>
-        <div className="vt-kg-v"><b>{fmtKg(loadedKg)}</b><span className="sub">{t('kg per cable')}</span></div>
-        <button className="vt-kg-b" onClick={() => changeLive(loadedKg + LIVE_STEP_KG)} disabled={!inWarmup || loadedKg + LIVE_STEP_KG > cap} aria-label={t('More weight')}>+</button>
+        <button className="vt-kg-b" onClick={() => changeLive(liveStep(loadedKg, -1, unit, cap, LIVE_STEP_KG))} disabled={!inWarmup || loadedKg <= unitToKg(MIN_IN[unit], unit) + 1e-6} aria-label={t('Less weight')}>−</button>
+        <div className="vt-kg-v"><b data-live-kg>{W(loadedKg)}</b><span className="sub">{perCable}</span></div>
+        <button className="vt-kg-b" onClick={() => changeLive(liveStep(loadedKg, 1, unit, cap, LIVE_STEP_KG))} disabled={!inWarmup || liveAtCap(loadedKg, unit, cap)} aria-label={t('More weight')}>+</button>
       </div>}
-      {loadedKg !== null && <div className="sub vt-center">{inWarmup ? t('During the calibration reps only, {0} kg at a time.', fmtKg(LIVE_STEP_KG)) : t('The weight is set for this set.')}</div>}
+      {loadedKg !== null && <div className="sub vt-center">{inWarmup ? (unit === 'lb' ? t('During the calibration reps only, {0} lb at a time.', LIVE_STEP_IN.lb) : t('During the calibration reps only, {0} kg at a time.', fmtKg(LIVE_STEP_KG))) : t('The weight is set for this set.')}</div>}
     </div> : <>
       {last && <div className="vt-last" data-last>
-        <b>{last.pending?.who && last.pending.who.kind !== 'me' ? `${last.pending.who.name} · ` : ''}{t('{0} reps', last.working)}{last.kgPerCable !== null ? ` · ${fmtKg(last.kgPerCable)} ${t('kg per cable')}` : ''}</b>
+        <b>{last.pending?.who && last.pending.who.kind !== 'me' ? `${last.pending.who.name} · ` : ''}{t('{0} reps', last.working)}{last.kgPerCable !== null ? ` · ${fmtWeight(last.kgPerCable, unitOf(last.pending?.who?.unit ?? myUnit))} ${unitOf(last.pending?.who?.unit ?? myUnit) === 'lb' ? t('lb per cable') : t('kg per cable')}` : ''}</b>
         <div className="sub">{last.logged && (!last.pending || last.pending.who.kind === 'me') ? t('Logged to your history as {0}.', exerciseNameText(exOr(last.exId))) : last.working >= 1 ? '' : t('No working reps to log.')}</div>
         {!last.logged && last.working >= 1 && last.pending?.who?.kind !== 'guest' && <Button onClick={logLast} data-log>{t('Log these reps')}</Button>}
       </div>}
@@ -979,7 +992,7 @@ function Trainer({ pass, onGateLost }) {
           {voiceNote && <p className="sub" data-voice-note>{voiceNote}</p>}
           {heard && !micOn && <div className="vt-heard" role="status" data-heard>
             <span>{t('Heard: “{0}”', heard.text)}{heard.prev ? ' → ' : ''}
-              {[heard.exId ? nameOf(heard.exId) : '', heard.kg !== null ? `${fmtKg(heard.kg)} ${t('kg per cable')}` : ''].filter(Boolean).join(', ')}</span>
+              {[heard.exId ? nameOf(heard.exId) : '', heard.kg !== null ? `${W(heard.kg)} ${perCable}` : ''].filter(Boolean).join(', ')}</span>
             {heard.clamped && <span className="sub" data-heard-clamped>{t('That is the limit for this set.')}</span>}
             {!heard.prev && <span className="sub">{t('Nothing to set from that.')}</span>}
             {heard.prev && <Button size="small" onClick={undoHeard} disabled={inSet} data-heard-undo>{t('Undo')}</Button>}
@@ -994,11 +1007,13 @@ function Trainer({ pass, onGateLost }) {
           {val.eccentricPct > ECHO_ECC_WARN_ABOVE && <p className="sub" data-ecc-warn>{t('Above 100% the way down is heavier than the way up. Build up slowly.')}</p>}
           <p className="sub">{t('Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.')}</p>
         </div> : <div className="vt-kg">
-          <button className="vt-kg-b" onClick={() => patch({ kgPerCable: Math.max(KG_STEP, val.kgPerCable - KG_STEP) })} aria-label={t('Less weight')}>−</button>
-          <div className="vt-kg-v"><b data-kg>{fmtKg(val.kgPerCable)}</b><span className="sub">{t('kg per cable')} · {t('{0} kg total', fmtKg(val.kgPerCable * 2))}</span></div>
-          <button className="vt-kg-b" onClick={() => patch({ kgPerCable: Math.min(cap, val.kgPerCable + KG_STEP) })} disabled={val.kgPerCable + KG_STEP > cap} aria-label={t('More weight')}>+</button>
+          <button className="vt-kg-b" onClick={() => patch({ kgPerCable: stepWeight(val.kgPerCable, -1, unit, cap) })} aria-label={t('Less weight')}>−</button>
+          <div className="vt-kg-v"><b data-kg>{W(val.kgPerCable)}</b><span className="sub">{perCable} · {unit === 'lb' ? t('{0} lb total', W(val.kgPerCable * 2)) : t('{0} kg total', W(val.kgPerCable * 2))}</span></div>
+          <button className="vt-kg-b" onClick={() => patch({ kgPerCable: stepWeight(val.kgPerCable, 1, unit, cap) })} disabled={atCap(val.kgPerCable, unit, cap)} aria-label={t('More weight')}>+</button>
         </div>}
-        {val.mode !== 'echo' && <p className="sub vt-center">{firstSet ? t('First set on this machine: {0} kg per cable at most.', fmtKg(cap)) : t('Limit: {0} kg per cable.', fmtKg(cap))}</p>}
+        {val.mode !== 'echo' && <p className="sub vt-center" data-kg-limit>{unit === 'lb'
+          ? (firstSet ? t('First set on this machine: {0} lb per cable at most.', capInUnit(cap, 'lb')) : t('Limit: {0} lb per cable.', capInUnit(cap, 'lb')))
+          : (firstSet ? t('First set on this machine: {0} kg per cable at most.', fmtKg(cap)) : t('Limit: {0} kg per cable.', fmtKg(cap)))}</p>}
         <Stepper label={t('Reps')} value={val.reps} step={1} min={1} max={30} decimal={false} onChange={v => patch({ reps: Math.round(v) })} />
         <div className="vt-pad">
           <Button variant="primary" className="vt-start" onClick={() => start()} disabled={!connected || countdown !== null || (rot && !cur)} data-start>{cur ? t('Start set for {0}', cur.name) : t('Start set')}</Button>
@@ -1046,8 +1061,10 @@ function Trainer({ pass, onGateLost }) {
         </div>
       </Section>}
 
-      {isAdmin && <Section title={t('Admin limits')} footer={t('Saved in this browser. A person new to a machine starts at 5 kg per cable.')}>
-        <Stepper label={t('Weight cap per cable')} unit="kg" value={settings.capKg} step={0.5} min={CAP_BOUNDS.min} max={CAP_BOUNDS.max} onChange={saveAdminCap} disabled={connected} />
+      {isAdmin && <Section title={t('Admin limits')} footer={myUnit === 'lb' ? t('Saved in this browser. A person new to a machine starts at 11 lb per cable.') : t('Saved in this browser. A person new to a machine starts at 5 kg per cable.')}>
+        {myUnit === 'lb'
+          ? <div data-cap-lb><Stepper label={t('Weight cap per cable')} unit="lb" value={capInUnit(settings.capKg, 'lb')} step={1} min={Math.ceil(CAP_BOUNDS.min / KG_PER_LB)} max={capInUnit(CAP_BOUNDS.max, 'lb')} decimal={false} onChange={v => saveAdminCap(Math.min(CAP_BOUNDS.max, unitToKg(Math.round(v), 'lb')))} disabled={connected} /></div>
+          : <Stepper label={t('Weight cap per cable')} unit="kg" value={settings.capKg} step={0.5} min={CAP_BOUNDS.min} max={CAP_BOUNDS.max} onChange={saveAdminCap} disabled={connected} />}
         {connected && <p className="sub">{t('Disconnect to change the cap.')}</p>}
       </Section>}
       </>}

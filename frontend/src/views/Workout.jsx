@@ -2585,7 +2585,7 @@ function ActiveWorkout() {
     // The exercise's rows are all ticked: one more row for this set.
     if (k < 0) { k = (e0.sets || []).length; mutEntry(idx, en => { en.sets = [...(en.sets || []), { w: 0, r, done: false }] }) }
     // In the exercise's own unit: mutEntry works on the exercise as it is shown (lib/ex-unit.js).
-    const w = exUnitOf(live, exId) === 'lb' ? Math.round(kg / 0.45359237 * 10) / 10 : kg
+    const w = exUnitOf(live, exId) === 'lb' ? Math.round(kg / 0.45359237 * 10) / 10 : Math.round(kg * 10) / 10
     mutEntry(idx, en => {
       if (!en.sets[k]) return
       let row = en.sets[k]

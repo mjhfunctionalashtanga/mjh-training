@@ -28,7 +28,7 @@ import { useStore } from '../store/useStore.js'
 import {
   repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, FINISH_PHRASE, WARMUP_REPS,
   controlGate, gateStillHolds, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
-  loadTrainerSettings, recordLoadedSet, setCapFor, lifterHasRun, effectiveSettings, vitruvianEnabled, bluetoothAvailable,
+  loadTrainerSettings, recordLoadedSet, setCapFor, lifterHasRun, effectiveSettings, vitruvianEnabled, bluetoothAvailable, capInUnit,
 } from '../lib/vitruvian/control.ts'
 
 const GATE_RECHECK_MS = 30_000
@@ -376,7 +376,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
    * eccentricPct} (`open`: Just Lift with no rep target); `onArmed()` runs once the plan passed and
    * the countdown begins. True when the countdown began.
    */
-  const start = ({ lifter, choice, onArmed }) => {
+  const start = ({ lifter, choice, onArmed, unit = 'kg' }) => {
     const s = sessionRef.current
     if (!s || !connected || running || countdownRef.current) return false
     setAlarm(null)
@@ -385,6 +385,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     const r = trainerPlan({ lifterId: lifter.id, lifterName: lifter.name, mode: choice.mode, reps: choice.reps, open: choice.open === true, kgPerCable: choice.kgPerCable, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct }, eff, device)
     if (r.errors) {
       setProblem(r.errors[0] === 'echo-first-set' ? t('The first set on a machine is Old School at 5 kg per cable or less. Echo comes after.')
+        : unit === 'lb' ? t('That is over the limit for this set: {0} lb per cable.', capInUnit(capFor(lifter.id), 'lb'))
         : t('That is over the limit for this set: {0} kg per cable.', fmtKg(capFor(lifter.id))))
       return false
     }

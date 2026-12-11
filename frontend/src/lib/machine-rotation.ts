@@ -76,9 +76,15 @@ const clampSets = (n: unknown): number => {
   const v = Math.round(Number(n))
   return Number.isFinite(v) ? Math.max(SETS_BOUNDS.min, Math.min(SETS_BOUNDS.max, v)) : 3
 }
-const roundKg = (kg: number): number => Math.round(kg / KG_BOUNDS.step) * KG_BOUNDS.step
+const LB_KG = 0.45359237
+/** 0.5 kg steps, or whole pounds as an lb lifter's steppers set them (lib/vitruvian/units.ts): kept as they are. */
+const roundKg = (kg: number): number => {
+  const lb = kg / LB_KG
+  if (Math.abs(lb - Math.round(lb)) < 1e-3) return kg
+  return Math.round(kg / KG_BOUNDS.step) * KG_BOUNDS.step
+}
 
-/** A clean choice: weight in 0.5 kg steps within bounds, whole reps 1..30. */
+/** A clean choice: weight in 0.5 kg steps (or whole pounds) within bounds, whole reps 1..30. */
 export function cleanChoice(c: Choice): Choice {
   const kg = Number(c.kgPerCable)
   const reps = Math.round(Number(c.reps))

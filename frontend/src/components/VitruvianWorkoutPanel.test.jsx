@@ -485,3 +485,32 @@ describe('on a circuit clock', () => {
     expect(entries()[0].sets[0]).toMatchObject({ w: 10, r: 4, done: true, src: 'vitruvian' })
   }, 30_000)
 })
+
+// Pounds (owner, 2026-12-11): an lb profile sees lb in the panel, steps whole pounds, and the row
+// fills in lb, exactly (no 0.1 kg rounding on the way).
+describe('an lb profile', () => {
+  function lbSession() {
+    session(plain())
+    useStore.getState().update(s => { s.unit = 'lb' })
+    // not the first set on this machine (that one is 5 kg, 11 lb, at most)
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  }
+  const plus = () => [...document.querySelectorAll('.vwp .vt-kg-b')].find(b => b.textContent === '+')
+
+  it('the plan\'s 5 kg shows as 11 lb, + is 12 lb, the frame carries 12 lb in kg, the row fills 24 lb', async () => {
+    lbSession()
+    await mount()
+    expect($('[data-vit-kg]').textContent).toBe('11')
+    expect($('.vwp .vt-kg-v .sub').textContent).toBe('lb per cable · 22 lb total')
+    const landed = await connect()
+    await act(async () => plus().click())
+    expect($('[data-vit-kg]').textContent).toBe('12')
+    await click('[data-vit-start]')
+    await tick(3100)
+    expect(landed.find(h => h.startsWith('04'))).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 3, kgPerCable: Math.round(12 * 0.45359237 * 1e4) / 1e4 })))
+    expect($('[data-vit-live-kg]').textContent).toBe('12')
+    await lift(3 + 4)
+    await tick(50)
+    expect(entries()[0].sets[0]).toMatchObject({ w: 24, r: 4, done: true, src: 'vitruvian' })
+  }, 20_000)
+})

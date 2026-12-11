@@ -2079,3 +2079,56 @@ describe('STOP by touch, from every state', () => {
     }
   })
 })
+
+// Pounds (owner, 2026-12-11: "The weights are in kg, can we get them in pounds. The lbs are set in
+// the admin"). The screen showed kg whatever the profile said; now an lb profile sees lb everywhere,
+// steps whole pounds, and its sets are logged in lb. The machine and the caps stay in kg.
+describe('an lb profile', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const plus = () => [...host.querySelectorAll('.vt-kg-b')].find(b => b.textContent === '+')
+  const lbKg = lb => Math.round(lb * 0.45359237 * 1e4) / 1e4
+  beforeEach(() => { useStore.getState().update(s => { s.unit = 'lb' }) })
+  afterEach(() => { useStore.getState().update(s => { s.unit = 'kg' }) })
+
+  it('sees lb, steps 1 lb, the cap floored in lb; the frame carries those pounds in kg; the set logs in lb', async () => {
+    known()
+    const landed = await connected()
+    expect($('[data-kg]').textContent).toBe('11')                     // 5 kg
+    expect($('.vt-kg-v .sub').textContent).toBe('lb per cable · 22 lb total')
+    expect($('[data-kg-limit]').textContent).toBe('Limit: 33 lb per cable.')   // 15 kg, floored
+    const shown = () => { const c = host.cloneNode(true); c.querySelectorAll('style').forEach(x => x.remove()); return c.textContent }
+    expect(shown()).not.toMatch(/\bkg\b/)
+    for (let i = 0; i < 14; i++) await act(async () => plus().click())
+    expect($('[data-kg]').textContent).toBe('25')
+    await click('[data-start]')
+    await tick(3100)
+    const frame = landed.find(h => h.startsWith('04'))
+    expect(frame).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: lbKg(25) })))
+    expect($('[data-live-kg]').textContent).toBe('25')
+    expect($('.vt-kg-live .sub').textContent).toBe('lb per cable')
+    expect(host.textContent).toContain('During the calibration reps only, 5 lb at a time.')
+    for (let r = 0; r < 13; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+    expect($('[data-live]')).toBeNull()
+    expect(own()[0].entries[0].sets[0]).toMatchObject({ w: 50, r: 10, src: 'vitruvian' })
+    expect($('[data-last]').textContent).toContain('25 lb per cable')
+  }, 30_000)
+
+  it('the + goes off at the cap, and never past it', async () => {
+    known()
+    await connected()
+    for (let i = 0; i < 40; i++) await act(async () => plus().click())
+    expect($('[data-kg]').textContent).toBe('33')
+    expect(plus().disabled).toBe(true)
+  })
+
+  it('the admin cap is set in lb and kept in kg', async () => {
+    await mount()
+    const cap = $('[data-cap-lb]')
+    expect(cap).not.toBeNull()
+    expect(cap.querySelector('input').value).toBe('33')
+    const up = [...cap.querySelectorAll('button')].find(b => b.textContent === '+' || b.getAttribute('aria-label')?.match(/increase|more|\+/i)) || cap.querySelectorAll('button')[1]
+    await act(async () => up.click())
+    await tick(10)
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)).capKg).toBeCloseTo(lbKg(34), 4)
+  })
+})

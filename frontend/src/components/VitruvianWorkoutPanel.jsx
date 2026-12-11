@@ -29,7 +29,7 @@ import { exOr } from '../lib/exercises.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { Button, Stepper } from './ui.jsx'
 import { useVitruvianPass, useVitruvianMachine, RepCounter, StopButton, alarmText, fmtKg } from './VitruvianMachine.jsx'
-import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE } from '../lib/vitruvian/control.ts'
+import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, unitOf, unitToKg, fmtWeight, capInUnit, snapToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN } from '../lib/vitruvian/control.ts'
 
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
 const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
@@ -128,7 +128,8 @@ function MachineDock({ pass, onGateLost, onFill }) {
   const fill = res => {
     const reps = Math.floor(res.working)
     if (!(reps >= 1) || !res.spot) return false
-    const kg = res.kgPerCable === null ? 0 : Math.round(res.kgPerCable * 2 * 10) / 10
+    // Exact to 4 places: an lb lifter's 33 lb per cable fills 66 lb, not 65.9 (the row rounds to its tenth).
+    const kg = res.kgPerCable === null ? 0 : Math.round(res.kgPerCable * 2 * 1e4) / 1e4
     const vit = settingsOfResult(res)
     const sec = Math.max(1, Math.round((res.endedAt - res.startedAt) / 1000))
     const ok = res.spot.circuit ? fillCircuitSet(res.spot, { kg, r: reps, vit, sec }) : !!onFill?.(res.spot, { kg, r: reps, vit })
@@ -158,10 +159,14 @@ function MachineDock({ pass, onGateLost, onFill }) {
   const cap = machine.capFor(meId)
   const firstSet = machine.firstSetFor(meId)
   const v = slot?.settings
+  // Your own sets: the weights in your unit (S.unit); the machine and the caps stay in kg.
+  const unit = useStore(s => unitOf(s.S.unit))
+  const W = kgv => fmtWeight(kgv, unit)
+  const perCable = unit === 'lb' ? t('lb per cable') : t('kg per cable')
   const choice = v ? {
     mode: v.mode,
     reps: a.reps ?? v.reps,
-    kgPerCable: v.mode === 'echo' ? null : Math.max(KG_STEP, Math.min(cap, a.kg ?? v.kgPerCable)),
+    kgPerCable: v.mode === 'echo' ? null : a.kg ?? (unit === 'lb' ? snapToUnit(v.kgPerCable, 'lb', cap) : Math.max(KG_STEP, Math.min(cap, v.kgPerCable))),
     echoLevel: v.echoLevel ?? 'hard',
     eccentricPct: Math.min(ECHO_ECC_MAX, a.ecc ?? v.eccentricPct ?? 75),
   } : null
@@ -176,6 +181,7 @@ function MachineDock({ pass, onGateLost, onFill }) {
       lifter: { id: meId, name: user?.name || t('Me') },
       choice: { ...choice, kgPerCable: choice.kgPerCable ?? 0 },
       onArmed: () => { pendingRef.current = { spot } },
+      unit,
     })
   }
 
@@ -237,14 +243,14 @@ function MachineDock({ pass, onGateLost, onFill }) {
     {running ? <div className="vwp-live" data-vit-live>
       <RepCounter count={count} warmupTarget={machine.warmupTarget} numAttr="data-vit-reps" />
       {loadedKg !== null && <div className="vt-kg">
-        <button className="vt-kg-b" onClick={() => machine.changeLive(Math.max(KG_STEP, loadedKg - LIVE_STEP_KG))} disabled={!inWarmup} aria-label={t('Less weight')}>−</button>
-        <div className="vt-kg-v"><b>{fmtKg(loadedKg)}</b><span className="sub">{t('kg per cable')}</span></div>
-        <button className="vt-kg-b" onClick={() => machine.changeLive(loadedKg + LIVE_STEP_KG)} disabled={!inWarmup || loadedKg + LIVE_STEP_KG > cap} aria-label={t('More weight')}>+</button>
+        <button className="vt-kg-b" onClick={() => machine.changeLive(liveStep(loadedKg, -1, unit, cap, LIVE_STEP_KG))} disabled={!inWarmup || loadedKg <= unitToKg(MIN_IN[unit], unit) + 1e-6} aria-label={t('Less weight')}>−</button>
+        <div className="vt-kg-v"><b data-vit-live-kg>{W(loadedKg)}</b><span className="sub">{perCable}</span></div>
+        <button className="vt-kg-b" onClick={() => machine.changeLive(liveStep(loadedKg, 1, unit, cap, LIVE_STEP_KG))} disabled={!inWarmup || liveAtCap(loadedKg, unit, cap)} aria-label={t('More weight')}>+</button>
       </div>}
-      {loadedKg !== null && inWarmup && <div className="sub vt-center">{t('During the calibration reps only, {0} kg at a time.', fmtKg(LIVE_STEP_KG))}</div>}
+      {loadedKg !== null && inWarmup && <div className="sub vt-center">{unit === 'lb' ? t('During the calibration reps only, {0} lb at a time.', LIVE_STEP_IN.lb) : t('During the calibration reps only, {0} kg at a time.', fmtKg(LIVE_STEP_KG))}</div>}
     </div> : <>
       {last && <div className="vt-last" data-vit-last>
-        <b>{t('{0} reps', last.working)}{last.kgPerCable !== null ? ` · ${fmtKg(last.kgPerCable)} ${t('kg per cable')}` : ''}</b>
+        <b>{t('{0} reps', last.working)}{last.kgPerCable !== null ? ` · ${W(last.kgPerCable)} ${perCable}` : ''}</b>
         <div className="sub">{last.filled ? t('Set logged') : last.working >= 1 ? '' : t('No working reps to log.')}</div>
         {!last.filled && last.working >= 1 && <Button onClick={logLast} data-vit-log>{t('Log these reps')}</Button>}
       </div>}
@@ -257,11 +263,13 @@ function MachineDock({ pass, onGateLost, onFill }) {
           </>
           : <>
             <div className="vt-kg">
-              <button className="vt-kg-b" onClick={() => change({ kg: Math.max(KG_STEP, choice.kgPerCable - KG_STEP) })} aria-label={t('Less weight')}>−</button>
-              <div className="vt-kg-v"><b data-vit-kg>{fmtKg(choice.kgPerCable)}</b><span className="sub">{t('kg per cable')} · {t('{0} kg total', fmtKg(choice.kgPerCable * 2))}</span></div>
-              <button className="vt-kg-b" onClick={() => change({ kg: Math.min(cap, choice.kgPerCable + KG_STEP) })} disabled={choice.kgPerCable + KG_STEP > cap} aria-label={t('More weight')}>+</button>
+              <button className="vt-kg-b" onClick={() => change({ kg: stepWeight(choice.kgPerCable, -1, unit, cap) })} aria-label={t('Less weight')}>−</button>
+              <div className="vt-kg-v"><b data-vit-kg>{W(choice.kgPerCable)}</b><span className="sub">{perCable} · {unit === 'lb' ? t('{0} lb total', W(choice.kgPerCable * 2)) : t('{0} kg total', W(choice.kgPerCable * 2))}</span></div>
+              <button className="vt-kg-b" onClick={() => change({ kg: stepWeight(choice.kgPerCable, 1, unit, cap) })} disabled={atCap(choice.kgPerCable, unit, cap)} aria-label={t('More weight')}>+</button>
             </div>
-            <p className="sub vt-center">{firstSet ? t('First set on this machine: {0} kg per cable at most.', fmtKg(cap)) : t('Limit: {0} kg per cable.', fmtKg(cap))}</p>
+            <p className="sub vt-center">{unit === 'lb'
+              ? (firstSet ? t('First set on this machine: {0} lb per cable at most.', capInUnit(cap, 'lb')) : t('Limit: {0} lb per cable.', capInUnit(cap, 'lb')))
+              : (firstSet ? t('First set on this machine: {0} kg per cable at most.', fmtKg(cap)) : t('Limit: {0} kg per cable.', fmtKg(cap)))}</p>
           </>}
         <Stepper label={t('Reps')} value={choice.reps} step={1} min={1} max={30} decimal={false} onChange={x => change({ reps: Math.round(x) })} />
         <Button variant="primary" className="vt-start" onClick={start} disabled={!connected || countdown !== null} data-vit-start>{t('Start set')}</Button>

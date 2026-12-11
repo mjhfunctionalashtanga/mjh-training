@@ -3,15 +3,21 @@
 // working reps counted (warm-ups left out). Pure; the trainer screen files it with
 // buildLoggedWorkout + appendLoggedWorkout, as the typed-workout sheet does.
 import { MODE_LABELS } from './protocol.ts'
+import { fmtWeight, kgToUnit } from './units.ts'
 import type { SetResult } from './session.ts'
 import { cleanVitruvianSettings, markVitruvianRow, type VitruvianSettings } from './settings-shape.ts'
 
-/** The shared settings shape of the set that ran (the last weight sent, the rep target; `justLift` for an open set). */
+/**
+ * The shared settings shape of the set that ran (the last weight sent, the rep target; `justLift`
+ * for an open set). The shape keeps kg per cable in 0.5 kg steps (settings-shape.ts, and the api's
+ * copy in workout-append.js), so an lb lifter's whole pounds go in as the nearest 0.5 kg (25 lb,
+ * 11.34 kg, as 11.5); the logged weight itself stays exact.
+ */
 export function settingsOfResult(r: SetResult): VitruvianSettings | null {
   const reps = r.target === null ? { justLift: true } : { reps: r.target }
   return cleanVitruvianSettings(r.kgPerCable === null
     ? { v: 1, mode: r.mode, ...reps, echoLevel: r.echoLevel, eccentricPct: r.eccentricPct }
-    : { v: 1, mode: r.mode, ...reps, kgPerCable: r.kgPerCable })
+    : { v: 1, mode: r.mode, ...reps, kgPerCable: Math.max(0.5, Math.round(r.kgPerCable * 2) / 2) })
 }
 
 /**
@@ -30,11 +36,10 @@ export const DEFAULT_EXERCISE_ID = '0861'
 const pad = (n: number): string => String(n).padStart(2, '0')
 const localIso = (t: number): string => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
 const clock = (t: number): string => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` }
-const fmtKg = (kg: number): string => String(Math.round(kg * 10) / 10)
 
 export interface LogInput {
   date: string
-  unit: 'kg'
+  unit: 'kg' | 'lb'
   durationMin: number
   name: string
   note: string
@@ -43,20 +48,23 @@ export interface LogInput {
 
 /**
  * The log_workout-style description of one set, or null when there is nothing to log (no working
- * rep). Weight is in kg whatever the profile shows (`unit: 'kg'`); Echo carries no set weight, so
- * it logs 0 and says Echo in the note. The note carries the set's clock time to the second, so two
- * identical sets on one day are two workouts, not one dropped as a repeat.
+ * rep). Weight = kg per cable × 2 in `unit` (the lifter's, kg by default), to the tenth from the
+ * exact kg, so 33 lb per cable logs 66 lb, not 65.9 from a rounded 29.9 kg; the note names the
+ * weight per cable in the same unit. Echo carries no set weight, so it logs 0 and says Echo in the
+ * note. The note carries the set's clock time to the second, so two identical sets on one day are
+ * two workouts, not one dropped as a repeat.
  */
-export function setLogInput(r: SetResult, exerciseId: string, now: number = r.endedAt): LogInput | null {
+export function setLogInput(r: SetResult, exerciseId: string, now: number = r.endedAt, unit: 'kg' | 'lb' = 'kg'): LogInput | null {
   const reps = Math.floor(r.working)
   if (!(reps >= 1) || !exerciseId) return null
-  const weight = r.kgPerCable === null ? 0 : Math.round(r.kgPerCable * 2 * 10) / 10
+  const u = unit === 'lb' ? 'lb' : 'kg'
+  const weight = r.kgPerCable === null ? 0 : kgToUnit(r.kgPerCable * 2, u)
   const what = r.kgPerCable === null
     ? `Vitruvian · ${MODE_LABELS[r.mode]}`
-    : `Vitruvian · ${MODE_LABELS[r.mode]} · ${fmtKg(r.kgPerCable)} kg per cable`
+    : `Vitruvian · ${MODE_LABELS[r.mode]} · ${fmtWeight(r.kgPerCable, u)} ${u} per cable`
   return {
     date: localIso(now),
-    unit: 'kg',
+    unit: u,
     durationMin: Math.max(1, Math.ceil((r.endedAt - r.startedAt) / 60000)),
     name: 'Vitruvian',
     note: `${what} · ${clock(r.startedAt)}`,
@@ -72,7 +80,6 @@ export function setLogInput(r: SetResult, exerciseId: string, now: number = r.en
 // marked `src: 'vitruvian'`. The server keeps unknown set fields out, so the settings ride as the
 // set's `vitruvian` object (which it stores as sent) rather than `vit`.
 
-const LB_PER_KG = 1 / 0.45359237
 
 export interface RemoteSet { w: number, r: number, done: true, src: 'vitruvian', vitruvian?: VitruvianSettings }
 export interface RemoteWorkout {
@@ -92,10 +99,10 @@ export interface RemoteWorkout {
  * `unit` is the receiving profile's: every weight sent is in it (lb to 0.1).
  */
 export function remoteWorkoutOf(r: SetResult, opts: { id: string, exerciseId: string, unit: 'kg' | 'lb', routineId?: string | null, now?: number }): RemoteWorkout | null {
-  const input = setLogInput(r, opts.exerciseId, opts.now ?? r.endedAt)
+  const input = setLogInput(r, opts.exerciseId, opts.now ?? r.endedAt, opts.unit)
   const set = input?.exercises[0]?.sets[0]
   if (!input || !set || !opts.id) return null
-  const w = opts.unit === 'lb' ? Math.round(set.weight * LB_PER_KG * 10) / 10 : set.weight
+  const w = set.weight
   const settings = settingsOfResult(r)
   return {
     id: opts.id,

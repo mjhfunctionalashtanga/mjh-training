@@ -174,7 +174,7 @@ screen's `VitruvianTrainer.test.jsx`):
 
 | Rule | How it works | Tested by |
 |---|---|---|
-| STOP always works, at once | Huge button always on screen; space and Escape too (keydown captured, space never clicks a focused button while loaded). It goes through `writeUrgent`: not behind the queue, retried every 20 ms while Chrome says "operation already in progress", queued reads wait for it. A stop during a start is followed by a second release. | "STOP is a priority path" (program write held, sample read hung, strict per-characteristic busy), screen: button, space, Escape |
+| STOP always works, at once | Huge button always on screen, above sheets and toasts (z 160; the sheets stand on top of its bar); it acts on `pointerdown` (`StopButton`), swallows the click after it, and the edge swipe-back never claims it; space and Escape too (keydown captured, a held key stops once, space never clicks a focused button while loaded). It goes through `writeUrgent`: not behind the queue, retried every 20 ms while Chrome says "operation already in progress", queued reads wait for it. A stop during a start is followed by a second release. | "STOP is a priority path" (program write held, sample read hung, strict per-characteristic busy), screen: button, space, Escape |
 | Weight cap per cable | Admin setting in the screen, default 15 kg, 1..100, this browser's localStorage. Anyone else gets 15 kg at most whatever is stored, and no setting (`capFor`, at the link and the session). Refused in `trainerPlan` and again in `prepareSet` before any frame is encoded; the link refuses a frame over the cap again. | "hard weight cap per cable" |
 | First set ever on a machine | 5 kg per cable at most (or the cap, if lower), Echo refused, for **each person on each machine**: recorded per machine name and person (`lifters`, keyed machine + person id) once a set actually started. Guests are never recorded, so every guest set is a first set. Unreadable storage = everyone is new. Records made before this (per machine only) do not count, so each person does one 5 kg set again. | same, "a known machine, a new person", the screen's + button |
 | Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. "Start set" said aloud (a setting, off by default, "Voice") goes through the same start, only when connected, idle and within the cap. | screen: countdown, cancel, "voice start and stop" |
@@ -217,6 +217,43 @@ tones) only from the finished set, with the release delivered. The last-rep tone
 rep begins too. `set-end.test.js` walks calibration 1..3 and working 1..10 for each source; the
 workout panel test walks the screen's counter and cues rep by rep.
 
+**STOP, field report 2026-12-11** ("the stop button doesn't really work", "did nothing as far as I
+could tell"). Found and fixed:
+
+- **Two releases at once froze the page.** Both control links kept ONE urgent gate and, when a
+  release finished, put back "the gate before me". Two releases that finished in order (a double tap,
+  Space held down and repeating, the second release after a stop during a start, a STOP meeting the
+  set's own end) left the first one's settled gate behind, and the queue's `while (gate) await gate`
+  spun in microtasks forever: no render, no timer, no further STOP. The links now keep a set of the
+  urgent writes under way (`stop.test.js`, both links).
+- **A silent no-op.** The hook's `stop()` sent nothing when it had no session or thought the link
+  down. Now: the session's stop (which alarms when it cannot send), else the release straight down the
+  link, else the "did not reach the machine" alarm.
+- **Retries.** The session's release is tried again 50 ms after a failed write, and another goes out
+  beside one with no answer after 300 ms (`RELEASE_RETRY_MS`), until the 1.5 s release timeout. Once
+  one landed, the samples the link keeps pushing must show the cables let go (each under half the set's
+  weight, 1 kg at least) within 300 ms, else the release is sent again, twice at most
+  (`RELEASE_CONFIRM_TRIES`), never once the next set is armed (Start tapped). What a released machine
+  reads is UNVERIFIED, so this only ever sends one more `0A 00 00 00`.
+- **The touch.** STOP acts on `pointerdown`; the "Space or Esc" hint never shows on a touch screen.
+
+The bytes stay `0A 00 00 00`, with response: workoutmachineappfree `device.js:270-279`; Cable
+`BleRepositoryImpl.kt:708-735`; and VitruvianProjectPhoenix (the community app Michael uses, read at
+`df49d338`) `BleRepositoryImpl.kt:708-743` stopWorkout, "Previous 0x50/0x05 approach did not halt the
+session". Phoenix writes it without response; `50 00` there is a "soft stop" that clears faults, sent
+only by its auto-stop path. No reference has a stronger unload than `0A`.
+
+**Pounds** (owner, 2026-12-11: "The weights are in kg, can we get them in pounds"). The screens
+showed kg whatever the profile said (the lifter's `S.unit` reached only the coach endpoints). Now
+`lib/vitruvian/units.ts` converts at the edge: an lb lifter (you and your guests: `S.unit`; a member or
+a friend: their own) sees lb in the steppers (1 lb steps, at least 2 lb; 5 lb during the calibration
+reps, never more than 2.5 kg up), the live weight, the limits, "Last", the camera overlay and the TV,
+and an lb admin sets the cap in lb. The kg sent is that many pounds exactly; caps stay kg and are shown
+floored (15 kg is 33 lb, 14.97 kg), and a stepped weight is clamped to the cap in kg, so no rounding
+ever passes a cap. The shared settings shape keeps 0.5 kg steps (the api's copy checks it too), so a
+saved setting takes the nearest 0.5 kg; the logged weight is exact. `units.test.js`, the trainer's and
+the panel's "an lb profile".
+
 **Calibration reps are always 3 (SAFETY, owner, 2026-12-11).** TestFlight build 5 made them a
 setting (1, 2 or 3, `S.vitWarmupReps`). The program frame carries only working + calibration at
 0x04 (0x05 and 0x06 are a constant 3), and the machine does 3 calibration reps whatever the frame
@@ -231,7 +268,7 @@ position unit is unknown (a ~2.7 m pull read 141.5).
 **Logging.** A set that ends complete, by STOP or on a stall, with at least one working rep, is
 filed with `buildLoggedWorkout` + `appendLoggedWorkout` (as the typed-workout sheet does): one
 workout "Vitruvian", the chosen exercise (default: cable seated row, `0861`), weight = kg per cable
-× 2, in kg whatever the profile shows, the working reps, a note with the mode and the set's time.
+× 2, in the profile's unit (exact to the tenth: 33 lb per cable logs 66 lb), the working reps, a note with the mode, the weight per cable in that unit and the set's time.
 A set ended by a safety stop offers "Log these reps" instead. Echo logs weight 0.
 
 **Just Lift** (owner, 2026-12-11). A button under the Exercise row of your own set (not while
