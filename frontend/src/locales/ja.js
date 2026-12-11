@@ -6084,6 +6084,8 @@ export default {
   "The weight is set for this set.": "このセットの重量が設定されました。",
   "Vitruvian trainer": "Vitruvianトレーナー",
   "Form check · {0} of {1}": "フォームチェック · {0}/{1}",
+  "Save to a routine…": "ルーティンに保存…",
+  "Save to a routine": "ルーティンに保存",
   "Form check {0}/{1}": "フォームチェック {0}/{1}",
   "Reps {0}/{1}": "レップ {0}/{1}",
   "Reps {0}": "レップ {0}",

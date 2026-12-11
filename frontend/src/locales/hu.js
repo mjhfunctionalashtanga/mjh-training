@@ -6155,6 +6155,8 @@ export default {
   "The weight is set for this set.": "A súly be van állítva erre a sorozatra.",
   "Vitruvian trainer": "Vitruvian edzőgép",
   "Form check · {0} of {1}": "Technika-ellenőrzés · {0}/{1}",
+  "Save to a routine…": "Mentés egy rutinba…",
+  "Save to a routine": "Mentés egy rutinba",
   "Form check {0}/{1}": "Technika-ellenőrzés {0}/{1}",
   "Reps {0}/{1}": "Ismétlés {0}/{1}",
   "Reps {0}": "Ismétlés {0}",

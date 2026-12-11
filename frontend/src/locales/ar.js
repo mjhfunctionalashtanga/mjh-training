@@ -6207,6 +6207,8 @@ export default {
   "The weight is set for this set.": "تم ضبط الوزن لهذه المجموعة.",
   "Vitruvian trainer": "مدرب Vitruvian",
   "Form check · {0} of {1}": "فحص الأداء · {0} من {1}",
+  "Save to a routine…": "حفظ في روتين…",
+  "Save to a routine": "حفظ في روتين",
   "Form check {0}/{1}": "فحص الأداء {0}/{1}",
   "Reps {0}/{1}": "التكرارات {0}/{1}",
   "Reps {0}": "التكرارات {0}",

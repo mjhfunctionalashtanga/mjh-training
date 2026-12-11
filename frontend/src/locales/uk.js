@@ -6149,6 +6149,8 @@ export default {
   "The weight is set for this set.": "Вагу для цього підходу задано.",
   "Vitruvian trainer": "Тренажер Vitruvian",
   "Form check · {0} of {1}": "Перевірка техніки · {0} з {1}",
+  "Save to a routine…": "Зберегти в програму…",
+  "Save to a routine": "Зберегти в програму",
   "Form check {0}/{1}": "Перевірка техніки {0}/{1}",
   "Reps {0}/{1}": "Повтори {0}/{1}",
   "Reps {0}": "Повтори {0}",

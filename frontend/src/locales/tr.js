@@ -6152,6 +6152,8 @@ export default {
   "The weight is set for this set.": "Bu set için ağırlık ayarlandı.",
   "Vitruvian trainer": "Vitruvian antrenörü",
   "Form check · {0} of {1}": "Form kontrolü · {0} / {1}",
+  "Save to a routine…": "Bir rutine kaydet…",
+  "Save to a routine": "Bir rutine kaydet",
   "Form check {0}/{1}": "Form kontrolü {0}/{1}",
   "Reps {0}/{1}": "Tekrar {0}/{1}",
   "Reps {0}": "Tekrar {0}",

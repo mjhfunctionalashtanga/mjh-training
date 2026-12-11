@@ -4533,6 +4533,8 @@ export const PT_BR_OVERRIDES = {
   "Disconnect to change the cap.": "Desconecte para mudar o limite.",
   "Drive the cable machine over Bluetooth": "Controle a máquina de cabos por Bluetooth",
   "Form check · {0} of {1}": "Verificação de técnica · {0} de {1}",
+  "Save to a routine…": "Salvar em uma rotina…",
+  "Save to a routine": "Salvar em uma rotina",
   "Form check {0}/{1}": "Verificação de técnica {0}/{1}",
   "Reps {0}/{1}": "Repetições {0}/{1}",
   "Reps {0}": "Repetições {0}",

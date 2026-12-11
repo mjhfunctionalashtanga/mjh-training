@@ -6152,6 +6152,8 @@ export default {
   "The weight is set for this set.": "El peso está fijado para esta serie.",
   "Vitruvian trainer": "Entrenador Vitruvian",
   "Form check · {0} of {1}": "Revisión de técnica · {0} de {1}",
+  "Save to a routine…": "Guardar en una rutina…",
+  "Save to a routine": "Guardar en una rutina",
   "Form check {0}/{1}": "Revisión de técnica {0}/{1}",
   "Reps {0}/{1}": "Reps {0}/{1}",
   "Reps {0}": "Reps {0}",

@@ -6172,6 +6172,8 @@ export default {
   "The weight is set for this set.": "Das Gewicht für diesen Satz ist eingestellt.",
   "Vitruvian trainer": "Vitruvian-Trainer",
   "Form check · {0} of {1}": "Technik-Check · {0} von {1}",
+  "Save to a routine…": "In einer Routine speichern…",
+  "Save to a routine": "In einer Routine speichern",
   "Form check {0}/{1}": "Technik-Check {0}/{1}",
   "Reps {0}/{1}": "Wdh. {0}/{1}",
   "Reps {0}": "Wdh. {0}",

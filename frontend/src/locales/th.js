@@ -6163,6 +6163,8 @@ export default {
   "The weight is set for this set.": "ตั้งน้ำหนักสำหรับเซ็ตนี้แล้ว",
   "Vitruvian trainer": "เทรนเนอร์ Vitruvian",
   "Form check · {0} of {1}": "เช็กฟอร์ม · {0} จาก {1}",
+  "Save to a routine…": "บันทึกลงรูทีน…",
+  "Save to a routine": "บันทึกลงรูทีน",
   "Form check {0}/{1}": "เช็กฟอร์ม {0}/{1}",
   "Reps {0}/{1}": "ครั้ง {0}/{1}",
   "Reps {0}": "ครั้ง {0}",

@@ -6117,6 +6117,8 @@ export default {
   "The weight is set for this set.": "Beban untuk set ini sudah diatur.",
   "Vitruvian trainer": "Pelatih Vitruvian",
   "Form check · {0} of {1}": "Cek teknik · {0} dari {1}",
+  "Save to a routine…": "Simpan ke rutinitas…",
+  "Save to a routine": "Simpan ke rutinitas",
   "Form check {0}/{1}": "Cek teknik {0}/{1}",
   "Reps {0}/{1}": "Repetisi {0}/{1}",
   "Reps {0}": "Repetisi {0}",

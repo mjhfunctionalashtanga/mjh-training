@@ -272,7 +272,7 @@ It is filed under one of the profile's own exercises, **"Vitruvian lift"**
   a new exercise of that name), so every device, and the MCP `log_workout` tool, file under the same one.
 
 Only for one's own history: coached members and partner-session friends do not have the exercise, so
-the button is not offered while a rotation runs. "Save these settings" still names the exercise
+the button is not offered while a rotation runs. "Save to a routine…" still names the exercise
 picked on the row (Just Lift does not change it).
 
 ## Voice
@@ -619,9 +619,10 @@ Where it lives:
 - **On a routine's exercise slot** as `vitruvian`: `routines[].ex[].vitruvian`. It rides with the
   routine through sync (routines merge as whole records, so no merge change was needed) and through
   plan export and import (`plan-share.js` cleans it both ways, and keeps it in kg in an lb plan).
-  The trainer lists these slots under "Plans". "Save these settings" writes ONE slot: the routine
-  and slot index the set was started from. A set not started from a routine lists each routine
-  with the exercise to pick one (or save nothing). It never writes while someone else is training:
+  The lift view has one button, **"Save to a routine…"** (owner, 2026-12-11), hidden when no
+  routine has the exercise on screen. Its sheet lists the targets and writes ONE slot: the routine
+  and slot index the set was started from, or, for a set not started from a routine, the routine
+  picked among those with the exercise (or nothing). It never writes while someone else is training:
   one account often holds several clients' routines that share an exercise (`slotMatches`,
   `routinesWith` in `lib/machine-rotation.ts`; screen test "only ever the one slot").
 - **On a logged set row**: `src: "vitruvian"` and `vit: <the settings it ran>`, next to the usual

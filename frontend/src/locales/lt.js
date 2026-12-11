@@ -6148,6 +6148,8 @@ export default {
   "The weight is set for this set.": "Šios serijos svoris nustatytas.",
   "Vitruvian trainer": "Vitruvian treniruoklis",
   "Form check · {0} of {1}": "Technikos patikra · {0} iš {1}",
+  "Save to a routine…": "Išsaugoti rutinoje…",
+  "Save to a routine": "Išsaugoti rutinoje",
   "Form check {0}/{1}": "Technikos patikra {0}/{1}",
   "Reps {0}/{1}": "Kartojimai {0}/{1}",
   "Reps {0}": "Kartojimai {0}",

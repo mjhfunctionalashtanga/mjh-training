@@ -6118,6 +6118,8 @@ export default {
   "The weight is set for this set.": "Mức tạ cho hiệp này đã được đặt.",
   "Vitruvian trainer": "Máy tập Vitruvian",
   "Form check · {0} of {1}": "Kiểm tra kỹ thuật · {0}/{1}",
+  "Save to a routine…": "Lưu vào lịch tập…",
+  "Save to a routine": "Lưu vào lịch tập",
   "Form check {0}/{1}": "Kiểm tra kỹ thuật {0}/{1}",
   "Reps {0}/{1}": "Lần {0}/{1}",
   "Reps {0}": "Lần {0}",

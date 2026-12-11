@@ -6118,6 +6118,8 @@ export default {
   "The weight is set for this set.": "Váha pro tuto sérii je nastavena.",
   "Vitruvian trainer": "Trenažér Vitruvian",
   "Form check · {0} of {1}": "Kontrola techniky · {0} z {1}",
+  "Save to a routine…": "Uložit do rutiny…",
+  "Save to a routine": "Uložit do rutiny",
   "Form check {0}/{1}": "Kontrola techniky {0}/{1}",
   "Reps {0}/{1}": "Opakování {0}/{1}",
   "Reps {0}": "Opakování {0}",

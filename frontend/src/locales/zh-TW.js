@@ -6145,6 +6145,8 @@ export default {
   "The weight is set for this set.": "這一組的重量已設定。",
   "Vitruvian trainer": "Vitruvian 訓練器",
   "Form check · {0} of {1}": "動作檢查 · {0}/{1}",
+  "Save to a routine…": "儲存到課表…",
+  "Save to a routine": "儲存到課表",
   "Form check {0}/{1}": "動作檢查 {0}/{1}",
   "Reps {0}/{1}": "次數 {0}/{1}",
   "Reps {0}": "次數 {0}",

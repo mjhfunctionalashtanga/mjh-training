@@ -6231,6 +6231,8 @@ export default {
   "The weight is set for this set.": "এই সেটের জন্য ওজন ঠিক করা হয়েছে।",
   "Vitruvian trainer": "Vitruvian ট্রেনার",
   "Form check · {0} of {1}": "ফর্ম চেক · {1}-এর মধ্যে {0}",
+  "Save to a routine…": "রুটিনে সেভ করুন…",
+  "Save to a routine": "রুটিনে সেভ করুন",
   "Form check {0}/{1}": "ফর্ম চেক {0}/{1}",
   "Reps {0}/{1}": "রেপ {0}/{1}",
   "Reps {0}": "রেপ {0}",

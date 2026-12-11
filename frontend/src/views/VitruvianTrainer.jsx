@@ -53,6 +53,19 @@ import {
   parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang,
 } from '../lib/vitruvian/control.ts'
 
+/** "Save to a routine…": the routines that contain the current exercise; one tap saves there. */
+function SaveToRoutineSheet({ targets, onPick }) {
+  return <div data-save-sheet>
+    <h3 style={{ marginBottom: 10 }}>{t('Save to a routine')}</h3>
+    <div className="list">
+      {targets.map(x => <button key={`save-${x.routineId}-${x.slot}`} type="button" className="item" onClick={() => onPick(x)} data-save-target={x.routineId}>
+        <span className="grow item-open"><span className="tt">{x.name}</span></span>
+      </button>)}
+    </div>
+    <p className="sub" style={{ marginTop: 10 }}>{t('Settings saved on a routine slot travel with the routine, so any of your devices can run the set.')}</p>
+  </div>
+}
+
 const PARTNER_POLL_MS = 4000
 const OUTBOX_TICK_MS = 5000
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
@@ -340,6 +353,12 @@ function Trainer({ pass, onGateLost }) {
   const saveTargets = fromSlot && slotMatches(routines, fromSlot.routineId, fromSlot.slot, exId)
     ? [{ routineId: fromSlot.routineId, slot: fromSlot.slot, name: (routines || []).find(r => r?.id === fromSlot.routineId)?.name || '' }]
     : routinesWith(routines, exId)
+
+  /** The routines that hold the exercise on screen, in a sheet; a tap saves there as before. */
+  const openSaveSheet = () => {
+    const targets = saveTargets
+    useUI.getState().openSheet(close => <SaveToRoutineSheet targets={targets} onPick={x => { close(); saveSlot(x.routineId, x.slot) }} />)
+  }
 
   /** The cable exercises the machine can do (components/CableExercisePicker.jsx): one tap sets it. */
   const pickExercise = () => cableExercisePicker({ current: val.exId, onPick: ex => patch({ exId: ex.id }) })
@@ -823,8 +842,9 @@ function Trainer({ pass, onGateLost }) {
         </div>
       </Section>}
 
-      {!rot && canSave && saveTargets.length > 0 && <Section footer={t('Settings saved on a routine slot travel with the routine, so any of your devices can run the set.')}>
-        {saveTargets.map(s => <Row key={`save-${s.routineId}-${s.slot}`} icon="download" title={t('Save these settings to {0}', s.name)} onClick={() => saveSlot(s.routineId, s.slot)} accessory="chevron" />)}
+      {/* One button (owner, 2026-12-11), hidden when no routine has this exercise; the sheet lists them. */}
+      {!rot && canSave && saveTargets.length > 0 && <Section>
+        <Row icon="download" title={t('Save to a routine…')} onClick={openSaveSheet} accessory="chevron" />
       </Section>}
       {rot && cur && cur.kind === 'member' && memberSlots.length > 0 && <Section title={t('Their plans')}>
         {memberSlots.map(x => <Row key={`${x.rt.id}-${x.i}`} icon="list" title={nameOf(x.e.id)} subtitle={x.rt.name} accessory="chevron"

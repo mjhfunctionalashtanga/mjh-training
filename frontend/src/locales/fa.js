@@ -6118,6 +6118,8 @@ export default {
   "The weight is set for this set.": "وزن این ست تنظیم شده است.",
   "Vitruvian trainer": "مربی Vitruvian",
   "Form check · {0} of {1}": "بررسی فرم · {0} از {1}",
+  "Save to a routine…": "ذخیره در یک برنامه…",
+  "Save to a routine": "ذخیره در یک برنامه",
   "Form check {0}/{1}": "بررسی فرم {0}/{1}",
   "Reps {0}/{1}": "تکرار {0}/{1}",
   "Reps {0}": "تکرار {0}",

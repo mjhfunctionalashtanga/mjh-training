@@ -6152,6 +6152,8 @@ export default {
   "The weight is set for this set.": "이 세트의 무게가 설정되었어요.",
   "Vitruvian trainer": "Vitruvian 트레이너",
   "Form check · {0} of {1}": "자세 체크 · {0}/{1}",
+  "Save to a routine…": "루틴에 저장…",
+  "Save to a routine": "루틴에 저장",
   "Form check {0}/{1}": "자세 체크 {0}/{1}",
   "Reps {0}/{1}": "반복 {0}/{1}",
   "Reps {0}": "반복 {0}",

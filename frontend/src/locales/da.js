@@ -6092,6 +6092,8 @@ export default {
   "The weight is set for this set.": "Vægten er indstillet til dette sæt.",
   "Vitruvian trainer": "Vitruvian-træner",
   "Form check · {0} of {1}": "Teknik-tjek · {0} af {1}",
+  "Save to a routine…": "Gem i en rutine…",
+  "Save to a routine": "Gem i en rutine",
   "Form check {0}/{1}": "Teknik-tjek {0}/{1}",
   "Reps {0}/{1}": "Gentagelser {0}/{1}",
   "Reps {0}": "Gentagelser {0}",

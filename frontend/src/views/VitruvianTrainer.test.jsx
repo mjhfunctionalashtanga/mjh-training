@@ -728,6 +728,31 @@ describe('settings on a routine slot: only ever the one slot', () => {
     ]
   })
   const rows = text => [...host.querySelectorAll('.lrow')].filter(r => r.textContent.includes(text))
+  // "Save to a routine…" (owner, 2026-12-11): one button; the sheet lists the routines with this exercise.
+  const saveButton = () => rows('Save to a routine…')
+  let sheetHost
+  const openSaves = async () => {
+    expect(saveButton()).toHaveLength(1)
+    useUI.setState({ sheets: [] })
+    await act(async () => saveButton()[0].click())
+    const sh = useUI.getState().sheets.at(-1)
+    sheetHost = document.createElement('div'); document.body.appendChild(sheetHost)
+    const r = createRoot(sheetHost); roots.push(r)
+    await act(async () => r.render(sh.render(() => useUI.getState().closeSheet(sh.id))))
+    return [...sheetHost.querySelectorAll('[data-save-target]')]
+  }
+
+  it('the button shows only when a routine has the exercise; no row per routine', async () => {
+    await mount()
+    expect(saveButton()).toHaveLength(0)
+    expect(host.textContent).not.toContain('Save these settings')
+    for (const r of roots.splice(0)) await act(async () => r.unmount())
+    twoRoutines()
+    await mount()
+    expect(saveButton()).toHaveLength(1)
+    expect(rows('Pull day')).toHaveLength(0)
+    expect(host.textContent).not.toContain('Save these settings')
+  })
 
   it('a set started from a slot saves to that slot only, never to another routine with the same exercise', async () => {
     twoRoutines()
@@ -738,10 +763,11 @@ describe('settings on a routine slot: only ever the one slot', () => {
     expect($('[data-kg]').textContent).toBe('4')
     expect([...host.querySelectorAll('.seg button')].find(b => !b.closest('[data-just-lift-reps]') && b.getAttribute('aria-pressed') === 'true').textContent).toBe('Pump')
     await tick(5)
-    const saves = rows('Save these settings')
-    expect(saves).toHaveLength(1)
-    expect(saves[0].textContent).toContain('Pull day')
+    const saves = await openSaves()
+    expect(saves.map(b => b.textContent)).toEqual(['Pull day'])
+    expect(sheetHost.textContent).toContain('Settings saved on a routine slot travel with the routine')
     await act(async () => saves[0].click())
+    expect(useUI.getState().sheets).toHaveLength(0)
     const [r1, r2] = ['r1', 'r2'].map(id => useStore.getState().S.routines.find(r => r.id === id))
     expect(r1.ex[0].vitruvian).toEqual({ v: 1, mode: 'pump', kgPerCable: 4, reps: 6 })
     expect(r1._ts).toBeGreaterThan(ts1)
@@ -751,8 +777,8 @@ describe('settings on a routine slot: only ever the one slot', () => {
   it('a set not started from a routine offers each routine to pick one, and writes only the picked one', async () => {
     twoRoutines()
     await mount()
-    const saves = rows('Save these settings')
-    expect(saves.map(r => r.textContent)).toEqual([expect.stringContaining('Pull day'), expect.stringContaining('Other')])
+    const saves = await openSaves()
+    expect(saves.map(b => b.textContent)).toEqual(['Pull day', 'Other'])
     await act(async () => saves[1].click())
     const [r1, r2] = ['r1', 'r2'].map(id => useStore.getState().S.routines.find(r => r.id === id))
     expect(r2.ex[0].vitruvian).toEqual({ v: 1, mode: 'oldSchool', kgPerCable: 5, reps: 10 })
@@ -1250,7 +1276,7 @@ describe('training together on one machine', () => {
     expect(useStore.getState().S.workouts).toHaveLength(1)
     expect($('[data-board-row="u1"]').textContent).toContain('1 of 3')
     // never a save onto the host's routines while others train
-    expect(host.textContent).not.toContain('Save these settings')
+    expect(host.textContent).not.toContain('Save to a routine')
   }, 40_000)
 })
 
