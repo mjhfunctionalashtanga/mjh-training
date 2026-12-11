@@ -204,12 +204,35 @@ final class TrainerTV: NSObject {
     }
 
     static func demoState(rotation: String) -> [String: Any] {
-        [
+        var d: [String: Any] = [
             "active": true, "camera": true, "facing": "user", "rotation": rotation,
             "big": "7", "of": "/ 10", "line": "Reps 7/10", "kg": "12.5 kg per cable", "mode": "Old School",
             "who": "", "phase": "working", "color": "#30d158",
             "setStart": Date().timeIntervalSince1970 * 1000 - 42_000,
             "heart": ["text": "♥ 142", "color": "#ff9f0a", "live": true],
+        ]
+        if let v = UserDefaults.standard.string(forKey: "MJHTrainerTVDemoTogether") { d["together"] = demoTogether(view: v) }
+        return d
+    }
+
+    /// `-MJHTrainerTVDemoTogether lift|turn|board` beside `-MJHTrainerTVDemo`: a sample session on the TV.
+    static func demoTogether(view: String) -> [String: Any] {
+        [
+            "view": view, "title": view == "turn" ? "Lea’s turn" : view == "board" ? "Leaderboard" : "",
+            "sub": "Class 12 · Circuit 2 of 3 · Up next: Lea",
+            "turn": ["name": "Lea", "big": "6", "of": "/ 10", "line": "Reps", "kg": "12.5 kg per cable · Old School", "heart": ["text": "♥ 151", "color": "#ff9f0a"]],
+            "tiles": [
+                ["role": "lifter", "name": "Lea", "note": "Video comes in the next update"],
+                ["role": "coach", "name": "Michael", "note": "Coach"],
+                ["role": "partner", "name": "Tim", "note": "At home"],
+                ["role": "partner", "name": "Sam", "note": "Up next"],
+            ],
+            "heads": ["name": "Name", "points": "Points", "reps": "Reps", "moved": "Moved", "echo": "Echo peak", "heart": "Heart"],
+            "board": [
+                ["rank": "1", "name": "Lea", "points": "41", "reps": "28", "moved": "1 240 kg", "echo": "42 kg", "heart": "12", "home": true],
+                ["rank": "2", "name": "Andrea", "points": "35", "reps": "30", "moved": "900 kg", "echo": "", "heart": "8", "home": false],
+                ["rank": "3", "name": "Tim", "points": "22", "reps": "20", "moved": "600 kg", "echo": "", "heart": "", "home": true],
+            ],
         ]
     }
 }
@@ -394,6 +417,7 @@ final class TrainerTVView: UIView {
     private let videoBox = UIView()
     private var preview: AVCaptureVideoPreviewLayer?
     private let placeholder = UIImageView()
+    private let placeholderLabel = UILabel()
     private let panel = UIView()
     private let phaseBar = UIView()
     private let whoLabel = UILabel()
@@ -408,6 +432,13 @@ final class TrainerTVView: UIView {
     /// The cable bars (left cable, right cable) on the canvas's edges, during a set.
     private let cableA = TrainerTVCableBar()
     private let cableB = TrainerTVCableBar()
+    /// A together session (lib/together.ts tvTogether, docs/dev/partner-session.md): the tiles beside
+    /// the main area (the coach always, the people at home; the lifter's own tile when someone at
+    /// home lifts), and the leaderboard in the main area between sets. Absent: as before.
+    private let strip = UIView()
+    private var tiles: [TrainerTVTile] = []
+    private let board = TrainerTVBoard()
+    private var togetherView = ""
     private var rotation = "off"
     private var cameraWanted = false
     private var setStart: Double = 0
@@ -426,6 +457,11 @@ final class TrainerTVView: UIView {
         placeholder.tintColor = UIColor(white: 0.3, alpha: 1)
         placeholder.contentMode = .scaleAspectFit
         videoBox.addSubview(placeholder)
+        placeholderLabel.textColor = UIColor(white: 0.55, alpha: 1)
+        placeholderLabel.textAlignment = .center
+        placeholderLabel.adjustsFontSizeToFitWidth = true
+        placeholderLabel.minimumScaleFactor = 0.4
+        videoBox.addSubview(placeholderLabel)
         canvas.addSubview(panel)
         panel.addSubview(phaseBar)
         for l in [whoLabel, bigLabel, ofLabel, lineLabel, metaLabel, timeLabel, heartLabel, whereLabel] {
@@ -440,6 +476,10 @@ final class TrainerTVView: UIView {
         whereLabel.numberOfLines = 0
         whereLabel.adjustsFontSizeToFitWidth = false
         whereLabel.textColor = UIColor(white: 0.9, alpha: 1)
+        canvas.addSubview(strip)
+        canvas.addSubview(board)
+        strip.isHidden = true
+        board.isHidden = true
         ofLabel.textColor = UIColor(white: 0.75, alpha: 1)
         metaLabel.textColor = UIColor(white: 0.85, alpha: 1)
         clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
@@ -496,12 +536,60 @@ final class TrainerTVView: UIView {
             cableA.isHidden = true
             cableB.isHidden = true
         }
+        applyTogether(s["together"] as? [String: Any])
         tick()
         updatePlaceholder()
         setNeedsLayout()
     }
 
-    private func updatePlaceholder() { placeholder.isHidden = cameraRunning }
+    /// The together part: whose turn (someone at home lifting: their count in the panel, their tile's
+    /// placeholder where the video goes), the leaderboard between sets, and the tiles.
+    private func applyTogether(_ t: [String: Any]?) {
+        let view = t?["view"] as? String ?? ""
+        togetherView = ["lift", "turn", "board"].contains(view) ? view : ""
+        let str = { (d: [String: Any]?, k: String) in d?[k] as? String ?? "" }
+        if togetherView == "turn", let turn = t?["turn"] as? [String: Any] {
+            whoLabel.text = str(t, "title")
+            bigLabel.text = str(turn, "big")
+            bigLabel.textColor = TrainerTVView.color("#30d158")
+            phaseBar.backgroundColor = TrainerTVView.color("#30d158")
+            ofLabel.text = str(turn, "of")
+            lineLabel.text = str(turn, "line")
+            metaLabel.text = str(turn, "kg")
+            timeLabel.text = nil
+            setStart = 0
+            if let h = turn["heart"] as? [String: Any], let text = h["text"] as? String, !text.isEmpty {
+                heartLabel.isHidden = false
+                heartLabel.text = text
+                heartLabel.textColor = TrainerTVView.color(h["color"] as? String ?? "") ?? .white
+                heartLabel.tag = 1
+            } else {
+                heartLabel.isHidden = true
+                heartLabel.text = nil
+            }
+            cableA.isHidden = true
+            cableB.isHidden = true
+        }
+        let list = (t?["tiles"] as? [[String: Any]]) ?? []
+        while tiles.count < list.count { let v = TrainerTVTile(); tiles.append(v); strip.addSubview(v) }
+        while tiles.count > list.count { tiles.removeLast().removeFromSuperview() }
+        for (i, d) in list.enumerated() { tiles[i].apply(role: str(d, "role"), name: str(d, "name"), note: str(d, "note")) }
+        // The lifter's own tile is the main area itself (the placeholder there), not one in the strip.
+        for v in tiles { v.isHidden = v.role == "lifter" }
+        strip.isHidden = togetherView.isEmpty || !tiles.contains { !$0.isHidden }
+        board.isHidden = togetherView != "board"
+        if togetherView == "board" { board.apply(title: str(t, "title"), sub: str(t, "sub"), heads: t?["heads"] as? [String: Any] ?? [:], rows: t?["board"] as? [[String: Any]] ?? []) }
+        if togetherView == "turn" { placeholderNote = list.first { ($0["role"] as? String) == "lifter" }?["note"] as? String ?? "" } else { placeholderNote = "" }
+    }
+
+    private var placeholderNote = ""
+
+    private func updatePlaceholder() {
+        // Someone at home lifts: the big tile is theirs (no video yet), never this phone's camera.
+        let remoteTurn = togetherView == "turn"
+        placeholder.isHidden = cameraRunning && !remoteTurn
+        preview?.isHidden = remoteTurn
+    }
 
     private func tick() {
         guard setStart > 0 else { timeLabel.text = nil; return }
@@ -521,22 +609,43 @@ final class TrainerTVView: UIView {
     }
 
     private func layoutCanvas() {
-        let c = canvas.bounds
+        let full = canvas.bounds
+        let portrait = full.height > full.width
+        // Multi-view (a together session): the tiles in a strip beside the main area, on the right of
+        // a landscape TV, along the bottom of a portrait one (stacked); the main area is the rest.
+        var c = full
+        if !strip.isHidden {
+            if portrait {
+                let sh = full.height * 0.17
+                strip.frame = CGRect(x: 0, y: full.height - sh, width: full.width, height: sh)
+                c = CGRect(x: 0, y: 0, width: full.width, height: full.height - sh)
+            } else {
+                let sw = full.width * 0.2
+                strip.frame = CGRect(x: full.width - sw, y: 0, width: sw, height: full.height)
+                c = CGRect(x: 0, y: 0, width: full.width - sw, height: full.height)
+            }
+            layoutTiles(portrait: portrait)
+        }
         let w = c.width, h = c.height
-        let portrait = h > w
-        if cameraWanted {
+        board.frame = c
+        let showBoard = togetherView == "board"
+        panel.isHidden = showBoard
+        if showBoard {
+            videoBox.isHidden = true
+        } else if cameraWanted || togetherView == "turn" {
             videoBox.isHidden = false
             if portrait {
-                videoBox.frame = CGRect(x: 0, y: 0, width: w, height: h * 0.62)
-                panel.frame = CGRect(x: 0, y: h * 0.62, width: w, height: h * 0.38)
+                videoBox.frame = CGRect(x: c.minX, y: c.minY, width: w, height: h * 0.62)
+                panel.frame = CGRect(x: c.minX, y: c.minY + h * 0.62, width: w, height: h * 0.38)
             } else {
-                videoBox.frame = CGRect(x: 0, y: 0, width: w * 0.58, height: h)
-                panel.frame = CGRect(x: w * 0.58, y: 0, width: w * 0.42, height: h)
+                videoBox.frame = CGRect(x: c.minX, y: c.minY, width: w * 0.58, height: h)
+                panel.frame = CGRect(x: c.minX + w * 0.58, y: c.minY, width: w * 0.42, height: h)
             }
         } else {
             videoBox.isHidden = true
             panel.frame = c
         }
+        updatePlaceholder()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         preview?.frame = videoBox.bounds
@@ -551,6 +660,10 @@ final class TrainerTVView: UIView {
         let vb = videoBox.bounds
         let ps = min(vb.width, vb.height) * 0.45
         placeholder.frame = CGRect(x: vb.midX - ps / 2, y: vb.midY - ps / 2, width: ps, height: ps)
+        placeholderLabel.text = placeholderNote
+        placeholderLabel.isHidden = placeholderNote.isEmpty || placeholder.isHidden
+        placeholderLabel.font = UIFont.systemFont(ofSize: max(14, min(vb.width, vb.height) * 0.05), weight: .semibold)
+        placeholderLabel.frame = CGRect(x: vb.minX + 12, y: placeholder.frame.maxY + 8, width: vb.width - 24, height: max(20, min(vb.width, vb.height) * 0.08))
 
         // The panel: a phase stripe, then the lines from the top, each sized to the panel.
         let p = panel.bounds
@@ -578,6 +691,25 @@ final class TrainerTVView: UIView {
                 : UIFont.systemFont(ofSize: fs, weight: weight)
             l.frame = CGRect(x: inner.minX, y: y, width: inner.width, height: fs * 1.15 * lines(l))
             y += fs * 1.15 * lines(l)
+        }
+    }
+
+    /// The tiles in the strip, the coach first: a column on a landscape TV, a row on a portrait one.
+    private func layoutTiles(portrait: Bool) {
+        let shown = tiles.filter { !$0.isHidden }
+        guard !shown.isEmpty else { return }
+        let b = strip.bounds
+        let gap = max(6, min(b.width, b.height) * 0.04)
+        let n = CGFloat(shown.count)
+        for (i, v) in shown.enumerated() {
+            let k = CGFloat(i)
+            if portrait {
+                let tw = min((b.width - gap * (n + 1)) / n, b.height * 1.6)
+                v.frame = CGRect(x: gap + k * (tw + gap), y: gap, width: tw, height: b.height - 2 * gap)
+            } else {
+                let th = min((b.height - gap * (n + 1)) / n, b.width * 0.8)
+                v.frame = CGRect(x: gap, y: gap + k * (th + gap), width: b.width - 2 * gap, height: th)
+            }
         }
     }
 
@@ -644,5 +776,137 @@ final class TrainerTVCableBar: UIView {
         let th = max(2, b.width * 0.3)
         tickTop.frame = CGRect(x: -o, y: y(hi) - th / 2, width: b.width + 2 * o, height: th)
         tickBottom.frame = CGRect(x: -o, y: y(lo) - th / 2, width: b.width + 2 * o, height: th)
+    }
+}
+
+/**
+ * One tile in a together session's strip (the coach, someone at home): a dark box where the video
+ * goes in phase 2, a placeholder figure until then, the name and a short note. Words from the page.
+ */
+final class TrainerTVTile: UIView {
+    private let icon = UIImageView()
+    private let name = UILabel()
+    private let note = UILabel()
+    private(set) var role = ""
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        backgroundColor = UIColor(white: 0.1, alpha: 1)
+        layer.cornerRadius = 12
+        clipsToBounds = true
+        icon.tintColor = UIColor(white: 0.3, alpha: 1)
+        icon.contentMode = .scaleAspectFit
+        for l in [name, note] {
+            l.textColor = .white
+            l.textAlignment = .center
+            l.adjustsFontSizeToFitWidth = true
+            l.minimumScaleFactor = 0.4
+        }
+        note.textColor = UIColor(white: 0.7, alpha: 1)
+        for v in [icon, name, note] { addSubview(v) }
+    }
+
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    func apply(role: String, name n: String, note t: String) {
+        self.role = role
+        icon.image = UIImage(systemName: role == "coach" ? "person.wave.2" : "figure.strengthtraining.functional")
+        layer.borderWidth = role == "coach" ? 2 : 0
+        layer.borderColor = UIColor(white: 0.35, alpha: 1).cgColor
+        name.text = n
+        note.text = t
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let b = bounds
+        let s = min(b.width, b.height)
+        icon.frame = CGRect(x: b.midX - s * 0.2, y: b.height * 0.1, width: s * 0.4, height: s * 0.4)
+        name.font = UIFont.systemFont(ofSize: max(12, s * 0.16), weight: .heavy)
+        note.font = UIFont.systemFont(ofSize: max(10, s * 0.11), weight: .semibold)
+        name.frame = CGRect(x: 6, y: b.height * 0.56, width: b.width - 12, height: s * 0.2)
+        note.frame = CGRect(x: 6, y: name.frame.maxY, width: b.width - 12, height: s * 0.15)
+    }
+}
+
+/**
+ * The leaderboard between sets: a title, the class line or who is up next, then one row a person
+ * (rank, name, points, reps, moved, Echo peak, heart points), sized to the area so it reads across a
+ * room. Every word and number comes from the page (lib/together.ts tvTogether); this only lays out.
+ */
+final class TrainerTVBoard: UIView {
+    private let title = UILabel()
+    private let sub = UILabel()
+    private var rows: [[UILabel]] = []
+    private static let keys = ["rank", "name", "points", "reps", "moved", "echo", "heart"]
+    private static let widths: [CGFloat] = [0.07, 0.3, 0.13, 0.1, 0.16, 0.14, 0.1]
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        backgroundColor = .black
+        for l in [title, sub] {
+            l.textColor = .white
+            l.adjustsFontSizeToFitWidth = true
+            l.minimumScaleFactor = 0.4
+            addSubview(l)
+        }
+        sub.textColor = UIColor(white: 0.75, alpha: 1)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    func apply(title t: String, sub s: String, heads: [String: Any], rows list: [[String: Any]]) {
+        title.text = t
+        sub.text = s
+        for r in rows { for l in r { l.removeFromSuperview() } }
+        rows = []
+        let line = { (d: [String: Any], head: Bool) -> [UILabel] in
+            TrainerTVBoard.keys.enumerated().map { i, k in
+                let l = UILabel()
+                l.text = d[k] as? String ?? ""
+                l.textColor = head ? UIColor(white: 0.6, alpha: 1) : (i == 2 ? UIColor(red: 48 / 255, green: 209 / 255, blue: 88 / 255, alpha: 1) : .white)
+                l.textAlignment = i == 1 ? .left : .right
+                l.adjustsFontSizeToFitWidth = true
+                l.minimumScaleFactor = 0.4
+                l.tag = head ? 1 : 0
+                self.addSubview(l)
+                return l
+            }
+        }
+        var h = heads
+        h["rank"] = "#"
+        rows.append(line(h, true))
+        for d in list.prefix(12) {
+            var r = d
+            if (d["home"] as? Bool) == true, let n = d["name"] as? String { r["name"] = n + "  ⌂" }
+            rows.append(line(r, false))
+        }
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let b = bounds.insetBy(dx: bounds.width * 0.04, dy: bounds.height * 0.05)
+        let unit = min(b.width * 0.6, b.height)
+        title.font = UIFont.systemFont(ofSize: unit * 0.1, weight: .black)
+        title.frame = CGRect(x: b.minX, y: b.minY, width: b.width, height: unit * 0.12)
+        sub.font = UIFont.systemFont(ofSize: unit * 0.05, weight: .semibold)
+        sub.frame = CGRect(x: b.minX, y: title.frame.maxY, width: b.width, height: (sub.text ?? "").isEmpty ? 0 : unit * 0.07)
+        let top = sub.frame.maxY + unit * 0.03
+        let n = CGFloat(max(1, rows.count))
+        let rh = min(unit * 0.11, (b.maxY - top) / n)
+        for (j, r) in rows.enumerated() {
+            var x = b.minX
+            for (i, l) in r.enumerated() {
+                let w = b.width * TrainerTVBoard.widths[i]
+                l.font = l.tag == 1 ? UIFont.systemFont(ofSize: rh * 0.42, weight: .semibold)
+                    : UIFont.monospacedDigitSystemFont(ofSize: rh * 0.62, weight: i == 1 || i == 2 ? .heavy : .bold)
+                l.frame = CGRect(x: x, y: top + CGFloat(j) * rh, width: w - 8, height: rh)
+                x += w
+            }
+        }
     }
 }
