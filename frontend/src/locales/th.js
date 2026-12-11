@@ -6336,4 +6336,6 @@ export default {
   // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
   "Say “start set” or “stop”": "พูดว่า “start set” หรือ “stop”",
   "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "พูดว่า “start set” เพื่อเริ่มเซ็ตทันทีโดยไม่มี 3-2-1 หรือ “stop” เพื่อหยุด (เป็นภาษาอังกฤษ) เสียงเป็นแค่ส่วนเสริม: ปุ่ม STOP, สเปซบาร์ และ Escape หยุดได้เสมอ และเป็นวิธีที่แน่นอน",
+  // --- Vitruvian trainer: the settings sheet (MJH Training fork) ---
+  "Trainer settings": "การตั้งค่าเครื่องฝึก",
 }

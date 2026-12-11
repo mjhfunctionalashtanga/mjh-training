@@ -42,7 +42,30 @@ async function mount() {
   await tick(10)
   return host
 }
-const $ = sel => host.querySelector(sel)
+// The screen, then any sheet open over it (the trainer settings sheet, SheetsHost below).
+const $ = sel => host.querySelector(sel) || sheetHosts.map(h => h.querySelector(sel)).find(Boolean) || null
+/** What the app's Modals does for the sheets: each one drawn by its own render, live. */
+function SheetsHost() {
+  const sheets = useUI(s => s.sheets)
+  return <>{sheets.map(sh => <div key={sh.id} className="sheet">{sh.render(() => useUI.getState().closeSheet(sh.id))}</div>)}</>
+}
+const sheetHosts = []
+let sheetsRoot = null
+/** The header's gear: opens "Trainer settings" (drawn by SheetsHost, as the app's Modals would). */
+async function openSettings() {
+  if (!sheetsRoot || !roots.includes(sheetsRoot)) {
+    useUI.setState({ sheets: [] })
+    sheetHosts.length = 0
+    const h = document.createElement('div')
+    document.body.appendChild(h)
+    sheetsRoot = createRoot(h)
+    roots.push(sheetsRoot)
+    sheetHosts.push(h)
+    await act(async () => { sheetsRoot.render(<SheetsHost />) })
+  }
+  await click('[data-trainer-settings]')
+  expect($('[data-trainer-settings-sheet]')).not.toBeNull()
+}
 // Your own sets: the finished workouts, then the session workout still running (lib/trainer-session.ts)
 // read as one more, the way Finish will save it.
 const own = () => { const S = useStore.getState().S; return S.active ? [...S.workouts, S.active] : S.workouts }
@@ -66,6 +89,8 @@ beforeEach(() => {
   localStorage.clear()
   useStore.setState({ user: ADMIN.user })
   useStore.getState().update(s => { s.workouts = []; s.routines = []; s.active = null })
+  useUI.setState({ sheets: [] })
+  sheetHosts.length = 0
   document.body.innerHTML = ''
 })
 afterEach(async () => {
@@ -464,11 +489,13 @@ describe('voice entry: the mic fills in the idle lift view, never starts or chan
   afterEach(() => { delete globalThis.SpeechRecognition })
   const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
   const exerciseText = () => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === 'Exercise').textContent
-  const listen = async () => { await click('[data-mic]'); expect($('[data-mic]').getAttribute('aria-pressed')).toBe('true') }
+  // The mic is in the trainer settings sheet (owner, 2026-12-11).
+  const listen = async () => { if (!$('[data-mic]')) await openSettings(); await click('[data-mic]'); expect($('[data-mic]').getAttribute('aria-pressed')).toBe('true') }
 
   it('no recogniser in this browser: no mic', async () => {
     delete globalThis.SpeechRecognition
     await mount()
+    await openSettings()
     expect($('[data-mic]')).toBeNull()
   })
 
@@ -527,7 +554,9 @@ describe('voice entry: the mic fills in the idle lift view, never starts or chan
     const r = rec.made.at(-1)
     await click('[data-start]')
     expect(r.aborted).toBe(true)
-    expect($('[data-mic]').disabled).toBe(true)
+    // a countdown closes the settings sheet, mic and all
+    expect($('[data-mic]')).toBeNull()
+    expect($('[data-trainer-settings]').disabled).toBe(true)
     await act(async () => { r.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'fifteen kilos' }], { isFinal: true })] }) })
     await tick(3100)
     expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
@@ -590,6 +619,8 @@ describe('voice start and stop (a setting, off by default)', () => {
     expect(useStore.getState().S.vitVoiceCommands).toBeUndefined()
     expect(rec.made.filter(r => r.continuous)).toHaveLength(0)
     expect($('[data-voice-commands]')).toBeNull()
+    expect($('[data-voice-commands-setting]')).toBeNull()
+    await openSettings()
     expect($('[data-voice-commands-setting]')).not.toBeNull()
     await act(async () => [...$('[data-voice-commands-setting]').querySelectorAll('button')].find(b => b.textContent === 'On').click())
     await tick(10)
@@ -766,6 +797,7 @@ describe('voice start and stop (a setting, off by default)', () => {
     known(); commandsOn()
     await connected()
     const r = listener()
+    await openSettings()
     await click('[data-mic]')
     expect(r.aborted).toBe(true)
     await rec.say('ten kilos')
@@ -869,8 +901,10 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     await connected()
     expect($('[data-vitruvian-trainer]')).not.toBeNull()
     expect($('[data-load-members]')).toBeNull()
-    expect(host.textContent).not.toContain('Admin limits')
     expect(host.textContent).toContain('Limit: 15 kg per cable.')
+    await openSettings()
+    expect(sheetHosts[0].textContent).toContain('Rep sounds')
+    expect(sheetHosts[0].textContent).not.toContain('Admin limits')
     expect($('[data-partner-start]')).not.toBeNull()
     expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
   })
@@ -1802,11 +1836,13 @@ describe('the camera mirror and the TV', () => {
 
   it('Vertical TV: only with the TV plugin, kept', async () => {
     await mount()
+    await openSettings()
     expect($('[data-tv-rotation]')).toBeNull()
     for (const r of roots.splice(0)) await act(async () => r.unmount())
     const tv = fakeTV()
     setTrainerTVPlugin(tv)
     await mount()
+    await openSettings()
     const left = [...$('[data-tv-rotation]').querySelectorAll('button')].find(b => b.textContent === 'Rotate left')
     await act(async () => { left.click() })
     await tick(10)
@@ -1866,8 +1902,10 @@ describe('the camera mirror and the TV', () => {
       expect($('[data-voice-quick]').getAttribute('aria-pressed')).toBe('true')
       expect($('[data-voice-hint]').textContent).toContain('Say “start set” or “stop”')
       expect($('[data-voice-hint]').getAttribute('data-voice-hint')).toBe('listening')
-      // the setting further down follows it
+      // the setting in Trainer settings follows it
+      await openSettings()
       expect($('[data-voice-commands-setting] button.on').textContent).toBe('On')
+      await act(async () => { useUI.getState().closeAll() })
       const r = rec.made.filter(x => x.continuous && !x.aborted).at(-1)
       await act(async () => { r.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'start set' }], { isFinal: true })] }) })
       await tick(50)
@@ -2224,6 +2262,7 @@ describe('an lb profile', () => {
 
   it('the admin cap is set in lb and kept in kg', async () => {
     await mount()
+    await openSettings()
     const cap = $('[data-cap-lb]')
     expect(cap).not.toBeNull()
     expect(cap.querySelector('input').value).toBe('33')
@@ -2394,5 +2433,85 @@ describe('a crash during a set', () => {
     expect($('[data-vitruvian-trainer]')).toBeNull()
     expect(landed[landed.length - 1]).toBe(RESET)
     expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+  })
+})
+
+// Owner, 2026-12-11: "Those options should be in a settings button." The settings live in one sheet
+// behind the header's gear; the lift view keeps what is used while lifting.
+describe('trainer settings: the gear and its sheet', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const sheet = () => $('[data-trainer-settings-sheet]')
+  const pick = async (sel, label) => { await act(async () => [...$(sel).querySelectorAll('button')].find(b => b.textContent === label).click()); await tick(10) }
+
+  it('the lift view has no settings sections; the gear, before the camera, opens "Trainer settings" with them', async () => {
+    await mount()
+    for (const title of ['Rep sounds', 'Voice start and stop', 'Admin limits', 'Vertical TV']) expect(host.textContent).not.toContain(title)
+    expect($('[data-rep-sounds]')).toBeNull()
+    const gear = $('[data-trainer-settings]')
+    expect(gear.classList.contains('iconbtn')).toBe(true)
+    expect(gear.nextElementSibling.hasAttribute('data-camera')).toBe(true)
+    await openSettings()
+    expect(sheet().querySelector('h3').textContent).toBe('Trainer settings')
+    expect(sheet().textContent).toContain('Rep sounds')
+    expect(sheet().textContent).toContain('Admin limits')
+    expect($('[data-record-audio-setting]')).not.toBeNull()
+  })
+
+  it('rep sounds and camera sound work from the sheet, and the sheet shows the change', async () => {
+    await mount()
+    await openSettings()
+    await pick('[data-rep-sounds]', 'Tones')
+    expect(useStore.getState().S.vitRepSounds).toBe('tones')
+    expect($('[data-rep-sounds] button.on').textContent).toBe('Tones')
+    await pick('[data-record-audio-setting]', 'Sound on')
+    expect(localStorage.getItem('mjh_vitruvian_record_audio_v1')).toBe('1')
+    expect($('[data-record-audio-setting] button.on').textContent).toBe('Sound on')
+    await pick('[data-record-audio-setting]', 'Sound off')
+    expect($('[data-record-audio-setting] button.on').textContent).toBe('Sound off')
+  })
+
+  it('the admin cap from the sheet; it is off while connected, live as the screen changes', async () => {
+    await mount()
+    await openSettings()
+    const stepper = () => sheet().querySelector('input')
+    expect(stepper().value).toBe('15')
+    const up = () => [...sheet().querySelectorAll('button')].find(b => /increase/i.test(b.getAttribute('aria-label') || ''))
+    await act(async () => up().click())
+    await tick(10)
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)).capKg).toBe(15.5)
+    expect(stepper().value).toBe('15.5')
+    await act(async () => { useUI.getState().closeAll() })
+    await click('[data-connect]')
+    await tick(100)
+    await openSettings()
+    expect(sheet().textContent).toContain('Disconnect to change the cap.')
+  })
+
+  it('the gear is off during the countdown and the set; a set that starts closes the sheet', async () => {
+    known()
+    const rec = fakeRecognition()
+    globalThis.SpeechRecognition = rec.Rec
+    try {
+      useStore.getState().update(s => { s.vitVoiceCommands = true })
+      const landed = await connected()
+      await click('[data-start]')
+      expect($('[data-trainer-settings]').disabled).toBe(true)
+      await tick(3100)
+      expect($('[data-live]')).not.toBeNull()
+      expect($('[data-trainer-settings]').disabled).toBe(true)
+      await click('[data-stop]')
+      await tick(50)
+      expect($('[data-trainer-settings]').disabled).toBe(false)
+      // the sheet open, a voice "start set": the set starts and the sheet goes, STOP uncovered
+      await openSettings()
+      const r = rec.made.filter(x => x.continuous && !x.aborted).at(-1)
+      const n = landed.length
+      await act(async () => { r.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'start set' }], { isFinal: true })] }) })
+      await tick(50)
+      expect(landed.length).toBeGreaterThan(n)
+      expect($('[data-live]')).not.toBeNull()
+      expect(sheet()).toBeNull()
+      expect(useUI.getState().sheets).toHaveLength(0)
+    } finally { delete globalThis.SpeechRecognition; useStore.getState().update(s => { s.vitVoiceCommands = false }) }
   })
 })

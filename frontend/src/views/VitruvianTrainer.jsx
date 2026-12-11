@@ -20,7 +20,7 @@
 // STOP is always on screen, and the space bar and Escape stop too; Start runs a cancellable
 // countdown and never starts by itself; hiding or closing the page stops and disconnects; a
 // reconnect starts idle; weights over the cap are refused before anything is encoded.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { nav } from '../lib/nav.js'
 import Icon from '../components/Icon.jsx'
@@ -43,7 +43,7 @@ import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/Vitruv
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
 import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopButton, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
-import { LiftCamera, useTrainerTV } from '../components/LiftCamera.jsx'
+import { LiftCamera, useTrainerTV, useRecordAudio } from '../components/LiftCamera.jsx'
 import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView } from '../lib/lift-camera.ts'
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
 import { isTrainerSession, canJoin, newTrainerSession, doneRows, sessionIdle, sessionEntryOf, appendToSession } from '../lib/trainer-session.ts'
@@ -94,6 +94,16 @@ const voiceNoteSeen = () => { try { return localStorage.getItem(VOICE_NOTE_KEY) 
 const markVoiceNoteSeen = () => { try { localStorage.setItem(VOICE_NOTE_KEY, '1') } catch { /* shown again next time */ } }
 const readLastClass = () => { try { return localStorage.getItem(LAST_CLASS_KEY) } catch { return null } }
 const writeLastClass = id => { try { localStorage.setItem(LAST_CLASS_KEY, id) } catch { /* the pointer just does not move */ } }
+
+/** The trainer settings sheet: what the screen hands it, drawn again whenever the screen draws. */
+function TrainerSettingsSheet({ view, bus }) {
+  const [, redraw] = useReducer(x => x + 1, 0)
+  useEffect(() => bus.sub(redraw), [bus])
+  return <div className="vt-settings" data-trainer-settings-sheet>
+    <h3 style={{ marginBottom: 10 }}>{t('Trainer settings')}</h3>
+    {view.current?.()}
+  </div>
+}
 
 /** The gate: renders nothing until the server says so, and nothing ever otherwise. */
 export default function VitruvianTrainer() {
@@ -799,6 +809,7 @@ function Trainer({ pass, onGateLost }) {
   // watches: it starts and stops nothing, and turning it ON waits for no set to be running (its
   // one-time camera question must never cover STOP). The TV gets the same count at rep events.
   const [cameraOn, setCameraOn] = useState(false)
+  const [recAudio, setRecAudio] = useRecordAudio(msg => setProblem(msg))
   const [facing, setFacing] = useState('user')
   const [tvRotation, setTvRotation] = useState(readTvRotation)
   const [setStart, setSetStart] = useState(0)
@@ -913,6 +924,80 @@ function Trainer({ pass, onGateLost }) {
     update(st => { st.vitVoiceCommands = on })
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // Trainer settings (owner, 2026-12-11: "Those options should be in a settings button"): the
+  // sections that set how the trainer behaves live in one sheet behind the header's gear, so the lift
+  // view keeps only what is used while lifting. Each is the same state as before; the sheet draws
+  // from this render (settingsView, re-drawn on every render of the screen while it is open). The
+  // gear is off during a countdown or a set, and a set that starts (a voice "start set") closes it,
+  // so nothing ever covers STOP.
+  const settingsView = useRef(null)
+  settingsView.current = () => <>
+      {/* Voice entry: says a weight and/or an exercise into the idle screen; never starts a set. */}
+      {voiceKind && <Section title={t('Voice')}>
+        <div className="vt-pad vt-voice" data-voice>
+          <Button variant={micOn ? 'primary' : 'tinted'} icon="mic" onClick={tapMic} disabled={inSet} aria-pressed={micOn} data-mic>
+            {micOn ? t('Listening…') : t('Say a weight or an exercise')}
+          </Button>
+          {micOn && heardNow && <span className="sub" data-heard-now>“{heardNow}”</span>}
+          {voiceNote && <p className="sub" data-voice-note>{voiceNote}</p>}
+          {heard && !micOn && <div className="vt-heard" role="status" data-heard>
+            <span>{t('Heard: “{0}”', heard.text)}{heard.prev ? ' → ' : ''}
+              {[heard.exId ? nameOf(heard.exId) : '', heard.kg !== null ? `${W(heard.kg)} ${perCable}` : ''].filter(Boolean).join(', ')}</span>
+            {heard.clamped && <span className="sub" data-heard-clamped>{t('That is the limit for this set.')}</span>}
+            {!heard.prev && <span className="sub">{t('Nothing to set from that.')}</span>}
+            {heard.prev && <Button size="small" onClick={undoHeard} disabled={inSet} data-heard-undo>{t('Undo')}</Button>}
+          </div>}
+        </div>
+      </Section>}
+      {/* Rep sounds: one of Off, Tones, Voice (lib/vitruvian/rep-cues.ts), in the synced profile. */}
+      <Section title={t('Rep sounds')}>
+        <div className="vt-pad" data-rep-sounds>
+          <Segmented options={REP_SOUNDS.map(m => ({ value: m, label: SOUND_NAMES[m]() }))} value={repSounds} onChange={m => update(s => { s.vitRepSounds = m })} />
+        </div>
+      </Section>
+      {/* No calibration-reps setting (build 5 had "Warm-up reps" 1/2/3): the machine always does 3,
+          and a frame saying fewer made a 10-rep set let go after 8 (safety.ts MACHINE_WARMUP_REPS). */}
+
+      {/* Voice start and stop: off unless switched on, in the synced profile. */}
+      {voiceKind && <Section title={t('Voice start and stop')} footer={t('Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.')}>
+        <div className="vt-pad" data-voice-commands-setting>
+          <Segmented options={[{ value: 'off', label: t('Off') }, { value: 'on', label: t('On') }]} value={commandsOn ? 'on' : 'off'} onChange={v => update(st => { st.vitVoiceCommands = v === 'on' })} />
+        </div>
+      </Section>}
+
+      {/* Recording with sound: a setting kept on this device; the camera's own bar has Record only. */}
+      <Section title={t('Camera')} footer={recAudio ? t('With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.') : t('Videos stay on this device. Nothing is uploaded.')}>
+        <div className="vt-pad" data-record-audio-setting>
+          <Segmented options={[{ value: 'off', label: t('Sound off') }, { value: 'on', label: t('Sound on') }]} value={recAudio ? 'on' : 'off'} onChange={v => setRecAudio(v === 'on')} />
+        </div>
+      </Section>
+      {/* The TV view (iPhone app): a TV hung on its side shows it upright and filling the screen. */}
+      {tv.available && <Section title={t('Vertical TV')} footer={t('When your iPhone mirrors to a TV, the TV shows the camera and the count, big. For a TV mounted on its side, turn the picture to match.')}>
+        <div className="vt-pad" data-tv-rotation>
+          <Segmented options={TV_ROTATIONS.map(v => ({ value: v, label: TV_ROTATION_NAMES[v]() }))} value={tvRotation} onChange={pickTvRotation} />
+        </div>
+      </Section>}
+
+      {isAdmin && <Section title={t('Admin limits')} footer={myUnit === 'lb' ? t('Saved in this browser. A person new to a machine starts at 11 lb per cable.') : t('Saved in this browser. A person new to a machine starts at 5 kg per cable.')}>
+        {myUnit === 'lb'
+          ? <div data-cap-lb><Stepper label={t('Weight cap per cable')} unit="lb" value={capInUnit(settings.capKg, 'lb')} step={1} min={Math.ceil(CAP_BOUNDS.min / KG_PER_LB)} max={capInUnit(CAP_BOUNDS.max, 'lb')} decimal={false} onChange={v => saveAdminCap(Math.min(CAP_BOUNDS.max, unitToKg(Math.round(v), 'lb')))} disabled={connected} /></div>
+          : <Stepper label={t('Weight cap per cable')} unit="kg" value={settings.capKg} step={0.5} min={CAP_BOUNDS.min} max={CAP_BOUNDS.max} onChange={saveAdminCap} disabled={connected} />}
+        {connected && <p className="sub">{t('Disconnect to change the cap.')}</p>}
+      </Section>}
+    </>
+  const settingsBus = useMemo(() => { const fns = new Set(); return { sub: f => { fns.add(f); return () => fns.delete(f) }, ping: () => { for (const f of fns) f() } } }, [])
+  useEffect(() => { settingsBus.ping() })
+  const settingsSheet = useRef(null)
+  const openSettings = () => {
+    if (inSet || settingsSheet.current) return
+    const h = useUI.getState().openSheet(() => <TrainerSettingsSheet view={settingsView} bus={settingsBus} />)
+    settingsSheet.current = h
+    const off = useUI.subscribe(st => { if (!st.sheets.some(x => x.id === h.id)) { off(); if (settingsSheet.current === h) settingsSheet.current = null } })
+  }
+  useEffect(() => { if (inSet && settingsSheet.current) { const h = settingsSheet.current; settingsSheet.current = null; h.close() } }, [inSet])
+  useEffect(() => () => { settingsSheet.current?.close(); settingsSheet.current = null }, [])
+
   return <div className="narrow vt" data-vitruvian-trainer>
     <style>{CSS + TOGETHER_CSS}</style>
     {/* The way out, in every state (owner, 2026-12-10: after a set on the iPhone there was none:
@@ -921,13 +1006,14 @@ function Trainer({ pass, onGateLost }) {
     <div className="hdr vt-hdr">
       <button type="button" className="iconbtn" data-exit data-back="/home" onClick={leave} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
       <h1 style={{ margin: 0 }}>{t('Vitruvian trainer')}</h1>
+      <button type="button" className="iconbtn vt-gear" aria-label={t('Trainer settings')} onClick={openSettings} disabled={inSet} data-trainer-settings><Icon name="gear" /></button>
       {/* A round icon button beside the title (owner, 2026-12-11: the full "Camera" button ran off a phone's edge). */}
       {shownView === 'lift' && <button type="button" className={`iconbtn vt-cam-b${cameraOn ? ' on' : ''}`} aria-label={t('Camera')} aria-pressed={cameraOn}
         onClick={() => setCameraOn(on => !on)} disabled={!cameraOn && inSet} data-camera><Icon name="camera" /></button>}
     </div>
 
     {cameraOn && shownView === 'lift' && <LiftCamera facing={facing} onFacing={setFacing} onClose={() => setCameraOn(false)}
-      overlay={overlay} inSet={inSet} nativeCamera={tv.connected} tv={tv.plugin}
+      overlay={overlay} inSet={inSet} nativeCamera={tv.connected} tv={tv.plugin} audio={recAudio}
       action={startUnderCamera && !inSet ? <div className="vt-cam-start" data-start-under-camera>
         {startButton}
         {voiceKind && <Button variant={commandsOn ? 'primary' : 'tinted'} icon="mic" className="vt-voice-q" aria-pressed={commandsOn} onClick={toggleVoice} data-voice-quick>{t('Voice')}</Button>}
@@ -1048,21 +1134,6 @@ function Trainer({ pass, onGateLost }) {
             value={justLiftOpen ? 'open' : 'reps'} onChange={v => setJustLiftOpen(v === 'open')} /></div>
         </div>}
         {together && <div className="vt-pad sub">{exName}</div>}
-        {/* Voice entry: says a weight and/or an exercise into the idle screen; never starts a set. */}
-        {voiceKind && <div className="vt-pad vt-voice" data-voice>
-          <Button variant={micOn ? 'primary' : 'tinted'} icon="mic" onClick={tapMic} disabled={inSet} aria-pressed={micOn} data-mic>
-            {micOn ? t('Listening…') : t('Say a weight or an exercise')}
-          </Button>
-          {micOn && heardNow && <span className="sub" data-heard-now>“{heardNow}”</span>}
-          {voiceNote && <p className="sub" data-voice-note>{voiceNote}</p>}
-          {heard && !micOn && <div className="vt-heard" role="status" data-heard>
-            <span>{t('Heard: “{0}”', heard.text)}{heard.prev ? ' → ' : ''}
-              {[heard.exId ? nameOf(heard.exId) : '', heard.kg !== null ? `${W(heard.kg)} ${perCable}` : ''].filter(Boolean).join(', ')}</span>
-            {heard.clamped && <span className="sub" data-heard-clamped>{t('That is the limit for this set.')}</span>}
-            {!heard.prev && <span className="sub">{t('Nothing to set from that.')}</span>}
-            {heard.prev && <Button size="small" onClick={undoHeard} disabled={inSet} data-heard-undo>{t('Undo')}</Button>}
-          </div>}
-        </div>}
         <div className="vt-pad">
           <Segmented options={TRAINER_MODES.map(m => ({ value: m, label: MODE_NAMES[m] }))} value={val.mode} onChange={m => patch({ mode: m })} />
         </div>
@@ -1101,35 +1172,6 @@ function Trainer({ pass, onGateLost }) {
         onStart={startTogether} problem={setupProblem}
       />}
 
-      {/* Rep sounds: one of Off, Tones, Voice (lib/vitruvian/rep-cues.ts), in the synced profile. */}
-      <Section title={t('Rep sounds')}>
-        <div className="vt-pad" data-rep-sounds>
-          <Segmented options={REP_SOUNDS.map(m => ({ value: m, label: SOUND_NAMES[m]() }))} value={repSounds} onChange={m => update(s => { s.vitRepSounds = m })} />
-        </div>
-      </Section>
-      {/* No calibration-reps setting (build 5 had "Warm-up reps" 1/2/3): the machine always does 3,
-          and a frame saying fewer made a 10-rep set let go after 8 (safety.ts MACHINE_WARMUP_REPS). */}
-
-      {/* Voice start and stop: off unless switched on, in the synced profile. */}
-      {voiceKind && <Section title={t('Voice start and stop')} footer={t('Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.')}>
-        <div className="vt-pad" data-voice-commands-setting>
-          <Segmented options={[{ value: 'off', label: t('Off') }, { value: 'on', label: t('On') }]} value={commandsOn ? 'on' : 'off'} onChange={v => update(st => { st.vitVoiceCommands = v === 'on' })} />
-        </div>
-      </Section>}
-
-      {/* The TV view (iPhone app): a TV hung on its side shows it upright and filling the screen. */}
-      {tv.available && <Section title={t('Vertical TV')} footer={t('When your iPhone mirrors to a TV, the TV shows the camera and the count, big. For a TV mounted on its side, turn the picture to match.')}>
-        <div className="vt-pad" data-tv-rotation>
-          <Segmented options={TV_ROTATIONS.map(v => ({ value: v, label: TV_ROTATION_NAMES[v]() }))} value={tvRotation} onChange={pickTvRotation} />
-        </div>
-      </Section>}
-
-      {isAdmin && <Section title={t('Admin limits')} footer={myUnit === 'lb' ? t('Saved in this browser. A person new to a machine starts at 11 lb per cable.') : t('Saved in this browser. A person new to a machine starts at 5 kg per cable.')}>
-        {myUnit === 'lb'
-          ? <div data-cap-lb><Stepper label={t('Weight cap per cable')} unit="lb" value={capInUnit(settings.capKg, 'lb')} step={1} min={Math.ceil(CAP_BOUNDS.min / KG_PER_LB)} max={capInUnit(CAP_BOUNDS.max, 'lb')} decimal={false} onChange={v => saveAdminCap(Math.min(CAP_BOUNDS.max, unitToKg(Math.round(v), 'lb')))} disabled={connected} /></div>
-          : <Stepper label={t('Weight cap per cable')} unit="kg" value={settings.capKg} step={0.5} min={CAP_BOUNDS.min} max={CAP_BOUNDS.max} onChange={saveAdminCap} disabled={connected} />}
-        {connected && <p className="sub">{t('Disconnect to change the cap.')}</p>}
-      </Section>}
       </>}
     </>}
 
@@ -1149,7 +1191,8 @@ const CSS = `
 #modal-root .center { max-height: calc(100dvh - 2 * var(--sat) - 24px - 116px - env(safe-area-inset-bottom)); }
 #toast { bottom: calc(126px + env(safe-area-inset-bottom)); }
 .vt-hdr { position: sticky; top: var(--sat, 0px); z-index: 55; justify-content: flex-start; align-items: center; margin: 0 -4px 6px; padding: 6px 4px; background: var(--bg, #fff); }
-.vt-cam-b { margin-left: auto; flex: none; }
+.vt-gear { margin-left: auto; flex: none; }
+.vt-cam-b { flex: none; }
 .vt-cam-b.on { background: var(--orange); color: #fff; }
 .vt-hdr h1 { min-width: 0; }
 .vt-status { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }

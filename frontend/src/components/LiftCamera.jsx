@@ -25,6 +25,23 @@ import { t } from '../lib/i18n.js'
 import { MOBILE } from '../lib/mobile.js'
 import { cameraConstraints } from '../lib/camera-capture.js'
 import { recorderType, recordingName, shouldRecord, readRecordAudio, writeRecordAudio, createTvPusher } from '../lib/lift-camera.ts'
+
+/**
+ * Whether a recording takes sound: a setting kept on this device (lib/lift-camera.ts), set in the
+ * trainer's settings sheet. Switching it on asks for the microphone now, while idle, never at the
+ * start of a set; `onNote` hears why it could not.
+ */
+export function useRecordAudio(onNote) {
+  const [audio, setAudio] = useState(readRecordAudio)
+  const set = on => {
+    setAudio(on)
+    writeRecordAudio(on)
+    if (on && typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(stopStream, () => onNote?.(t('Recording without sound: the microphone is not allowed.')))
+    }
+  }
+  return [audio, set]
+}
 import { trainerTV } from '../lib/trainer-tv.ts'
 import { Button } from './ui.jsx'
 
@@ -99,15 +116,15 @@ async function keepVideo(blob, name) {
  * The camera at the top of the lift view. `overlay`: { big, of, line, kg, mode, who, color, time, heart }
  * from the trainer (lib/lift-camera.ts countParts), `inSet` a countdown or a set running,
  * `nativeCamera` the TV has the camera (useTrainerTV), `tv` its plugin, `action` what goes right under
- * the picture, above its buttons (the trainer's Start set while idle).
+ * the picture, above its buttons (the trainer's Start set while idle), `audio` whether a recording
+ * takes sound (the trainer's settings sheet, useRecordAudio).
  */
-export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCamera = false, tv = null, action = null }) {
+export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCamera = false, tv = null, action = null, audio = false }) {
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const [status, setStatus] = useState('starting')
   const [armed, setArmed] = useState(false)
   const [recording, setRecording] = useState(false)
-  const [audio, setAudio] = useState(readRecordAudio)
   const [note, setNote] = useState('')
   const recRef = useRef(null)
   /** Finished videos waiting for the set to be over: () => Promise<line>. */
@@ -239,15 +256,6 @@ export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCa
     if (armed || recording) { setArmed(false); return }
     setArmed(true)
   }
-  const switchAudio = () => {
-    const on = !audio
-    setAudio(on)
-    writeRecordAudio(on)
-    // Asked now, while idle (the switch is off in a set), never at the start of a set.
-    if (on && !nativeCamera && navigator.mediaDevices?.getUserMedia) {
-      navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(stopStream, () => setNote(t('Recording without sound: the microphone is not allowed.')))
-    }
-  }
 
   const mirror = facing === 'user' && !nativeCamera
   const problem = status === 'denied' ? t('The camera is not allowed. Allow it for MJH Training in Settings, then turn Camera on again.')
@@ -285,7 +293,6 @@ export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCa
       <Button size="small" icon="camera" variant={armed || recording ? 'primary' : 'tinted'} aria-pressed={armed || recording} onClick={tapRecord} disabled={!cameraOn} data-record={recording ? 'recording' : armed ? 'armed' : 'off'}>
         {recording ? t('Stop recording') : armed ? t('Records this set') : t('Record')}
       </Button>
-      <Button size="small" icon="mic" variant={audio ? 'primary' : 'plain'} aria-pressed={audio} onClick={switchAudio} disabled={inSet || recording} data-record-audio={audio ? 'on' : 'off'}>{audio ? t('Sound on') : t('Sound off')}</Button>
       <Button size="small" icon="xmark" onClick={onClose} data-camera-off>{t('Camera off')}</Button>
     </div>
     <p className="sub lc-note" data-camera-note>{note || (audio ? t('With sound, “stop” said aloud may not be heard while it records. The STOP button always stops.') : t('Videos stay on this device. Nothing is uploaded.'))}</p>
