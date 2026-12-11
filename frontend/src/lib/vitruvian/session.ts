@@ -37,7 +37,7 @@
 // default. The one Cable-only behaviour used is the weight change during the warm-up, which
 // workoutmachineappfree does not have: reset, 50 ms, the new frame (WebTrainerGateway.kt:519).
 import { assertVitruvianEnabled } from './flag.ts'
-import { initPresetFrame, parseReps, parseSample, releaseFrame, resetFrame, toHex, type Mode, type Reps, type Sample } from './protocol.ts'
+import { initPresetFrame, officialStopFrame, parseReps, parseSample, releaseFrame, resetFrame, toHex, type Mode, type Reps, type Sample } from './protocol.ts'
 import { BottomRest, REST, StallDetector, checkLiveStep, checkPlan, confirmationSummary, resolveLimits, type SafetyLimits, type SetPlan } from './safety.ts'
 import { PositionRepCounter, type RepTempo } from './reps.ts'
 import type { VitruvianTransport } from './transport.ts'
@@ -79,7 +79,7 @@ export interface Confirmation {
 
 export interface CommandLogEntry {
   at: number
-  kind: 'init' | 'preset' | 'reset' | 'program' | 'release'
+  kind: 'init' | 'preset' | 'reset' | 'program' | 'release' | 'soft-stop'
   hex: string
   lifterId: string | null
   kgPerCable: number | null
@@ -504,6 +504,8 @@ export class VitruvianSession {
    * 'disconnected').
    */
   async stop(reason: StopReason = 'user'): Promise<StopResult> {
+    // Whether anything may be loaded: a set running, or a frame on its way (the watch is for those).
+    const mayBeLoaded = this.set !== null || this._state === 'running' || this._state === 'starting'
     this.stopGen++
     this.current = null
     const ended = this.set
@@ -522,7 +524,7 @@ export class VitruvianSession {
     this.record({ at: this.now(), kind: 'release', hex: toHex(frame), lifterId: null, kgPerCable: null, delivered, error })
     if (delivered) {
       this.setState('idle')
-      this.watchRelease(ended?.kgPerCable ?? null)
+      if (mayBeLoaded) this.watchRelease(ended?.kgPerCable ?? null)
     } else {
       this.setState(this.t.connected ? 'faulted' : 'disconnected')
       this.alarm('release-not-delivered', `The release command did not reach the machine (${error}). Press STOP again or check the machine by hand.`)
@@ -584,13 +586,31 @@ export class VitruvianSession {
       if (w.tries >= RELEASE_CONFIRM_TRIES) { this.releaseWatch = null; return }
       w.tries++
       const frame = releaseFrame()
-      void this.sendRelease(frame).then(r => {
+      void this.sendRelease(frame).then(async r => {
         this.record({ at: this.now(), kind: 'release', hex: toHex(frame), lifterId: null, kgPerCable: null, delivered: r.delivered, error: r.error ?? 'resent: no telemetry showed the cables let go' })
+        await this.softStopFollowUp(w)
         if (this.releaseWatch === w && w.gen === this.stopGen) w.timer = setTimeout(tick, RELEASE_RETRY_MS)
       })
     }
     this.releaseWatch = w
     w.timer = setTimeout(tick, RELEASE_RETRY_MS)
+  }
+
+  /**
+   * The soft stop `50 00` after a resent release, when the telemetry still did not show the cables
+   * let go. Phoenix described it as "releases tension and clears the blinking red light fault
+   * state"; smart-fitness stops with it. UNVERIFIED on Michael's machine, so it only ever FOLLOWS
+   * `0A 00 00 00` (the stop all three references send), never replaces it, and goes only through the
+   * STOP lane (a link without one sends nothing). Never once the next set is armed.
+   */
+  private async softStopFollowUp(w: { gen: number }): Promise<void> {
+    if (this.releaseWatch !== w || w.gen !== this.stopGen || this.current || !this.t.connected || !this.t.writeUrgent) return
+    if (this._state === 'running' || this._state === 'starting') return
+    const frame = officialStopFrame()
+    let delivered = false
+    let error: string | undefined
+    try { await this.t.writeUrgent(frame); delivered = true } catch (e) { error = e instanceof Error ? e.message : String(e) }
+    this.record({ at: this.now(), kind: 'soft-stop', hex: toHex(frame), lifterId: null, kgPerCable: null, delivered, ...(error ? { error } : {}) })
   }
 
   private stopReleaseWatch(): void {

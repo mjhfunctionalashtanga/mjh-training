@@ -14,6 +14,7 @@ import { FakeTransport } from './transport.ts'
 import { programFrame, releaseFrame, toHex } from './protocol.ts'
 
 const RESET = '0a000000'
+const SOFT_STOP = '5000'
 const ADMIN = { user: { id: 'u1', name: 'Michael', admin: true } }
 const sampleBytes = (pos, load) => {
   const b = new Uint8Array(26); const v = new DataView(b.buffer)
@@ -188,7 +189,7 @@ describe('a release that does not get through is sent again', () => {
 
 describe('the telemetry after a release', () => {
   for (const kind of ['web', 'iphone']) {
-    it(`${kind}: the cables read let go: nothing more is sent`, async () => {
+    it(`${kind}: the cables read let go: nothing more is sent, no soft stop`, async () => {
       const t = await trainer(kind)
       t.box.load = 10
       await go(t, 10)
@@ -206,8 +207,11 @@ describe('the telemetry after a release', () => {
       const sent = t.landed().length
       await t.s.stop('user')
       await vi.advanceTimersByTimeAsync(RELEASE_RETRY_MS * 6)
-      expect(t.landed().slice(sent)).toEqual(Array(1 + RELEASE_CONFIRM_TRIES).fill(RESET))
+      // the release; then, each time the telemetry still reads loaded: the release again, and the
+      // soft stop 50 00 after it (SOFT STOP FOLLOW-UP, never instead of 0A)
+      expect(t.landed().slice(sent)).toEqual([RESET, ...Array(RELEASE_CONFIRM_TRIES).fill([RESET, SOFT_STOP]).flat()])
       expect(t.s.log.filter(e => e.kind === 'release').length).toBe(1 + RELEASE_CONFIRM_TRIES)
+      expect(t.s.log.filter(e => e.kind === 'soft-stop').map(e => [e.hex, e.delivered])).toEqual(Array(RELEASE_CONFIRM_TRIES).fill([SOFT_STOP, true]))
     })
   }
 
@@ -220,7 +224,19 @@ describe('the telemetry after a release', () => {
     const r = trainerPlan({ lifterId: 'u1', lifterName: 'Michael', mode: 'oldSchool', reps: 10, kgPerCable: 10, echoLevel: 'hard', eccentricPct: 75 }, t.settings, t.link.label)
     t.s.prepareSet(r.plan)   // the Start tap: the 3-2-1 begins
     await vi.advanceTimersByTimeAsync(RELEASE_RETRY_MS * 6)
-    expect(t.landed().slice(sent)).toEqual([])
+    expect(t.landed().slice(sent)).toEqual([])   // no release, no soft stop
     expect(toHex(releaseFrame())).toBe(RESET)
+  })
+})
+
+describe('the soft stop follow-up never goes alone and never on a link without a STOP lane', () => {
+  it('a FakeTransport (no writeUrgent): the release is resent, no 50 00', async () => {
+    const t = new FakeTransport('Vee_A1')
+    const s = createVitruvianSession(t, { pollMs: 100, limits: { maxKgPerCable: 40, firstSetMaxKg: 20 } })
+    await s.connect()
+    await s.stop('user')
+    await vi.advanceTimersByTimeAsync(RELEASE_RETRY_MS * 6)
+    expect(t.writes.map(w => w.hex).every(h => h === RESET)).toBe(true)
+    expect(s.log.some(e => e.kind === 'soft-stop')).toBe(false)
   })
 })

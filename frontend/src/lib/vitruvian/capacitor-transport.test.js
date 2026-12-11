@@ -200,11 +200,15 @@ describe('STOP is a priority path', () => {
     await init
   })
 
-  it('the urgent lane carries the release only', async () => {
+  it('the urgent lane carries the release and its soft-stop follow-up (50 00) only', async () => {
     const t = await trainer()
     await expect(t.link.writeUrgent(testerStartFrame())).rejects.toBeInstanceOf(ControlWriteRefusedError)
-    await expect(t.link.writeUrgent(officialStopFrame())).rejects.toBeInstanceOf(ControlWriteRefusedError)
+    await expect(t.link.writeUrgent(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 5 }))).rejects.toBeInstanceOf(ControlWriteRefusedError)
     expect(t.ble.write).not.toHaveBeenCalled()
+    await t.link.writeUrgent(officialStopFrame())
+    expect(t.ble.calls).toEqual([{ hex: '5000', urgent: true }])
+    // never on the plain lane
+    await expect(t.link.write(officialStopFrame())).rejects.toBeInstanceOf(ControlWriteRefusedError)
   })
 })
 

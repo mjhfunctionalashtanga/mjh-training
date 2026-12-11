@@ -233,15 +233,22 @@ could tell"). Found and fixed:
   beside one with no answer after 300 ms (`RELEASE_RETRY_MS`), until the 1.5 s release timeout. Once
   one landed, the samples the link keeps pushing must show the cables let go (each under half the set's
   weight, 1 kg at least) within 300 ms, else the release is sent again, twice at most
-  (`RELEASE_CONFIRM_TRIES`), never once the next set is armed (Start tapped). What a released machine
-  reads is UNVERIFIED, so this only ever sends one more `0A 00 00 00`.
+  (`RELEASE_CONFIRM_TRIES`), each resend followed by the **soft stop `50 00`** (`softStopFollowUp`),
+  never once the next set is armed (Start tapped), and only after a stop that may have been loaded (a
+  set running or a frame on its way; a cancelled 3-2-1 sends the one release). What a released machine
+  reads is UNVERIFIED, and so is `50 00` on his firmware: it only ever FOLLOWS `0A 00 00 00`, goes only
+  through the STOP lane (`writeUrgent` takes exactly those two frames; the plain lane still refuses
+  `50 00`), and a link without a STOP lane sends no `50 00` at all. To confirm on the machine with
+  Michael watching, at a light weight.
 - **The touch.** STOP acts on `pointerdown`; the "Space or Esc" hint never shows on a touch screen.
 
 The bytes stay `0A 00 00 00`, with response: workoutmachineappfree `device.js:270-279`; Cable
 `BleRepositoryImpl.kt:708-735`; and VitruvianProjectPhoenix (the community app Michael uses, read at
 `df49d338`) `BleRepositoryImpl.kt:708-743` stopWorkout, "Previous 0x50/0x05 approach did not halt the
-session". Phoenix writes it without response; `50 00` there is a "soft stop" that clears faults, sent
-only by its auto-stop path. No reference has a stronger unload than `0A`.
+session". Phoenix MP (the current app) sends it with response through its queue. `50 00` is the soft stop:
+Phoenix once described it as "releases tension and clears the blinking red light fault state"
+(dropped since nothing called it), and smart-fitness stops with it (without response). No reference
+has a stronger unload than `0A`; `50 00` is the follow-up above.
 
 **Pounds** (owner, 2026-12-11: "The weights are in kg, can we get them in pounds"). The screens
 showed kg whatever the profile said (the lifter's `S.unit` reached only the coach endpoints). Now

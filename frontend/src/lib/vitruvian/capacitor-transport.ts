@@ -24,6 +24,8 @@ import { PROPERTY_CHAR_UUID, type LinkEvent, type LinkState, type VitruvianTrans
 import { controlWriteProblem, ControlWriteRefusedError } from './control-transport.ts'
 
 const RESET_HEX = '0a000000'
+/** The soft stop `50 00` (officialStopFrame): only ever on the STOP lane, as the release's follow-up (session.ts). */
+const SOFT_STOP_HEX = '5000'
 const PLUGIN_NAME = 'VitruvianBLE'
 
 export interface NativeDevice { id: string, name: string, rssi: number }
@@ -333,9 +335,10 @@ export class CapacitorControlTransport implements VitruvianTransport {
    */
   async writeUrgent(frame: Uint8Array): Promise<void> {
     const bytes = Uint8Array.from(frame)
-    if (toHex(bytes) !== RESET_HEX) {
-      this.emit({ kind: 'refused', hex: toHex(bytes), length: bytes.length })
-      throw new ControlWriteRefusedError(toHex(bytes), 'only the release goes through the STOP lane')
+    const hex = toHex(bytes)
+    if (hex !== RESET_HEX && hex !== SOFT_STOP_HEX) {
+      this.emit({ kind: 'refused', hex, length: bytes.length })
+      throw new ControlWriteRefusedError(hex, 'only the release (and its soft-stop follow-up) goes through the STOP lane')
     }
     if (!this.up) throw new Error('not connected')
     let done!: () => void
@@ -343,10 +346,10 @@ export class CapacitorControlTransport implements VitruvianTransport {
     this.urgents.add(gate)
     try {
       await this.ble.write({ value: toBase64(bytes), urgent: true })
-      this.emit({ kind: 'write', hex: RESET_HEX, mode: 'with-response' })
+      this.emit({ kind: 'write', hex, mode: 'with-response' })
       this.arm(false).catch(() => {})
     } catch (e) {
-      this.emit({ kind: 'write-failed', hex: RESET_HEX, error: errText(e) })
+      this.emit({ kind: 'write-failed', hex, error: errText(e) })
       this.goneIf(e)
       throw e
     } finally {
