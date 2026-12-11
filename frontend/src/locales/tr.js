@@ -6123,7 +6123,7 @@ export default {
   "Could not log this set.": "Bu set kaydedilemedi.",
   "Disconnect to change the cap.": "Sınırı değiştirmek için bağlantıyı kes.",
   "Drive the cable machine over Bluetooth": "Kablo makinesini Bluetooth ile yönet",
-  "During the warm-up only, {0} kg at a time.": "Yalnızca ısınma sırasında, her seferinde {0} kg.",
+  "During the calibration reps only, {0} kg at a time.": "Yalnızca kalibrasyon tekrarları sırasında, her seferinde {0} kg.",
   "Eccentric load": "Eksantrik yük",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo'da sabit ağırlık yoktur: makine yükü kaldıran kişiye göre ayarlar, bu yüzden ağırlık sınırı onu kısıtlamaz.",
   "First set on this machine: {0} kg per cable at most.": "Bu makinedeki ilk set: kablo başına en fazla {0} kg.",
@@ -6151,7 +6151,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Durdurma makineye ulaşmadı. DUR'a tekrar bas ve makineyi elle kontrol et.",
   "The weight is set for this set.": "Bu set için ağırlık ayarlandı.",
   "Vitruvian trainer": "Vitruvian antrenörü",
-  "Warm-up {0} of {1}": "Isınma {0} / {1}",
+  "Form check · {0} of {1}": "Form kontrolü · {0} / {1}",
   "Weight cap per cable": "Kablo başına ağırlık sınırı",
   "Working reps": "Çalışma tekrarları",
   "counted by the machine": "makine tarafından sayıldı",
@@ -6244,8 +6244,6 @@ export default {
   "Tones": "Bip sesleri",
   "Two more": "İki tane daha",
   "Last one": "Son bir tane",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "Isınma tekrarları",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Kaldırmaya başla",
   "Load a Class": "Ders yükle",

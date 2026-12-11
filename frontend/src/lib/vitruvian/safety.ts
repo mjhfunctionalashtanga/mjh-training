@@ -90,7 +90,11 @@ export interface SetPlan {
   mode: Mode
   /** Working reps, 1..30. Just Lift / AMRAP (no target) is not allowed in this layer. */
   reps: number
-  /** Warm-up reps the machine counts first, 1..3. Default 3. */
+  /**
+   * IGNORED: the machine always does 3 calibration reps ("warm-up" in the protocol) before the
+   * working reps, whatever the frame says, so every frame carries 3 (MACHINE_WARMUP_REPS). Kept in
+   * the type so an old caller or a stored value cannot break a plan; it never reaches the machine.
+   */
   warmupReps?: number
   /** kg per cable. Required for every mode but Echo; Echo carries no weight. */
   kgPerCable?: number
@@ -110,24 +114,29 @@ export type PlanCheck =
   | { ok: false, errors: string[] }
 
 /**
+ * The calibration reps ("warm-up reps" in the protocol field `warmupReps`) every frame carries: 3,
+ * always, as workoutmachineappfree sends (app.js:1261, 1350; protocol.js:65 puts reps + 3 at 0x04).
+ * SAFETY (owner, 2026-12-11, TestFlight build 5): the machine does 3 calibration reps whatever the
+ * frame says. With 1 in the frame, a 10-rep Old School set was sent 11 at 0x04 (10 + 1); the
+ * machine did its 3 and let go of the weight after the 8th working rep (and Echo, sent 1 at 0x04,
+ * did not run for him; build 3 sent 3 and it did).
+ * So this is not a setting, and nothing a plan carries can change it.
+ */
+export const MACHINE_WARMUP_REPS = 3
+
+/**
  * Checks a plan against the limits and, if it passes, builds the exact frame that would be sent.
  * `previousKg` is this lifter's last started weight on the session, or null for their first set.
  */
-/** Warm-up reps clamped to the protocol's 1..3; not a number: 3 (workoutmachineappfree's). */
-export function clampWarmupReps(v: unknown): number {
-  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 3
-  return Math.min(3, Math.max(1, n))
-}
-
 export function checkPlan(plan: SetPlan, limits: SafetyLimits, previousKg: number | null): PlanCheck {
   const errors: string[] = []
   if (!plan || typeof plan !== 'object') return { ok: false, errors: ['no plan'] }
   if (typeof plan.lifterId !== 'string' || !plan.lifterId) errors.push('lifterId is required')
   if (typeof plan.lifterName !== 'string' || !plan.lifterName.trim()) errors.push('lifterName is required')
   if (!(plan.mode in MODE_LABELS)) errors.push(`unknown mode ${String(plan.mode)}`)
-  // Warm-up reps are a setting now (1, 2 or 3): anything else is clamped into 1..3 here, so
-  // nothing out of range ever reaches the machine (the frame builders would refuse it anyway).
-  const warmupReps = clampWarmupReps(plan.warmupReps)
+  // Always 3, whatever the plan says (MACHINE_WARMUP_REPS): the frame's rep target and the app's
+  // count must both match the 3 calibration reps the machine actually does.
+  const warmupReps = MACHINE_WARMUP_REPS
   if (plan.progressionKg !== undefined && plan.progressionKg !== 0) errors.push('progression is not allowed yet (UNVERIFIED semantics)')
 
   let kg: number | null = null

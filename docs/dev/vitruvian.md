@@ -130,7 +130,7 @@ is noted below.
 | File | What it does |
 |---|---|
 | `control-transport.ts` | `WebBluetoothControlTransport`: the link that may load the cables. Connects like `device.js`, subscribes to every notifier, polls the sample (~100 ms) and the property characteristic (500 ms, the keep-alive `device.js:385` runs during every set) one read at a time, writes **with response** (`device.js:221-234`; his `6e400002` is write-with-response). Writes only trainer frames: the reset, the init preset, a 96-byte program frame within the admin cap and without progression, a 32-byte Echo frame; anything else (LED colours, `50 00`, `03`/`05`, `00 00 00 00`) is refused before any Bluetooth call. `writeUrgent` is the STOP lane. |
-| `control.ts` | The one door for the trainer screen: the gate and its re-check, the admin settings (cap, machines that ran a set), the link and the session with the trainer's limits, `trainerPlan` (warm-up pinned to 3, progression to 0, Echo refused as a first set). Exports no frame builder and no session class. |
+| `control.ts` | The one door for the trainer screen: the gate and its re-check, the admin settings (cap, machines that ran a set), the link and the session with the trainer's limits, `trainerPlan` (calibration reps pinned to 3, progression to 0, Echo refused as a first set). Exports no frame builder and no session class. |
 | `reps.ts` | Rep counting from the positions (below). |
 | `log-set.ts` | A finished set as a `log_workout` description, and the `src: 'vitruvian'` marker. |
 | `settings-shape.ts` | The shared settings JSON ("Shared settings shape" below). Pure data. |
@@ -176,7 +176,7 @@ screen's `VitruvianTrainer.test.jsx`):
 | Leaving | Page hidden (tab switch, lock), frozen, closed, or the screen left: stop if the link is up, then disconnect (`bindControlLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
 | Lost gate | `/api/me` asked again every 30 s and when the page comes back; an admin pass needs `admin` still, a "May use" pass needs `admin` or `vitruvian`; anything else (a network error too) stops, disconnects and empties the screen. | "the admin gate is asked again", "who may do what", screen |
 | Set to set | The next set for the same lifter may be at most 5 kg per cable heavier than the last (the session's `maxStepUpKg`); a reconnect starts fresh. After the first set the cap rises to the admin cap on the same connection. | "after the first set, the next one on the same connection may go up" |
-| Live weight changes | During the warm-up only, at most +2.5 kg per step, within the set's cap (5 kg on a first set). Lowering is always allowed. | "weight changes during a set" |
+| Live weight changes | During the calibration (warm-up) reps only, at most +2.5 kg per step, within the set's cap (5 kg on a first set). Lowering is always allowed. | "weight changes during a set" |
 | Status bits | DELOAD (`0x8000`), WARN (`0x0040`), SPOTTER (`0x0020`): any one stops the set, the alarm names it. | "status bits and telemetry" |
 | Telemetry | No sample or rep notification for 1.5 s while loaded: alarm and stop. | same |
 
@@ -184,9 +184,21 @@ screen's `VitruvianTrainer.test.jsx`):
 counts from the positions too: the range is learned from the first rep (as Cable's
 `RepCounterFromMachine.kt` keeps per-rep top and bottom positions; Cable then counts from the
 machine's counters), then a rep is the handle going above 65 % of that range and back under 30 %
-(hysteresis), counted on the way down. The first 3 are the warm-up; the target is working reps.
+(hysteresis), counted on the way down. The first 3 are the machine's calibration reps (on screen
+"Form check · 1 of 3"; `warmupReps` in the protocol); the target is working reps.
 When the machine does notify (24-byte format: `romCount` warm-ups, `setCount` working), its numbers
-win from then on. The screen shows each handle's place in its range as a %, never a length: the
+win from then on, and the set ends when the machine's own `setCount` reaches the target (the
+positions then never end it).
+
+**Calibration reps are always 3 (SAFETY, owner, 2026-12-11).** TestFlight build 5 made them a
+setting (1, 2 or 3, `S.vitWarmupReps`). The program frame carries only working + calibration at
+0x04 (0x05 and 0x06 are a constant 3), and the machine does 3 calibration reps whatever the frame
+says: with 1, a 10-rep Old School set was sent 11, and the machine let go of the weight after the
+8th working rep. Echo with 1 at 0x04 did not run for him (build 3, with 3, did). So `checkPlan`
+(`safety.ts` `MACHINE_WARMUP_REPS`) puts 3 in every frame and every count whatever a plan carries,
+the setting is gone from the screen, and a stored `S.vitWarmupReps` is ignored. The regression
+tests: `capacitor-transport.test.js` "calibration reps" (a simulated machine that always does 3),
+`safety.test.js`, the trainer and workout-panel tests (a stored 1 still sends 3). The screen shows each handle's place in its range as a %, never a length: the
 position unit is unknown (a ~2.7 m pull read 141.5).
 
 **Logging.** A set that ends complete, by STOP or on a stall, with at least one working rep, is
@@ -254,7 +266,7 @@ picked on the row (Just Lift does not change it).
   turn them on, and the screen says so.
 
 **Voice start and stop** (owner, 2026-12-11). A setting on the lift view, **off** unless switched on
-(`S.vitVoiceCommands === true`, synced with the profile like the rep sounds and warm-up reps).
+(`S.vitVoiceCommands === true`, synced with the profile like the rep sounds).
 **Voice is an extra. The STOP button, the space bar and Escape are the sure way to stop**: they are
 untouched, never disabled and never wait on voice. A recogniser can mishear, miss a word over loud
 music, or be between two listens; never count on it to stop a set.
@@ -623,7 +635,7 @@ with response; the table keeps the read-only layer's view.
 | Status bits | `0x8000` deload occurred (stops the set), `0x0040` deload warning, `0x0020` spotter | Read only by Cable's Android app, meanings from its log messages. |
 | Write with or without response | Up to the transport | The references disagree. |
 | A 96-byte frame in one write on iPhone | Assumed. The link logs `maximumWriteValueLength` with and without response at connect and refuses to connect if the with-response figure is under 96 | iOS negotiates the MTU itself, and may report a fixed figure for writes with response whatever the MTU, so that guard may never fire; the without-response figure in the log is the one that shows the real MTU. Not seen on his iPhone yet. |
-| Warm-up reps | 3 by default, 1..3 | The JS app fixes 3; Cable's web app clamps 1..3. |
+| Calibration (warm-up) reps | Always 3 | The JS app fixes 3; Cable's web app clamps 1..3. His machine does 3 whatever the frame says (build 5, 2026-12-11): never send anything else. |
 | The mode-profile numbers | Copied as captured | Their meaning is undocumented in both references. |
 | Models and firmware | Not checked | Neither reference detects them. Cable says V-Form and Trainer+. |
 

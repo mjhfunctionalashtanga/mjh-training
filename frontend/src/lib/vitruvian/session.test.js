@@ -8,7 +8,7 @@ import { VitruvianDisabledError, vitruvianEnabled } from './flag.ts'
 import { programFrame, echoFrame, toHex } from './protocol.ts'
 
 const RESET = '0a000000'
-const plan = (over = {}) => ({ lifterId: 'ana', lifterName: 'Ana', mode: 'oldSchool', reps: 3, warmupReps: 1, kgPerCable: 10, ...over })
+const plan = (over = {}) => ({ lifterId: 'ana', lifterName: 'Ana', mode: 'oldSchool', reps: 3, kgPerCable: 10, ...over })
 const reps24 = (rom, set) => { const b = new Uint8Array(24); b[16] = rom; b[20] = set; return b }
 const sampleAt = (mm, status = 0) => {
   const b = new Uint8Array(18); const v = new DataView(b.buffer)
@@ -140,7 +140,7 @@ describe('nothing is sent without explicit confirmation', () => {
     p.mode = 'eccentricOnly'
     s.confirm(c)
     await startSet(s, c)
-    const expected = toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 1, kgPerCable: 10 }))
+    const expected = toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 10 }))
     expect(c.frameHex).toBe(expected)
     expect(t.hexes).toEqual([RESET, expected])
     expect(Object.isFrozen(c)).toBe(true)
@@ -292,11 +292,11 @@ describe('release at the end of every set', () => {
   })
 
   it('legacy reps: warm-ups first, then working reps, then release', async () => {
-    const { t, s, stops } = await running({ reps: 2, warmupReps: 1 })
+    const { t, s, stops } = await running({ reps: 2 })
     const legacy = up => Uint8Array.of(up, 0, 0, 0, 0, 0)
-    t.emitReps(legacy(0)); t.emitReps(legacy(1)); t.emitReps(legacy(2))
+    t.emitReps(legacy(0)); for (let up = 1; up <= 4; up++) t.emitReps(legacy(up))
     expect(s.state).toBe('running')
-    t.emitReps(legacy(3))
+    t.emitReps(legacy(5))
     await vi.advanceTimersByTimeAsync(0)
     expect(stops[0].reason).toBe('complete')
   })
@@ -318,7 +318,7 @@ describe('release at the end of every set', () => {
 
   it('on a stall after the warm-up', async () => {
     const { t, s, stops } = await running({ reps: 10 })
-    t.emitReps(reps24(1, 0))
+    t.emitReps(reps24(3, 0))
     for (let p = 0; p <= 40; p++) t.samples.push(sampleAt(p * 10))
     for (let i = 0; i < 70; i++) t.samples.push(sampleAt(400))
     // keep reps flowing so the telemetry timeout is not what fires
@@ -328,14 +328,14 @@ describe('release at the end of every set', () => {
   })
 
   it('a second set still gets samples, even if the first set left a read hanging', async () => {
-    const { t, s, stops } = await running({ reps: 10, warmupReps: 1 })
+    const { t, s, stops } = await running({ reps: 10 })
     // First set: a read that never settles, then stop.
     const realRead = t.readSample.bind(t)
     t.readSample = () => new Promise(() => {})
     await vi.advanceTimersByTimeAsync(200)
     await s.stop()
     t.readSample = realRead
-    const c = s.prepareSet(plan({ reps: 10, warmupReps: 1 }))
+    const c = s.prepareSet(plan({ reps: 10 }))
     s.confirm(c)
     await startSet(s, c)
     const seen = []

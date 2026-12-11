@@ -122,25 +122,25 @@ describe('StallDetector (Cable FailureDetector, every-set rule)', () => {
   })
 })
 
-// Warm-up reps are a setting (1, 2 or 3): the frame carries the chosen count, anything else clamps.
-describe('checkPlan: warm-up reps', () => {
+// Calibration reps (`warmupReps` in the protocol) are always 3: the machine does 3 whatever the
+// frame says (owner, TestFlight build 5: with 1 in the frame a 10-rep set let go after the 8th rep).
+describe('checkPlan: calibration reps are always 3', () => {
   const L = resolveLimits({ maxKgPerCable: 40, firstSetMaxKg: 20 })
-  const frameWith = w => toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: w, kgPerCable: 10 }))
-  it('1, 2 or 3 goes into the frame as chosen', () => {
-    for (const w of [1, 2, 3]) {
+  const frame3 = toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 10 }))
+  it('whatever the plan carries, the frame and the count get 3 (reps + 3 at 0x04)', () => {
+    for (const w of [1, 2, 3, 0, -4, 9, 2.4, NaN, '2', undefined]) {
       const r = checkPlan(plan({ warmupReps: w }), L, null)
-      expect(r.ok).toBe(true)
-      expect(r.warmupReps).toBe(w)
-      expect(toHex(r.frame)).toBe(frameWith(w))
+      expect(r.ok, String(w)).toBe(true)
+      expect(r.warmupReps, String(w)).toBe(3)
+      expect(toHex(r.frame), String(w)).toBe(frame3)
+      expect(r.frame[4], String(w)).toBe(13)
     }
   })
-  it('out of range clamps to 1..3; not a number is 3', () => {
-    expect(checkPlan(plan({ warmupReps: 0 }), L, null).warmupReps).toBe(1)
-    expect(checkPlan(plan({ warmupReps: -4 }), L, null).warmupReps).toBe(1)
-    expect(toHex(checkPlan(plan({ warmupReps: 9 }), L, null).frame)).toBe(frameWith(3))
-    expect(checkPlan(plan({ warmupReps: 2.4 }), L, null).warmupReps).toBe(2)
-    expect(checkPlan(plan({ warmupReps: NaN }), L, null).warmupReps).toBe(3)
-    expect(checkPlan(plan({ warmupReps: '2' }), L, null).warmupReps).toBe(3)
-    expect(checkPlan(plan(), L, null).warmupReps).toBe(3)
+  it('Echo too: 3 at 0x04 whatever the plan carries', () => {
+    for (const w of [1, 2, undefined]) {
+      const r = checkPlan(plan({ mode: 'echo', kgPerCable: undefined, echoLevel: 'hard', eccentricPct: 75, warmupReps: w }), L, null)
+      expect(r.ok).toBe(true)
+      expect(r.frame[4]).toBe(3)
+    }
   })
 })

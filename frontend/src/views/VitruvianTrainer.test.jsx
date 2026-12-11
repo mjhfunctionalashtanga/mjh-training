@@ -1211,20 +1211,24 @@ describe('the way out', () => {
   }, 60_000)
 })
 
-describe('warm-up reps (a setting: 1, 2 or 3)', () => {
-  it('3 by default; picking 1 sends a frame with 1 warm-up rep and counts it so', async () => {
+// SAFETY (owner, TestFlight build 5): with the warm-up setting at 1, a 10-rep Old School set let go
+// after the 8th rep (the machine does 3 calibration reps whatever the frame says; 10 + 1 at 0x04
+// left it 8 working reps). Calibration reps are no setting any more: always 3, and a value stored
+// by build 5 is ignored.
+describe('calibration reps: always 3, not a setting', () => {
+  it('no setting on the screen; a stored 1 from build 5 still sends 3 and counts "Form check · 1 of 3"', async () => {
+    useStore.getState().update(s => { s.vitWarmupReps = 1 })
     const landed = await connected()
-    const seg = $('[data-warmup-reps]')
-    expect(seg).not.toBeNull()
-    const one = [...seg.querySelectorAll('button')].find(b => b.textContent === '1')
-    await act(async () => { one.click() }); await tick(10)
-    expect(useStore.getState().S.vitWarmupReps).toBe(1)
+    expect($('[data-warmup-reps]')).toBeNull()
+    expect(host.textContent).not.toContain('Warm-up reps')
     await click('[data-start]')
     await tick(3100)
-    expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 1, kgPerCable: 5 })))
-    expect(host.textContent).toContain('Warm-up 0 of 1')
+    expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
+    expect(landed[2].slice(8, 10)).toBe('0d') // 10 working + 3 calibration at 0x04
+    expect(host.textContent).toContain('Form check · 1 of 3')
+    expect(host.textContent).not.toContain('Warm-up')
   })
-  it('a stored value out of range is clamped before anything is sent', async () => {
+  it('any other stored value is ignored too', async () => {
     useStore.getState().update(s => { s.vitWarmupReps = 7 })
     const landed = await connected()
     await click('[data-start]')

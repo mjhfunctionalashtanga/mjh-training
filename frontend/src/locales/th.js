@@ -6134,7 +6134,7 @@ export default {
   "Could not log this set.": "บันทึกเซ็ตนี้ไม่ได้",
   "Disconnect to change the cap.": "ตัดการเชื่อมต่อเพื่อเปลี่ยนขีดจำกัด",
   "Drive the cable machine over Bluetooth": "ควบคุมเครื่องเคเบิลผ่าน Bluetooth",
-  "During the warm-up only, {0} kg at a time.": "เฉพาะช่วงวอร์มอัพ ครั้งละ {0} kg",
+  "During the calibration reps only, {0} kg at a time.": "เฉพาะช่วงครั้งปรับเทียบ ครั้งละ {0} kg",
   "Eccentric load": "แรงต้านช่วงเอ็กเซนทริก",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo ไม่มีน้ำหนักตายตัว: เครื่องจะปรับแรงต้านตามผู้ยก ขีดจำกัดน้ำหนักจึงไม่มีผล",
   "First set on this machine: {0} kg per cable at most.": "เซ็ตแรกบนเครื่องนี้: ไม่เกิน {0} kg ต่อสาย",
@@ -6162,7 +6162,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "คำสั่งหยุดไปไม่ถึงเครื่อง กดหยุดอีกครั้งและตรวจเครื่องด้วยมือ",
   "The weight is set for this set.": "ตั้งน้ำหนักสำหรับเซ็ตนี้แล้ว",
   "Vitruvian trainer": "เทรนเนอร์ Vitruvian",
-  "Warm-up {0} of {1}": "วอร์มอัพ {0} จาก {1}",
+  "Form check · {0} of {1}": "เช็กฟอร์ม · {0} จาก {1}",
   "Weight cap per cable": "ขีดจำกัดน้ำหนักต่อสาย",
   "Working reps": "ครั้งหลัก",
   "counted by the machine": "นับโดยเครื่อง",
@@ -6255,8 +6255,6 @@ export default {
   "Tones": "เสียงบี๊บ",
   "Two more": "อีกสองครั้ง",
   "Last one": "ครั้งสุดท้าย",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "จำนวนครั้งวอร์มอัป",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "เริ่มยก",
   "Load a Class": "โหลดคลาส",

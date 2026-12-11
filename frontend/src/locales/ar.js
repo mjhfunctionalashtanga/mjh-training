@@ -6178,7 +6178,7 @@ export default {
   "Could not log this set.": "تعذر تسجيل هذه المجموعة.",
   "Disconnect to change the cap.": "افصل الاتصال لتغيير الحد.",
   "Drive the cable machine over Bluetooth": "تحكم في جهاز الكابلات عبر Bluetooth",
-  "During the warm-up only, {0} kg at a time.": "أثناء الإحماء فقط، {0} كغ في كل مرة.",
+  "During the calibration reps only, {0} kg at a time.": "أثناء تكرارات المعايرة فقط، {0} كغ في كل مرة.",
   "Eccentric load": "الحمل اللامركزي",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "وضع Echo لا يستخدم وزنًا ثابتًا: الجهاز يطابق الحمل مع الرافع، لذلك لا يقيده حد الوزن.",
   "First set on this machine: {0} kg per cable at most.": "أول مجموعة على هذا الجهاز: {0} كغ لكل كابل كحد أقصى.",
@@ -6206,7 +6206,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "لم يصل الإيقاف إلى الجهاز. اضغط إيقاف مرة أخرى وافحص الجهاز يدويًا.",
   "The weight is set for this set.": "تم ضبط الوزن لهذه المجموعة.",
   "Vitruvian trainer": "مدرب Vitruvian",
-  "Warm-up {0} of {1}": "الإحماء {0} من {1}",
+  "Form check · {0} of {1}": "فحص الأداء · {0} من {1}",
   "Weight cap per cable": "حد الوزن لكل كابل",
   "Working reps": "تكرارات العمل",
   "counted by the machine": "يحسبها الجهاز",
@@ -6299,8 +6299,6 @@ export default {
   "Tones": "نغمات",
   "Two more": "اثنتان أخريان",
   "Last one": "الأخيرة",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "تكرارات الإحماء",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "ابدأ الرفع",
   "Load a Class": "تحميل حصة",

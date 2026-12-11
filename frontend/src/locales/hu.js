@@ -6126,7 +6126,7 @@ export default {
   "Could not log this set.": "Ezt a sorozatot nem sikerült naplózni.",
   "Disconnect to change the cap.": "Bonts kapcsolatot a korlát módosításához.",
   "Drive the cable machine over Bluetooth": "Irányítsd a kábeles gépet Bluetooth-on",
-  "During the warm-up only, {0} kg at a time.": "Csak bemelegítés alatt, egyszerre {0} kg.",
+  "During the calibration reps only, {0} kg at a time.": "Csak a kalibráló ismétlések alatt, egyszerre {0} kg.",
   "Eccentric load": "Excentrikus terhelés",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Az Echo nem használ fix súlyt: a gép a terhelést az emelőhöz igazítja, így a súlykorlát nem korlátozza.",
   "First set on this machine: {0} kg per cable at most.": "Első sorozat ezen a gépen: legfeljebb {0} kg kábelenként.",
@@ -6154,7 +6154,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "A leállítás nem jutott el a géphez. Nyomd meg újra a STOP gombot, és ellenőrizd a gépet kézzel.",
   "The weight is set for this set.": "A súly be van állítva erre a sorozatra.",
   "Vitruvian trainer": "Vitruvian edzőgép",
-  "Warm-up {0} of {1}": "Bemelegítés: {0}/{1}",
+  "Form check · {0} of {1}": "Technika-ellenőrzés · {0}/{1}",
   "Weight cap per cable": "Súlykorlát kábelenként",
   "Working reps": "Munkaismétlések",
   "counted by the machine": "a gép számolta",
@@ -6247,8 +6247,6 @@ export default {
   "Tones": "Hangjelzés",
   "Two more": "Még kettő",
   "Last one": "Az utolsó",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "Bemelegítő ismétlések",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Emelés indítása",
   "Load a Class": "Óra betöltése",

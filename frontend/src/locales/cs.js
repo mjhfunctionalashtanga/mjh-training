@@ -6089,7 +6089,7 @@ export default {
   "Could not log this set.": "Tuto sérii se nepodařilo zapsat.",
   "Disconnect to change the cap.": "Pro změnu limitu se odpoj.",
   "Drive the cable machine over Bluetooth": "Ovládej kladkový stroj přes Bluetooth",
-  "During the warm-up only, {0} kg at a time.": "Jen během rozcvičky, {0} kg najednou.",
+  "During the calibration reps only, {0} kg at a time.": "Jen během kalibračních opakování, {0} kg najednou.",
   "Eccentric load": "Excentrická zátěž",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo nemá pevnou váhu: stroj přizpůsobí zátěž cvičícímu, takže limit váhy ho neomezuje.",
   "First set on this machine: {0} kg per cable at most.": "První série na tomto stroji: nejvýše {0} kg na lanko.",
@@ -6117,7 +6117,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Stop nedorazil ke stroji. Stiskni znovu STOP a zkontroluj stroj ručně.",
   "The weight is set for this set.": "Váha pro tuto sérii je nastavena.",
   "Vitruvian trainer": "Trenažér Vitruvian",
-  "Warm-up {0} of {1}": "Rozcvička {0} z {1}",
+  "Form check · {0} of {1}": "Kontrola techniky · {0} z {1}",
   "Weight cap per cable": "Limit váhy na lanko",
   "Working reps": "Pracovní opakování",
   "counted by the machine": "počítáno strojem",
@@ -6210,8 +6210,6 @@ export default {
   "Tones": "Tóny",
   "Two more": "Ještě dvě",
   "Last one": "Poslední",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "Zahřívací opakování",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Začít cvičit",
   "Load a Class": "Načíst lekci",

@@ -411,19 +411,31 @@ describe('rep sounds', () => {
     expect(ours()).toEqual([])
   }, 30_000)
 
-  it('Voice follows the chosen warm-up: with 2, Go comes after the second warm-up rep', async () => {
+  // SAFETY (build 5 let a 10-rep set go after 8): a stored warm-up of 1 or 2 from build 5 is ignored.
+  // The frame carries 3 calibration reps, the screen says "Form check · n of 3", and Voice says Go!
+  // only after the third, then counts all 4 working reps.
+  it('a stored warm-up of 1 is ignored: 3 calibration reps in the frame, the count and the cues', async () => {
     session(plain())
-    useStore.getState().update(s => { s.vitRepSounds = 'voice'; s.vitWarmupReps = 2 })
+    useStore.getState().update(s => { s.vitRepSounds = 'voice'; s.vitWarmupReps = 1 })
     await mount()
     const landed = await connect()
     speak.mockClear()
     await click('[data-vit-start]')
     await tick(3100)
-    expect(landed[landed.length - 1]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 2, kgPerCable: 5 })))
+    expect(landed[landed.length - 1]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 3, kgPerCable: 5 })))
+    expect(document.body.textContent).toContain('Form check · 1 of 3')
     await lift(2)
     await tick(50)
+    expect(document.body.textContent).toContain('Form check · 3 of 3')
+    expect(speak).not.toHaveBeenCalled()
+    await lift(1)
+    await tick(50)
     expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!'])
-    await lift(4)
+    await lift(3)
+    await tick(50)
+    expect($('[data-vit-live]')).not.toBeNull()
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!', '1', 'Two more', 'One more'])
+    await lift(1)
     await tick(50)
     expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!', '1', 'Two more', 'One more', 'Done'])
     expect(entries()[0].sets[0]).toMatchObject({ r: 4, done: true })

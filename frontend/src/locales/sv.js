@@ -6170,7 +6170,7 @@ export default {
   "Could not log this set.": "Kunde inte logga det här setet.",
   "Disconnect to change the cap.": "Koppla från för att ändra taket.",
   "Drive the cable machine over Bluetooth": "Styr kabelmaskinen via Bluetooth",
-  "During the warm-up only, {0} kg at a time.": "Bara under uppvärmningen, {0} kg åt gången.",
+  "During the calibration reps only, {0} kg at a time.": "Bara under kalibreringsrepetitionerna, {0} kg åt gången.",
   "Eccentric load": "Excentrisk belastning",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo har ingen fast vikt: maskinen anpassar belastningen efter den som lyfter, så viktaket begränsar det inte.",
   "First set on this machine: {0} kg per cable at most.": "Första setet på den här maskinen: högst {0} kg per kabel.",
@@ -6198,7 +6198,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Stoppet nådde inte maskinen. Tryck på STOPP igen och kontrollera maskinen för hand.",
   "The weight is set for this set.": "Vikten är inställd för det här setet.",
   "Vitruvian trainer": "Vitruvian-tränare",
-  "Warm-up {0} of {1}": "Uppvärmning {0} av {1}",
+  "Form check · {0} of {1}": "Teknikkoll · {0} av {1}",
   "Weight cap per cable": "Viktak per kabel",
   "Working reps": "Arbetsrepetitioner",
   "counted by the machine": "räknade av maskinen",
@@ -6291,8 +6291,6 @@ export default {
   "Tones": "Toner",
   "Two more": "Två till",
   "Last one": "Sista",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "Uppvärmningsrepetitioner",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Börja lyfta",
   "Load a Class": "Ladda ett pass",

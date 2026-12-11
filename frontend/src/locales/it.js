@@ -6133,7 +6133,7 @@ export default {
   "Could not log this set.": "Impossibile registrare questa serie.",
   "Disconnect to change the cap.": "Disconnetti per cambiare il limite.",
   "Drive the cable machine over Bluetooth": "Controlla la macchina a cavi via Bluetooth",
-  "During the warm-up only, {0} kg at a time.": "Solo durante il riscaldamento, {0} kg alla volta.",
+  "During the calibration reps only, {0} kg at a time.": "Solo durante le ripetizioni di calibrazione, {0} kg alla volta.",
   "Eccentric load": "Carico eccentrico",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo non ha un peso fisso: la macchina adatta il carico a chi solleva, quindi il limite di peso non lo limita.",
   "First set on this machine: {0} kg per cable at most.": "Prima serie su questa macchina: al massimo {0} kg per cavo.",
@@ -6161,7 +6161,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "L'arresto non ha raggiunto la macchina. Premi di nuovo STOP e controlla la macchina a mano.",
   "The weight is set for this set.": "Il peso è impostato per questa serie.",
   "Vitruvian trainer": "Allenatore Vitruvian",
-  "Warm-up {0} of {1}": "Riscaldamento {0} di {1}",
+  "Form check · {0} of {1}": "Controllo tecnica · {0} di {1}",
   "Weight cap per cable": "Limite di peso per cavo",
   "Working reps": "Ripetizioni di lavoro",
   "counted by the machine": "contate dalla macchina",
@@ -6254,8 +6254,6 @@ export default {
   "Tones": "Toni",
   "Two more": "Ancora due",
   "Last one": "L'ultima",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "Ripetizioni di riscaldamento",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Inizia a sollevare",
   "Load a Class": "Carica una lezione",

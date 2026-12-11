@@ -6089,7 +6089,7 @@ export default {
   "Could not log this set.": "Không thể ghi lại hiệp này.",
   "Disconnect to change the cap.": "Ngắt kết nối để đổi mức giới hạn.",
   "Drive the cable machine over Bluetooth": "Điều khiển máy cáp qua Bluetooth",
-  "During the warm-up only, {0} kg at a time.": "Chỉ trong lúc khởi động, mỗi lần {0} kg.",
+  "During the calibration reps only, {0} kg at a time.": "Chỉ trong các lần hiệu chỉnh, mỗi lần {0} kg.",
   "Eccentric load": "Tải lệch tâm",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo không có mức tạ cố định: máy tự điều chỉnh tải theo người tập, nên giới hạn tạ không áp dụng.",
   "First set on this machine: {0} kg per cable at most.": "Hiệp đầu tiên trên máy này: tối đa {0} kg mỗi cáp.",
@@ -6117,7 +6117,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Lệnh dừng không đến được máy. Nhấn DỪNG lần nữa và kiểm tra máy bằng tay.",
   "The weight is set for this set.": "Mức tạ cho hiệp này đã được đặt.",
   "Vitruvian trainer": "Máy tập Vitruvian",
-  "Warm-up {0} of {1}": "Khởi động {0}/{1}",
+  "Form check · {0} of {1}": "Kiểm tra kỹ thuật · {0}/{1}",
   "Weight cap per cable": "Giới hạn tạ mỗi cáp",
   "Working reps": "Lần lặp chính",
   "counted by the machine": "do máy đếm",
@@ -6210,8 +6210,6 @@ export default {
   "Tones": "Tiếng bíp",
   "Two more": "Thêm hai lần",
   "Last one": "Lần cuối",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "Số lần khởi động",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Bắt đầu tập",
   "Load a Class": "Tải một lớp",

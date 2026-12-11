@@ -6088,7 +6088,7 @@ export default {
   "Could not log this set.": "Set ini tidak bisa dicatat.",
   "Disconnect to change the cap.": "Putuskan koneksi untuk mengubah batas.",
   "Drive the cable machine over Bluetooth": "Kendalikan mesin kabel lewat Bluetooth",
-  "During the warm-up only, {0} kg at a time.": "Hanya saat pemanasan, {0} kg setiap kali.",
+  "During the calibration reps only, {0} kg at a time.": "Hanya saat repetisi kalibrasi, {0} kg setiap kali.",
   "Eccentric load": "Beban eksentrik",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo tidak memakai beban tetap: mesin menyesuaikan beban dengan pengangkat, jadi batas beban tidak membatasinya.",
   "First set on this machine: {0} kg per cable at most.": "Set pertama di mesin ini: paling banyak {0} kg per kabel.",
@@ -6116,7 +6116,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Perintah berhenti tidak sampai ke mesin. Tekan STOP lagi dan periksa mesin secara manual.",
   "The weight is set for this set.": "Beban untuk set ini sudah diatur.",
   "Vitruvian trainer": "Pelatih Vitruvian",
-  "Warm-up {0} of {1}": "Pemanasan {0} dari {1}",
+  "Form check · {0} of {1}": "Cek teknik · {0} dari {1}",
   "Weight cap per cable": "Batas beban per kabel",
   "Working reps": "Repetisi kerja",
   "counted by the machine": "dihitung oleh mesin",
@@ -6209,8 +6209,6 @@ export default {
   "Tones": "Nada",
   "Two more": "Dua lagi",
   "Last one": "Yang terakhir",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "Repetisi pemanasan",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Mulai angkat",
   "Load a Class": "Muat kelas",

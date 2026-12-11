@@ -328,27 +328,55 @@ describe('leaving: backgrounded, hidden, a drop; no resume', () => {
   })
 })
 
-// Warm-up reps are a setting (1, 2 or 3). On the iPhone the frame goes through the native plugin,
-// which checks nothing of it but the length; the session counts the chosen warm-up before the
-// working reps.
-describe('warm-up reps on the iPhone', () => {
+// SAFETY regression (owner, TestFlight build 5, 2026-12-11): the warm-up setting at 1, Old School
+// 10 reps, and the weight let go after the 8th rep; Echo did not run. The machine does 3
+// calibration reps whatever the frame says, so 10 + 1 = 11 at 0x04 left it 8 working reps. Below, a
+// simulated machine that behaves that way: 3 calibration reps always, then working reps until the
+// frame's rep byte, counted on its own reps characteristic (24-byte romCount / setCount) and moving
+// the handles for the position counter. A stale 1 from a caller (build 5's stored setting) must not
+// end the set before the 10th working rep, by the machine's count or by the app's.
+describe('calibration reps: a machine that always does 3 (build 5 let go after 8 of 10)', () => {
   const rep = async t => { for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { t.box.pos = p; await vi.advanceTimersByTimeAsync(110) } }
-  for (const w of [1, 2]) {
-    it(`${w}: the frame carries ${w}, and the set completes after ${w} warm-up and 3 working reps`, async () => {
+  const reps24 = (rom, set) => { const b = new Uint8Array(24); b[16] = rom; b[20] = set; return [...b] }
+  const MACHINE_CALIBRATION = 3
+
+  for (const counters of [true, false]) {
+    it(`${counters ? 'machine counters' : 'handle positions only'}: a stale 1 still sends 3, and no release before the 10th working rep`, async () => {
       const t = await trainer()
-      const counts = []; t.s.on('reps', r => counts.push(r))
-      const c = await go(t, { warmupReps: w })
-      expect(c.warmupReps).toBe(w)
-      expect(t.ble.landed.at(-1)).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: w, kgPerCable: 5 })))
-      for (let i = 0; i < w + 3; i++) await rep(t)
-      await vi.advanceTimersByTimeAsync(50)
-      expect(t.finished[0]).toMatchObject({ reason: 'complete', working: 3 })
-      expect(counts.at(-1)).toMatchObject({ warmup: w, working: 3 })
+      const finishedAt = []
+      const c = await go(t, { reps: 10, warmupReps: 1 })
+      const programHex = t.ble.landed.at(-1)
+      const sent = t.ble.landed.length
+      // The machine reads its total from 0x04, does its 3 calibration reps first, and lets go of
+      // the weight on its own after its last working rep (total - 3).
+      const total = parseInt(programHex.slice(8, 10), 16)
+      const machineLetGoAfterWorkingRep = total - MACHINE_CALIBRATION
+      for (let n = 1; n <= total; n++) {
+        await rep(t)
+        if (counters) t.ble.notify(REPS_CHAR_UUID, reps24(Math.min(n, MACHINE_CALIBRATION), Math.max(0, n - MACHINE_CALIBRATION)))
+        await vi.advanceTimersByTimeAsync(20)
+        if (t.finished.length && !finishedAt.length) finishedAt.push(n - MACHINE_CALIBRATION)
+        if (n < total) {
+          expect(t.ble.landed.slice(sent), `no release during working rep ${n - MACHINE_CALIBRATION}`).toEqual([])
+          expect(t.finished, `still running at machine rep ${n}`).toEqual([])
+        }
+      }
+      // Build 5: 11 at 0x04, the machine let go after working rep 8. Now: after the 10th, and the
+      // app's own release comes at that same rep, never before.
+      expect(machineLetGoAfterWorkingRep).toBe(10)
+      expect(finishedAt).toEqual([10])
+      expect(t.finished[0]).toMatchObject({ reason: 'complete', working: 10, warmup: 3 })
+      expect(c.warmupReps).toBe(3)
+      expect(programHex).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
+      expect(t.ble.landed.slice(sent)).toContain(RESET)
     })
   }
-  it('out of range is clamped before the plugin sees it', async () => {
+
+  it("Echo sends build 3's exact bytes (warm-up 3), even with a stale 1", async () => {
     const t = await trainer()
-    await go(t, { warmupReps: 9 })
-    expect(t.ble.landed.at(-1)).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 5 })))
+    await go(t, { mode: 'echo', echoLevel: 'hard', reps: 10, eccentricPct: 75, kgPerCable: undefined, warmupReps: 1 })
+    // Build 3 (beb94b119), hard, 10 reps, eccentric 75 %: workoutmachineappfree's own bytes
+    // (protocol.test.js JS_ECHO; Cable TrainerProtocolTest.kt:46).
+    expect(t.ble.landed.at(-1)).toBe('4e000000030a00004b003200cdcccc3d0000803f00004842000000000000c8c2')
   })
 })

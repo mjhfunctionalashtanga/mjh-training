@@ -25,7 +25,7 @@ import { speak, voiceOpts, speechLang, voiceSpeaks } from '../lib/speech.js'
 import { MOBILE } from '../lib/mobile.js'
 import { useStore } from '../store/useStore.js'
 import {
-  repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, warmupRepsOf, WARMUP_REPS,
+  repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, WARMUP_REPS,
   controlGate, gateStillHolds, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
   loadTrainerSettings, recordLoadedSet, setCapFor, lifterHasRun, effectiveSettings, vitruvianEnabled, bluetoothAvailable,
 } from '../lib/vitruvian/control.ts'
@@ -110,7 +110,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   const [alarm, setAlarm] = useState(null)
   const [countdown, setCountdown] = useState(null)
   const [count, setCount] = useState({ warmup: 0, working: 0, target: 0, source: 'position' })
-  /** The warm-up reps of the set running (the setting when it started, as the machine got it). */
+  /** The calibration reps of the set running (`warmupReps` in the protocol): always 3, as the frame carries. */
   const [warmupTarget, setWarmupTarget] = useState(WARMUP_REPS)
   const [live, setLive] = useState(null)
   const [loadedKg, setLoadedKg] = useState(null)
@@ -286,11 +286,9 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     const s = sessionRef.current
     if (!s || !connected || running || countdownRef.current) return false
     setAlarm(null)
-    // The warm-up reps: the owner's setting (1, 2 or 3), for every set this hook starts (plain sets,
-    // routine slots, circuits and class steps all come through here).
-    let warmupReps = WARMUP_REPS
-    try { warmupReps = warmupRepsOf(useStore.getState().S) } catch { /* the default */ }
-    const r = trainerPlan({ lifterId: lifter.id, lifterName: lifter.name, mode: choice.mode, reps: choice.reps, kgPerCable: choice.kgPerCable, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct, warmupReps }, eff, device)
+    // The calibration reps are not a setting: the machine always does 3, so every frame carries 3
+    // (safety.ts MACHINE_WARMUP_REPS). Build 5 sent the owner's 1 and a 10-rep set let go after 8.
+    const r = trainerPlan({ lifterId: lifter.id, lifterName: lifter.name, mode: choice.mode, reps: choice.reps, kgPerCable: choice.kgPerCable, echoLevel: choice.echoLevel, eccentricPct: choice.eccentricPct }, eff, device)
     if (r.errors) {
       setProblem(r.errors[0] === 'echo-first-set' ? t('The first set on a machine is Old School at 5 kg per cable or less. Echo comes after.')
         : t('That is over the limit for this set: {0} kg per cable.', fmtKg(capFor(lifter.id))))

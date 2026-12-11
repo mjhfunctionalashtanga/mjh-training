@@ -6127,7 +6127,7 @@ export default {
   "Could not log this set.": "Не удалось записать этот подход.",
   "Disconnect to change the cap.": "Отключись, чтобы изменить ограничение.",
   "Drive the cable machine over Bluetooth": "Управляй тросовым тренажёром по Bluetooth",
-  "During the warm-up only, {0} kg at a time.": "Только во время разминки, по {0} кг.",
+  "During the calibration reps only, {0} kg at a time.": "Только во время калибровочных повторений, по {0} кг.",
   "Eccentric load": "Эксцентрическая нагрузка",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "У Echo нет заданного веса: тренажёр подстраивает нагрузку под того, кто поднимает, поэтому ограничение веса на него не действует.",
   "First set on this machine: {0} kg per cable at most.": "Первый подход на этом тренажёре: не больше {0} кг на трос.",
@@ -6155,7 +6155,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Команда остановки не дошла до тренажёра. Нажми СТОП ещё раз и проверь тренажёр вручную.",
   "The weight is set for this set.": "Вес для этого подхода задан.",
   "Vitruvian trainer": "Тренажёр Vitruvian",
-  "Warm-up {0} of {1}": "Разминка {0} из {1}",
+  "Form check · {0} of {1}": "Проверка техники · {0} из {1}",
   "Weight cap per cable": "Ограничение веса на трос",
   "Working reps": "Рабочие повторения",
   "counted by the machine": "посчитано тренажёром",
@@ -6248,8 +6248,6 @@ export default {
   "Tones": "Сигналы",
   "Two more": "Ещё два",
   "Last one": "Последний",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "Разминочные повторения",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Начать подход",
   "Load a Class": "Загрузить занятие",

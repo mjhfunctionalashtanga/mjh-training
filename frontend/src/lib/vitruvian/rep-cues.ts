@@ -3,9 +3,11 @@
 // plays what it answers. One setting, three choices, never two at once: Off, Tones (the default),
 // Voice. Stored in the synced profile (S.vitRepSounds), not in the trainer's per-browser settings.
 //
-// Tones: a soft low beep on a warm-up rep, a short beep on a working rep, a distinct one on the last
+// The machine's 3 calibration reps ("Form check · 1 of 3" on screen; `warmup` in the counts and
+// the protocol) come before the working reps.
+// Tones: a soft low beep on a calibration rep, a short beep on a working rep, a distinct one on the last
 // rep, and a finish sound when the set ends.
-// Voice: warm-up reps are not counted aloud; "Go!" when the working reps start; then the working
+// Voice: calibration reps are not counted aloud; "Go!" when the working reps start; then the working
 // count, and near the end "Two more", "One more", and "Done" on the last rep. Target 10: 1..7 as
 // numbers, 8 "Two more", 9 "One more", 10 "Done".
 // Small targets keep the same rule (what is left after this rep): 3 reps "Two more", "One more",

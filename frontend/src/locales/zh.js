@@ -6123,7 +6123,7 @@ export default {
   "Could not log this set.": "无法记录这一组。",
   "Disconnect to change the cap.": "断开连接后才能更改上限。",
   "Drive the cable machine over Bluetooth": "通过 Bluetooth 控制拉索器械",
-  "During the warm-up only, {0} kg at a time.": "仅在热身时，每次 {0} kg。",
+  "During the calibration reps only, {0} kg at a time.": "仅在校准次数期间，每次 {0} kg。",
   "Eccentric load": "离心负荷",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo 没有设定重量：器械会根据训练者调整负荷，所以重量上限不会限制它。",
   "First set on this machine: {0} kg per cable at most.": "这台器械的第一组：每根拉索最多 {0} kg。",
@@ -6151,7 +6151,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "停止指令没有到达器械。请再次按停止，并手动检查器械。",
   "The weight is set for this set.": "这一组的重量已设定。",
   "Vitruvian trainer": "Vitruvian 训练器",
-  "Warm-up {0} of {1}": "热身 {0}/{1}",
+  "Form check · {0} of {1}": "动作检查 · {0}/{1}",
   "Weight cap per cable": "每根拉索的重量上限",
   "Working reps": "正式次数",
   "counted by the machine": "由器械计数",
@@ -6244,8 +6244,6 @@ export default {
   "Tones": "提示音",
   "Two more": "再两下",
   "Last one": "最后一下",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "热身次数",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "开始训练",
   "Load a Class": "载入课程",

@@ -6202,7 +6202,7 @@ export default {
   "Could not log this set.": "এই সেটটি লগ করা যায়নি।",
   "Disconnect to change the cap.": "সীমা বদলাতে সংযোগ বিচ্ছিন্ন করুন।",
   "Drive the cable machine over Bluetooth": "Bluetooth দিয়ে কেবল মেশিন চালান",
-  "During the warm-up only, {0} kg at a time.": "শুধু ওয়ার্ম-আপের সময়, একবারে {0} kg।",
+  "During the calibration reps only, {0} kg at a time.": "শুধু ক্যালিব্রেশন রেপের সময়, একবারে {0} kg।",
   "Eccentric load": "এক্সেন্ট্রিক লোড",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo-তে নির্দিষ্ট ওজন থাকে না: মেশিন যিনি তুলছেন তাঁর সাথে লোড মিলিয়ে নেয়, তাই ওজনের সীমা এটিকে আটকায় না।",
   "First set on this machine: {0} kg per cable at most.": "এই মেশিনে প্রথম সেট: প্রতি কেবলে সর্বোচ্চ {0} kg।",
@@ -6230,7 +6230,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "থামার নির্দেশ মেশিনে পৌঁছায়নি। আবার থামুন চাপুন এবং মেশিনটি হাতে পরীক্ষা করুন।",
   "The weight is set for this set.": "এই সেটের জন্য ওজন ঠিক করা হয়েছে।",
   "Vitruvian trainer": "Vitruvian ট্রেনার",
-  "Warm-up {0} of {1}": "ওয়ার্ম-আপ {1}-এর মধ্যে {0}",
+  "Form check · {0} of {1}": "ফর্ম চেক · {1}-এর মধ্যে {0}",
   "Weight cap per cable": "প্রতি কেবলে ওজনের সীমা",
   "Working reps": "ওয়ার্কিং রেপ",
   "counted by the machine": "মেশিন গুনেছে",
@@ -6323,8 +6323,6 @@ export default {
   "Tones": "টোন",
   "Two more": "আর দুটো",
   "Last one": "শেষটা",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "ওয়ার্ম-আপ রেপ",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "তোলা শুরু করুন",
   "Load a Class": "একটি ক্লাস লোড করুন",

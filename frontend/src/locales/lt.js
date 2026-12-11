@@ -6119,7 +6119,7 @@ export default {
   "Could not log this set.": "Nepavyko įrašyti šios serijos.",
   "Disconnect to change the cap.": "Atsijunk, kad pakeistum ribą.",
   "Drive the cable machine over Bluetooth": "Valdyk lyninį treniruoklį per Bluetooth",
-  "During the warm-up only, {0} kg at a time.": "Tik apšilimo metu, po {0} kg.",
+  "During the calibration reps only, {0} kg at a time.": "Tik kalibravimo pakartojimų metu, po {0} kg.",
   "Eccentric load": "Ekscentrinis krūvis",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo neturi nustatyto svorio: treniruoklis pritaiko krūvį keliančiajam, todėl svorio riba jo neriboja.",
   "First set on this machine: {0} kg per cable at most.": "Pirmoji serija šiame treniruoklyje: daugiausia {0} kg vienam lynui.",
@@ -6147,7 +6147,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Sustabdymas nepasiekė treniruoklio. Dar kartą paspausk STOP ir patikrink treniruoklį rankomis.",
   "The weight is set for this set.": "Šios serijos svoris nustatytas.",
   "Vitruvian trainer": "Vitruvian treniruoklis",
-  "Warm-up {0} of {1}": "Apšilimas {0} iš {1}",
+  "Form check · {0} of {1}": "Technikos patikra · {0} iš {1}",
   "Weight cap per cable": "Svorio riba vienam lynui",
   "Working reps": "Darbiniai pakartojimai",
   "counted by the machine": "suskaičiuota treniruoklio",
@@ -6240,8 +6240,6 @@ export default {
   "Tones": "Signalai",
   "Two more": "Dar du",
   "Last one": "Paskutinis",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "Apšilimo pakartojimai",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Pradėti kelti",
   "Load a Class": "Įkelti užsiėmimą",

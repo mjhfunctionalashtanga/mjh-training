@@ -4532,7 +4532,8 @@ export const PT_BR_OVERRIDES = {
   "Could not log this set.": "Não foi possível registrar esta série.",
   "Disconnect to change the cap.": "Desconecte para mudar o limite.",
   "Drive the cable machine over Bluetooth": "Controle a máquina de cabos por Bluetooth",
-  "During the warm-up only, {0} kg at a time.": "Só durante o aquecimento, {0} kg por vez.",
+  "Form check · {0} of {1}": "Verificação de técnica · {0} de {1}",
+  "During the calibration reps only, {0} kg at a time.": "Só durante as repetições de calibração, {0} kg por vez.",
   "Eccentric load": "Carga excêntrica",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "O Echo não tem peso fixo: a máquina ajusta a carga a quem levanta, então o limite de peso não o restringe.",
   "First set on this machine: {0} kg per cable at most.": "Primeira série nesta máquina: no máximo {0} kg por cabo.",
@@ -4560,7 +4561,6 @@ export const PT_BR_OVERRIDES = {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "A parada não chegou à máquina. Aperte PARAR de novo e confira a máquina com as mãos.",
   "The weight is set for this set.": "O peso está definido para esta série.",
   "Vitruvian trainer": "Treinador Vitruvian",
-  "Warm-up {0} of {1}": "Aquecimento {0} de {1}",
   "Weight cap per cable": "Limite de peso por cabo",
   "Working reps": "Repetições de trabalho",
   "counted by the machine": "contadas pela máquina",
@@ -4652,8 +4652,6 @@ export const PT_BR_OVERRIDES = {
   "Tones": "Bipes",
   "Two more": "Mais duas",
   "Last one": "A última",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "Repetições de aquecimento",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Começar a levantar",
   "Load a Class": "Carregar uma aula",

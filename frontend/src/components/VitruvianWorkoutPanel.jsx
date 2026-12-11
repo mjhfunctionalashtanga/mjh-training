@@ -240,13 +240,13 @@ function MachineDock({ pass, onGateLost, onFill }) {
         <span className="vt-reps-n" data-vit-reps>{count.working}</span>
         <span className="vt-reps-of">/ {target}</span>
       </div>
-      <div className="sub vt-center">{count.warmup < machine.warmupTarget ? t('Warm-up {0} of {1}', count.warmup, machine.warmupTarget) : t('Working reps')}</div>
+      <div className="sub vt-center">{count.warmup < machine.warmupTarget ? t('Form check · {0} of {1}', count.warmup + 1, machine.warmupTarget) : t('Working reps')}</div>
       {loadedKg !== null && <div className="vt-kg">
         <button className="vt-kg-b" onClick={() => machine.changeLive(Math.max(KG_STEP, loadedKg - LIVE_STEP_KG))} disabled={!inWarmup} aria-label={t('Less weight')}>−</button>
         <div className="vt-kg-v"><b>{fmtKg(loadedKg)}</b><span className="sub">{t('kg per cable')}</span></div>
         <button className="vt-kg-b" onClick={() => machine.changeLive(loadedKg + LIVE_STEP_KG)} disabled={!inWarmup || loadedKg + LIVE_STEP_KG > cap} aria-label={t('More weight')}>+</button>
       </div>}
-      {loadedKg !== null && inWarmup && <div className="sub vt-center">{t('During the warm-up only, {0} kg at a time.', fmtKg(LIVE_STEP_KG))}</div>}
+      {loadedKg !== null && inWarmup && <div className="sub vt-center">{t('During the calibration reps only, {0} kg at a time.', fmtKg(LIVE_STEP_KG))}</div>}
     </div> : <>
       {last && <div className="vt-last" data-vit-last>
         <b>{t('{0} reps', last.working)}{last.kgPerCable !== null ? ` · ${fmtKg(last.kgPerCable)} ${t('kg per cable')}` : ''}</b>

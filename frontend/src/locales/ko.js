@@ -6123,7 +6123,7 @@ export default {
   "Could not log this set.": "이 세트를 기록하지 못했어요.",
   "Disconnect to change the cap.": "한도를 바꾸려면 연결을 끊으세요.",
   "Drive the cable machine over Bluetooth": "Bluetooth로 케이블 머신 조작하기",
-  "During the warm-up only, {0} kg at a time.": "워밍업 중에만, 한 번에 {0} kg.",
+  "During the calibration reps only, {0} kg at a time.": "보정 반복 중에만, 한 번에 {0} kg.",
   "Eccentric load": "편심성 부하",
   "Echo carries no set weight: the machine matches the load to the lifter, so the weight cap does not limit it.": "Echo는 정해진 무게가 없어요. 머신이 들어 올리는 사람에 맞춰 부하를 조절하므로 무게 한도가 적용되지 않아요.",
   "First set on this machine: {0} kg per cable at most.": "이 머신의 첫 세트: 케이블당 최대 {0} kg.",
@@ -6151,7 +6151,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "정지 신호가 머신에 닿지 않았어요. 정지를 다시 누르고 머신을 손으로 확인하세요.",
   "The weight is set for this set.": "이 세트의 무게가 설정되었어요.",
   "Vitruvian trainer": "Vitruvian 트레이너",
-  "Warm-up {0} of {1}": "워밍업 {0}/{1}",
+  "Form check · {0} of {1}": "자세 체크 · {0}/{1}",
   "Weight cap per cable": "케이블당 무게 한도",
   "Working reps": "본 세트 반복",
   "counted by the machine": "머신이 셈",
@@ -6244,8 +6244,6 @@ export default {
   "Tones": "신호음",
   "Two more": "두 번 더",
   "Last one": "마지막",
-  // --- Vitruvian warm-up reps (MJH Training fork) ---
-  "Warm-up reps": "워밍업 반복 수",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "운동 시작",
   "Load a Class": "수업 불러오기",
