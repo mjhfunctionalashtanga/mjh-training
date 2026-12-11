@@ -6328,4 +6328,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "তোলা শুরু করুন",
   "Load a Class": "একটি ক্লাস লোড করুন",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "হ্যান্ডেল",
+  "Ankle straps": "অ্যাঙ্কল স্ট্র্যাপ",
+  "Strap couplers": "স্ট্র্যাপ কাপলার",
+  "Squat belt": "স্কোয়াট বেল্ট",
+  "By target area": "লক্ষ্য অংশ অনুযায়ী",
+  "A to Z": "A থেকে Z",
+  "By equipment": "সরঞ্জাম অনুযায়ী",
+  "Search cable exercises": "কেবল ব্যায়াম খুঁজুন",
+  "No exercise matches that.": "এর সাথে মেলে এমন কোনো ব্যায়াম নেই।",
 }

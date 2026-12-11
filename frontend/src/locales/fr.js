@@ -6249,4 +6249,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Commencer à soulever",
   "Load a Class": "Charger un cours",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "Poignées",
+  "Ankle straps": "Sangles de cheville",
+  "Strap couplers": "Coupleurs de sangle",
+  "Squat belt": "Ceinture de squat",
+  "By target area": "Par zone ciblée",
+  "A to Z": "De A à Z",
+  "By equipment": "Par équipement",
+  "Search cable exercises": "Rechercher des exercices à la poulie",
+  "No exercise matches that.": "Aucun exercice ne correspond.",
 }

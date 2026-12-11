@@ -6249,4 +6249,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Kaldırmaya başla",
   "Load a Class": "Ders yükle",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "Tutamaklar",
+  "Ankle straps": "Ayak bileği kayışları",
+  "Strap couplers": "Kayış bağlantıları",
+  "Squat belt": "Squat kemeri",
+  "By target area": "Hedef bölgeye göre",
+  "A to Z": "A'dan Z'ye",
+  "By equipment": "Ekipmana göre",
+  "Search cable exercises": "Kablo egzersizlerinde ara",
+  "No exercise matches that.": "Eşleşen egzersiz yok.",
 }

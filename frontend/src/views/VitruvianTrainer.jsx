@@ -38,6 +38,7 @@ import {
 import { Button, Row, Section, Segmented, Stepper } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { classesOf, nextClass, findClasses, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
+import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
 import { useVitruvianPass, useVitruvianMachine, RangeBar, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import {
   saveCap, passIsAdmin, coachTools, partnerTools,
@@ -292,8 +293,8 @@ function Trainer({ pass, onGateLost }) {
   // ---------------------------------------------------------------------------------------------
   // Settings from and to ONE routine slot (the shared shape, any device can run it)
 
-  const planned = (routines || []).flatMap(rt => (rt?.ex || []).map((e, i) => ({ rt, e, i })))
-    .filter(x => cleanVitruvianSettings(x.e?.vitruvian) && TRAINER_MODES.includes(x.e.vitruvian.mode) && !x.e.vitruvian.justLift)
+  // (The list of every machine slot of every routine is gone, owner 2026-12-10: members don't care
+  // which routine an exercise came from. A class still loads its slot through usePlanned.)
   const usePlanned = ({ rt, e, i }) => {
     const v = cleanVitruvianSettings(e.vitruvian)
     patch({ exId: e.id, mode: v.mode, reps: v.reps, routineId: rt.id, slot: i, ...(v.mode === 'echo' ? { echoLevel: v.echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v.eccentricPct) } : { kgPerCable: v.kgPerCable }) })
@@ -320,11 +321,8 @@ function Trainer({ pass, onGateLost }) {
     ? [{ routineId: fromSlot.routineId, slot: fromSlot.slot, name: (routines || []).find(r => r?.id === fromSlot.routineId)?.name || '' }]
     : routinesWith(routines, exId)
 
-  const pickExercise = () => {
-    import('../sheets.jsx').then(m => {
-      const picker = m.exercisePicker(ex => { picker?.close?.(); patch({ exId: ex.id }) }, { title: t('Exercise') })
-    }, () => {})
-  }
+  /** The cable exercises the machine can do (components/CableExercisePicker.jsx): one tap sets it. */
+  const pickExercise = () => cableExercisePicker({ current: val.exId, onPick: ex => patch({ exId: ex.id }) })
 
   const saveAdminCap = v => {
     try { setSettings(saveCap(pass, v)) } catch { /* the stepper keeps it in range; non-admins never see it */ }
@@ -646,9 +644,8 @@ function Trainer({ pass, onGateLost }) {
         </div>
       </Section>}
 
-      {!rot && <Section title={t('Plans')} footer={t('Settings saved on a routine slot travel with the routine, so any of your devices can run the set.')}>
-        {planned.map(x => <Row key={`${x.rt.id}-${x.i}`} icon="list" title={exerciseNameText(exOr(x.e.id))} subtitle={x.rt.name} onClick={() => usePlanned(x)} accessory="chevron" />)}
-        {canSave && saveTargets.map(s => <Row key={`save-${s.routineId}-${s.slot}`} icon="download" title={t('Save these settings to {0}', s.name)} onClick={() => saveSlot(s.routineId, s.slot)} accessory="chevron" />)}
+      {!rot && canSave && saveTargets.length > 0 && <Section footer={t('Settings saved on a routine slot travel with the routine, so any of your devices can run the set.')}>
+        {saveTargets.map(s => <Row key={`save-${s.routineId}-${s.slot}`} icon="download" title={t('Save these settings to {0}', s.name)} onClick={() => saveSlot(s.routineId, s.slot)} accessory="chevron" />)}
       </Section>}
       {rot && cur && cur.kind === 'member' && memberSlots.length > 0 && <Section title={t('Their plans')}>
         {memberSlots.map(x => <Row key={`${x.rt.id}-${x.i}`} icon="list" title={nameOf(x.e.id)} subtitle={x.rt.name} accessory="chevron"

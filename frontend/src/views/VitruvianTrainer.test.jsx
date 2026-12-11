@@ -12,6 +12,7 @@ import { SETTINGS_KEY } from '../lib/vitruvian/control.ts'
 vi.mock('../lib/api.js', () => ({ api: vi.fn() }))
 const { api } = await import('../lib/api.js')
 const { useStore } = await import('../store/useStore.js')
+const { useUI } = await import('../store/useUI.js')
 const { default: VitruvianTrainer } = await import('./VitruvianTrainer.jsx')
 const { setNav } = await import('../lib/nav.js')
 
@@ -162,9 +163,14 @@ describe('a set', () => {
 
 describe('settings on a routine slot: only ever the one slot', () => {
   // One account often holds several clients' routines that share an exercise (cable RDL in four of them).
+  // r1 is a class (one circuit with the machine slot), so Load a Class loads its slot (the list of
+  // every routine's machine slots is gone, owner 2026-12-10).
   const twoRoutines = () => useStore.getState().update(s => {
     s.routines = [
-      { id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 3, reps: 10, vitruvian: { v: 1, mode: 'pump', kgPerCable: 4, reps: 6 } }] },
+      { id: 'r1', name: 'Pull day', ex: [
+        { id: '0861', sets: 3, reps: 10, sg: 'g1', sgCircuit: { mode: 'circuit', rounds: 3, gap: 0 }, vitruvian: { v: 1, mode: 'pump', kgPerCable: 4, reps: 6 } },
+        { id: '0001', reps: 12, sg: 'g1', sgCircuit: { mode: 'circuit', rounds: 3, gap: 0 } },
+      ] },
       { id: 'r2', name: 'Other', ex: [{ id: '0861', sets: 3, reps: 10 }] },
     ]
   })
@@ -174,6 +180,7 @@ describe('settings on a routine slot: only ever the one slot', () => {
     twoRoutines()
     const ts1 = useStore.getState().S.routines.find(r => r.id === 'r1')._ts || 0
     await mount()
+    await click('[data-view="classes"]') // Load a Class
     await act(async () => rows('Pull day')[0].click())
     expect($('[data-kg]').textContent).toBe('4')
     expect([...host.querySelectorAll('.seg button')].find(b => b.getAttribute('aria-pressed') === 'true').textContent).toBe('Pump')
@@ -312,6 +319,84 @@ describe('a partner session (anyone the gate lets in hosts)', () => {
     expect(useStore.getState().S.workouts).toHaveLength(0)
     expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
   }, 30_000)
+})
+
+// Owner, 2026-12-10: the list of every machine slot of every routine ("Michael · Vitruvian · Day 2 ·
+// Bench + conditioning", about 60 rows) is gone; the Exercise row opens the cable picker instead.
+describe('the lift view: no plans list, the Exercise row opens the cable picker', () => {
+  const manyPlans = () => useStore.getState().update(s => {
+    s.routines = ['Day 1 · Pull', 'Day 2 · Bench + conditioning', 'Day 3 · Legs'].map((n, i) => ({
+      id: `p${i}`, name: `Michael · Vitruvian · ${n}`,
+      ex: [{ id: '0868', sets: 3, reps: 10, vitruvian: { v: 1, mode: 'pump', kgPerCable: 4, reps: 8 } }],
+    }))
+  })
+  let sheetHost, sheetRoot
+  const renderSheet = async () => {
+    const sh = useUI.getState().sheets.at(-1)
+    sheetHost = document.createElement('div'); document.body.appendChild(sheetHost)
+    sheetRoot = createRoot(sheetHost); roots.push(sheetRoot)
+    await act(async () => sheetRoot.render(sh.render(() => useUI.getState().closeSheet(sh.id))))
+  }
+  const exerciseRow = () => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === 'Exercise')
+  beforeEach(() => { useUI.setState({ sheets: [] }) })
+
+  it('no Plans list: no section, no row per routine slot, nothing naming the routines', async () => {
+    manyPlans()
+    await mount()
+    expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).not.toContain('Plans')
+    expect(host.textContent).not.toContain('Michael · Vitruvian')
+    expect([...host.querySelectorAll('.lrow')].filter(r => /cable curl/i.test(r.textContent))).toHaveLength(0)
+  })
+
+  it('the Exercise row opens the picker; picking sets the exercise on the lift view and closes it', async () => {
+    await mount()
+    expect(exerciseRow().textContent).toMatch(/cable seated row/i)
+    await act(async () => exerciseRow().click())
+    expect(useUI.getState().sheets).toHaveLength(1)
+    await renderSheet()
+    expect(sheetHost.querySelector('[data-cable-picker]')).not.toBeNull()
+    expect(sheetHost.querySelector('[data-cable-ex="0861"]').getAttribute('aria-pressed')).toBe('true')
+    await act(async () => sheetHost.querySelector('[data-cable-ex="0868"]').click())
+    await tick(10)
+    expect(useUI.getState().sheets).toHaveLength(0)
+    expect(exerciseRow().textContent).toMatch(/cable curl/i)
+  })
+
+  it('the picked exercise is the one the set logs', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } } }))
+    await connected()
+    await act(async () => exerciseRow().click())
+    await renderSheet()
+    await act(async () => sheetHost.querySelector('[data-cable-ex="0868"]').click())
+    await tick(10)
+    await liftASet()
+    expect(useStore.getState().S.workouts.at(-1).entries[0].id).toBe('0868')
+  }, 20_000)
+
+  it('the back, Start Lifting and Load a Class are where they were', async () => {
+    const go = vi.fn(); setNav(go)
+    useStore.getState().update(s => {
+      s.routines = [{ id: 'k1', name: 'Class 1', ex: [
+        { id: '0861', reps: 10, sg: 'g1', sgCircuit: { mode: 'circuit', rounds: 3, gap: 0 }, vitruvian: { v: 1, mode: 'pump', reps: 12, kgPerCable: 5 } },
+        { id: '0001', reps: 12, sg: 'g1', sgCircuit: { mode: 'circuit', rounds: 3, gap: 0 } },
+      ] }]
+    })
+    await mount()
+    expect($('[data-view="lift"]').textContent).toBe('Start Lifting')
+    expect($('[data-view="lift"]').getAttribute('aria-pressed')).toBe('true')
+    expect($('[data-view="classes"]').textContent).toBe('Load a Class')
+    expect($('[data-view="classes"]').disabled).toBe(false)
+    await act(async () => exerciseRow().click())
+    await renderSheet()
+    await act(async () => sheetHost.querySelector('[data-cable-ex="0868"]').click())
+    await tick(10)
+    await click('[data-view="classes"]')
+    expect([...host.querySelectorAll('.lrow')].some(r => r.textContent.includes('Class 1'))).toBe(true)
+    await click('[data-view="lift"]')
+    expect($('[data-start]')).not.toBeNull()
+    await click('[data-exit]')
+    expect(go).toHaveBeenCalledWith('/home')
+  })
 })
 
 describe('a group circuit', () => {

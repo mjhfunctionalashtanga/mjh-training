@@ -6246,4 +6246,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Почати підхід",
   "Load a Class": "Завантажити заняття",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "Рукоятки",
+  "Ankle straps": "Манжети на щиколотки",
+  "Strap couplers": "З'єднувачі ременів",
+  "Squat belt": "Пояс для присідань",
+  "By target area": "За цільовою зоною",
+  "A to Z": "Від А до Я",
+  "By equipment": "За обладнанням",
+  "Search cable exercises": "Пошук вправ на тросі",
+  "No exercise matches that.": "Таких вправ немає.",
 }

@@ -6242,4 +6242,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "開始訓練",
   "Load a Class": "載入課程",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "握把",
+  "Ankle straps": "腳踝綁帶",
+  "Strap couplers": "綁帶連接器",
+  "Squat belt": "深蹲腰帶",
+  "By target area": "依目標部位",
+  "A to Z": "A 到 Z",
+  "By equipment": "依器材",
+  "Search cable exercises": "搜尋繩索動作",
+  "No exercise matches that.": "沒有相符的動作。",
 }

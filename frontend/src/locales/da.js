@@ -6189,4 +6189,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Start løft",
   "Load a Class": "Indlæs en klasse",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "Håndtag",
+  "Ankle straps": "Ankelstropper",
+  "Strap couplers": "Stropkoblinger",
+  "Squat belt": "Squatbælte",
+  "By target area": "Efter målområde",
+  "A to Z": "A til Å",
+  "By equipment": "Efter udstyr",
+  "Search cable exercises": "Søg i kabeløvelser",
+  "No exercise matches that.": "Ingen øvelse passer til det.",
 }

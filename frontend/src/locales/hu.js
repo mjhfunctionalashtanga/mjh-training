@@ -6252,4 +6252,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Emelés indítása",
   "Load a Class": "Óra betöltése",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "Fogantyúk",
+  "Ankle straps": "Bokapántok",
+  "Strap couplers": "Pántcsatlakozók",
+  "Squat belt": "Guggolóöv",
+  "By target area": "Célterület szerint",
+  "A to Z": "A-tól Z-ig",
+  "By equipment": "Felszerelés szerint",
+  "Search cable exercises": "Kábeles gyakorlatok keresése",
+  "No exercise matches that.": "Egy gyakorlat sem egyezik.",
 }

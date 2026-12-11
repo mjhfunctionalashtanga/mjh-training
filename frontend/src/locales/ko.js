@@ -6249,4 +6249,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "운동 시작",
   "Load a Class": "수업 불러오기",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "핸들",
+  "Ankle straps": "발목 스트랩",
+  "Strap couplers": "스트랩 커플러",
+  "Squat belt": "스쿼트 벨트",
+  "By target area": "목표 부위별",
+  "A to Z": "A부터 Z까지",
+  "By equipment": "장비별",
+  "Search cable exercises": "케이블 운동 검색",
+  "No exercise matches that.": "일치하는 운동이 없습니다.",
 }

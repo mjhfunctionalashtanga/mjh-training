@@ -6181,4 +6181,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "リフトを始める",
   "Load a Class": "クラスを読み込む",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "ハンドル",
+  "Ankle straps": "アンクルストラップ",
+  "Strap couplers": "ストラップカプラー",
+  "Squat belt": "スクワットベルト",
+  "By target area": "部位別",
+  "A to Z": "A〜Z",
+  "By equipment": "器具別",
+  "Search cable exercises": "ケーブル種目を検索",
+  "No exercise matches that.": "一致する種目がありません。",
 }

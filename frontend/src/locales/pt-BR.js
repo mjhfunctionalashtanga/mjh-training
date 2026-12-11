@@ -4657,6 +4657,16 @@ export const PT_BR_OVERRIDES = {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Começar a levantar",
   "Load a Class": "Carregar uma aula",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "Pegadores",
+  "Ankle straps": "Tornozeleiras",
+  "Strap couplers": "Acopladores de correia",
+  "Squat belt": "Cinto de agachamento",
+  "By target area": "Por região",
+  "A to Z": "De A a Z",
+  "By equipment": "Por equipamento",
+  "Search cable exercises": "Buscar exercícios no cabo",
+  "No exercise matches that.": "Nenhum exercício corresponde.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

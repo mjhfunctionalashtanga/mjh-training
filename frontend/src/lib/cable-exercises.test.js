@@ -1,0 +1,151 @@
+import { describe, it, expect } from 'vitest'
+import { EXDB } from './exercises-data.js'
+import {
+  needsHighAnchor, hiddenWhy, attachmentOf, usesBench, areaOf, cableExercises, hiddenCableExercises, groupCable, azKey,
+} from './cable-exercises.ts'
+
+const ex = (n, tg = '', more = {}) => ({ id: n, n, tg, eq: 'cable', ...more })
+
+describe('the floor anchor', () => {
+  it('hides what pulls down from a high anchor', () => {
+    for (const n of [
+      'cable lat pulldown full range of motion', 'cable straight arm pulldown', 'cable triceps pushdown (v-bar)',
+      'cable one arm tricep pushdown', 'cable standing face pull', 'cable kneeling high to low fly',
+      'cable kneeling high low anti rotation chop', 'cable kneeling woodchop v. 3', 'cable standing crossover',
+      'cable kneeling crunch', 'cable overhead curl', 'cable single arm high row', 'cable twist (up-down)',
+      'cable seated pullover', 'cable standing high cross triceps extension', 'cable side crunch', 'cable thibaudeau kayak row',
+    ]) expect(needsHighAnchor(n), n).toBe(true)
+  })
+
+  it('keeps the same movements done lying down, where the floor anchor works', () => {
+    for (const n of ['lying lat pulldown', 'cable lying face pull', 'cable supine reverse fly', 'cable lying triceps extension'])
+      expect(needsHighAnchor(n), n).toBe(false)
+  })
+
+  it('keeps overhead triceps extensions in every form, even when the name says high pulley', () => {
+    for (const n of [
+      'cable standing single arm overhead triceps extension v. 3', 'cable kneeling triceps extension',
+      'cable high pulley overhead tricep extension', 'cable standing crossover overhead tricep extension',
+      'cable overhead tricep extension straight bar',
+    ]) expect(needsHighAnchor(n), n).toBe(false)
+  })
+
+  it('keeps presses, low-to-high moves and the like', () => {
+    for (const n of [
+      'cable shoulder press', 'cable seated row', 'cable reverse woodchop', 'cable twist (down up)',
+      'cable upper chest crossovers', 'cable lateral raise', 'cable upright row', 'cable romanian deadlift',
+    ]) expect(needsHighAnchor(n), n).toBe(false)
+  })
+})
+
+describe('attachments', () => {
+  it('hides what needs an attachment the gym does not have', () => {
+    for (const n of [
+      'cable hammer curl (with rope)', 'cable seated row with v bar', 'cable rear delt row (parallel bar)',
+      'cable seated neck extension (with head harness)', 'cable incline y raise wrist straps with back support',
+    ]) expect(hiddenWhy(ex(n)), n).toBe('attachment')
+  })
+
+  it('hides what needs other kit the gym does not have', () => {
+    for (const n of ['cable press on exercise ball', 'cable hanging leg raise', 'cable side bend crunch (bosu ball)'])
+      expect(hiddenWhy(ex(n)), n).toBe('equipment')
+  })
+
+  it('an SZ, straight or bent bar is the bar; no attachment named is the handles', () => {
+    expect(attachmentOf(ex('cable biceps curl (sz bar)', 'biceps'))).toBe('bar')
+    expect(attachmentOf(ex('cable standing reverse grip curl (straight bar)', 'forearms'))).toBe('bar')
+    expect(attachmentOf(ex('cable seated row (bent bar)', 'upper back'))).toBe('bar')
+    expect(attachmentOf(ex('cable seated row', 'upper back'))).toBe('handles')
+    expect(attachmentOf(ex('cable lateral raise', 'side delts'))).toBe('handles')
+  })
+
+  it('lower-body moves take the ankle straps; a triceps kickback stays on the handles', () => {
+    expect(attachmentOf(ex('cable donkey kickback', 'glutes'))).toBe('ankleStraps')
+    expect(attachmentOf(ex('cable hip abduction (toe out)', 'abductors'))).toBe('ankleStraps')
+    expect(attachmentOf(ex('cable standing leg curl', 'hamstrings'))).toBe('ankleStraps')
+    expect(attachmentOf(ex('cable reverse crunch', 'abs'))).toBe('ankleStraps')
+    expect(attachmentOf(ex('cable seated leg extension', 'quads'))).toBe('ankleStraps')
+    expect(attachmentOf(ex('cable kickback', 'triceps'))).toBe('handles')
+  })
+
+  it('a bench exercise is marked as one', () => {
+    expect(usesBench(ex('cable incline fly'))).toBe(true)
+    expect(usesBench(ex('cable preacher curl'))).toBe(true)
+    expect(usesBench(ex('cable fly with chest supported'))).toBe(true)
+    expect(usesBench(ex('cable standing fly'))).toBe(false)
+  })
+})
+
+describe('target areas', () => {
+  it('reads the catalogue target, glutes apart from legs; a custom exercise falls back to its body part', () => {
+    expect(areaOf(ex('a', 'pectorals'))).toBe('chest')
+    expect(areaOf(ex('a', 'lats'))).toBe('back')
+    expect(areaOf(ex('a', 'rear delts'))).toBe('shoulders')
+    expect(areaOf(ex('a', 'triceps'))).toBe('arms')
+    expect(areaOf(ex('a', 'obliques'))).toBe('core')
+    expect(areaOf(ex('a', 'quads'))).toBe('legs')
+    expect(areaOf(ex('a', 'glutes'))).toBe('glutes')
+    expect(areaOf(ex('a', '', { bp: 'chest' }))).toBe('chest')
+    expect(areaOf(ex('a'))).toBe('other')
+  })
+})
+
+describe('the catalogue', () => {
+  const shown = cableExercises(EXDB)
+  const hidden = hiddenCableExercises(EXDB)
+
+  it('offers only cable exercises, every one of them either offered or hidden for a reason', () => {
+    const cable = EXDB.filter(e => e.eq === 'cable')
+    expect(shown.length + hidden.length).toBe(cable.length)
+    expect(shown.every(x => x.ex.eq === 'cable')).toBe(true)
+  })
+
+  it('keeps the default exercise (cable seated row, 0861) on the handles', () => {
+    const row = shown.find(x => x.ex.id === '0861')
+    expect(row).toMatchObject({ attachment: 'handles', bench: false, area: 'back' })
+  })
+
+  it('pins what it hides (owner review, 2026-12-10)', () => {
+    const ids = why => hidden.filter(x => x.why === why).map(x => x.ex.id).sort()
+    expect(ids('high-anchor')).toHaveLength(98)
+    expect(ids('attachment')).toHaveLength(43)
+    expect(ids('equipment')).toHaveLength(11)
+    for (const id of ['2330', '0238', '0241', '5609', '6542', '0175', '1636']) expect(ids('high-anchor')).toContain(id)
+    // Overhead triceps extensions all stay (the rope ones go for the rope).
+    for (const id of ['1722', '3040', '11279', '5528']) expect(shown.some(x => x.ex.id === id), id).toBe(true)
+  })
+})
+
+describe('groups', () => {
+  const items = cableExercises([
+    ex('cable incline fly', 'pectorals'), ex('cable seated row', 'upper back'), ex('cable biceps curl (sz bar)', 'biceps'),
+    ex('cable donkey kickback', 'glutes'), ex('cable incline bench row', 'upper back'), ex('cable lat pulldown', 'lats'),
+  ])
+  const label = e => e.n
+
+  it('by target area, head to toe, names in order', () => {
+    const g = groupCable(items, 'area', label)
+    expect(g.map(x => x.key)).toEqual(['chest', 'back', 'arms', 'glutes'])
+    expect(g[1].items.map(x => x.ex.n)).toEqual(['cable incline bench row', 'cable seated row'])
+  })
+
+  it('A to Z by the shown name, skipping the first word most names share ("Cable ...")', () => {
+    const g = groupCable(items, 'az', e => ({ 'cable seated row': 'Rudern' })[e.n] || e.n)
+    expect(g.map(x => x.key)).toEqual(['B', 'D', 'I', 'R'])
+    expect(g[2].items.map(x => x.ex.n)).toEqual(['cable incline bench row', 'cable incline fly'])
+    expect(g[3].items.map(x => x.ex.n)).toEqual(['cable seated row'])
+  })
+
+  it('azKey keeps a first word that only some names share', () => {
+    expect(azKey(['Cable row', 'Cable fly', 'Lying pulldown'])('Cable row')).toBe('row')
+    expect(azKey(['Cable row', 'Lying fly', 'Lying pulldown'])('Cable row')).toBe('Cable row')
+    expect(azKey(['Cable', 'Cable fly'])('Cable')).toBe('Cable')
+  })
+
+  it('by equipment: attachments in order, then Bench (a bench exercise is in both)', () => {
+    const g = groupCable(items, 'equipment', label)
+    expect(g.map(x => x.key)).toEqual(['handles', 'bar', 'ankleStraps', 'bench'])
+    expect(g.find(x => x.key === 'bench').items.map(x => x.ex.n)).toEqual(['cable incline bench row', 'cable incline fly'])
+    expect(g.find(x => x.key === 'handles').items.map(x => x.ex.n)).toContain('cable incline fly')
+  })
+})

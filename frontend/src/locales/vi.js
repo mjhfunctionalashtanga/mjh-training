@@ -6215,4 +6215,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Bắt đầu tập",
   "Load a Class": "Tải một lớp",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "Tay cầm",
+  "Ankle straps": "Dây đeo cổ chân",
+  "Strap couplers": "Khớp nối dây",
+  "Squat belt": "Đai squat",
+  "By target area": "Theo vùng tập",
+  "A to Z": "Từ A đến Z",
+  "By equipment": "Theo dụng cụ",
+  "Search cable exercises": "Tìm bài tập cáp",
+  "No exercise matches that.": "Không có bài tập nào khớp.",
 };

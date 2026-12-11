@@ -6215,4 +6215,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Začít cvičit",
   "Load a Class": "Načíst lekci",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "Rukojeti",
+  "Ankle straps": "Kotníkové popruhy",
+  "Strap couplers": "Spojky popruhů",
+  "Squat belt": "Dřepový pás",
+  "By target area": "Podle cílové partie",
+  "A to Z": "A až Z",
+  "By equipment": "Podle vybavení",
+  "Search cable exercises": "Hledat cvičení na kladce",
+  "No exercise matches that.": "Tomu neodpovídá žádné cvičení.",
 }

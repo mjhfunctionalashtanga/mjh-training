@@ -6215,4 +6215,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "شروع وزنه زدن",
   "Load a Class": "بارگذاری یک کلاس",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "دستگیره‌ها",
+  "Ankle straps": "بندهای مچ پا",
+  "Strap couplers": "اتصال‌دهنده‌های بند",
+  "Squat belt": "کمربند اسکات",
+  "By target area": "بر اساس ناحیهٔ هدف",
+  "A to Z": "الف تا ی",
+  "By equipment": "بر اساس تجهیزات",
+  "Search cable exercises": "جست‌وجوی تمرین‌های کابلی",
+  "No exercise matches that.": "هیچ تمرینی با این جور نیست.",
 }

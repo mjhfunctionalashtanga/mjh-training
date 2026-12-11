@@ -6245,4 +6245,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Pradėti kelti",
   "Load a Class": "Įkelti užsiėmimą",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "Rankenos",
+  "Ankle straps": "Kulkšnių dirželiai",
+  "Strap couplers": "Dirželių jungtys",
+  "Squat belt": "Pritūpimų diržas",
+  "By target area": "Pagal tikslinę sritį",
+  "A to Z": "Nuo A iki Ž",
+  "By equipment": "Pagal įrangą",
+  "Search cable exercises": "Ieškoti pratimų su lynu",
+  "No exercise matches that.": "Neatitinka joks pratimas.",
 }

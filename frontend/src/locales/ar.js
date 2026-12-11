@@ -6304,4 +6304,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "ابدأ الرفع",
   "Load a Class": "تحميل حصة",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "مقابض",
+  "Ankle straps": "أحزمة الكاحل",
+  "Strap couplers": "وصلات الأحزمة",
+  "Squat belt": "حزام القرفصاء",
+  "By target area": "حسب المنطقة المستهدفة",
+  "A to Z": "من أ إلى ي",
+  "By equipment": "حسب المعدات",
+  "Search cable exercises": "ابحث في تمارين الكابل",
+  "No exercise matches that.": "لا يوجد تمرين مطابق.",
 }

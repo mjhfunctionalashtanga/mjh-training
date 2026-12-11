@@ -6214,4 +6214,14 @@ export default {
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   "Start Lifting": "Mulai angkat",
   "Load a Class": "Muat kelas",
+  // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
+  "Handles": "Pegangan",
+  "Ankle straps": "Tali pergelangan kaki",
+  "Strap couplers": "Penyambung tali",
+  "Squat belt": "Sabuk squat",
+  "By target area": "Menurut area target",
+  "A to Z": "A sampai Z",
+  "By equipment": "Menurut peralatan",
+  "Search cable exercises": "Cari latihan kabel",
+  "No exercise matches that.": "Tidak ada latihan yang cocok.",
 };
