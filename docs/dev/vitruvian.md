@@ -835,6 +835,9 @@ the tap. Neither side sees the other's data beyond the session's sets: the host 
 and units, the friend sees nothing of the host's. Create, join and end are audited with the
 session id only. Sessions live in the api's memory: a restart ends them all (friends join again).
 
+**Live together sessions** (people at home on their own machines, whose turn, the leaderboard, the
+TV's multi-view) are a separate session beside this one: `docs/dev/partner-session.md`.
+
 ## Shared settings shape
 
 One plain JSON object describes a Vitruvian set on every device on an account (web, iPhone, Apple

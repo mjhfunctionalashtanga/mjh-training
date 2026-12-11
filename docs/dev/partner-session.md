@@ -1,0 +1,345 @@
+# Partner session: the studio and people at home, live (MJH Training fork)
+
+One live session for Vitruvian small-group training. It can hold people at the studio taking turns
+on Michael's machine, people at home who own a Vitruvian and join from their own iPhone, and (phase
+2) extra camera devices such as the house iPad on a stand facing the machine. On the studio TV
+(mirrored from Michael's iPhone, `TrainerTVPlugin.swift`), whoever is lifting shows big with their
+count, weight, cable bars and heart rate; between sets, a leaderboard.
+
+Phase 1 is built: the session, turns, the live count, set results, the leaderboard, the TV's
+multi-view slots with placeholders. No video yet. This file is the design for every phase.
+
+Code: `api/together.js`, `api/together-score.js`, `frontend/src/lib/together.ts`,
+`frontend/src/components/TogetherSession.jsx`, `frontend/src/views/TogetherJoin.jsx`, the
+`together` part of the TV state (`lib/lift-camera.ts` `TvState`) and its drawing in
+`ios/App/App/TrainerTVPlugin.swift`. The machine side is `docs/dev/vitruvian.md`.
+
+## The safety rules (they outrank everything below)
+
+1. **Each person's own phone runs their own machine**, with their own caps, their own 5 kg first
+   set, their own STOP. Nothing in a session changes that.
+2. **Nothing remote can start, change or stop someone else's machine.** The channel is display only.
+   The one thing that comes "from" the session is the words "Your turn" on a remote person's screen;
+   they press Start themselves, and that tap runs the trainer's full flow (plan check, countdown,
+   caps). Remote state is never fed into the machine hook.
+3. **Machine connection and STOP outrank all session and video work.** The session code runs beside
+   the machine, never in its path. A video stream that stalls, a camera that is busy, a decoder that
+   heats the phone: none of them may delay a BLE write or cover STOP (phase 2 adds thermal rules).
+4. **A server or network drop never affects a set** (commit 07cf71ba8's rule). A failed poll backs
+   off and asks again; a 401 or a vanished session stops the channel only, never the screen and
+   never the link (no `onGateLost`). A set's result that cannot be sent waits on the device and goes
+   again with the same id.
+5. **Video is only between participants and never recorded.** Recording stays the separate opt-in
+   "Record to my Photos", for one's own set, on one's own device.
+
+How these are held in code: `lib/together.ts`, `components/TogetherSession.jsx` and
+`views/TogetherJoin.jsx` import nothing from `lib/vitruvian`, not the machine hook, not the
+rotation's set functions (`gate.test.js` rule 7 and `together.test.js` "cannot reach a machine").
+The hook is handed data by the trainer (the live count, a finished set after it is logged) and
+returns nothing the trainer acts on. `VitruvianTrainer.together.test.jsx` "safety" feeds hostile
+snapshots (made-up `start`/`stop` fields, someone else's turn, a 100 kg live count, an ended
+session) and every kind of failed poll (502, 401, 404, offline), idle and mid-set, and asserts that
+`fake.command.landed` (every BLE write) does not change and that the set finishes and is logged.
+
+## Session model
+
+| | |
+|---|---|
+| Id | `ts_` + 16 url-safe characters (96 random bits). In paths only, never shown. |
+| Code | 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O/1/I/L), unique among live sessions. |
+| Link | `<origin>/#/together/<code>`, shown as a QR on the host's screen. |
+| Life | 3 hours at most; the host ends it; a new session by the same host ends the last. |
+| Kept | `DATA_DIR/together.json` (temp-then-rename, 0600) on every change but the live count, so a redeploy mid-class keeps the session, its people, the order and the results. Ended and expired sessions are dropped from the file. |
+
+**Roles.**
+
+- **Host**: an admin or someone with "May use the Vitruvian" (the trainer's own gate). Starts it,
+  runs the studio machine, publishes the studio people and the class, moves the turn, ends it.
+  The host's other devices (the house iPad, a phone on the TV) open the same code and read the
+  session as the host (`self: true`).
+- **Studio lifter**: anyone on the host's rotation (`lib/machine-rotation.ts`): the host, coached
+  members, partner-session friends, guests. They have no device role; the host's phone posts their
+  live count and results. Shown by first name; their key is opaque, the host's own reference (the
+  rotation id) stays in the host's answer only.
+- **Remote lifter**: someone at home with an MJH Training account, signed in on their own phone.
+  Joins with the code (the host gives it to them: that is the invite). Posts their own live count
+  and results, for themselves only. At most 4.
+- **Camera** (phase 2): a device that only sends a picture (the house iPad facing the machine or
+  the coach). Signed in as the host. No machine, no posts beyond signalling.
+- **Display** (phase 2): a device that only shows (a second TV, a tablet). Signed in as the host.
+
+**Sizes.** Host plus up to 6 studio people (the rotation's own limit, `MAX_PEOPLE`; Michael's
+class has about 4) plus up to 4 at home, plus camera devices. 120 sets a person a session.
+
+**People, stations and the turn.** Each person is `{ key, name, where: studio|remote, status,
+station }`. For the studio, `status` is the rotation board's (`on`, `next`, `stations`, `rest`,
+`done`), published by the host after every change. The **order** is every person's key once: the
+studio people in rotation order first, then the people at home in the order they joined; the host
+can move anyone up. **The turn** is one key in the order: whose turn it is at the Vitruvian.
+
+- It moves on when the person whose turn it is finishes a set (their result arrives), or when the
+  host taps Next turn.
+- On the host's phone it follows the studio rotation: when the machine's person changes (or a set
+  starts), the turn goes to them, unless someone at home holds it. A remote turn is never taken away
+  by the studio machine; it ends with that person's set or the host's tap.
+- Someone at home whose turn it is sees "Your turn. Press Start when you are ready." Nothing else
+  happens. They may also lift out of turn: their own machine, their own call.
+- **Who shows big** is not the turn but who is lifting: a live count on the channel (the turn holder
+  first if several). A studio set on the host's own machine always shows big on the host's TV.
+
+**The class.** A studio class (`lib/trainer-classes.ts`: 3 circuits × 4 stations, one of them the
+Vitruvian, about 45 minutes) runs as the host's rotation in Group circuit. The host publishes `cls`:
+the class name, circuit n of N, round r of R, the station names. People at home follow the same
+circuit: their own Vitruvian is their Vitruvian station; for the other stations they follow the
+circuit (phase 1 shows the circuit, round and station names; phase 1b adds the shared clock below).
+Whenever someone reaches the Vitruvian station and lifts, they show up big on the TV; the rest of
+the time they are tiles or rows on the leaderboard.
+
+What phase 1 does not do: the trainer's Group circuit has no timer of its own (the host ticks
+stations; the workout's `CircuitPlayer` is the only circuit clock, and it is not in the trainer).
+So phase 1 shares the class's position (circuit, round, stations), not a running clock. **Phase 1b**
+moves the circuit clock into the session: the host publishes `{ startedAt, station sec, rest sec }`
+once per circuit and every screen runs the same countdown from it (the TV already runs its own clock
+from `setStart` the same way); a remote person's station card follows it.
+
+## Transport: long poll on our api
+
+| | SSE | WebSocket | Polling | **Long poll** (chosen) |
+|---|---|---|---|---|
+| Server | `text/event-stream` on node:http, easy | an upgrade handler and framing by hand, or a new dependency (`ws`): the api has three on purpose | trivial | trivial: hold the answer until the revision moves |
+| Our nginx (`web/nginx.conf.template`) | buffered by default on `/api/`: needs `X-Accel-Buffering: no` from the api or `proxy_buffering off` | needs `proxy_set_header Upgrade` / `Connection "upgrade"`: not there today | works | works: an ordinary request; `proxy_read_timeout` is 300 s, the wait is 25 s at most |
+| Cloudflare | works, but cuts a stream idle for 100 s (heartbeats needed); some plans buffer | works (WebSockets are on by default) | works | works: answers come well inside 100 s |
+| The iPhone app | `EventSource` cannot send headers: the app signs in with `Authorization: Bearer` plus the Cloudflare Access headers (`lib/api.js` `remoteHeaders`); a token in the URL would land in access logs; `fetch` streaming in WKWebView works but is untested here | the same header problem for the browser `WebSocket` | `lib/api.js` as is | `lib/api.js` as is: bearer, Access headers, timeouts, all of it |
+| Latency | instant | instant | the poll interval | instant on a change (one round trip) |
+| Tests | new harness | new harness | the existing `api` mock | the existing `api` mock |
+
+So the channel is `GET /api/together/sessions/{id}?since=<rev>&wait=20`: the server answers at once
+when the revision is newer, else holds the request until something changes (any post bumps the
+revision and answers every waiting request) or 20 s pass. The client asks again at once; on no
+answer, a 5xx or a proxy's page it backs off 2, 4, 8, 16, 30 s; on 401 or 404 it stops (the session
+is over for this device). Nothing to change on deploy.
+
+What it costs: one open request per device in the session (at most about 15), each answered at most
+every 20 s when nothing happens, and on every change: a rep is one change, so about one round of
+answers every 2 to 3 s while someone lifts. The live count itself goes up as one small POST per
+change, one in flight at a time, the newest winning (`createLiveSender`).
+
+**Phase 2 signalling rides the same channel.** WebRTC offers, answers and ICE candidates are a few
+KB, a handful per connection: `POST /signal { to, data }` queues them for the recipient, and the
+recipient's next long-poll answer carries them (`signals: [...]`, removed once delivered). Long poll
+answers within one round trip, which is fine for call setup.
+
+**When to move off it.** If the live count needs to be smoother than one round trip, or the device
+count grows past about 30, switch the snapshot to SSE over `fetch` streaming (the api sends
+`X-Accel-Buffering: no` and a comment line every 15 s; nginx then needs nothing). WebSocket only if
+a phase brings its own (LiveKit, below), on its own path.
+
+## Leaderboard
+
+Worked out on the server from the results (`api/together-score.js`, tests in
+`api/test/server-together.test.js`), sent in every snapshot, so every screen shows the same
+numbers. One set scores:
+
+- **1 point a working rep;**
+- **1 point per 100 kg moved** (reps × the load of a rep, both cables; an Echo set's load is the
+  mean the machine measured);
+- **Echo: 1 point per 10 kg of the set's peak** (both cables);
+- **the heart: each minute of the set scores its heart-rate zone, 1 to 5.** The zone is worked out on
+  the lifter's own phone (`hrZone`, from their birth year, which never leaves the phone); the
+  session gets the bpm and the zone. No reading, no heart points.
+
+A person's points are the sum, rounded at the end; ties share a rank. The columns: points, reps, kg
+moved, the best Echo peak, heart points. Weights are kg on the wire and in the file; each screen
+shows its own unit. The line under the board says how points are made, in one sentence.
+
+**Another board exists on an unmerged branch** (`mjh-leaderboard`: a board on partner sessions at
+`#/board/<code>` that scores each set against the person's own best and never shows raw weight).
+This session's board follows this brief (raw load, Echo peaks, heart points) and shares no code or
+names with it. One of the two should win before both ship (open question below).
+
+## Results and the queue
+
+A finished set on a machine in the session (studio: on the host's phone; remote: on their own) goes:
+
+1. into the lifter's own history first, exactly as without a session (the session workout, coach
+   mode, partner sessions: `docs/dev/vitruvian.md`);
+2. then into the session as `{ id, at, reps, loadKg, mode, echoPeakKg?, bpm?, zone?, sec? }`, the
+   id being the set's own workout id. It is queued in `localStorage` per signed-in person
+   (`mjh_together_results_v1:<uid>`, separate from the trainer's outbox so neither drops the other's
+   kinds) and sent; the server keeps it once by id (`duplicate: true` on a resend). No answer, a
+   5xx, a proxy page, 429: it waits and goes again every 15 s and when the screen comes back. Ended,
+   gone (401/404), refused (400/403/409): dropped.
+
+A failure anywhere in step 2 cannot reach step 1 or the machine (wrapped, after the log).
+
+## The TV: multi-view from the start
+
+The TV state gets a `together` part (`lib/together.ts` `tvTogether`, strings only; the native side
+lays out and decides nothing). It is compared by its words, so a new snapshot that changes nothing
+pushes nothing (`createTvPusher`). Slots, by role, not by camera:
+
+- **The lifter, big.** A set on the host's machine: the TV's own camera and panel, as before. Someone
+  at home lifting: their name ("Lea's turn"), count, weight and mode, heart in its zone colour, from
+  the channel, and their tile's placeholder where the video goes. Never the host phone's camera
+  under a remote person's name.
+- **The coach tile, always there** (the house iPad's camera or the coach's phone, or the second
+  camera of the lifter's own device, below).
+- **People at home as tiles**: name and a short note (their live reps, Up next, At home).
+- **Between sets: the leaderboard** in the main area, with the class line and who is up next.
+- **Landscape TV**: the strip of tiles is a column on the right (20 %). **Vertical TV** (the
+  existing Rotate left / right): the strip is a row along the bottom (17 %), everything stacked.
+
+Phase 1 fills every tile with a placeholder figure and the name; phase 2 only puts pictures in the
+same slots. Without a session the TV draws exactly as before. For screenshots:
+`-MJHTrainerTVDemo off|left|right -MJHTrainerTVDemoTogether lift|turn|board`.
+
+## Phase 2: video
+
+**Two cameras, one device, is the main setup.** One iPhone or iPad on a stand uses both cameras at
+once (`AVCaptureMultiCamSession`): the **front camera on the Vitruvian and the lifter** (the way
+Michael props the phone facing him; the default machine camera, as the trainer's own camera already
+defaults to `facing: 'user'`), the **back camera on the coach**. Either may be swapped: the machine
+camera is whichever the lifter picked. Both go to the TV at once: the machine tile big, the coach
+tile in the strip.
+
+- **Devices.** `AVCaptureMultiCamSession.isMultiCamSupported` decides, checked at run time: iPhone
+  XS / XR and later, iPad Pro (2018 on) and other iPads with an A12 or newer that report it. Without
+  it: one camera (the lifter's pick), and the coach tile comes from another device.
+- **Load budget.** MultiCam, BLE and the TV share one phone. Check `hardwareCost` and
+  `systemPressureCost` (both must stay under 1.0) and pick formats at 30 fps, 720p for the machine,
+  540p or less for the coach. Watch `ProcessInfo.thermalState` and the session's
+  `systemPressureState`: at `.serious`, drop the coach camera to 15 fps and 360p; at `.critical`,
+  stop the coach camera (its tile shows the placeholder and "Paused, the phone is warm"); never
+  touch the BLE link, the machine hook or STOP. The second camera always degrades first; the
+  machine's picture next; the machine never.
+- **The coach tile, other sources.** The house iPad (a **camera** device: signed in as the host,
+  opens the code, shares its camera, nothing else) or the coach's phone. Any of them fills the
+  coach slot; the host picks which when there are several.
+- **One capture owner.** iOS lets one capture session hold a camera at a time, and WebKit's
+  `getUserMedia` is one (see vitruvian.md "One camera, one user"). MultiCam is native only, so phase
+  2 video is native: the TrainerTV plugin owns the capture session (it already does with a TV) and
+  a native WebRTC stack (Google's `WebRTC.xcframework` or the LiveKit Swift SDK) sends its frames and
+  renders remote tracks straight into the TV's tile views. The page only does the signalling over
+  the session channel and says which slot shows whom.
+- **What each device sends and shows.** A remote lifter sends their machine camera (one track,
+  simulcast 720p / 360p / 180p). The host's phone sends the studio machine camera and, with
+  MultiCam, the coach camera. Only tracks that are shown are subscribed: the TV shows the lifter big
+  plus the coach and 1 or 2 small tiles, so a viewer decodes 2 to 4 tracks, never 8.
+- **Recording**: none. Streams are never written anywhere; the server forwards packets (SFU) or
+  relays them (TURN), and keeps nothing. "Record to my Photos" stays a separate tap for one's own set.
+
+**Mesh or SFU.** Budget: about 8 participants plus cameras, 1 to 3 pictures shown at once.
+
+- **Mesh** (every sender sends to every viewer itself): the lifter at home sending 720p (about 1.5
+  Mbit/s) to 8 viewers needs about 12 Mbit/s of upload from a home connection, and the host's phone
+  encodes one copy per viewer: not workable beyond about 3 or 4 senders and viewers. It is fine for
+  **phase 2a: video to the studio TV only** (each remote lifter sends one stream, to the host's
+  phone; the host phone receives at most 4 and decodes the 1 to 3 shown). Signalling over our
+  channel, coturn for the connections NAT blocks.
+- **SFU** (each sender uploads once, the server forwards): needed for **phase 2b, everyone sees the
+  TV's picture** (people at home see the lifter and the coach too). Estimate for 8 senders with
+  simulcast and 9 viewers each taking one 720p plus two 180p tracks: ingress about 8 × 2.2 = 18
+  Mbit/s, egress about 9 × 2 = 18 Mbit/s, so about 20 Mbit/s each way during a class (about 9 GB a
+  45-minute class each way). CPU: forwarding only, no transcoding: well under one vCPU at this
+  size; memory about 200 to 300 MB. **LiveKit self-hosted** (one Go binary, about 50 MB, built-in
+  TURN over TLS 443, simulcast and per-subscriber layer choice, iOS SDK) is the candidate; it brings
+  its own WebSocket signalling on its own path (`/rtc`, nginx needs the Upgrade headers there) and
+  our api only mints its access tokens for session members. The alternative, mesh with simulcast,
+  does not fix the sender's upload.
+
+**TURN on the VPS (phase 2a).** coturn, a few MB of disk (the disk is about 89 % full: no
+recordings, logs to stdout, nothing kept), UDP 3478 and TLS 5349 (or 443 on its own IP), a relay
+port range opened in the firewall, credentials minted per session by our api (the TURN REST
+scheme: `use-auth-secret`, HMAC of `expiry:uid`, 1 to 3 hours). Cloudflare does not proxy TURN: it
+needs a grey-cloud DNS name (`turn.mjh.yoga`).
+
+```
+# /etc/turnserver.conf (phase 2a)
+listening-port=3478
+tls-listening-port=5349
+fingerprint
+use-auth-secret
+static-auth-secret=<TURN_SECRET, also given to the api>
+realm=turn.mjh.yoga
+cert=/etc/letsencrypt/live/turn.mjh.yoga/fullchain.pem
+pkey=/etc/letsencrypt/live/turn.mjh.yoga/privkey.pem
+min-port=49160
+max-port=49260
+no-cli
+no-multicast-peers
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+log-file=stdout
+```
+
+## Privacy and permissions
+
+- **Joining is the consent**, by a tap after the words: "Your first name, your sets and your live
+  count show to everyone in Michael's session until it ends. Your own phone runs your own machine."
+  Phase 2 adds the camera's own question and a line: "Your camera shows on the studio TV while you
+  lift. Nothing is recorded."
+- **What anyone sees**: first names, opaque keys (`s1`, `r2`, never an account id), the set
+  results and live counts of this session, the class line. Not history, not body data, not the
+  birth year. The host sees each studio person's own reference (the rotation's id), nobody else
+  does. A stranger gets the same 404 as a wrong id.
+- **Who may post**: the host for studio people only; a remote person for themselves only (the key
+  they send is ignored). Budgets per account: `together.host` 30/h, `together.join` 60/h (wrong
+  codes also back off per address and account), `together.host.update` 1800/h, `together.live`
+  7200/h, `together.result` 900/h.
+- **Audit**: create, join, leave and end, with the session id only (never the code). Sets and live
+  counts are not audited (one per rep would flood the log).
+- **Kept**: until the session ends or expires (3 h), then dropped from `together.json`. Each
+  person's own sets live in their own history, as always.
+
+## Failure modes
+
+| What | What happens |
+|---|---|
+| The server restarts mid-class | The session, people, order and results come back from `together.json`; live counts are gone until the next rep; every device's poll fails once, backs off 2 s, and carries on. Sets never notice. |
+| No network on a remote phone | Their machine and sets go on; results queue on the phone and go when it is back; the TV shows them as a tile without a live count. |
+| A poll answers 502 / a proxy page / nothing | Back off 2 to 30 s, ask again. |
+| 401 (signed out) or 404 (ended, removed, never a member) | The channel stops; the panel says "The session has ended."; the queue drops that session's results. The trainer, the link and any set are untouched. |
+| The host's phone dies | The session lives on the server; the host reopens the trainer (the session is kept per device) or ends it from another device signed in as the host. Remote people keep lifting on their own machines. |
+| A remote person leaves | Out of the order; their sets stay on the board until the end. |
+| Two people lift at once | Both live counts show; the turn holder is big, the other a tile. |
+| Video (phase 2) stalls, a camera is taken, the phone heats up | The tile shows its placeholder; the coach camera degrades first; BLE and STOP are never touched. |
+
+## Phases
+
+1. **Done (this change)**: sessions, join by code or link, roles host and remote, the order and the
+   turn, live count, results with an offline queue, the leaderboard, Your turn, the TV's
+   multi-view slots with placeholders, `together.json` across restarts.
+2. **1b**: the circuit clock in the session (one countdown on every screen and the TV), station
+   cards for people at home, the host's order editor beyond "move up".
+3. **2a**: video to the studio TV: MultiCam on the host phone (front = machine, back = coach),
+   remote lifters' machine cameras, the house iPad as a camera device; WebRTC mesh to the host phone
+   only, signalling on the session channel, coturn on the VPS; thermal rules.
+4. **2b**: everyone sees the picture: an SFU (LiveKit self-hosted), simulcast, the split screen on
+   phones too.
+5. **Later**: several machines in the studio (each machine's phone posts for its own people: the
+   model already allows it), the tvOS app as a display device.
+
+## Deploy
+
+Phase 1 needs no nginx, Cloudflare or VPS change: the long poll is an ordinary `/api/` request,
+answered within 25 s, inside the template's `proxy_read_timeout 300s` and Cloudflare's 100 s.
+Check only that any reverse proxy in front of the web container (the VPS's own nginx or Caddy, not
+in this repo) does not cut `/api/` requests under 30 s. The api writes one new file,
+`DATA_DIR/together.json` (0600, small: kilobytes).
+
+## Tests
+
+- `api/test/server-together.test.js`: who hosts and joins, nobody else reads, first names and opaque
+  keys only, the code never audited; who may post for whom; the turn (order, host moves it, a result
+  moves it on, leave); the long poll wakes on a change and times out quietly; results kept once and
+  scored; the end, and a restart that keeps the session; the scoring by itself.
+- `frontend/src/lib/together.test.js`: the channel, the queue, the live sender, a set as a result,
+  your turn, who lifts, the class line, the TV payload in each view and the pusher; the together
+  files import nothing that reaches a machine.
+- `frontend/src/views/TogetherJoin.test.jsx`: preview, consent, join only on the tap.
+- `frontend/src/views/VitruvianTrainer.together.test.jsx`: the host's session and the TV; a studio
+  set's live count and result; joining with a code in Group, leaving; Your turn as words only; a
+  result through a 502 sent again with the same id; the safety rule, idle and mid-set.
+- The Swift (TV tiles, board, turn view) type-checks against the iOS simulator SDK; it has not been
+  run on a device or a TV yet.
