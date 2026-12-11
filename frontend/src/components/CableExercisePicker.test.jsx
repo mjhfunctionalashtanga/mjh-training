@@ -57,10 +57,13 @@ describe('the cable exercise picker', () => {
     expect([...keys].sort((a, b) => a.localeCompare(b))).toEqual(keys)
   })
 
-  it('by equipment: the attachments at the gym, then Bench; nothing on a rope', async () => {
+  it('by equipment: the small groups first, Handles last, each with its count; nothing on a rope', async () => {
     await open()
     await mode('By equipment')
-    expect(heads()).toEqual(['Handles', 'Bar', 'Ankle straps', 'Bench'])
+    expect(groups()).toEqual(['bar', 'ankleStraps', 'bench', 'handles'])
+    expect(heads().map(h => h.replace(/ · \d+$/, ''))).toEqual(['Bar', 'Ankle straps', 'Bench', 'Handles'])
+    for (const g of $$('[data-cable-group]')) expect(g.querySelector('h4').textContent).toBe(`${g.querySelector('h4').textContent.split(' · ')[0]} · ${g.querySelectorAll('[data-cable-ex]').length}`)
+    expect(heads()[0]).toBe('Bar · 9')
     expect($('[data-cable-group="bar"]').textContent).toMatch(/sz bar/i)
     expect($('[data-cable-group="ankleStraps"]').textContent).toMatch(/kickback/i)
     expect(host.textContent).not.toMatch(/rope/i)

@@ -142,9 +142,9 @@ describe('groups', () => {
     expect(azKey(['Cable', 'Cable fly'])('Cable')).toBe('Cable')
   })
 
-  it('by equipment: attachments in order, then Bench (a bench exercise is in both)', () => {
+  it('by equipment: the small groups first, Handles last (a bench exercise is in both)', () => {
     const g = groupCable(items, 'equipment', label)
-    expect(g.map(x => x.key)).toEqual(['handles', 'bar', 'ankleStraps', 'bench'])
+    expect(g.map(x => x.key)).toEqual(['bar', 'ankleStraps', 'bench', 'handles'])
     expect(g.find(x => x.key === 'bench').items.map(x => x.ex.n)).toEqual(['cable incline bench row', 'cable incline fly'])
     expect(g.find(x => x.key === 'handles').items.map(x => x.ex.n)).toContain('cable incline fly')
   })

@@ -52,7 +52,8 @@ function CableExercisePicker({ current, onPick, close }) {
       <Segmented options={MODES.map(m => ({ value: m.value, label: m.label() }))} value={mode} onChange={setMode} />
     </div>
     {groups.map(g => <section key={`${mode}-${g.key}`} aria-label={title(g.key)} data-cable-group={g.key}>
-      <h4 className="sec">{title(g.key)}</h4>
+      {/* By equipment, each header carries its count ("Bar · 9"). */}
+      <h4 className="sec">{mode === 'equipment' ? `${title(g.key)} · ${g.items.length}` : title(g.key)}</h4>
       <div className="list">
         {g.items.map(x => {
           const on = String(x.ex.id) === String(current)

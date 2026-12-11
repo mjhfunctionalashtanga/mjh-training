@@ -161,7 +161,8 @@ export function azKey(names: readonly string[]): (name: string) => string {
 
 /**
  * The list in groups. 'area': by target area, head to toe. 'az': by first letter of the shown
- * name (azKey). 'equipment': by attachment, then a Bench group (a bench exercise is in both). Each group
+ * name (azKey). 'equipment': the small groups first (bar, ankle straps, strap couplers, squat belt, bench), the
+ * handles last, so 250-odd handle rows do not bury them (a bench exercise is in both). Each group
  * is in name order; empty groups are left out. `label` is the name shown (translated).
  */
 export function groupCable<E extends CableSource>(items: readonly CableExercise<E>[], mode: GroupMode, label: (ex: E) => string): CableGroup<E>[] {
@@ -174,7 +175,7 @@ export function groupCable<E extends CableSource>(items: readonly CableExercise<
     order = AREAS
   } else if (mode === 'equipment') {
     for (const it of byName) { put(it.attachment, it); if (it.bench) put('bench', it) }
-    order = [...ATTACHMENTS, 'bench']
+    order = ['bar', 'ankleStraps', 'strapCouplers', 'squatBelt', 'bench', 'handles']
   } else {
     // Nearly every name starts with the same word ("Cable …"), which would put them all under C:
     // a first word shared by most of the list is skipped, for the letter and the order.
