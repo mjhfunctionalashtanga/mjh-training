@@ -62,7 +62,19 @@ const playTones = tones => { for (const [f, d, w, peak] of tones) beep(true, f, 
 const soundsNow = () => { try { return repSoundsOf(useStore.getState().S) } catch { return 'off' } }
 /** Set ends that get the finish sound (the safety stops have their own alarm). `rest`: an open set's end. */
 const FINISH_REASONS = new Set(['complete', 'user', 'stall', 'rest'])
+/**
+ * Whether a hardware keyboard is likely, so the STOP bar may name its keys ("Space or Esc"): a
+ * browser with a fine pointer, never the phone apps. The keys work everywhere either way.
+ */
+export function keyboardLikely() {
+  if (MOBILE) return false
+  try { return typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches } catch { return false }
+}
 
+/** The STOP button's key hint, only where a keyboard is likely. */
+export function StopKeys() {
+  return keyboardLikely() ? <span className="vt-stop-k">{t('Space or Esc')}</span> : null
+}
 
 /**
  * The live count, completed reps from 0: "Form check 0/3" through "3/3" during the calibration reps,

@@ -215,6 +215,37 @@ describe('the live counter: completed reps, from 0', () => {
 // Just Lift with no limit (owner, 2026-12-11: "Just lift should be able to not use any preset reps
 // and just go on"): the machine's own Just Lift frame (rep byte 0xFF), and the set ends when the
 // person stops: STOP, or the handles left at the bottom for 5 s.
+describe('the STOP key hint: only where a keyboard is likely', () => {
+  const real = window.matchMedia
+  afterEach(() => { window.matchMedia = real })
+  const pointer = fine => { window.matchMedia = q => ({ matches: q === '(pointer: fine)' ? fine : false, media: q, addEventListener() {}, removeEventListener() {} }) }
+
+  it('a touch screen: no "Space or Esc" on STOP, and space and Escape still stop a set', async () => {
+    pointer(false)
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } } }))
+    const landed = await connected()
+    expect($('[data-stop]').textContent).toBe('STOP')
+    expect(host.textContent).not.toContain('Space or Esc')
+    await click('[data-start]')
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    const sent = landed.length
+    await key(' ')
+    expect(landed.slice(sent)).toEqual([RESET])
+    await click('[data-start]')
+    await tick(3100)
+    const sent2 = landed.length
+    await key('Escape')
+    expect(landed.slice(sent2)).toEqual([RESET])
+  })
+
+  it('a mouse or trackpad: the hint shows', async () => {
+    pointer(true)
+    await connected()
+    expect($('[data-stop] .vt-stop-k').textContent).toBe('Space or Esc')
+  })
+})
+
 describe('Just Lift with no limit: an open set', () => {
   const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
   const reps = async n => { for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }

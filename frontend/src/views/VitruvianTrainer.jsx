@@ -42,7 +42,7 @@ import { Button, Row, Section, Segmented, Stepper } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { classesOf, nextClass, findClasses, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
-import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopKeys, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import {
   saveCap, passIsAdmin, coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
@@ -864,7 +864,7 @@ function Trainer({ pass, onGateLost }) {
     </>}
 
     <div className="vt-stop-bar">
-      <button className="vt-stop" data-stop onClick={stop}>{t('STOP')}<span className="vt-stop-k">{t('Space or Esc')}</span></button>
+      <button className="vt-stop" data-stop onClick={stop}>{t('STOP')}<StopKeys /></button>
     </div>
   </div>
 }

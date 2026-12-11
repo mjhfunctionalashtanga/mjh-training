@@ -28,7 +28,7 @@ import { exerciseNameText } from '../lib/format.js'
 import { exOr } from '../lib/exercises.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { Button, Stepper } from './ui.jsx'
-import { useVitruvianPass, useVitruvianMachine, RepCounter, alarmText, fmtKg } from './VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianMachine, RepCounter, StopKeys, alarmText, fmtKg } from './VitruvianMachine.jsx'
 import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX } from '../lib/vitruvian/control.ts'
 
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
@@ -216,7 +216,7 @@ function MachineDock({ pass, onGateLost, onFill }) {
   const body = compact ? <div className="vwp vwp-compact" ref={boxRef} data-vitruvian-workout data-compact role="region" aria-label={t('Vitruvian trainer')}>
     <style>{CSS}</style>
     {alarm && <div role="alert" className="vt-alarm" data-alarm={alarm.kind}><b>{alarmText(alarm)}</b></div>}
-    {loaded && <button className="vt-stop vwp-stop" data-vit-stop onClick={machine.stop}>{t('STOP')}<span className="vt-stop-k">{t('Space or Esc')}</span></button>}
+    {loaded && <button className="vt-stop vwp-stop" data-vit-stop onClick={machine.stop}>{t('STOP')}<StopKeys /></button>}
   </div> : <div className="vwp" ref={boxRef} data-vitruvian-workout role="region" aria-label={t('Vitruvian trainer')}>
     <style>{CSS}</style>
     <div className="vwp-status">
@@ -265,12 +265,12 @@ function MachineDock({ pass, onGateLost, onFill }) {
       </div>}
     </>}
 
-    {loaded && <button className="vt-stop vwp-stop" data-vit-stop onClick={machine.stop}>{t('STOP')}<span className="vt-stop-k">{t('Space or Esc')}</span></button>}
+    {loaded && <button className="vt-stop vwp-stop" data-vit-stop onClick={machine.stop}>{t('STOP')}<StopKeys /></button>}
 
     {countdown !== null && <div className="vt-count vwp-count" data-vit-countdown={countdown}>
       <div className="vt-count-n">{countdown}</div>
       <Button onClick={machine.stop} data-vit-cancel>{t('Cancel')}</Button>
-      <button className="vt-stop vwp-stop" onClick={machine.stop}>{t('STOP')}<span className="vt-stop-k">{t('Space or Esc')}</span></button>
+      <button className="vt-stop vwp-stop" onClick={machine.stop}>{t('STOP')}<StopKeys /></button>
     </div>}
   </div>
   // On document.body, above the circuit player (z 95) and the sheets (z 100): STOP is never covered.
