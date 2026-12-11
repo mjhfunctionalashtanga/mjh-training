@@ -6257,7 +6257,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "آیفونت این را به سرویس گفتار Apple می‌فرستد.",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "شروع و توقف با صدا",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "برای شروع ۳-۲-۱ بگو «start set» و برای توقف «stop» (به انگلیسی). صدا فقط یک امکان اضافه است: دکمه STOP، کلید فاصله و Escape همیشه متوقف می‌کنند و راه مطمئن همین‌ها هستند.",
   "Listening for “start set” and “stop”": "در حال گوش دادن برای «start set» و «stop»",
   "Not listening right now": "الان گوش نمی‌دهد",
   "Voice start and stop is not available here.": "شروع و توقف با صدا اینجا در دسترس نیست.",
@@ -6289,4 +6288,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "ویدیوها روی این دستگاه می‌مانند. چیزی بارگذاری نمی‌شود.",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "ست آخر {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "بگویید «start set» یا «stop»",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "بگویید «start set» تا ست فوراً و بدون 3-2-1 شروع شود، یا «stop» برای توقف (به انگلیسی). صدا فقط یک امکان اضافه است: دکمهٔ STOP، کلید فاصله و Escape همیشه متوقف می‌کنند و راه مطمئن همین‌ها هستند.",
 }

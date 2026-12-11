@@ -598,17 +598,52 @@ describe('voice start and stop (a setting, off by default)', () => {
     expect($('[data-voice-commands]').getAttribute('data-voice-commands')).toBe('listening')
   })
 
-  it('"start set" (final) runs the same start as the button: the 3-2-1, then the same frame', async () => {
+  // Owner, 2026-12-11: "I don't think I need the countdown when I say start set".
+  it('"start set" (final) runs the same start as the button, with no 3-2-1: the same frame at once', async () => {
     known(); commandsOn()
     const landed = await connected()
     await hear('start set', false)
     expect($('[data-countdown]')).toBeNull()
-    await hear('Start set.')
-    expect($('[data-countdown]').getAttribute('data-countdown')).toBe('3')
     expect(landed).toHaveLength(2)
-    await tick(3100)
+    await hear('Start set.')
+    expect($('[data-countdown]')).toBeNull()
+    await tick(50)
     expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
     expect($('[data-live]')).not.toBeNull()
+  })
+
+  it('the Start button still counts down 3-2-1 with voice on', async () => {
+    known(); commandsOn()
+    const landed = await connected()
+    await click('[data-start]')
+    expect($('[data-countdown]').getAttribute('data-countdown')).toBe('3')
+    await tick(1000)
+    expect(landed).toHaveLength(2)
+    await tick(2100)
+    expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
+  })
+
+  it('a voice start says "Go" in the rep sounds chosen (Voice: the word)', async () => {
+    known(); commandsOn()
+    useStore.getState().update(s => { s.vitRepSounds = 'voice' })
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    await connected()
+    await hear('start set')
+    expect(said.mock.calls.map(c => c[0])).toContain('Go!')
+    said.mockRestore()
+  })
+
+  it('voice start keeps the plan check: a first set over 5 kg is refused, nothing is sent', async () => {
+    commandsOn()
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } } }))
+    const landed = await connected()
+    await act(async () => [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Echo').click())
+    // Echo is refused as anyone's first set on a machine (trainerPlan), voice or tap.
+    await hear('start set')
+    await tick(50)
+    expect(landed).toHaveLength(2)
+    expect($('[data-live]')).toBeNull()
   })
 
   it('"start", "go" and a sentence around "start set" start nothing', async () => {
@@ -1777,6 +1812,72 @@ describe('the camera mirror and the TV', () => {
     await tick(10)
     expect(localStorage.getItem('mjh_vitruvian_tv_rotation_v1')).toBe('left')
     expect(tv.update.mock.calls[tv.update.mock.calls.length - 1][0].rotation).toBe('left')
+  })
+
+  // Owner, 2026-12-11: "Turning on the camera doesn't make it clear that I then also need to click
+  // Start Set": the camera pushed Start off a phone's screen. It now sits right under the picture.
+  it('camera on and idle: Start set sits right after the picture, before Back camera / Record, and starts the countdown', async () => {
+    known()
+    const landed = await connected()
+    await click('[data-camera]')
+    expect(host.querySelectorAll('[data-start]')).toHaveLength(1)
+    const under = $('[data-start-under-camera]')
+    expect(under).not.toBeNull()
+    expect($('[data-lift-camera]').contains(under)).toBe(true)
+    expect(under.previousElementSibling.classList.contains('lc-stage')).toBe(true)
+    expect(under.nextElementSibling.classList.contains('lc-bar')).toBe(true)
+    expect(under.querySelector('[data-start]').disabled).toBe(false)
+    await click('[data-start]')
+    expect($('[data-countdown]').getAttribute('data-countdown')).toBe('3')
+    // during the countdown and the set it is gone; STOP is where it always is
+    expect($('[data-start-under-camera]')).toBeNull()
+    await tick(3100)
+    expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
+    expect($('[data-start-under-camera]')).toBeNull()
+    expect($('[data-stop]')).not.toBeNull()
+    await click('[data-stop]')
+    await tick(50)
+    expect($('[data-start-under-camera] [data-start]')).not.toBeNull()
+    // camera off: back at the end of the Set card
+    await click('[data-camera-off]')
+    expect($('[data-start-under-camera]')).toBeNull()
+    expect(host.querySelectorAll('[data-start]')).toHaveLength(1)
+  })
+
+  it('Start under the camera is disabled when not connected, like the one in the Set card', async () => {
+    await mount()
+    await click('[data-camera]')
+    expect($('[data-start-under-camera] [data-start]').disabled).toBe(true)
+  })
+
+  it('the quick Voice switch beside Start is the voice start setting; "start set" then starts at once', async () => {
+    const rec = fakeRecognition()
+    globalThis.SpeechRecognition = rec.Rec
+    try {
+      known()
+      useStore.getState().update(s => { s.vitVoiceCommands = false; s.vitRepSounds = 'off' })
+      const landed = await connected()
+      await click('[data-camera]')
+      const q = $('[data-start-under-camera] [data-voice-quick]')
+      expect(q.getAttribute('aria-pressed')).toBe('false')
+      expect($('[data-voice-hint]')).toBeNull()
+      await click('[data-voice-quick]')
+      expect(useStore.getState().S.vitVoiceCommands).toBe(true)
+      expect($('[data-voice-quick]').getAttribute('aria-pressed')).toBe('true')
+      expect($('[data-voice-hint]').textContent).toContain('Say “start set” or “stop”')
+      expect($('[data-voice-hint]').getAttribute('data-voice-hint')).toBe('listening')
+      // the setting further down follows it
+      expect($('[data-voice-commands-setting] button.on').textContent).toBe('On')
+      const r = rec.made.filter(x => x.continuous && !x.aborted).at(-1)
+      await act(async () => { r.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'start set' }], { isFinal: true })] }) })
+      await tick(50)
+      expect($('[data-countdown]')).toBeNull()
+      expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
+      await click('[data-stop]')
+      await tick(50)
+      await click('[data-voice-quick]')
+      expect(useStore.getState().S.vitVoiceCommands).toBe(false)
+    } finally { delete globalThis.SpeechRecognition }
   })
 })
 

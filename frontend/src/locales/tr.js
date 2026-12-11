@@ -6291,7 +6291,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "iPhone'un bunu Apple'ın konuşma hizmetine gönderir.",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "Sesle başlat ve durdur",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "3-2-1'i başlatmak için “start set”, durdurmak için “stop” de (İngilizce). Ses yalnızca bir ek: STOP düğmesi, boşluk tuşu ve Escape her zaman durdurur ve kesin yol onlardır.",
   "Listening for “start set” and “stop”": "“start set” ve “stop” için dinliyor",
   "Not listening right now": "Şu anda dinlemiyor",
   "Voice start and stop is not available here.": "Sesle başlatma ve durdurma burada kullanılamıyor.",
@@ -6323,4 +6322,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "Videolar bu cihazda kalır. Hiçbir şey yüklenmez.",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "son set {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "“start set” ya da “stop” deyin",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Seti 3-2-1 olmadan hemen başlatmak için “start set”, durdurmak için “stop” deyin (İngilizce). Ses yalnızca bir ek: STOP düğmesi, boşluk tuşu ve Escape her zaman durdurur ve güvenli yol onlardır.",
 }

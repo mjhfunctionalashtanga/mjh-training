@@ -6287,7 +6287,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "Jūsų iPhone tai siunčia Apple kalbos paslaugai.",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "Pradėti ir sustabdyti balsu",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Pasakykite „start set“, kad prasidėtų 3-2-1, arba „stop“, kad sustabdytumėte (angliškai). Balsas tik papildomas: mygtukas STOP, tarpo klavišas ir Escape visada sustabdo ir yra patikimas būdas.",
   "Listening for “start set” and “stop”": "Klausausi „start set“ ir „stop“",
   "Not listening right now": "Šiuo metu neklausau",
   "Voice start and stop is not available here.": "Pradėti ir sustabdyti balsu čia negalima.",
@@ -6319,4 +6318,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "Vaizdo įrašai lieka šiame įrenginyje. Niekas neįkeliama.",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "paskutinis priėjimas {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "Sakykite „start set“ arba „stop“",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Sakykite „start set“, kad serija prasidėtų iš karto, be 3-2-1, arba „stop“, kad sustabdytumėte (angliškai). Balsas tik priedas: STOP mygtukas, tarpo klavišas ir Escape visada sustabdo ir yra patikimas būdas.",
 }

@@ -6291,7 +6291,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "Tu iPhone envía esto al servicio de voz de Apple.",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "Iniciar y parar con la voz",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Di «start set» para empezar el 3-2-1, o «stop» para parar (en inglés). La voz es un extra: el botón STOP, la barra espaciadora y Escape siempre paran, y son la forma segura.",
   "Listening for “start set” and “stop”": "Escuchando «start set» y «stop»",
   "Not listening right now": "No escucha ahora mismo",
   "Voice start and stop is not available here.": "Iniciar y parar con la voz no está disponible aquí.",
@@ -6323,4 +6322,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "Los vídeos se quedan en este dispositivo. No se sube nada.",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "última serie {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "Di «start set» o «stop»",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Di «start set» para empezar la serie al instante, sin 3-2-1, o «stop» para parar (en inglés). La voz es un extra: el botón STOP, la barra espaciadora y Escape siempre paran, y son la forma segura.",
 }

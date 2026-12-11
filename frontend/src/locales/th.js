@@ -6302,7 +6302,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "iPhone ของคุณส่งเสียงนี้ไปยังบริการเสียงพูดของ Apple",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "เริ่มและหยุดด้วยเสียง",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "พูด “start set” เพื่อเริ่มนับ 3-2-1 หรือ “stop” เพื่อหยุด (เป็นภาษาอังกฤษ) เสียงเป็นเพียงทางเสริม ปุ่ม STOP แป้นเว้นวรรค และ Escape หยุดได้เสมอ และเป็นวิธีที่แน่นอน",
   "Listening for “start set” and “stop”": "กำลังฟัง “start set” และ “stop”",
   "Not listening right now": "ตอนนี้ไม่ได้ฟัง",
   "Voice start and stop is not available here.": "ที่นี่ใช้การเริ่มและหยุดด้วยเสียงไม่ได้",
@@ -6334,4 +6333,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "วิดีโออยู่ในอุปกรณ์นี้เท่านั้น ไม่มีการอัปโหลดใดๆ",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "เซ็ตล่าสุด {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "พูดว่า “start set” หรือ “stop”",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "พูดว่า “start set” เพื่อเริ่มเซ็ตทันทีโดยไม่มี 3-2-1 หรือ “stop” เพื่อหยุด (เป็นภาษาอังกฤษ) เสียงเป็นแค่ส่วนเสริม: ปุ่ม STOP, สเปซบาร์ และ Escape หยุดได้เสมอ และเป็นวิธีที่แน่นอน",
 }

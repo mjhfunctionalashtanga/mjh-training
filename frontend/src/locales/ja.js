@@ -6223,7 +6223,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "iPhoneはこれをAppleの音声サービスに送信します。",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "音声でスタートとストップ",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "「start set」で3-2-1を開始、「stop」で停止します（英語で）。音声は補助です。STOPボタン、スペースキー、Escapeはいつでも停止でき、確実な方法です。",
   "Listening for “start set” and “stop”": "「start set」と「stop」を聞いています",
   "Not listening right now": "今は聞いていません",
   "Voice start and stop is not available here.": "ここでは音声でのスタートとストップは使えません。",
@@ -6255,4 +6254,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "ビデオはこのデバイスにだけ残ります。何もアップロードされません。",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "前のセット {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "「start set」か「stop」と言ってください",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "「start set」と言うと 3-2-1 なしですぐにセットが始まり、「stop」で止まります（英語で）。音声はおまけです。STOP ボタン、スペースキー、Escape はいつでも止められ、確実な方法です。",
 }

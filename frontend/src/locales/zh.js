@@ -6291,7 +6291,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "你的 iPhone 会把这段语音发送到 Apple 的语音服务。",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "语音开始与停止",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "说“start set”开始 3-2-1 倒数，说“stop”停止（请用英语）。语音只是辅助：STOP 按钮、空格键和 Esc 一定能停止，才是可靠的方式。",
   "Listening for “start set” and “stop”": "正在聆听“start set”和“stop”",
   "Not listening right now": "目前没有在聆听",
   "Voice start and stop is not available here.": "这里无法使用语音开始与停止。",
@@ -6323,4 +6322,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "视频只保存在此设备上，不会上传任何内容。",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "上一组 {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "说“start set”或“stop”",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "说“start set”立即开始这组，不倒数 3-2-1；说“stop”停止（用英文）。语音只是辅助：STOP 按钮、空格键和 Escape 随时都能停止，才是可靠的方法。",
 }

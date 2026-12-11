@@ -6257,7 +6257,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "iPhone của bạn gửi nội dung này tới dịch vụ giọng nói của Apple.",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "Bắt đầu và dừng bằng giọng nói",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Nói “start set” để bắt đầu đếm 3-2-1, hoặc “stop” để dừng (bằng tiếng Anh). Giọng nói chỉ là cách thêm: nút STOP, phím cách và Escape luôn dừng được, và đó mới là cách chắc chắn.",
   "Listening for “start set” and “stop”": "Đang nghe “start set” và “stop”",
   "Not listening right now": "Hiện không nghe",
   "Voice start and stop is not available here.": "Không dùng được bắt đầu và dừng bằng giọng nói ở đây.",
@@ -6289,4 +6288,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "Video chỉ ở trên thiết bị này. Không có gì được tải lên.",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "hiệp trước {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "Nói “start set” hoặc “stop”",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Nói “start set” để bắt đầu hiệp ngay, không cần 3-2-1, hoặc “stop” để dừng (bằng tiếng Anh). Giọng nói chỉ là phần thêm: nút STOP, phím cách và Escape luôn dừng được, và đó là cách chắc chắn.",
 };

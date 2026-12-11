@@ -98,9 +98,10 @@ async function keepVideo(blob, name) {
 /**
  * The camera at the top of the lift view. `overlay`: { big, of, line, kg, mode, who, color, time, heart }
  * from the trainer (lib/lift-camera.ts countParts), `inSet` a countdown or a set running,
- * `nativeCamera` the TV has the camera (useTrainerTV), `tv` its plugin.
+ * `nativeCamera` the TV has the camera (useTrainerTV), `tv` its plugin, `action` what goes right under
+ * the picture, above its buttons (the trainer's Start set while idle).
  */
-export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCamera = false, tv = null }) {
+export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCamera = false, tv = null, action = null }) {
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const [status, setStatus] = useState('starting')
@@ -278,6 +279,7 @@ export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCa
         </div>
       </div>
     </div>
+    {action}
     <div className="lc-bar">
       <Button size="small" icon="swap" onClick={() => onFacing(facing === 'user' ? 'environment' : 'user')} disabled={recording} data-camera-flip>{facing === 'user' ? t('Back camera') : t('Front camera')}</Button>
       <Button size="small" icon="camera" variant={armed || recording ? 'primary' : 'tinted'} aria-pressed={armed || recording} onClick={tapRecord} disabled={!cameraOn} data-record={recording ? 'recording' : armed ? 'armed' : 'off'}>

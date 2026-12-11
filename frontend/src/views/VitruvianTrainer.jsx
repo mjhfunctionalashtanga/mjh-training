@@ -50,6 +50,7 @@ import { isTrainerSession, canJoin, newTrainerSession, doneRows, sessionIdle, se
 import { honestEnd } from '../lib/forgotten-workout.js'
 import { markDiscarded } from '../lib/watch-sync.js'
 import { finishWorkoutNow } from '../sheets.jsx'
+import { unlock } from '../lib/sound.js'
 import {
   saveCap, passIsAdmin, coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome,
@@ -235,7 +236,10 @@ function Trainer({ pass, onGateLost }) {
   // ---------------------------------------------------------------------------------------------
   // A set (the machine hook checks the plan, counts down and starts; this decides who it is for)
 
-  /** Start tapped (or Just Lift, `{ justLift: true }`: your own set, no exercise, the same flow). */
+  /**
+   * Start tapped (or Just Lift, `{ justLift: true }`: your own set, no exercise, the same flow).
+   * `{ voice: true }`: "start set" said aloud: the same checks, sent at once without the 3-2-1.
+   */
   const start = opts => {
     if (!machine.canStart) return
     const r0 = rotRef.current
@@ -249,6 +253,7 @@ function Trainer({ pass, onGateLost }) {
       lifter,
       choice: { mode: val.mode, reps: val.reps, open: justLift && justLiftOpen, kgPerCable: val.kgPerCable, echoLevel: val.echoLevel, eccentricPct: val.eccentricPct },
       unit,
+      countdown: opts?.voice !== true,
       onArmed: () => {
         // Your own set (alone, or your turn in a rotation) runs inside the session workout, so the
         // phone's workout session (live heart rate) is already on while you lift.
@@ -855,7 +860,8 @@ function Trainer({ pass, onGateLost }) {
   //     untouched and never wait on voice.
   //   "start set" / "start the set" as the whole utterance, final results only: when connected,
   //     idle, and the weight is within the set's cap, the same start() as the Start button, so the
-  //     plan check and the 3-2-1 run as for a tap. "start" or "go" alone do nothing.
+  //     plan check runs as for a tap; the set is then sent at once with a "Go" (owner, 2026-12-11:
+  //     "I don't think I need the countdown when I say start set"). "start" or "go" alone do nothing.
   const commandsOn = useStore(s => voiceCommandsOf(s.S))
   const [cmdListening, setCmdListening] = useState(false)
   const [cmdProblem, setCmdProblem] = useState('')
@@ -870,7 +876,7 @@ function Trainer({ pass, onGateLost }) {
     stopsHeard.current = final ? 0 : n
     const c = parseVoiceCommand(text)
     if (c === 'stop') { if (fresh && (running || countdown !== null)) stop(); return }
-    if (c === 'start' && final && voiceMayStart) start()
+    if (c === 'start' && final && voiceMayStart) start({ voice: true })
   }
   useEffect(() => {
     if (!commandsOn || !voiceKind || shownView !== 'lift' || micHeld) return
@@ -894,6 +900,19 @@ function Trainer({ pass, onGateLost }) {
     return () => { if (keeperRef.current === k) keeperRef.current = null; k.stop(); setCmdListening(false) }
   }, [commandsOn, voiceKind, shownView, micHeld])
 
+  // Start set, one element (owner, 2026-12-11: "Turning on the camera doesn't make it clear that I then
+  // also need to click Start Set"): with the camera on it moves to right under the picture, above
+  // Back camera / Record; otherwise it ends the Set card. The same start(), the same guards.
+  const startButton = <Button variant="primary" className="vt-start" onClick={() => start()} disabled={!connected || countdown !== null || (rot && !cur)} data-start>{cur ? t('Start set for {0}', cur.name) : t('Start set')}</Button>
+  const startUnderCamera = cameraOn && shownView === 'lift' && (!rot || !!cur)
+  /** The quick Voice switch beside Start: the same setting as "Voice start and stop" below. */
+  const toggleVoice = () => {
+    const on = !commandsOn
+    // Inside the tap: the audio context starts here, so a voice start's "Go" tone can play later (iOS).
+    if (on && repSounds === 'tones') { try { unlock(true) } catch { /* no audio */ } }
+    update(st => { st.vitVoiceCommands = on })
+  }
+
   return <div className="narrow vt" data-vitruvian-trainer>
     <style>{CSS + TOGETHER_CSS}</style>
     {/* The way out, in every state (owner, 2026-12-10: after a set on the iPhone there was none:
@@ -908,7 +927,14 @@ function Trainer({ pass, onGateLost }) {
     </div>
 
     {cameraOn && shownView === 'lift' && <LiftCamera facing={facing} onFacing={setFacing} onClose={() => setCameraOn(false)}
-      overlay={overlay} inSet={inSet} nativeCamera={tv.connected} tv={tv.plugin} />}
+      overlay={overlay} inSet={inSet} nativeCamera={tv.connected} tv={tv.plugin}
+      action={startUnderCamera && !inSet ? <div className="vt-cam-start" data-start-under-camera>
+        {startButton}
+        {voiceKind && <Button variant={commandsOn ? 'primary' : 'tinted'} icon="mic" className="vt-voice-q" aria-pressed={commandsOn} onClick={toggleVoice} data-voice-quick>{t('Voice')}</Button>}
+        {commandsOn && voiceKind && <div className="vt-voice-hint sub" data-voice-hint={cmdListening ? 'listening' : 'off'}>
+          <span className={'vt-dot' + (cmdListening ? ' on' : '')} aria-hidden="true" />{cmdProblem || t('Say “start set” or “stop”')}
+        </div>}
+      </div> : null} />}
 
     {/* The two ways in (owner, 2026-12-10): Start Lifting (the default) and Load a Class, always
         at the top so it is clear where you are. A set, its countdown or a session keeps the lift view. */}
@@ -1054,9 +1080,7 @@ function Trainer({ pass, onGateLost }) {
           ? (firstSet ? t('First set on this machine: {0} lb per cable at most.', capInUnit(cap, 'lb')) : t('Limit: {0} lb per cable.', capInUnit(cap, 'lb')))
           : (firstSet ? t('First set on this machine: {0} kg per cable at most.', fmtKg(cap)) : t('Limit: {0} kg per cable.', fmtKg(cap)))}</p>}
         <Stepper label={t('Reps')} value={val.reps} step={1} min={1} max={30} decimal={false} onChange={v => patch({ reps: Math.round(v) })} />
-        <div className="vt-pad">
-          <Button variant="primary" className="vt-start" onClick={() => start()} disabled={!connected || countdown !== null || (rot && !cur)} data-start>{cur ? t('Start set for {0}', cur.name) : t('Start set')}</Button>
-        </div>
+        {!startUnderCamera && <div className="vt-pad">{startButton}</div>}
       </Section>}
 
       {/* One button (owner, 2026-12-11), hidden when no routine has this exercise; the sheet lists them. */}
@@ -1087,7 +1111,7 @@ function Trainer({ pass, onGateLost }) {
           and a frame saying fewer made a 10-rep set let go after 8 (safety.ts MACHINE_WARMUP_REPS). */}
 
       {/* Voice start and stop: off unless switched on, in the synced profile. */}
-      {voiceKind && <Section title={t('Voice start and stop')} footer={t('Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.')}>
+      {voiceKind && <Section title={t('Voice start and stop')} footer={t('Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.')}>
         <div className="vt-pad" data-voice-commands-setting>
           <Segmented options={[{ value: 'off', label: t('Off') }, { value: 'on', label: t('On') }]} value={commandsOn ? 'on' : 'off'} onChange={v => update(st => { st.vitVoiceCommands = v === 'on' })} />
         </div>
@@ -1166,6 +1190,10 @@ const CSS = `
 .vt-kg-v { display: flex; flex-direction: column; align-items: center; min-width: 120px; }
 .vt-kg-v b { font-size: 48px; font-variant-numeric: tabular-nums; }
 .vt-start { width: 100%; min-height: 56px; font-size: 19px; }
+.vt-cam-start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+.vt-cam-start .vt-start { flex: 1; width: auto; min-width: 0; }
+.vt-voice-q { flex: none; min-height: 56px; }
+.vt-voice-hint { flex-basis: 100%; display: flex; align-items: center; gap: 6px; }
 .vt-listen { display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 8px 12px; margin: 6px 0; font-size: 16px; background: var(--card, rgba(127,127,127,.08)); opacity: .75; }
 .vt-listen.on { opacity: 1; color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, transparent); }
 .vt-listen-t { flex: 1; min-width: 0; }

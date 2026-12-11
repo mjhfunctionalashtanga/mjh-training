@@ -8,7 +8,8 @@
 //
 // The rules it carries, the same on every screen that uses it:
 // - Nothing loads until a Start tap: the plan is checked against every limit (trainerPlan, then the
-//   session's prepareSet), then a cancellable 3-2-1; only its end confirms and sends.
+//   session's prepareSet), then a cancellable 3-2-1; only its end confirms and sends. A voice
+//   "start set" (a setting, off by default) runs the same checks and sends at once with a "Go".
 // - STOP (stop()) cancels a countdown and sends the release whatever the state. While keys are
 //   captured, the space bar and Escape stop too (keydown captured, space never clicks a focused
 //   button while loaded).
@@ -66,6 +67,9 @@ const playTones = tones => { for (const [f, d, w, peak] of tones) beep(true, f, 
 const soundsNow = () => { try { return repSoundsOf(useStore.getState().S) } catch { return 'off' } }
 /** Set ends that get the finish sound (the safety stops have their own alarm). `rest`: an open set's end. */
 const FINISH_REASONS = new Set(['complete', 'user', 'stall', 'rest'])
+/** A voice start's "Go": two rising tones, or the word (rep-cues.ts PHRASES has it, so every locale says it). */
+const GO_TONES = [[784, 0.1, 0, 0.3], [1047, 0.16, 0.12, 0.35]]
+const GO_PHRASE = 'Go!'
 /**
  * Whether a hardware keyboard is likely, so the STOP bar may name its keys ("Space or Esc"): a
  * browser with a fine pointer, never the phone apps. The keys work everywhere either way.
@@ -287,6 +291,12 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
       else { const p = phraseFor(e, c.target); if (p) sayCue(p) }
     }
   }
+  // "Go" as a voice start sends the set (no 3-2-1 to hear): a tone or the word, by the rep sounds.
+  const goCue = () => {
+    const mode = soundsNow()
+    if (mode === 'tones') playTones(GO_TONES)
+    else if (mode === 'voice') sayCue({ text: GO_PHRASE })
+  }
   // "Done" and the finish sound: only once the set ended and the release reached the machine.
   const finishCue = r => {
     const mode = soundsNow()
@@ -376,9 +386,10 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
    * Start tapped: checks the plan against every limit, then a cancellable 3-2-1; only its end
    * confirms and sends. `lifter` {id, name}; `choice` {mode, reps, open, kgPerCable, echoLevel,
    * eccentricPct} (`open`: Just Lift with no rep target); `onArmed()` runs once the plan passed and
-   * the countdown begins. True when the countdown began.
+   * the countdown begins. `countdown: false` (a voice "start set" only): the same checks, then the
+   * set is sent at once with a "Go" cue instead of the 3-2-1. True when the countdown (or set) began.
    */
-  const start = ({ lifter, choice, onArmed, unit = 'kg' }) => {
+  const start = ({ lifter, choice, onArmed, unit = 'kg', countdown: withCountdown = true }) => {
     const s = sessionRef.current
     if (!s || !connected || running || countdownRef.current) return false
     setAlarm(null)
@@ -398,14 +409,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     onArmed?.()
     // Inside the Start tap: the audio context starts here, so the rep sounds can play later (iOS).
     if (soundsNow() === 'tones') unlock(true)
-    let n = COUNTDOWN_FROM
-    setCountdown(n)
-    const timer = setInterval(() => {
-      n--
-      if (n > 0) { setCountdown(n); return }
-      clearInterval(timer)
-      countdownRef.current = null
-      setCountdown(null)
+    const go = () => {
       if (!s.confirm(c)) { setProblem(t('The set was cancelled.')); cb.current.onCancelled?.(); return }
       setCount({ warmup: 0, working: 0, target: c.reps, source: 'position' })
       cueRef.current = { prev: { warmup: 0, working: 0, target: c.reps }, warmup: c.warmupReps ?? WARMUP_REPS, target: c.reps }
@@ -415,6 +419,20 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
       s.startSet(c).then(() => {
         if (s.state === 'running') setSettings(recordLoadedSet(device, lifter.id))
       }, e => { setProblem(e?.message || String(e)); cb.current.onCancelled?.() })
+    }
+    // Voice "start set" (owner, 2026-12-11: "I don't think I need the countdown when I say start
+    // set"): he is in position when he says it, so it starts now, with a short "Go" so he knows the
+    // machine took it. Every check above has run; only the 3-2-1 is skipped. A tap keeps its 3-2-1.
+    if (!withCountdown) { goCue(); go(); return true }
+    let n = COUNTDOWN_FROM
+    setCountdown(n)
+    const timer = setInterval(() => {
+      n--
+      if (n > 0) { setCountdown(n); return }
+      clearInterval(timer)
+      countdownRef.current = null
+      setCountdown(null)
+      go()
     }, 1000)
     countdownRef.current = { timer }
     return true

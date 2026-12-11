@@ -6257,7 +6257,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "Váš iPhone to posílá službě Apple pro rozpoznávání řeči.",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "Spuštění a zastavení hlasem",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Řekněte „start set“ pro odpočet 3-2-1, nebo „stop“ pro zastavení (anglicky). Hlas je jen navíc: tlačítko STOP, mezerník a Escape zastaví vždy a jsou tou jistou cestou.",
   "Listening for “start set” and “stop”": "Poslouchám „start set“ a „stop“",
   "Not listening right now": "Teď neposlouchám",
   "Voice start and stop is not available here.": "Spuštění a zastavení hlasem tu není k dispozici.",
@@ -6289,4 +6288,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "Videa zůstávají v tomto zařízení. Nic se nenahrává na server.",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "poslední série {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "Řekněte „start set“ nebo „stop“",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Řekněte „start set“ a sada začne hned, bez 3-2-1, nebo „stop“ pro zastavení (anglicky). Hlas je jen doplněk: tlačítko STOP, mezerník a Escape zastaví vždy a jsou tou jistou cestou.",
 }

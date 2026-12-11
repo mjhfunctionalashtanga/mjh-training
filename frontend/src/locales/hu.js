@@ -6294,7 +6294,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "Az iPhone-od ezt elküldi az Apple beszédszolgáltatásának.",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "Indítás és leállítás hanggal",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Mondd, hogy „start set” a 3-2-1 indításához, vagy „stop” a leállításhoz (angolul). A hang csak kiegészítés: a STOP gomb, a szóköz és az Escape mindig leállít, és ez a biztos út.",
   "Listening for “start set” and “stop”": "Figyeli: „start set” és „stop”",
   "Not listening right now": "Most nem figyel",
   "Voice start and stop is not available here.": "A hangos indítás és leállítás itt nem érhető el.",
@@ -6326,4 +6325,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "A videók ezen az eszközön maradnak. Semmi sem kerül feltöltésre.",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "utolsó sorozat {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "Mondd: „start set” vagy „stop”",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "Mondd: „start set”, és a sorozat azonnal indul, 3-2-1 nélkül, vagy „stop” a megállításhoz (angolul). A hang csak extra: a STOP gomb, a szóköz és az Escape mindig megállít, és ezek a biztos út.",
 }

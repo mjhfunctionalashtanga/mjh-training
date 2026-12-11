@@ -6370,7 +6370,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "আপনার iPhone এটি Apple-এর স্পিচ সার্ভিসে পাঠায়।",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "ভয়েসে শুরু ও থামানো",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "3-2-1 শুরু করতে “start set” বলুন, থামাতে “stop” (ইংরেজিতে)। ভয়েস শুধু বাড়তি উপায়: STOP বোতাম, স্পেস বার আর Escape সবসময় থামায়, আর সেগুলোই নিশ্চিত উপায়।",
   "Listening for “start set” and “stop”": "“start set” আর “stop” শুনছে",
   "Not listening right now": "এখন শুনছে না",
   "Voice start and stop is not available here.": "এখানে ভয়েসে শুরু ও থামানো পাওয়া যায় না।",
@@ -6402,4 +6401,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "ভিডিও এই ডিভাইসেই থাকে। কিছুই আপলোড হয় না।",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "শেষ সেট {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "বলুন “start set” বা “stop”",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "কোনো 3-2-1 ছাড়াই সঙ্গে সঙ্গে সেট শুরু করতে “start set” বলুন, অথবা থামাতে “stop” (ইংরেজিতে)। ভয়েস একটি বাড়তি সুবিধা: STOP বোতাম, স্পেস বার আর Escape সবসময় থামায়, এবং সেগুলোই নিশ্চিত উপায়।",
 }

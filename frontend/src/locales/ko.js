@@ -6291,7 +6291,6 @@ export default {
   "Your iPhone sends this to Apple’s speech service.": "iPhone이 이것을 Apple 음성 서비스로 보냅니다.",
   // --- Vitruvian trainer: voice start and stop (MJH Training fork) ---
   "Voice start and stop": "음성으로 시작과 정지",
-  "Say “start set” to begin the 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "“start set”이라고 말하면 3-2-1이 시작되고, “stop”이라고 말하면 멈춥니다(영어로). 음성은 보조 수단입니다. STOP 버튼, 스페이스 바, Esc는 항상 멈추며 확실한 방법입니다.",
   "Listening for “start set” and “stop”": "“start set”과 “stop”을 듣는 중",
   "Not listening right now": "지금은 듣고 있지 않음",
   "Voice start and stop is not available here.": "여기서는 음성 시작과 정지를 쓸 수 없습니다.",
@@ -6323,4 +6322,7 @@ export default {
   "Videos stay on this device. Nothing is uploaded.": "비디오는 이 기기에만 남습니다. 아무것도 업로드되지 않습니다.",
   // --- Vitruvian trainer: heart rate on the camera and the TV (MJH Training fork) ---
   "last set {0}": "지난 세트 {0}",
+  // --- Vitruvian trainer: Start under the camera, quick Voice, voice start with no 3-2-1 (MJH Training fork) ---
+  "Say “start set” or “stop”": "“start set” 또는 “stop”이라고 말하세요",
+  "Say “start set” to start the set at once, with no 3-2-1, or “stop” to stop. Voice is an extra: the STOP button, the space bar and Escape always stop, and are the sure way.": "“start set”이라고 말하면 3-2-1 없이 바로 세트가 시작되고, “stop”이라고 말하면 멈춥니다(영어로). 음성은 보조 기능일 뿐입니다. STOP 버튼, 스페이스 바, Escape는 언제나 멈추며 확실한 방법입니다.",
 }
