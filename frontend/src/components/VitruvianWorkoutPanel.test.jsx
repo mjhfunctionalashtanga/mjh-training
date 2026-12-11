@@ -302,6 +302,77 @@ describe('a set inside the workout', () => {
   })
 })
 
+// Owner, 2026-12-10, on the iPhone: after a set, "I selected done and nothing happened". The
+// panel sat on document.body above the sheets (z 150 over 100) and the circuit player (95) and
+// stayed up while connected, so the buttons that leave were under it. Now a sheet or the player
+// on top, with no set loading or running, folds the panel to STOP alone, and both stand on the
+// panel (--vwp-h), never under it.
+describe('the way out after a set', () => {
+  const finishedSet = async () => {
+    session(plain())
+    await mount()
+    const landed = await connect()
+    await click('[data-vit-start]')
+    await tick(3100)
+    await lift(3 + 4)
+    await tick(50)
+    expect($('[data-vit-live]')).toBeNull()
+    return landed
+  }
+
+  it('Finish: the sheet comes up over a folded panel (STOP only), and the workout can be saved and left', async () => {
+    const landed = await finishedSet()
+    expect($('[data-vit-start]')).not.toBeNull()
+    expect(document.documentElement.style.getPropertyValue('--vwp-h')).toMatch(/px$/)
+    expect(document.querySelector('[data-vitruvian-workout] style').textContent).toContain('#modal-root, .cp-screen { bottom: var(--vwp-h, 0px); }')
+    await act(async () => { document.querySelector('.whdr-finish').click() })
+    await tick(10)
+    expect(useUI.getState().sheets.length).toBe(1)
+    expect($('[data-compact]')).not.toBeNull()
+    expect($('[data-vit-start]')).toBeNull()
+    expect($('[data-vit-last]')).toBeNull()
+    expect($('[data-vit-stop]')).not.toBeNull() // still connected: STOP stays on top
+    // "Finish and save": the workout is saved and the panel goes, the machine released and let go
+    const { finishWorkoutNow } = await import('../sheets.jsx')
+    await act(async () => { useUI.setState({ sheets: [] }); finishWorkoutNow() })
+    await tick(50)
+    expect(useStore.getState().S.active).toBeFalsy()
+    expect(useStore.getState().S.workouts).toHaveLength(1)
+    expect($('[data-vitruvian-workout]')).toBeNull()
+    expect(landed[landed.length - 1]).toBe(RESET)
+    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+    expect(document.documentElement.style.getPropertyValue('--vwp-h')).toBe('')
+  }, 30_000)
+
+  it('the circuit player stands on the panel, never under it, and keeps the whole panel to start a station', async () => {
+    session([
+      { id: '0861', sg: 'g1', target: { sets: 2, reps: 10, weight: 20, vitruvian: VIT, sgCircuit: { mode: 'emom', rounds: 2, sec: 60 } }, sets: [row(), row()] },
+      { id: '0025', sg: 'g1', target: { sets: 2, reps: 8, weight: 60 }, sets: [row(60, 8), row(60, 8)] },
+    ])
+    await mount()
+    await act(async () => { useCircuit.getState().openAt(0) })
+    await tick(10)
+    expect($('[data-compact]')).toBeNull()
+    expect($('[data-vit-connect]')).not.toBeNull()
+    expect(document.documentElement.style.getPropertyValue('--vwp-h')).toMatch(/px$/)
+    expect(document.querySelector('[data-vitruvian-workout] style').textContent).toContain('.cp-screen { bottom: var(--vwp-h, 0px); }')
+  })
+
+  it('a sheet opened mid-set does not fold the panel: the live count and STOP stay in front', async () => {
+    session(plain())
+    await mount()
+    await connect()
+    await click('[data-vit-start]')
+    await tick(3100)
+    await act(async () => { document.querySelector('.whdr-finish').click() })
+    await tick(10)
+    expect(useUI.getState().sheets.length).toBe(1)
+    expect($('[data-compact]')).toBeNull()
+    expect($('[data-vit-live]')).not.toBeNull()
+    expect($('[data-vit-stop]')).not.toBeNull()
+  }, 30_000)
+})
+
 describe('on a circuit clock', () => {
   it('an EMOM minute: the machine set is the station\'s Done (the minute is split), and its row carries the machine\'s numbers', async () => {
     session([

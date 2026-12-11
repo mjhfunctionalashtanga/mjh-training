@@ -395,7 +395,9 @@ function Shell() {
   }, [inWorkout])
   // The chat owns the bottom of the screen as well: its composer sits where the tabs would be.
   // The first-launch card has no tabs either: they changed the route behind it.
-  const noTabs = inWorkout || loc.pathname === '/coach' || needsMobileOnboarding || permSteps
+  // The Vitruvian trainer neither: its STOP bar owns the bottom edge (it covered the tabs, so on
+  // the iPhone there was no way out); its header's back goes home.
+  const noTabs = inWorkout || loc.pathname === '/coach' || loc.pathname === '/vitruvian' || needsMobileOnboarding || permSteps
 
   const authed = user || isGuest
   // The first setup is through (sign-in or "Use on this device", and the phone's permission

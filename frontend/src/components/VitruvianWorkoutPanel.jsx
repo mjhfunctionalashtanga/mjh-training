@@ -17,7 +17,7 @@
 // circuit step. STOP is on screen whenever the machine is connected or counting down (in front of
 // the circuit player and any sheet), and space and Escape stop then too, and do nothing else on
 // the page. A set ended by a safety stop is not filled in: "Log these reps" offers it.
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../lib/i18n.js'
 import { useStore } from '../store/useStore.js'
@@ -114,6 +114,7 @@ function MachineDock({ pass, onGateLost, onFill }) {
   const active = useStore(s => s.S.active)
   const user = useStore(s => s.user)
   const run = useCircuit(s => s.run)
+  const sheetsOpen = useUI(s => (s.sheets || []).length > 0)
   const meId = user?.id || 'me'
   const pendingRef = useRef(null)
   const [last, setLast] = useState(null)
@@ -189,12 +190,35 @@ function MachineDock({ pass, onGateLost, onFill }) {
   }
 
   const loaded = connected || countdown !== null || running
-  if (!slot && !loaded && !last && !alarm) return null
+  const shown = !!(slot || loaded || last || alarm)
+  // A sheet over the workout, with no set counting down or running: the panel folds to STOP alone,
+  // so the sheet keeps its room (owner, 2026-12-10: after a set, Done did nothing on the iPhone, as
+  // the panel lay over the buttons that leave). The circuit player keeps the whole panel: a
+  // station's machine set is started from there.
+  const compact = sheetsOpen && !running && countdown === null
+  const boxRef = useRef(null)
+  // The panel's height on the page (--vwp-h): sheets and the circuit player stand on top of it,
+  // never under it, so their buttons (Done, Finish, Back to the workout) stay reachable.
+  useLayoutEffect(() => {
+    const root = typeof document !== 'undefined' ? document.documentElement : null
+    if (!root) return
+    const el = boxRef.current
+    const put = () => root.style.setProperty('--vwp-h', `${el ? Math.ceil(el.getBoundingClientRect().height) : 0}px`)
+    put()
+    const ro = el && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(put) : null
+    ro?.observe(el)
+    return () => { ro?.disconnect(); root.style.removeProperty('--vwp-h') }
+  })
+  if (!shown || (compact && !loaded && !alarm)) return null
 
   const stateText = connected ? t('Connected') : linkState === 'connecting' ? t('Connecting…') : t('Not connected')
   const target = count.target || choice?.reps || 0
   const inWarmup = machine.inWarmup
-  const body = <div className="vwp" data-vitruvian-workout role="region" aria-label={t('Vitruvian trainer')}>
+  const body = compact ? <div className="vwp vwp-compact" ref={boxRef} data-vitruvian-workout data-compact role="region" aria-label={t('Vitruvian trainer')}>
+    <style>{CSS}</style>
+    {alarm && <div role="alert" className="vt-alarm" data-alarm={alarm.kind}><b>{alarmText(alarm)}</b></div>}
+    {loaded && <button className="vt-stop vwp-stop" data-vit-stop onClick={machine.stop}>{t('STOP')}<span className="vt-stop-k">{t('Space or Esc')}</span></button>}
+  </div> : <div className="vwp" ref={boxRef} data-vitruvian-workout role="region" aria-label={t('Vitruvian trainer')}>
     <style>{CSS}</style>
     <div className="vwp-status">
       <span className={'vt-dot' + (connected ? ' on' : '')} aria-hidden="true" />
@@ -262,10 +286,15 @@ function MachineDock({ pass, onGateLost, onFill }) {
 }
 
 const CSS = `
+#modal-root, .cp-screen { bottom: var(--vwp-h, 0px); }
+#modal-root .sheet { max-height: min(90vh, calc(100dvh - var(--sat) - 8px - var(--vwp-h, 0px) - var(--native-kb, 0px))); }
+#modal-root .sheet:has(.picker-search), #modal-root .sheet:has(.kb-lift) { max-height: min(90vh, calc(100dvh - var(--sat) - 8px - var(--vwp-h, 0px) - var(--native-kb, 0px)), calc(var(--picker-visual-height, 100vh) - var(--sat) - 8px)); }
+#modal-root .center { max-height: calc(100dvh - 2 * var(--sat) - 24px - var(--vwp-h, 0px)); }
+.vwp-compact .vt-stop { min-height: 64px; font-size: 28px; }
 .vwp { position: fixed; left: 0; right: 0; bottom: 0; z-index: 150; max-height: 62vh; overflow-y: auto; padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
   background: var(--bg, #fff); border-top: 1px solid var(--line, rgba(127,127,127,.25)); box-shadow: 0 -6px 24px rgba(0,0,0,.18); }
 .vwp > * { max-width: 720px; margin-left: auto; margin-right: auto; }
-.vwp-spacer { height: 40vh; }
+.vwp-spacer { height: calc(var(--vwp-h, 40vh) + 16px); }
 .vwp-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .vwp-status .btn { margin-left: auto; }
 .vwp-what { margin: 8px 0 0; text-align: center; }

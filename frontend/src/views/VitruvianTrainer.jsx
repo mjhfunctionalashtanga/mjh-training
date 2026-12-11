@@ -22,6 +22,8 @@
 // reconnect starts idle; weights over the cap are refused before anything is encoded.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
+import { nav } from '../lib/nav.js'
+import Icon from '../components/Icon.jsx'
 import { t } from '../lib/i18n.js'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -458,6 +460,12 @@ function Trainer({ pass, onGateLost }) {
     } catch (e) { setSetupProblem(e?.message || String(e)) }
   }
   const endTogether = () => { setRot(null); setLast(null) }
+  /** Leaves the trainer, from any state: STOP first (it cancels a countdown and releases a set; it
+   *  never waits on the machine), then home. Unmounting shuts the link down as before. */
+  const leave = () => {
+    try { stop() } catch { /* leaving never waits on the machine */ }
+    nav('/home')
+  }
 
   /** A ticked station is logged for that person, once per round and station. */
   const mark = (personId, idx) => {
@@ -503,7 +511,13 @@ function Trainer({ pass, onGateLost }) {
 
   return <div className="narrow vt" data-vitruvian-trainer>
     <style>{CSS + TOGETHER_CSS}</style>
-    <div className="hdr"><h1 style={{ margin: 0 }}>{t('Vitruvian trainer')}</h1></div>
+    {/* The way out, in every state (owner, 2026-12-10: after a set on the iPhone there was none:
+        no browser back in the app, and STOP's bar covered the tab bar). Sticky, above the
+        countdown; leaving sends STOP first, then goes home without waiting for the machine. */}
+    <div className="hdr vt-hdr">
+      <button type="button" className="iconbtn" data-exit data-back="/home" onClick={leave} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
+      <h1 style={{ margin: 0 }}>{t('Vitruvian trainer')}</h1>
+    </div>
 
     <div className="vt-status">
       <span className={'vt-dot' + (connected ? ' on' : '')} aria-hidden="true" />
@@ -541,6 +555,10 @@ function Trainer({ pass, onGateLost }) {
       upNextText={next ? t('Up next: {0}, {1}', next.name, describe(next)) : ''}
       waitingText={!cur && !finished(rot) ? t('Nobody can take the machine yet: finish your stations.') : ''}
     />}
+
+    {rot && finished(rot) && !running && countdown === null && <div className="vt-pad">
+      <Button variant="primary" className="vt-start" onClick={() => { endTogether(); leave() }} data-finish>{t('Done')}</Button>
+    </div>}
 
     {rot && selClass && selClass.parts.length > 1 && circuitId === selClass.id && <ClassPartBar cls={selClass} part={classSel.part} onNext={running || countdown !== null ? null : nextCircuit} />}
 
@@ -640,6 +658,7 @@ function Trainer({ pass, onGateLost }) {
 
 const CSS = `
 .vt { padding-bottom: 140px; }
+.vt-hdr { position: sticky; top: var(--sat, 0px); z-index: 55; justify-content: flex-start; align-items: center; margin: 0 -4px 6px; padding: 6px 4px; background: var(--bg, #fff); }
 .vt-status { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }
 .vt-status .btn { margin-left: auto; }
 .vt-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line, #bbb); }

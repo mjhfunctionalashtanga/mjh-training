@@ -13,6 +13,7 @@ vi.mock('../lib/api.js', () => ({ api: vi.fn() }))
 const { api } = await import('../lib/api.js')
 const { useStore } = await import('../store/useStore.js')
 const { default: VitruvianTrainer } = await import('./VitruvianTrainer.jsx')
+const { setNav } = await import('../lib/nav.js')
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const RESET = '0a000000'
@@ -588,4 +589,80 @@ describe('leaving', () => {
     expect(landed[landed.length - 1]).toBe(RESET)
     expect(fake.device.gatt.disconnect).toHaveBeenCalled()
   })
+})
+
+// Owner, 2026-12-10, on the iPhone: "I couldn't exit however when completed". The app has no
+// browser back, and STOP's bar lay over the tab bar, so the screen had no way out. Every state
+// has one now: the header's back, which sends STOP first and goes home without waiting.
+describe('the way out', () => {
+  const go = vi.fn()
+  beforeEach(() => { go.mockReset(); setNav(go) })
+  const leave = async () => {
+    const b = $('[data-exit]')
+    expect(b).not.toBeNull()
+    expect(b.disabled).toBe(false)
+    await click('[data-exit]')
+    expect(go).toHaveBeenCalledWith('/home')
+  }
+
+  it('before connecting', async () => {
+    await mount()
+    await leave()
+  })
+
+  it('connected and idle', async () => {
+    await connected()
+    await leave()
+  })
+
+  it('in the countdown: it is cancelled, nothing but a release is sent', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(1000)
+    await leave()
+    await tick(5000)
+    expect(landed.slice(2).every(h => h === RESET)).toBe(true)
+  })
+
+  it('mid-set: STOP goes out before the screen is left', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    let sentAtLeave = null
+    go.mockImplementation(() => { sentAtLeave = landed[landed.length - 1] })
+    await leave()
+    expect(sentAtLeave).toBe(RESET)
+  })
+
+  it('after a set', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } } }))
+    await connected()
+    await liftASet()
+    await tick(50)
+    expect($('[data-live]')).toBeNull()
+    await leave()
+  }, 20_000)
+
+  it('the machine dropped', async () => {
+    await connected()
+    await act(async () => { fake.device.gatt.disconnect() })
+    await tick(50)
+    expect(host.textContent).toContain('Not connected')
+    await leave()
+  })
+
+  it('a session that is done: Done ends it and leaves, and the back is still there', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+    await connected()
+    await click('[data-person="u1"]')
+    await click('[data-together-start]')
+    expect($('[data-finish]')).toBeNull()
+    for (let i = 0; i < 3; i++) { await liftASet(); await tick(50) }
+    expect($('[data-on-now]').textContent).toBe('Everyone is done. Nice work.')
+    expect($('[data-exit]')).not.toBeNull()
+    await click('[data-finish]')
+    expect(go).toHaveBeenCalledWith('/home')
+    expect($('[data-board]')).toBeNull()
+  }, 60_000)
 })
