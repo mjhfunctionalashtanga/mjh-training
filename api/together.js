@@ -268,7 +268,9 @@ export function togetherRoutes({
         const kept = [];
         for (const p of body.studio) {
           const ref = text(p?.ref, 80);
-          const name = firstName(text(p?.name, 80));
+          // First names; "Guest 2" keeps its number, so two guests stay two rows.
+          const full = text(p?.name, 80);
+          const name = /^\S+\s+\d{1,2}$/.test(full) ? full : firstName(full);
           if (!ref || !name || kept.some(x => x.ref === ref)) return json(res, 400, { error: 'every studio person needs a ref and a name', code: 'bad-person' });
           const had = s.people.find(x => x.where === 'studio' && x.ref === ref);
           kept.push({

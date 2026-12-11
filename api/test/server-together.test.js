@@ -114,7 +114,7 @@ test('who may post for whom: the host for the studio, a remote person for themse
   const p = await call('u_host', 'POST', S(id) + '/people', { studio: [{ ref: 'u_host', name: 'Hana Host', status: 'on' }, { ref: 'guest:1', name: 'Guest 1', status: 'next' }] });
   assert.equal(p.status, 200);
   const [hana, guest] = p.body.people.filter(x => x.where === 'studio')
-  assert.deepEqual([hana.name, hana.ref, guest.ref], ['Hana', 'u_host', 'guest:1']);
+  assert.deepEqual([hana.name, hana.ref, guest.name, guest.ref], ['Hana', 'u_host', 'Guest 1', 'guest:1']);
   // Studio people go in before the remote ones.
   assert.deepEqual(p.body.order, [hana.key, guest.key, lea, tim]);
   // The remote view has no refs.
