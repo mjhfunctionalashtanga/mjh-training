@@ -105,8 +105,13 @@ export class WebBluetoothControlTransport implements VitruvianTransport {
   private pollGen = 0
   private connGen = 0
   private queueTail: Promise<unknown> = Promise.resolve()
-  /** Set while an urgent write is under way; queued operations wait for it. */
-  private urgent: Promise<void> | null = null
+  /**
+   * The urgent writes under way; queued operations wait until there are none. A set, not one
+   * "current" gate: two overlapping STOPs that finished in order used to leave the first one's
+   * settled gate behind, and `while (gate) await gate` then spun forever in microtasks and froze
+   * the page (a double tap on STOP, Space held down, a stop during a start).
+   */
+  private urgents = new Set<Promise<void>>()
   private repSubs = new Set<(b: Uint8Array) => void>()
   private sampleSubs = new Set<(b: Uint8Array) => void>()
   private dropSubs = new Set<() => void>()
@@ -138,7 +143,7 @@ export class WebBluetoothControlTransport implements VitruvianTransport {
   /** One GATT operation at a time; an urgent write in progress goes first. */
   private queue<T>(op: () => Promise<T>): Promise<T> {
     const go = async (): Promise<T> => {
-      while (this.urgent) await this.urgent
+      while (this.urgents.size) await Promise.all([...this.urgents])
       return op()
     }
     const run = this.queueTail.then(go, go)
@@ -296,8 +301,7 @@ export class WebBluetoothControlTransport implements VitruvianTransport {
     if (!c || !this.connected) throw new Error('not connected')
     let done!: () => void
     const gate = new Promise<void>(r => { done = r })
-    const prev = this.urgent
-    this.urgent = gate
+    this.urgents.add(gate)
     const deadline = Date.now() + this.urgentTimeoutMs
     try {
       for (;;) {
@@ -314,7 +318,7 @@ export class WebBluetoothControlTransport implements VitruvianTransport {
         }
       }
     } finally {
-      if (this.urgent === gate) this.urgent = prev
+      this.urgents.delete(gate)
       done()
     }
   }
@@ -357,7 +361,7 @@ export class WebBluetoothControlTransport implements VitruvianTransport {
     this.command = this.sample = this.property = null
     this.server = null
     this.queueTail = Promise.resolve()
-    this.urgent = null
+    this.urgents.clear()
     const wasUp = this.up
     this.up = false
     this.emit({ kind: 'state', state: 'disconnected', detail })

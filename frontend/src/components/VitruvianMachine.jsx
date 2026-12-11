@@ -32,6 +32,8 @@ import {
 } from '../lib/vitruvian/control.ts'
 
 const GATE_RECHECK_MS = 30_000
+/** The release (protocol.ts releaseFrame): STOP's frame when there is no session to send it. */
+const RELEASE = Uint8Array.of(0x0a, 0x00, 0x00, 0x00)
 const COUNTDOWN_FROM = 3
 export const fmtKg = v => (Math.round(v * 10) / 10).toString()
 const pct = f => (typeof f === 'number' ? Math.round(f * 100) : null)
@@ -69,12 +71,60 @@ const FINISH_REASONS = new Set(['complete', 'user', 'stall', 'rest'])
  */
 export function keyboardLikely() {
   if (MOBILE) return false
-  try { return typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches } catch { return false }
+  try {
+    if (typeof window === 'undefined') return false
+    // Never on a touch screen (an iPad with a trackpad answers `pointer: fine` too).
+    if ((window.navigator?.maxTouchPoints ?? 0) > 0) return false
+    if (window.matchMedia?.('(any-pointer: coarse)').matches) return false
+    return !!window.matchMedia?.('(pointer: fine)').matches
+  } catch { return false }
 }
 
 /** The STOP button's key hint, only where a keyboard is likely. */
 export function StopKeys() {
   return keyboardLikely() ? <span className="vt-stop-k">{t('Space or Esc')}</span> : null
+}
+
+/** How long after a STOP on touch the click that follows is swallowed (it may land on what opened under the finger). */
+const STOP_CLICK_SWALLOW_MS = 700
+
+/**
+ * The STOP button, on every screen. It acts on pointerdown (the finger landing), not on the click
+ * that follows: no wait for the finger to lift, and no tap lost to a scroll the page was still
+ * doing. The click after it is swallowed; a click with no pointerdown (keyboard, assistive tech)
+ * stops as before. `data-stop-button` keeps the edge swipe-back from claiming the touch.
+ */
+export function StopButton({ onStop, className = 'vt-stop', ...rest }) {
+  const lastDown = useRef(0)
+  const unswallow = useRef(null)
+  useEffect(() => () => unswallow.current?.(), [])
+  const down = e => {
+    if (e.button !== undefined && e.button !== 0) return
+    lastDown.current = Date.now()
+    onStop()
+    if (typeof window === 'undefined') return
+    // The one click that follows this touch, wherever it lands, does nothing.
+    unswallow.current?.()
+    // A touch that ends without a click (cancelled, or a new touch) ends the watch: the next tap is never eaten.
+    let timer = null
+    const off = () => {
+      clearTimeout(timer)
+      window.removeEventListener('click', swallow, true)
+      window.removeEventListener('pointercancel', off, true)
+      window.removeEventListener('pointerdown', other, true)
+      if (unswallow.current === off) unswallow.current = null
+    }
+    const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); off() }
+    const other = ev => { if (ev.pointerId !== e.pointerId || ev.timeStamp !== e.timeStamp) off() }
+    window.addEventListener('click', swallow, true)
+    window.addEventListener('pointercancel', off, true)
+    // added after this event's own dispatch, so only a later pointerdown reaches it
+    setTimeout(() => { if (unswallow.current === off) window.addEventListener('pointerdown', other, true) }, 0)
+    timer = setTimeout(off, STOP_CLICK_SWALLOW_MS)
+    unswallow.current = off
+  }
+  const click = () => { if (Date.now() - lastDown.current > STOP_CLICK_SWALLOW_MS) onStop() }
+  return <button type="button" className={className} data-stop-button onPointerDown={down} onClick={click} {...rest}>{t('STOP')}<StopKeys /></button>
 }
 
 /**
@@ -167,9 +217,17 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
       clearInterval(countdownRef.current.timer); countdownRef.current = null; setCountdown(null)
       cb.current.onCancelled?.()
     }
-    sessionRef.current?.cancelConfirmation()
     const s = sessionRef.current
-    if (s && linkRef.current?.connected) void s.stop('user')
+    s?.cancelConfirmation()
+    // Never a silent no-op: the session's stop sends the release, or says loudly why it could not.
+    // With no session (the link up, the session gone), the release goes straight down the link.
+    if (s) { void s.stop('user'); return }
+    const link = linkRef.current
+    if (link?.connected && link.writeUrgent) {
+      link.writeUrgent(RELEASE).catch(() => setAlarm({ kind: 'release-not-delivered' }))
+      return
+    }
+    if (link) setAlarm({ kind: 'release-not-delivered' })
   }
   const stopRef = useRef(stop)
   stopRef.current = stop
@@ -184,6 +242,8 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     const down = e => {
       if (!capturing()) return
       if (e.key !== ' ' && e.key !== 'Escape' && e.code !== 'Space') return
+      // A held key repeats: one stop is enough (each repeat would send another release).
+      if (e.repeat) { if (!typing(e.target)) e.preventDefault(); return }
       // Space on a focused button would click it on keyup: never while anything can be loaded.
       if (!typing(e.target) || countdownRef.current || sessionRef.current?.state === 'running') e.preventDefault()
       // In a workout the same keys tick a set or close the circuit player: here they only stop.

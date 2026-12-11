@@ -111,7 +111,9 @@ describe('the walk: calibration 1..3, working 1..N, the count and the cue after 
     for (let i = 0; i < (COMPLETE_GRACE_MS / 100) - 3; i++) await r.at(30)
     expect(r.released()).toEqual([])
     for (let i = 0; i < 6; i++) await r.at(30)
-    expect(r.released()).toEqual([RESET])
+    // The release, then (no telemetry here after it) the confirming resends: only ever the release.
+    expect(r.released()[0]).toBe(RESET)
+    expect(new Set(r.released())).toEqual(new Set([RESET]))
     expect(r.finished[0].reason).toBe('complete')
   })
 })
@@ -156,7 +158,8 @@ describe('open sets (Just Lift with no limit)', () => {
     for (let n = 1; n <= 5; n++) { for (const p of UP) await r.at(p); await r.at(40); r.t.emitReps(reps24(0, n)); await r.at(0) }
     expect(r.counts.at(-1)).toMatchObject({ warmup: 0, working: 5 })
     for (let i = 0; i < REST.seconds * 10 + 5; i++) await r.at(0)
-    expect(r.released()).toEqual([RESET])
+    expect(r.released()[0]).toBe(RESET)
+    expect(new Set(r.released())).toEqual(new Set([RESET]))
     expect(r.finished[0]).toMatchObject({ reason: 'rest', working: 5 })
   })
 

@@ -120,7 +120,13 @@ export class CapacitorControlTransport implements VitruvianTransport {
   private pollGen = 0
   private connGen = 0
   private queueTail: Promise<unknown> = Promise.resolve()
-  private urgent: Promise<void> | null = null
+  /**
+   * The urgent writes under way; queued operations wait until there are none. A set, not one
+   * "current" gate: two overlapping STOPs that finished in order used to leave the first one's
+   * settled gate behind, and `while (gate) await gate` then spun forever in microtasks and froze
+   * the page (a double tap on STOP, Space held down, a stop during a start).
+   */
+  private urgents = new Set<Promise<void>>()
   /** Whether the plugin holds the release for the app leaving the screen (a set may be loaded). */
   private armed = false
   private handles: Array<Promise<Handle> | Handle> = []
@@ -154,7 +160,7 @@ export class CapacitorControlTransport implements VitruvianTransport {
   /** One GATT operation at a time; an urgent write in progress goes first. */
   private queue<T>(op: () => Promise<T>): Promise<T> {
     const go = async (): Promise<T> => {
-      while (this.urgent) await this.urgent
+      while (this.urgents.size) await Promise.all([...this.urgents])
       return op()
     }
     const run = this.queueTail.then(go, go)
@@ -334,8 +340,7 @@ export class CapacitorControlTransport implements VitruvianTransport {
     if (!this.up) throw new Error('not connected')
     let done!: () => void
     const gate = new Promise<void>(r => { done = r })
-    const prev = this.urgent
-    this.urgent = gate
+    this.urgents.add(gate)
     try {
       await this.ble.write({ value: toBase64(bytes), urgent: true })
       this.emit({ kind: 'write', hex: RESET_HEX, mode: 'with-response' })
@@ -345,7 +350,7 @@ export class CapacitorControlTransport implements VitruvianTransport {
       this.goneIf(e)
       throw e
     } finally {
-      if (this.urgent === gate) this.urgent = prev
+      this.urgents.delete(gate)
       done()
     }
   }
@@ -384,7 +389,7 @@ export class CapacitorControlTransport implements VitruvianTransport {
     this.connGen++
     this.unlisten()
     this.queueTail = Promise.resolve()
-    this.urgent = null
+    this.urgents.clear()
     this.armed = false
     this.hasProperty = false
     const wasUp = this.up

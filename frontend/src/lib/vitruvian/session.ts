@@ -206,6 +206,13 @@ interface RunningSet {
   changing: boolean
 }
 
+/** STOP: another release beside one with no answer yet, and the wait for telemetry showing the cables let go. */
+export const RELEASE_RETRY_MS = 300
+/** STOP: a release write that failed is tried again after this. */
+const RELEASE_RETRY_FAILED_MS = 50
+/** STOP: releases sent again at most this many times when no telemetry shows the cables let go. */
+export const RELEASE_CONFIRM_TRIES = 2
+
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 
 let nextId = 1
@@ -228,6 +235,8 @@ export class VitruvianSession {
   private set: RunningSet | null = null
   /** Bumped by every stop; a start in progress compares it to know it was stopped. */
   private stopGen = 0
+  /** After a release: waiting for telemetry that shows the cables let go (watchRelease). */
+  private releaseWatch: { gen: number, threshold: number, tries: number, timer: ReturnType<typeof setTimeout> | null } | null = null
   private lastKgByLifter = new Map<string, number>()
   private watchdog: ReturnType<typeof setInterval> | null = null
   private unsubs: Array<() => void> = []
@@ -353,6 +362,7 @@ export class VitruvianSession {
    */
   prepareSet(plan: SetPlan): Confirmation {
     this.current = null
+    this.stopReleaseWatch()
     const prev = typeof plan?.lifterId === 'string' ? this.lastKgByLifter.get(plan.lifterId) ?? null : null
     const lifter = typeof plan?.lifterId === 'string' ? plan.lifterId : ''
     const check = checkPlan(plan, prev === null ? { ...this.limits, firstSetMaxKg: this.firstSetCapFor(lifter) } : this.limits, prev)
@@ -507,25 +517,12 @@ export class VitruvianSession {
       if (ended) this.finish(ended, r)
       return r
     }
-    let delivered = false
-    let error: string | undefined
     const frame = releaseFrame()
-    try {
-      let timer: ReturnType<typeof setTimeout> | undefined
-      const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('release timed out')), this.releaseTimeoutMs) })
-      try {
-        const write = this.t.writeUrgent ? this.t.writeUrgent(frame) : this.t.write(frame)
-        await Promise.race([write, timeout])
-      } finally {
-        clearTimeout(timer)
-      }
-      delivered = true
-    } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
-    }
+    const { delivered, error } = await this.sendRelease(frame)
     this.record({ at: this.now(), kind: 'release', hex: toHex(frame), lifterId: null, kgPerCable: null, delivered, error })
     if (delivered) {
       this.setState('idle')
+      this.watchRelease(ended?.kgPerCable ?? null)
     } else {
       this.setState(this.t.connected ? 'faulted' : 'disconnected')
       this.alarm('release-not-delivered', `The release command did not reach the machine (${error}). Press STOP again or check the machine by hand.`)
@@ -534,6 +531,79 @@ export class VitruvianSession {
     this.emit('stopped', r)
     if (ended) this.finish(ended, r)
     return r
+  }
+
+  /**
+   * Writes the release through the priority lane and keeps at it: a failed write is tried again
+   * at once (50 ms), and one with no answer within RELEASE_RETRY_MS gets another release sent beside
+   * it (on the iPhone the plugin's own limit is 2 s; nothing waits that long for a STOP). The first
+   * write that lands counts; after `releaseTimeoutMs` with none, it was not delivered.
+   */
+  private sendRelease(frame: Uint8Array): Promise<{ delivered: boolean, error?: string }> {
+    return new Promise(resolve => {
+      let done = false
+      let lastError = ''
+      let retry: ReturnType<typeof setTimeout> | undefined
+      const finish = (delivered: boolean, error?: string): void => {
+        if (done) return
+        done = true
+        clearTimeout(retry); clearTimeout(deadline)
+        resolve(delivered ? { delivered } : { delivered, error })
+      }
+      const again = (ms: number): void => { clearTimeout(retry); retry = setTimeout(fire, ms) }
+      const fire = (): void => {
+        if (done) return
+        if (!this.t.connected) { finish(false, lastError || 'not connected'); return }
+        let p: Promise<void>
+        try { p = this.t.writeUrgent ? this.t.writeUrgent(frame) : this.t.write(frame) } catch (e) { p = Promise.reject(e) }
+        p.then(() => finish(true), e => {
+          lastError = e instanceof Error ? e.message : String(e)
+          if (!done) again(RELEASE_RETRY_FAILED_MS)
+        })
+        again(RELEASE_RETRY_MS)
+      }
+      const deadline = setTimeout(() => finish(false, lastError || 'release timed out'), this.releaseTimeoutMs)
+      fire()
+    })
+  }
+
+  /**
+   * After a release landed: the samples the link keeps pushing should show the cables let go (each
+   * under half the set's weight, 1 kg at least). Without that within RELEASE_RETRY_MS, the release
+   * is sent again, up to RELEASE_CONFIRM_TRIES times. What the machine reads once released is
+   * UNVERIFIED, so a resend is only ever one more `0A 00 00 00`, never an alarm on its own.
+   */
+  private watchRelease(kgPerCable: number | null): void {
+    this.stopReleaseWatch()
+    const w = { gen: this.stopGen, threshold: Math.max(1, (kgPerCable ?? 0) / 2), tries: 0, timer: null as ReturnType<typeof setTimeout> | null }
+    const tick = (): void => {
+      if (this.releaseWatch !== w) return
+      w.timer = null
+      // Never once a next set is armed (Start tapped): a late release must not meet its frame.
+      if (w.gen !== this.stopGen || !this.t.connected || this.current || this._state === 'running' || this._state === 'starting') { this.releaseWatch = null; return }
+      if (w.tries >= RELEASE_CONFIRM_TRIES) { this.releaseWatch = null; return }
+      w.tries++
+      const frame = releaseFrame()
+      void this.sendRelease(frame).then(r => {
+        this.record({ at: this.now(), kind: 'release', hex: toHex(frame), lifterId: null, kgPerCable: null, delivered: r.delivered, error: r.error ?? 'resent: no telemetry showed the cables let go' })
+        if (this.releaseWatch === w && w.gen === this.stopGen) w.timer = setTimeout(tick, RELEASE_RETRY_MS)
+      })
+    }
+    this.releaseWatch = w
+    w.timer = setTimeout(tick, RELEASE_RETRY_MS)
+  }
+
+  private stopReleaseWatch(): void {
+    if (this.releaseWatch?.timer) clearTimeout(this.releaseWatch.timer)
+    this.releaseWatch = null
+  }
+
+  /** A sample after a release: the cables let go (both under the threshold) ends the watch. */
+  private checkReleased(bytes: Uint8Array): void {
+    const w = this.releaseWatch
+    if (!w) return
+    const sample = parseSample(bytes)
+    if (sample && Math.max(sample.loadA, sample.loadB) <= w.threshold) this.stopReleaseWatch()
   }
 
   private finish(s: RunningSet, r: StopResult): void {
@@ -615,6 +685,7 @@ export class VitruvianSession {
 
   /** One sample reading (the poll loop or the transport feeds this; exposed for tests). */
   handleSample(bytes: Uint8Array): void {
+    this.checkReleased(bytes)
     const s = this.set
     if (!s || this._state !== 'running') return
     const sample = parseSample(bytes)

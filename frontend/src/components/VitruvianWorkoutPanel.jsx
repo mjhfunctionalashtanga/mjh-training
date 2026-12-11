@@ -28,7 +28,7 @@ import { exerciseNameText } from '../lib/format.js'
 import { exOr } from '../lib/exercises.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { Button, Stepper } from './ui.jsx'
-import { useVitruvianPass, useVitruvianMachine, RepCounter, StopKeys, alarmText, fmtKg } from './VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianMachine, RepCounter, StopButton, alarmText, fmtKg } from './VitruvianMachine.jsx'
 import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE } from '../lib/vitruvian/control.ts'
 
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
@@ -216,7 +216,7 @@ function MachineDock({ pass, onGateLost, onFill }) {
   const body = compact ? <div className="vwp vwp-compact" ref={boxRef} data-vitruvian-workout data-compact role="region" aria-label={t('Vitruvian trainer')}>
     <style>{CSS}</style>
     {alarm && <div role="alert" className="vt-alarm" data-alarm={alarm.kind}><b>{alarmText(alarm)}</b></div>}
-    {loaded && <button className="vt-stop vwp-stop" data-vit-stop onClick={machine.stop}>{t('STOP')}<StopKeys /></button>}
+    {loaded && <StopButton className="vt-stop vwp-stop" data-vit-stop onStop={machine.stop} />}
   </div> : <div className="vwp" ref={boxRef} data-vitruvian-workout role="region" aria-label={t('Vitruvian trainer')}>
     <style>{CSS}</style>
     <div className="vwp-status">
@@ -268,12 +268,12 @@ function MachineDock({ pass, onGateLost, onFill }) {
       </div>}
     </>}
 
-    {loaded && <button className="vt-stop vwp-stop" data-vit-stop onClick={machine.stop}>{t('STOP')}<StopKeys /></button>}
+    {loaded && <StopButton className="vt-stop vwp-stop" data-vit-stop onStop={machine.stop} />}
 
     {countdown !== null && <div className="vt-count vwp-count" data-vit-countdown={countdown}>
       <div className="vt-count-n">{countdown}</div>
       <Button onClick={machine.stop} data-vit-cancel>{t('Cancel')}</Button>
-      <button className="vt-stop vwp-stop" onClick={machine.stop}>{t('STOP')}<StopKeys /></button>
+      <StopButton className="vt-stop vwp-stop" onStop={machine.stop} />
     </div>}
   </div>
   // On document.body, above the circuit player (z 95) and the sheets (z 100): STOP is never covered.
@@ -313,8 +313,9 @@ const CSS = `
 .vwp .vt-kg-v b { font-size: 40px; font-variant-numeric: tabular-nums; }
 .vwp .vt-start { width: 100%; min-height: 56px; font-size: 19px; margin-top: 8px; }
 .vwp .vt-last { border-radius: 16px; padding: 10px 14px; margin: 8px auto; background: color-mix(in srgb, var(--acc) 12%, transparent); }
-.vwp .vt-stop { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 720px; margin: 10px auto 0; min-height: 88px; border: 0; border-radius: 20px; background: var(--red, #d00); color: #fff; font-size: 36px; font-weight: 900; letter-spacing: .06em; box-shadow: 0 6px 24px rgba(200,0,0,.35); }
-.vwp .vt-stop-k { font-size: 13px; font-weight: 600; letter-spacing: 0; opacity: .85; }
+.vwp .vt-stop { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 720px; margin: 10px auto 0; min-height: 88px; border: 0; border-radius: 20px; background: var(--red, #d00); color: #fff; font-size: 36px; font-weight: 900; letter-spacing: .06em; box-shadow: 0 6px 24px rgba(200,0,0,.35); }
+.vwp > .vt-stop { position: sticky; bottom: 0; z-index: 1; }
+.vwp .vt-stop-k { pointer-events: none; font-size: 13px; font-weight: 600; letter-spacing: 0; opacity: .85; }
 .vwp .vt-count { position: fixed; inset: 0; z-index: 151; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 20px; background: color-mix(in srgb, var(--bg, #000) 92%, transparent); }
 .vwp .vt-count-n { font-size: 160px; font-weight: 800; color: var(--acc); line-height: 1; font-variant-numeric: tabular-nums; }
 `

@@ -42,7 +42,7 @@ import { Button, Row, Section, Segmented, Stepper } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
-import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopKeys, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopButton, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import { LiftCamera, useTrainerTV } from '../components/LiftCamera.jsx'
 import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView } from '../lib/lift-camera.ts'
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
@@ -1054,13 +1054,17 @@ function Trainer({ pass, onGateLost }) {
     </>}
 
     <div className="vt-stop-bar">
-      <button className="vt-stop" data-stop onClick={stop}>{t('STOP')}<StopKeys /></button>
+      <StopButton onStop={stop} data-stop />
     </div>
   </div>
 }
 
 const CSS = `
 .vt { padding-bottom: 140px; }
+/* STOP is above everything (z 160); the sheets stand on top of its bar so their buttons stay reachable. */
+#modal-root { bottom: calc(116px + env(safe-area-inset-bottom)); }
+#modal-root .sheet { max-height: min(90vh, calc(100dvh - var(--sat, 0px) - 8px - 116px - env(safe-area-inset-bottom))); }
+#modal-root .center { max-height: calc(100dvh - 2 * var(--sat, 0px) - 24px - 116px - env(safe-area-inset-bottom)); }
 .vt-hdr { position: sticky; top: var(--sat, 0px); z-index: 55; justify-content: flex-start; align-items: center; margin: 0 -4px 6px; padding: 6px 4px; background: var(--bg, #fff); }
 .vt-cam-b { margin-left: auto; }
 .vt-status { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }
@@ -1110,7 +1114,7 @@ const CSS = `
 .vt-just { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .vt-just .btn { min-height: 48px; font-size: 17px; font-weight: 700; }
 .vt-last { border-radius: 16px; padding: 12px 14px; margin: 8px 0; background: color-mix(in srgb, var(--acc) 12%, transparent); }
-.vt-stop-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg, #fff) 30%); }
-.vt-stop { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 720px; margin: 0 auto; min-height: 96px; border: 0; border-radius: 20px; background: var(--red, #d00); color: #fff; font-size: 38px; font-weight: 900; letter-spacing: .06em; box-shadow: 0 6px 24px rgba(200,0,0,.35); }
-.vt-stop-k { font-size: 13px; font-weight: 600; letter-spacing: 0; opacity: .85; }
+.vt-stop-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 160; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg, #fff) 30%); }
+.vt-stop { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 720px; margin: 0 auto; min-height: 96px; border: 0; border-radius: 20px; background: var(--red, #d00); color: #fff; font-size: 38px; font-weight: 900; letter-spacing: .06em; box-shadow: 0 6px 24px rgba(200,0,0,.35); }
+.vt-stop-k { pointer-events: none; font-size: 13px; font-weight: 600; letter-spacing: 0; opacity: .85; }
 `

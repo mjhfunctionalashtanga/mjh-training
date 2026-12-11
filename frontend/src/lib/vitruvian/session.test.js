@@ -218,8 +218,13 @@ describe('stop / release is always available', () => {
   it('never throws; raises an alarm when the release does not get through', async () => {
     const { t, s, alarms } = await ready()
     t.failAllWrites = true
-    const r = await s.stop()
+    const tries = vi.spyOn(t, 'write')
+    const p = s.stop()
+    await vi.advanceTimersByTimeAsync(1600)   // tried again and again for the release timeout
+    const r = await p
     expect(r.delivered).toBe(false)
+    expect(tries.mock.calls.length).toBeGreaterThan(3)
+    tries.mockRestore()
     expect(s.state).toBe('faulted')
     expect(alarms.map(a => a.kind)).toEqual(['release-not-delivered'])
     t.failAllWrites = false
@@ -441,7 +446,9 @@ describe('command log', () => {
   it('records every command with lifter and weight, delivered or not', async () => {
     const { t, s } = await running({ kgPerCable: 12 })
     t.failAllWrites = true
-    await s.stop()
+    const p = s.stop()
+    await vi.advanceTimersByTimeAsync(1600)
+    await p
     expect(s.log.map(e => [e.kind, e.lifterId, e.kgPerCable, e.delivered])).toEqual([
       ['reset', 'ana', null, true],
       ['program', 'ana', 12, true],

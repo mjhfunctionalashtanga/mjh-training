@@ -166,6 +166,8 @@ export function installEdgeSwipeBack(win = window, opts = {}) {
 
   const onDown = e => {
     if (!enabled || g || (e.pointerType && e.pointerType !== 'touch' && e.pointerType !== 'pen')) return
+    // The Vitruvian STOP button is never claimed: its touch is the stop (components/VitruvianMachine.jsx).
+    if (e.target?.closest?.('[data-stop-button]')) return
     const rtl = isRtl(doc)
     const width = win.innerWidth || doc.documentElement.clientWidth
     if (!startsAtEdge(e.clientX, width, rtl)) return

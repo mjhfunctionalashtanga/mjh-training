@@ -1938,3 +1938,144 @@ describe('the session workout', () => {
     liveHr.now = null
   }, 30_000)
 })
+
+// STOP, field report 2026-12-11 ("the stop button doesn't really work", "did nothing as far as I
+// could tell"). The real button, by a finger: it acts on pointerdown, from every state, on the first
+// touch, and sends the release `0A 00 00 00` (workoutmachineappfree device.js:270-279
+// sendStopCommand; Cable BleRepositoryImpl.kt:708-735 stopWorkout).
+describe('STOP by touch, from every state', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const rep = async () => { for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+  const touch = async sel => {
+    await act(async () => { $(sel).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch', button: 0 })) })
+    await tick(10)
+  }
+  const program = h => h.startsWith('04') || h.length === 64
+
+  it('connected, nothing running: the touch sends the release', async () => {
+    const landed = await connected()
+    const sent = landed.length
+    await touch('[data-stop]')
+    expect(landed.slice(sent)).toEqual([RESET])
+  })
+
+  it('in the 3-2-1: cancelled, and no program frame is ever sent', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(1000)
+    expect($('.vt-count')).not.toBeNull()
+    await touch('[data-stop]')
+    await tick(4000)
+    expect(landed.some(program)).toBe(false)
+    expect($('[data-live]')).toBeNull()
+  })
+
+  it('during the calibration reps, during the working reps, and waiting for the bottom after the last rep', async () => {
+    known()
+    const landed = await connected()
+    // a calibration rep in progress
+    await click('[data-start]')
+    await tick(3100)
+    box.pos = 105; await tick(110)
+    expect($('[data-live]')).not.toBeNull()
+    let sent = landed.length
+    await touch('[data-stop]')
+    expect(landed.slice(sent)).toEqual([RESET])
+    expect($('[data-live]')).toBeNull()
+    // working reps (a moment later: the click that follows a touch is the stop's own)
+    await tick(800)
+    await click('[data-start]')
+    await tick(3100)
+    for (let i = 0; i < 5; i++) await rep()
+    box.pos = 105; await tick(110)
+    expect($('[data-rep-count]').textContent).toMatch(/^Reps [1-9]\/10$/)   // working reps
+    sent = landed.length
+    await touch('[data-stop]')
+    expect(landed.slice(sent)).toEqual([RESET])
+    expect($('[data-live]')).toBeNull()
+  }, 60_000)
+
+  it('after the last rep, while the set waits for the handles at the bottom: released at the touch', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
+    for (let i = 0; i < 13; i++) { for (const p of [0, 35, 70, 105, 140, 105, 70, 35]) { box.pos = p; await tick(110) } if (i < 12) { box.pos = 0; await tick(110) } }
+    box.pos = 20   // under the rep line, above the bottom band: the session waits
+    await tick(110)
+    expect($('[data-live]')).not.toBeNull()
+    const sent = landed.length
+    await touch('[data-stop]')
+    expect(landed.slice(sent)).toEqual([RESET])
+    expect($('[data-live]')).toBeNull()
+  }, 60_000)
+
+  it('an open Just Lift set (0xFF): released at the touch', async () => {
+    known()
+    const landed = await connected()
+    await click('[data-just-lift]')
+    await tick(3100)
+    await rep(); await rep(); await rep(); await rep()
+    box.pos = 105; await tick(110)
+    expect($('[data-live]')).not.toBeNull()
+    const sent = landed.length
+    await touch('[data-stop]')
+    expect(landed.slice(sent)).toEqual([RESET])
+    expect($('[data-live]')).toBeNull()
+  }, 30_000)
+
+  it('the click after the touch is swallowed: one stop, not two, and nothing under the finger is clicked', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    const sent = landed.length
+    await touch('[data-stop]')
+    const after = new MouseEvent('click', { bubbles: true, cancelable: true })
+    await act(async () => { $('[data-stop]').dispatchEvent(after) })
+    await tick(50)
+    expect(after.defaultPrevented).toBe(true)
+    expect(landed.slice(sent)).toEqual([RESET])
+    // a click with no touch before it (keyboard, assistive tech) still stops
+    await tick(1000)
+    const sent2 = landed.length
+    await click('[data-stop]')
+    expect(landed.slice(sent2)).toEqual([RESET])
+  })
+
+  it('a double tap and Space held down do not wedge the link: the next set still starts and stops', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
+    await touch('[data-stop]')
+    await touch('[data-stop]')
+    for (let i = 0; i < 5; i++) {
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat: i > 0, bubbles: true, cancelable: true })) })
+    }
+    await tick(1000)
+    await click('[data-start]')
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    const sent = landed.length
+    await touch('[data-stop]')
+    expect(landed.slice(sent)).toEqual([RESET])
+  })
+
+  it('the button is above the sheets and keeps a big target; the key hint never shows on a touch screen', async () => {
+    const real = window.matchMedia
+    const touchPoints = Object.getOwnPropertyDescriptor(Navigator.prototype, 'maxTouchPoints')
+    window.matchMedia = q => ({ matches: q === '(pointer: fine)', media: q, addEventListener() {}, removeEventListener() {} })
+    Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true })
+    try {
+      await connected()
+      expect($('[data-stop]').textContent).toBe('STOP')
+      expect($('[data-stop]').hasAttribute('data-stop-button')).toBe(true)
+      const css = [...host.querySelectorAll('style')].map(s => s.textContent).join('\n')
+      expect(css).toMatch(/\.vt-stop-bar \{ position: fixed;[^}]*z-index: 160/)
+      expect(css).toMatch(/\.vt-stop \{[^}]*min-height: 96px/)
+    } finally {
+      window.matchMedia = real
+      if (touchPoints) Object.defineProperty(Navigator.prototype, 'maxTouchPoints', touchPoints)
+      delete navigator.maxTouchPoints
+    }
+  })
+})
