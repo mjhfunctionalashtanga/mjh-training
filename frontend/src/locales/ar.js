@@ -6393,4 +6393,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "تعذّر على الصوت بدء الاستماع. حاول مرة أخرى.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "أثناء تشغيل البدء والإيقاف بالصوت، تُسجَّل الفيديوهات بلا صوت، ليبقى الميكروفون للصوت.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "سُمّيت: {0}",
+  "Don’t log this": "لا تسجّل هذا",
+  "Your sets are not saved anywhere.": "لا تُحفظ مجموعاتك في أي مكان.",
+  "For a set you do not want in your history.": "لمجموعة لا تريدها في سجلك.",
+  "Not logging": "لا تسجيل",
+  "Not logged: Don’t log this is on.": "لم يُسجَّل: «لا تسجّل هذا» مفعّل.",
+  "What was that?": "ما كان هذا التمرين؟",
+  "Name this lift": "سمِّ هذا التمرين",
+  "Unnamed lifts ({0})": "تمارين بلا اسم ({0})",
 }

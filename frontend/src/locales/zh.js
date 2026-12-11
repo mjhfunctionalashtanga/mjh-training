@@ -6338,4 +6338,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "语音无法开始聆听。请重试。",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "开启语音开始与停止时，视频会无声录制，让麦克风留给语音。",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "已命名：{0}",
+  "Don’t log this": "不要记录",
+  "Your sets are not saved anywhere.": "你的组数不会保存在任何地方。",
+  "For a set you do not want in your history.": "用于不想留在记录中的组。",
+  "Not logging": "不记录",
+  "Not logged: Don’t log this is on.": "未记录：「不要记录」已开启。",
+  "What was that?": "刚才是什么？",
+  "Name this lift": "为这个动作命名",
+  "Unnamed lifts ({0})": "未命名动作（{0}）",
 }

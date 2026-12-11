@@ -6304,4 +6304,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Giọng nói không thể bắt đầu nghe. Hãy thử lại.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Khi bật bắt đầu và dừng bằng giọng nói, video được quay không có tiếng, để micro dành cho giọng nói.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Đã đặt tên: {0}",
+  "Don’t log this": "Không ghi lại",
+  "Your sets are not saved anywhere.": "Các hiệp của bạn không được lưu ở đâu cả.",
+  "For a set you do not want in your history.": "Cho hiệp bạn không muốn có trong lịch sử.",
+  "Not logging": "Không ghi",
+  "Not logged: Don’t log this is on.": "Chưa ghi: “Không ghi lại” đang bật.",
+  "What was that?": "Đó là bài gì?",
+  "Name this lift": "Đặt tên bài này",
+  "Unnamed lifts ({0})": "Bài chưa đặt tên ({0})",
 };

@@ -331,6 +331,20 @@ It is filed under one of the profile's own exercises, **"Vitruvian lift"**
 - its id is fixed (`mcwppnacy7w6`, `importId('mc', 'vitruvian lift')`, the id `log-workout.js` gives
   a new exercise of that name), so every device, and the MCP `log_workout` tool, file under the same one.
 
+**Name it afterwards** (owner, 2026-12-11). After a Quick set is logged, the result card asks "What
+was that?" with **Name this lift** (dismissable, never needed to go on). It opens the cable picker;
+the one logged row moves from "Vitruvian lift" to the exercise picked, in the workout it went into
+(the session workout, or the saved workout with that id), with its weight, reps and `vit` fields as
+they were (`lib/vitruvian/name-lift.ts`: the row is found by its tick `at`, so nothing is added
+and nothing is logged twice; PRs, 1RM and history are worked out from the rows, so they read the
+new exercise). Earlier Quick sets of the visit are under **Unnamed lifts (n)**. Your own sets are
+written on this device (the outbox is only for other people's), so it works offline.
+
+**Don't log this** (owner, 2026-12-11). A switch in Quick and in Group (Train together, for the
+host's own turns): your sets are saved nowhere, no session workout is opened for them, no Name
+chip, and the status line says **Not logging**. Off every time the trainer opens; changed between
+sets only. Guests are never logged in any case (`fileSet`).
+
 Only for one's own history: coached members and partner-session friends do not have the exercise, so
 the button is not offered while a rotation runs. "Save to a routine…" still names the exercise
 picked on the row (Just Lift does not change it).

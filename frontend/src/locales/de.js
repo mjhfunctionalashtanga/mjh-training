@@ -6358,4 +6358,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Die Sprachsteuerung konnte nicht zuhören. Versuch es noch einmal.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Solange Start und Stopp per Sprache an ist, werden Videos ohne Ton aufgenommen, damit das Mikrofon bei der Sprachsteuerung bleibt.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Benannt: {0}",
+  "Don’t log this": "Nicht speichern",
+  "Your sets are not saved anywhere.": "Deine Sätze werden nirgends gespeichert.",
+  "For a set you do not want in your history.": "Für einen Satz, den du nicht im Verlauf haben willst.",
+  "Not logging": "Wird nicht gespeichert",
+  "Not logged: Don’t log this is on.": "Nicht gespeichert: „Nicht speichern“ ist an.",
+  "What was that?": "Was war das?",
+  "Name this lift": "Übung benennen",
+  "Unnamed lifts ({0})": "Unbenannte Übungen ({0})",
 }

@@ -6385,4 +6385,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Rösten kunde inte börja lyssna. Försök igen.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Medan start och stopp med rösten är på spelas videor in utan ljud, så att mikrofonen stannar hos rösten.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Namngiven: {0}",
+  "Don’t log this": "Logga inte detta",
+  "Your sets are not saved anywhere.": "Dina set sparas ingenstans.",
+  "For a set you do not want in your history.": "För ett set du inte vill ha i historiken.",
+  "Not logging": "Loggar inte",
+  "Not logged: Don’t log this is on.": "Inte loggat: ”Logga inte detta” är på.",
+  "What was that?": "Vad var det?",
+  "Name this lift": "Namnge lyftet",
+  "Unnamed lifts ({0})": "Namnlösa lyft ({0})",
 }

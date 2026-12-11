@@ -6303,4 +6303,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Suara tidak dapat mulai mendengarkan. Coba lagi.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Selama mulai dan berhenti dengan suara aktif, video direkam tanpa suara, agar mikrofon tetap untuk suara.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Dinamai: {0}",
+  "Don’t log this": "Jangan catat ini",
+  "Your sets are not saved anywhere.": "Set Anda tidak disimpan di mana pun.",
+  "For a set you do not want in your history.": "Untuk set yang tidak ingin Anda masukkan ke riwayat.",
+  "Not logging": "Tidak mencatat",
+  "Not logged: Don’t log this is on.": "Tidak dicatat: “Jangan catat ini” aktif.",
+  "What was that?": "Tadi itu apa?",
+  "Name this lift": "Beri nama angkatan ini",
+  "Unnamed lifts ({0})": "Angkatan tanpa nama ({0})",
 };

@@ -6304,4 +6304,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Hlas nemohl začít poslouchat. Zkuste to znovu.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Když je zapnuté spuštění a zastavení hlasem, videa se nahrávají bez zvuku, aby mikrofon zůstal hlasu.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Pojmenováno: {0}",
+  "Don’t log this": "Tohle nezapisovat",
+  "Your sets are not saved anywhere.": "Vaše série se nikam neukládají.",
+  "For a set you do not want in your history.": "Pro sérii, kterou nechcete v historii.",
+  "Not logging": "Nezapisuje se",
+  "Not logged: Don’t log this is on.": "Nezapsáno: „Tohle nezapisovat“ je zapnuté.",
+  "What was that?": "Co to bylo?",
+  "Name this lift": "Pojmenovat cvik",
+  "Unnamed lifts ({0})": "Nepojmenované cviky ({0})",
 }

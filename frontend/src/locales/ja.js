@@ -6270,4 +6270,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "音声の聞き取りを開始できませんでした。もう一度お試しください。",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "音声で開始と停止がオンの間、動画は音声なしで録画され、マイクは音声操作に使われ続けます。",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "名前を付けました: {0}",
+  "Don’t log this": "記録しない",
+  "Your sets are not saved anywhere.": "セットはどこにも保存されません。",
+  "For a set you do not want in your history.": "履歴に残したくないセットに。",
+  "Not logging": "記録なし",
+  "Not logged: Don’t log this is on.": "記録されていません:「記録しない」がオンです。",
+  "What was that?": "今のは何でしたか？",
+  "Name this lift": "この種目に名前を付ける",
+  "Unnamed lifts ({0})": "名前のない種目 ({0})",
 }

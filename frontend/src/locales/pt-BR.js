@@ -4746,6 +4746,16 @@ export const PT_BR_OVERRIDES = {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "A voz não conseguiu começar a ouvir. Tente de novo.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Enquanto iniciar e parar por voz estiver ligado, os vídeos são gravados sem som, para o microfone ficar com a voz.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Nomeado: {0}",
+  "Don’t log this": "Não registrar isto",
+  "Your sets are not saved anywhere.": "Suas séries não são salvas em lugar nenhum.",
+  "For a set you do not want in your history.": "Para uma série que você não quer no histórico.",
+  "Not logging": "Sem registrar",
+  "Not logged: Don’t log this is on.": "Não registrado: “Não registrar isto” está ligado.",
+  "What was that?": "O que foi isso?",
+  "Name this lift": "Dar nome a este exercício",
+  "Unnamed lifts ({0})": "Exercícios sem nome ({0})",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

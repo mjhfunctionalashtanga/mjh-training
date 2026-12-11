@@ -38,7 +38,7 @@ import {
   newRotation, onMachine, upNext, setStarted, setFinished, setCancelled, skip, adjust, markStation, stationDone, finished,
   board, removePerson, startingKg, lastTopW, slotMatches, routinesWith, stationWorkout,
 } from '../lib/machine-rotation.ts'
-import { Button, Row, Section, Segmented, Stepper } from '../components/ui.jsx'
+import { Button, Row, Section, Segmented, Stepper, Switch } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
@@ -60,7 +60,7 @@ import {
   cleanVitruvianSettings,
   REP_SOUNDS, repSoundsOf, cablesForTv,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, CAP_BOUNDS, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT,
-  JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, parseVoiceEntry, clampKgPerCable,
+  JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, nameLift, workoutOf, stillUnnamed, parseVoiceEntry, clampKgPerCable,
   unitOf, unitToKg, fmtWeight, KG_PER_LB, capInUnit, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
   parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang,
 } from '../lib/vitruvian/control.ts'
@@ -307,10 +307,14 @@ function Trainer({ pass, onGateLost }) {
       onArmed: () => {
         // Your own set (alone, or your turn in a rotation) runs inside the session workout, so the
         // phone's workout session (live heart rate) is already on while you lift.
-        const sessionId = who && who.kind !== 'me' ? null : ensureSession()
+        const mine = !who || who.kind === 'me'
+        // "Don't log this": no session workout is opened or joined for it either.
+        const noLog = mine && noLogRef.current
+        const sessionId = !mine || noLog ? null : ensureSession()
         // Who this set is for, and the id its workout keeps through every retry.
         pendingRef.current = {
           sessionId,
+          ...(noLog ? { noLog: true } : {}),
           who: who ? { id: who.id, name: who.name, kind: who.kind, unit: who.unit } : { id: meId, name: lifter.name, kind: 'me', unit: myUnit },
           exId: justLift ? JUST_LIFT_ID : val.exId,
           routineId: justLift ? null : who ? who.choice.routineId ?? null : fromSlot?.routineId ?? null, workoutId: newId(),
@@ -385,12 +389,15 @@ function Trainer({ pass, onGateLost }) {
     }
   }, [])
 
+  /** Where logOwn last put a set (name-lift.ts LiftWhere): a Quick set can be named afterwards. */
+  const ownLogRef = useRef(null)
   /**
    * Into the signed-in person's own history: into the session workout when the set was started in
    * it (`p.sessionId`), else as a workout of its own (a member's set kept for the coach, a set that
    * ended after the session did).
    */
   const logOwn = (r, p = null) => {
+    ownLogRef.current = null
     const now = Date.now()
     // In your unit (S.unit): logged exactly as your steppers showed it.
     const input = setLogInput(r, r.exId, now, unitOf(useStore.getState().S.unit))
@@ -399,7 +406,7 @@ function Trainer({ pass, onGateLost }) {
       if (isJustLift(r.exId)) update(st => { st.customEx = withJustLift(st.customEx) })
       const at = Number.isFinite(r.endedAt) && r.endedAt > 0 ? Math.min(now, r.endedAt) : now
       const joined = joinSession(p.sessionId, input, at, w => { markLoggedWorkout(w, settingsOfResult(r)); markEchoLoad(w, echoLoadOf(r, input.unit)) })
-      if (joined === true) { toast(t('Set logged')); return true }
+      if (joined === true) { ownLogRef.current = { workoutId: p.sessionId, at }; toast(t('Set logged')); return true }
       if (joined === false) { setProblem(t('Could not log this set.')); return false }
     }
     const S0 = useStore.getState().S
@@ -412,6 +419,7 @@ function Trainer({ pass, onGateLost }) {
     markLoggedWorkout(built.workout, settingsOfResult(r))
     markEchoLoad(built.workout, echoLoadOf(r, input.unit))
     update(st => { appendLoggedWorkout(st, built, { now, allowDuplicate: true }) })
+    ownLogRef.current = built.workout?.id ? { workoutId: built.workout.id, at: null } : null
     toast(t('Set logged'))
     return true
   }
@@ -489,6 +497,8 @@ function Trainer({ pass, onGateLost }) {
   /** Files a finished set for the person it was for. True when it was filed (or is on its way). */
   const fileSet = (res, p) => {
     const who = p?.who || { id: meId, name: user?.name || t('Me'), kind: 'me', unit: myUnit }
+    // "Don't log this" (owner, 2026-12-11): your own sets go nowhere, not even the session workout.
+    if (who.kind === 'me' && p?.noLog) return false
     if (who.kind === 'me') return logOwn(res, p)
     if (who.kind === 'guest') { say(t('Guest sets are not saved. Make an account to keep these.'), 'info'); return false }
     const workout = remoteWorkoutOf(res, { id: p.workoutId, exerciseId: res.exId, unit: who.unit, routineId: p.routineId })
@@ -504,12 +514,51 @@ function Trainer({ pass, onGateLost }) {
     pendingRef.current = null
     const res = { ...r, exId: p?.exId ?? exRef.current, logged: false, pending: p }
     if (AUTO_LOG.has(r.reason) && r.working >= 1) res.logged = fileSet(res, p)
+    // A Quick set logged as "Vitruvian lift": it can be named afterwards (and so can earlier ones).
+    if (res.logged && isJustLift(res.exId) && (!p || p.who.kind === 'me') && ownLogRef.current) {
+      const where = ownLogRef.current
+      res.where = where
+      setUnnamed(list => [...list, { key: `${where.workoutId}:${where.at ?? ''}`, where, working: r.working, kgPerCable: r.kgPerCable, mode: r.mode ?? null, at: Date.now() }])
+    }
     if (res.logged && !rotRef.current && wayRef.current === 'solo' && (!p || p.who.kind === 'me')) soloAfterSet()
     if (rotRef.current) setRot(x => setFinished(x, { reps: r.working, kgPerCable: r.kgPerCable }))
     setLast(res)
   }
 
   const logLast = () => { if (last && !last.logged && fileSet(last, last.pending)) setLast({ ...last, logged: true }) }
+
+  // ---------------------------------------------------------------------------------------------
+  // "Name this lift" (owner, 2026-12-11): a Quick set is "Vitruvian lift"; afterwards, if you like, the
+  // cable picker names it, and that one logged row moves to the exercise (name-lift.ts). Optional,
+  // never needed to go on lifting. Your own sets are written on this device (the outbox is only for
+  // other people's), so it works offline and syncs like any edit.
+  const [unnamed, setUnnamed] = useState([])
+  const [unnamedOpen, setUnnamedOpen] = useState(false)
+  const workoutsNow = useStore(s => s.S.workouts)
+  const activeNow = useStore(s => s.S.active)
+  const openUnnamed = useMemo(() => unnamed.filter(u => stillUnnamed({ active: activeNow, workouts: workoutsNow }, u.where)), [unnamed, activeNow, workoutsNow])
+  const nameSet = item => cableExercisePicker({ current: null, onPick: ex => {
+    let moved = false
+    update(st => { moved = nameLift(workoutOf(st, item.where), item.where, String(ex.id)) })
+    if (!moved) return
+    setUnnamed(list => list.filter(u => u.key !== item.key))
+    setLast(l => (l?.where && `${l.where.workoutId}:${l.where.at ?? ''}` === item.key ? { ...l, exId: String(ex.id), where: null } : l))
+    toast(t('Named: {0}', exerciseNameText(exOr(String(ex.id)))))
+  } })
+  const lastUnnamed = last?.where ? openUnnamed.find(u => u.key === `${last.where.workoutId}:${last.where.at ?? ''}`) || null : null
+  const earlierUnnamed = openUnnamed.filter(u => u !== lastUnnamed)
+
+  // "Don't log this" (owner, 2026-12-11): Quick and Train together, your own sets saved nowhere (no
+  // history, no session workout, no PRs). Off each time the trainer opens; changed between sets.
+  const [noLog, setNoLog] = useState(false)
+  const noLogRef = useRef(false)
+  noLogRef.current = noLog
+  const [nameHidden, setNameHidden] = useState('')
+  const noLogRow = <div className="vt-pad vt-nolog" data-no-log-row>
+    <Switch checked={noLog} onChange={v => { if (!inSetRef.current) setNoLog(!!v) }} disabled={running || countdown !== null} aria-label={t('Don’t log this')} data-no-log />
+    <span>{t('Don’t log this')}</span>
+    <span className="sub">{noLog ? t('Your sets are not saved anywhere.') : t('For a set you do not want in your history.')}</span>
+  </div>
 
   // ---------------------------------------------------------------------------------------------
   // Settings from and to ONE routine slot (the shared shape, any device can run it)
@@ -1170,6 +1219,7 @@ function Trainer({ pass, onGateLost }) {
     <div className="vt-status">
       <span className={'vt-dot' + (connected ? ' on' : '')} aria-hidden="true" />
       <b>{stateText}</b>{device && <span className="sub"> · {device}</span>}
+      {noLog && <span className="vt-nolog-badge" data-not-logging>{t('Not logging')}</span>}
       {connected
         ? <Button size="sm" onClick={disconnect} disabled={running}>{t('Disconnect')}</Button>
         : <Button variant="primary" size="sm" onClick={connect} disabled={busy} data-connect>{busy ? t('Connecting…') : t('Connect')}</Button>}
@@ -1251,8 +1301,25 @@ function Trainer({ pass, onGateLost }) {
     </div> : <>
       {last && <div className="vt-last" data-last>
         <b>{last.pending?.who && last.pending.who.kind !== 'me' ? `${last.pending.who.name} · ` : ''}{t('{0} reps', last.working)}{last.kgPerCable !== null ? ` · ${fmtWeight(last.kgPerCable, unitOf(last.pending?.who?.unit ?? myUnit))} ${unitOf(last.pending?.who?.unit ?? myUnit) === 'lb' ? t('lb per cable') : t('kg per cable')}` : ''}</b>
-        <div className="sub">{last.logged && (!last.pending || last.pending.who.kind === 'me') ? t('Logged to your history as {0}.', exerciseNameText(exOr(last.exId))) : last.working >= 1 ? '' : t('No working reps to log.')}</div>
-        {!last.logged && last.working >= 1 && last.pending?.who?.kind !== 'guest' && <Button onClick={logLast} data-log>{t('Log these reps')}</Button>}
+        <div className="sub">{last.pending?.noLog ? t('Not logged: Don’t log this is on.') : last.logged && (!last.pending || last.pending.who.kind === 'me') ? t('Logged to your history as {0}.', exerciseNameText(exOr(last.exId))) : last.working >= 1 ? '' : t('No working reps to log.')}</div>
+        {!last.logged && !last.pending?.noLog && last.working >= 1 && last.pending?.who?.kind !== 'guest' && <Button onClick={logLast} data-log>{t('Log these reps')}</Button>}
+        {/* What was that? Optional: naming it is never needed to go on lifting. */}
+        {lastUnnamed && !inSet && nameHidden !== lastUnnamed.key && <div className="vt-name" data-name-lift-row>
+          <span className="sub">{t('What was that?')}</span>
+          <Button size="sm" variant="tinted" onClick={() => nameSet(lastUnnamed)} data-name-lift>{t('Name this lift')}</Button>
+          <button type="button" className="vt-x vt-name-x" onClick={() => setNameHidden(lastUnnamed.key)} aria-label={t('Dismiss')} data-name-dismiss>×</button>
+        </div>}
+      </div>}
+
+      {!inSet && earlierUnnamed.length > 0 && <div className="vt-unnamed" data-unnamed>
+        <Button size="sm" onClick={() => setUnnamedOpen(o => !o)} aria-expanded={unnamedOpen} data-unnamed-toggle>{t('Unnamed lifts ({0})', openUnnamed.length)}</Button>
+        {unnamedOpen && <div className="list">
+          {openUnnamed.map(u => <button key={u.key} type="button" className="item" onClick={() => nameSet(u)} data-unnamed-item={u.key}>
+            <span className="grow item-open"><span className="tt">{t('{0} reps', u.working)}{u.kgPerCable !== null ? ` · ${fmtWeight(u.kgPerCable, myUnit)} ${myUnit === 'lb' ? t('lb per cable') : t('kg per cable')}` : ''}</span>
+              <span className="ss">{new Date(u.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></span>
+            <span className="sub">{t('Name this lift')}</span>
+          </button>)}
+        </div>}
       </div>}
 
       {/* MJH Training fork: a class is a circuit routine with one machine slot. One tap loads the
@@ -1291,6 +1358,7 @@ function Trainer({ pass, onGateLost }) {
           <div data-just-lift-reps><Segmented options={[{ value: 'open', label: t('No limit') }, { value: 'reps', label: t('{0} reps', val.reps) }]}
             value={justLiftOpen ? 'open' : 'reps'} onChange={v => setJustLiftOpen(v === 'open')} /></div>
         </div>}
+        {!rot && shownWay === 'quick' && noLogRow}
         {together && <div className="vt-pad sub">{exName}</div>}
         <div className="vt-pad">
           <Segmented options={TRAINER_MODES.map(m => ({ value: m, label: MODE_NAMES[m] }))} value={val.mode} onChange={m => patch({ mode: m })} />
@@ -1321,6 +1389,7 @@ function Trainer({ pass, onGateLost }) {
           onClick={() => { const v = cleanVitruvianSettings(x.e.vitruvian); patch({ exId: x.e.id, mode: v.mode, reps: v.reps, ...(v.mode === 'echo' ? { echoLevel: v.echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v.eccentricPct) } : { kgPerCable: Math.min(cap, v.kgPerCable) }) }) }} />)}
       </Section>}
 
+      {shownWay === 'group' && (!rot || !!cur) && noLogRow}
       {shownWay === 'group' && !rot && <TogetherSetup
         candidates={candidates} picked={picked} onToggle={toggle}
         pattern={pattern} onPattern={setPattern} setsEach={setsEach} onSetsEach={setSetsEach}
@@ -1415,6 +1484,12 @@ const CSS = `
 .vt-heard { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-radius: 12px; padding: 8px 12px; background: color-mix(in srgb, var(--acc) 12%, transparent); font-size: 17px; }
 .vt-just { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .vt-just .btn { min-height: 48px; font-size: 17px; font-weight: 700; }
+.vt-nolog { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vt-nolog .sub { flex-basis: 100%; }
+.vt-nolog-badge { border-radius: 999px; padding: 2px 10px; font-size: 14px; font-weight: 700; background: color-mix(in srgb, var(--orange, #e47b02) 18%, transparent); color: var(--orange, #e47b02); }
+.vt-name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.vt-name-x { position: static; margin-left: auto; }
+.vt-unnamed { margin: 6px 0; }
 .vt-last { border-radius: 16px; padding: 12px 14px; margin: 8px 0; background: color-mix(in srgb, var(--acc) 12%, transparent); }
 .vt-stop-bar { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 160; padding: 4px; }
 .vt-stop { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 96px; min-height: 48px; padding: 6px 20px; border: 0; border-radius: 999px; background: var(--red, #d00); color: #fff; font-size: 20px; font-weight: 900; letter-spacing: .06em; box-shadow: 0 4px 16px rgba(200,0,0,.35); }

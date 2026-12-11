@@ -3034,3 +3034,124 @@ describe('compact buttons (build 10: the class card squeezed to one word a line)
     expect(css).toMatch(/\.vt-part-t \{ flex: 1; min-width: 0;/)
   })
 })
+
+// Owner, 2026-12-11: Quick, then name the exercise afterwards; and "Don't log this".
+describe('Quick: name the lift afterwards, or do not log it', () => {
+  beforeEach(() => { localStorage.setItem('mjh_vitruvian_way_v1', 'quick') })
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const reps = async n => {
+    for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+  }
+  async function sheets() {
+    useUI.setState({ sheets: [] })
+    sheetHosts.length = 0
+    const h = document.createElement('div')
+    document.body.appendChild(h)
+    sheetsRoot = createRoot(h)
+    roots.push(sheetsRoot)
+    sheetHosts.push(h)
+    await act(async () => { sheetsRoot.render(<SheetsHost />) })
+  }
+  async function quickSet() {
+    await act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
+    await click('[data-start]')
+    await tick(3100)
+    await reps(13)
+    expect($('[data-live]')).toBeNull()
+  }
+  const rows = () => own().flatMap(w => (w.entries || []).flatMap(e => (e.sets || []).map(s => ({ id: e.id, ...s }))))
+
+  it('a Quick set, then "Name this lift": the logged row moves to the exercise, nothing duplicated, the history reads the new one', async () => {
+    known()
+    await connected()
+    await sheets()
+    await quickSet()
+    expect(rows().map(r => r.id)).toEqual([JUST_LIFT_ID])
+    const before = rows()[0]
+    expect($('[data-name-lift-row]').textContent).toContain('What was that?')
+    await click('[data-name-lift]')
+    const pick = $('[data-cable-ex="0861"]')
+    expect(pick).not.toBeNull()
+    await act(async () => pick.click())
+    await tick(10)
+    const after = rows()
+    expect(after).toHaveLength(1)
+    expect(after[0].id).toBe('0861')
+    expect(after[0]).toMatchObject({ w: before.w, r: before.r, src: 'vitruvian', at: before.at })
+    expect(after[0].vit).toEqual(before.vit)
+    expect($('[data-name-lift-row]')).toBeNull()
+    expect($('[data-last]').textContent).toMatch(/cable seated row/i)
+    // the history: the finished session files it under the exercise (PRs and 1RM read these rows)
+    await act(async () => { useStore.getState().update(st => { if (st.active) { st.workouts = [...st.workouts, st.active]; st.active = null } }) })
+    expect(useStore.getState().S.workouts.flatMap(w => w.entries.map(e => e.id))).toEqual(['0861'])
+  }, 30_000)
+
+  it('the chip is optional: dismissed, the next set starts as usual; earlier unnamed sets are listed to name later', async () => {
+    known()
+    await connected()
+    await sheets()
+    await quickSet()
+    await click('[data-name-dismiss]')
+    expect($('[data-name-lift-row]')).toBeNull()
+    await quickSet()
+    expect(rows().map(r => r.id)).toEqual([JUST_LIFT_ID, JUST_LIFT_ID])
+    expect($('[data-unnamed-toggle]').textContent).toBe('Unnamed lifts (2)')
+    await click('[data-unnamed-toggle]')
+    const items = [...host.querySelectorAll('[data-unnamed-item]')]
+    expect(items).toHaveLength(2)
+    await act(async () => items[0].click())
+    await tick(10)
+    await act(async () => $('[data-cable-ex="0861"]').click())
+    await tick(10)
+    expect(rows().map(r => r.id).sort()).toEqual(['0861', JUST_LIFT_ID].sort())
+    expect(rows()).toHaveLength(2)
+    expect($('[data-unnamed]')).toBeNull() // only the last one is left, and it has its chip
+    expect($('[data-name-lift]')).not.toBeNull()
+  }, 40_000)
+
+  it('"Don\'t log this": the set is saved nowhere, no session workout is opened, no Name chip, and it says so', async () => {
+    known()
+    await connected()
+    expect($('[data-not-logging]')).toBeNull()
+    await click('[data-no-log]')
+    expect($('[data-not-logging]').textContent).toBe('Not logging')
+    await quickSet()
+    expect(useStore.getState().S.active).toBeNull()
+    expect(own()).toHaveLength(0)
+    expect($('[data-name-lift-row]')).toBeNull()
+    expect($('[data-log]')).toBeNull()
+    expect($('[data-last]').textContent).toContain('Not logged')
+    expect(api.mock.calls.filter(c => String(c[0]).includes('workout'))).toHaveLength(0)
+  }, 30_000)
+
+  it('"Don\'t log this" is off again when the trainer opens', async () => {
+    await mount()
+    await click('[data-no-log]')
+    expect($('[data-no-log]').getAttribute('aria-checked')).toBe('true')
+    for (const r of roots.splice(0)) await act(async () => r.unmount())
+    await mount()
+    expect($('[data-no-log]').getAttribute('aria-checked')).toBe('false')
+  })
+})
+
+describe('Train together: "Don\'t log this" for the host, guests never logged', () => {
+  it('in Group the switch is there; with it on, the host\'s turn is not logged and a guest\'s never is', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+    await connected()
+    expect($('[data-no-log]')).not.toBeNull()
+    await click('[data-no-log]')
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    for (let turn = 0; turn < 2; turn++) {
+      await click('[data-start]')
+      await tick(3100)
+      for (let r = 0; r < 13; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+      await tick(50)
+    }
+    expect(own()).toHaveLength(0)
+    expect(useStore.getState().S.active).toBeNull()
+    expect(api.mock.calls.filter(c => String(c[0]).includes('workout'))).toHaveLength(0)
+  }, 40_000)
+})

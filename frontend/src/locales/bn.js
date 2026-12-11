@@ -6417,4 +6417,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "ভয়েস শোনা শুরু করতে পারেনি। আবার চেষ্টা করুন।",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "ভয়েসে শুরু ও থামানো চালু থাকলে ভিডিও শব্দ ছাড়া রেকর্ড হয়, যাতে মাইক্রোফোন ভয়েসের কাছেই থাকে।",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "নাম দেওয়া হলো: {0}",
+  "Don’t log this": "এটা লগ করবেন না",
+  "Your sets are not saved anywhere.": "আপনার সেট কোথাও সংরক্ষিত হয় না।",
+  "For a set you do not want in your history.": "এমন সেটের জন্য যা আপনি ইতিহাসে চান না।",
+  "Not logging": "লগ হচ্ছে না",
+  "Not logged: Don’t log this is on.": "লগ হয়নি: “এটা লগ করবেন না” চালু আছে।",
+  "What was that?": "ওটা কী ছিল?",
+  "Name this lift": "এই লিফটের নাম দিন",
+  "Unnamed lifts ({0})": "নামহীন লিফট ({0})",
 }

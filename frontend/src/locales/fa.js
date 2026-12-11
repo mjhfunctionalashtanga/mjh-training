@@ -6304,4 +6304,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "صدا نتوانست گوش دادن را شروع کند. دوباره امتحان کنید.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "وقتی شروع و توقف با صدا روشن است، ویدیوها بدون صدا ضبط می‌شوند تا میکروفون در اختیار صدا بماند.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "نام‌گذاری شد: {0}",
+  "Don’t log this": "این را ثبت نکن",
+  "Your sets are not saved anywhere.": "ست‌های شما هیچ‌جا ذخیره نمی‌شوند.",
+  "For a set you do not want in your history.": "برای ستی که نمی‌خواهید در سابقه‌تان باشد.",
+  "Not logging": "ثبت نمی‌شود",
+  "Not logged: Don’t log this is on.": "ثبت نشد: «این را ثبت نکن» روشن است.",
+  "What was that?": "آن چه بود؟",
+  "Name this lift": "نام این حرکت را بگذار",
+  "Unnamed lifts ({0})": "حرکت‌های بی‌نام ({0})",
 }

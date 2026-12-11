@@ -6278,4 +6278,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Stemme kunne ikke begynde at lytte. Prøv igen.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Mens start og stop med stemmen er slået til, optages videoer uden lyd, så mikrofonen bliver hos stemmen.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Navngivet: {0}",
+  "Don’t log this": "Log ikke dette",
+  "Your sets are not saved anywhere.": "Dine sæt gemmes ingen steder.",
+  "For a set you do not want in your history.": "Til et sæt, du ikke vil have i din historik.",
+  "Not logging": "Logger ikke",
+  "Not logged: Don’t log this is on.": "Ikke logget: “Log ikke dette” er slået til.",
+  "What was that?": "Hvad var det?",
+  "Name this lift": "Navngiv dette løft",
+  "Unnamed lifts ({0})": "Unavngivne løft ({0})",
 }

@@ -6338,4 +6338,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "음성 듣기를 시작할 수 없습니다. 다시 시도하세요.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "음성으로 시작과 정지가 켜져 있는 동안 동영상은 소리 없이 녹화되어, 마이크는 음성에 계속 쓰입니다.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "이름 지정됨: {0}",
+  "Don’t log this": "기록하지 않기",
+  "Your sets are not saved anywhere.": "세트가 어디에도 저장되지 않습니다.",
+  "For a set you do not want in your history.": "기록에 남기고 싶지 않은 세트에 사용하세요.",
+  "Not logging": "기록 안 함",
+  "Not logged: Don’t log this is on.": "기록되지 않음: ‘기록하지 않기’가 켜져 있습니다.",
+  "What was that?": "방금 그건 무엇이었나요?",
+  "Name this lift": "이 동작 이름 지정",
+  "Unnamed lifts ({0})": "이름 없는 동작 ({0})",
 }

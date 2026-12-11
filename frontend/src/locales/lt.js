@@ -6334,4 +6334,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Balsas negalėjo pradėti klausytis. Bandykite dar kartą.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Kol įjungtas pradėjimas ir sustabdymas balsu, vaizdo įrašai įrašomi be garso, kad mikrofonas liktų balsui.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Pavadinta: {0}",
+  "Don’t log this": "Neregistruoti",
+  "Your sets are not saved anywhere.": "Jūsų serijos niekur neišsaugomos.",
+  "For a set you do not want in your history.": "Serijai, kurios nenorite istorijoje.",
+  "Not logging": "Neregistruojama",
+  "Not logged: Don’t log this is on.": "Neužregistruota: įjungta „Neregistruoti“.",
+  "What was that?": "Kas tai buvo?",
+  "Name this lift": "Pavadinti šį pratimą",
+  "Unnamed lifts ({0})": "Nepavadinti pratimai ({0})",
 }

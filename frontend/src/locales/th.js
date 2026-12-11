@@ -6349,4 +6349,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "เสียงเริ่มฟังไม่ได้ ลองอีกครั้ง",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "ขณะเปิดเริ่มและหยุดด้วยเสียง วิดีโอจะบันทึกโดยไม่มีเสียง เพื่อให้ไมโครโฟนอยู่กับการสั่งด้วยเสียง",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "ตั้งชื่อแล้ว: {0}",
+  "Don’t log this": "ไม่บันทึกครั้งนี้",
+  "Your sets are not saved anywhere.": "เซ็ตของคุณจะไม่ถูกบันทึกที่ใดเลย",
+  "For a set you do not want in your history.": "สำหรับเซ็ตที่คุณไม่อยากให้อยู่ในประวัติ",
+  "Not logging": "ไม่บันทึก",
+  "Not logged: Don’t log this is on.": "ไม่ได้บันทึก: เปิด “ไม่บันทึกครั้งนี้” อยู่",
+  "What was that?": "เมื่อกี้คือท่าอะไร",
+  "Name this lift": "ตั้งชื่อท่านี้",
+  "Unnamed lifts ({0})": "ท่าที่ยังไม่ตั้งชื่อ ({0})",
 }

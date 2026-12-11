@@ -6341,4 +6341,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "A hang nem tudta elkezdeni a figyelést. Próbáld újra.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Amíg a hangos indítás és leállítás be van kapcsolva, a videók hang nélkül készülnek, hogy a mikrofon a hangvezérlésnél maradjon.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Elnevezve: {0}",
+  "Don’t log this": "Ne naplózd",
+  "Your sets are not saved anywhere.": "A sorozataid sehova nem mentődnek.",
+  "For a set you do not want in your history.": "Olyan sorozathoz, amit nem akarsz az előzményeid között.",
+  "Not logging": "Nincs naplózás",
+  "Not logged: Don’t log this is on.": "Nincs naplózva: a „Ne naplózd” be van kapcsolva.",
+  "What was that?": "Mi volt ez?",
+  "Name this lift": "Gyakorlat elnevezése",
+  "Unnamed lifts ({0})": "Névtelen gyakorlatok ({0})",
 }

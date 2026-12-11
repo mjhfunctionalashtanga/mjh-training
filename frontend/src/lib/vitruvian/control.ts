@@ -42,6 +42,8 @@ export { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercis
 export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }
 export { echoLoadOf, markEchoLoad, type EchoLoad } from './log-set.ts'
 export { createCableTracker, cablesForTv, BAR_COLORS, type CableView, type CableTracker } from './cable-bars.ts'
+// Naming a Quick set afterwards (name-lift.ts): the logged row moves to the exercise picked.
+export { nameLift, workoutOf, stillUnnamed, type LiftWhere } from './name-lift.ts'
 export type { VitruvianSession, SetResult, Alarm, LiveStats, StopReason, LinkEvent, WebBluetoothControlTransport, EchoLevel, Mode, LogInput, VitruvianSettings, RemoteWorkout, LogOutcome }
 
 /** The control link: Web Bluetooth in Chrome and Edge, the VitruvianBLE plugin in the iPhone app. */

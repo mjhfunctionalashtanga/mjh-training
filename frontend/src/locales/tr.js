@@ -6338,4 +6338,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Ses dinlemeye başlayamadı. Yeniden deneyin.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Sesle başlatma ve durdurma açıkken videolar sessiz kaydedilir, böylece mikrofon seste kalır.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Adlandırıldı: {0}",
+  "Don’t log this": "Bunu kaydetme",
+  "Your sets are not saved anywhere.": "Setlerin hiçbir yere kaydedilmez.",
+  "For a set you do not want in your history.": "Geçmişinde olmasını istemediğin bir set için.",
+  "Not logging": "Kaydedilmiyor",
+  "Not logged: Don’t log this is on.": "Kaydedilmedi: “Bunu kaydetme” açık.",
+  "What was that?": "Bu neydi?",
+  "Name this lift": "Bu hareketi adlandır",
+  "Unnamed lifts ({0})": "Adsız hareketler ({0})",
 }

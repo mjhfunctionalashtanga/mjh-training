@@ -6335,4 +6335,14 @@ export default {
   // --- Vitruvian voice: failures said, one microphone ---
   "Voice could not start listening. Try again.": "Голосу не вдалося почати слухати. Спробуйте ще раз.",
   "While voice start and stop is on, videos record without sound, so the microphone stays with voice.": "Поки увімкнено старт і стоп голосом, відео записуються без звуку, щоб мікрофон лишався за голосом.",
+  // --- Vitruvian Quick: name it later, or do not log it ---
+  "Named: {0}": "Названо: {0}",
+  "Don’t log this": "Не записувати",
+  "Your sets are not saved anywhere.": "Ваші підходи ніде не зберігаються.",
+  "For a set you do not want in your history.": "Для підходу, який не потрібен в історії.",
+  "Not logging": "Без запису",
+  "Not logged: Don’t log this is on.": "Не записано: увімкнено «Не записувати».",
+  "What was that?": "Що це було?",
+  "Name this lift": "Назвати вправу",
+  "Unnamed lifts ({0})": "Вправи без назви ({0})",
 }
