@@ -369,6 +369,15 @@ and nothing is logged twice; PRs, 1RM and history are worked out from the rows, 
 new exercise). Earlier Quick sets of the visit are under **Unnamed lifts (n)**. Your own sets are
 written on this device (the outbox is only for other people's), so it works offline.
 
+**Names without "Cable"** (owner, 2026-12-12: "Cable Standing Chest …" isn't useful cut off, and it
+doesn't need to say "Cable" on the Vitruvian). Everywhere in the trainer (the Exercise row, the set
+bar's exercise, the position line, the overlay and the TV, the stations, Their plans, the class
+subtitles, "Named: …") the name shows without a leading "Cable" or "Vitruvian": the trainer's
+`nameOf` goes through `cable-exercises.ts` `shortName`, the picker's helper. Display only: the
+library name, what is logged and "Logged to your history as …" are unchanged. The Exercise row
+(`vt-ex-row`) never cuts the name with "…": it wraps, and on a phone (600 px and narrower) the name
+goes under "Exercise".
+
 **Where you are, during the set** (owner, 2026-12-12: "The next set when I start doesn't show what
 the round or row or position is"). The set bar ("A1 · Round 1 of 3 · Side 1", "Circuit 2 of 3", Solo's
 "Exercise 1 of 2 · Set 1 of 2") sits with the idle view, so build 15 lost it the moment Start was

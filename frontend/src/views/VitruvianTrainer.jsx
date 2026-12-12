@@ -30,7 +30,7 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { exerciseNameText } from '../lib/format.js'
 import { exOr, allExercises, searchExercises } from '../lib/exercises.js'
-import { cableExercises, cableExerciseFinder } from '../lib/cable-exercises.ts'
+import { cableExercises, cableExerciseFinder, shortName } from '../lib/cable-exercises.ts'
 import { speechInputKind, createSpeechListener, speechLeavesDevice, keepListening, openSpeechSettings } from '../lib/speech-input.ts'
 import { speechLang } from '../lib/speech.js'
 import { cleanCircuit } from '../lib/circuit.js'
@@ -568,7 +568,7 @@ function Trainer({ pass, onGateLost }) {
     if (!moved) return
     setUnnamed(list => list.filter(u => u.key !== item.key))
     setLast(l => (l?.where && `${l.where.workoutId}:${l.where.at ?? ''}` === item.key ? { ...l, exId: String(ex.id), where: null } : l))
-    toast(t('Named: {0}', exerciseNameText(exOr(String(ex.id)))))
+    toast(t('Named: {0}', shortName(exerciseNameText(exOr(String(ex.id))))))
   } })
   const lastUnnamed = last?.where ? openUnnamed.find(u => u.key === `${last.where.workoutId}:${last.where.at ?? ''}`) || null : null
   const earlierUnnamed = openUnnamed.filter(u => u !== lastUnnamed)
@@ -597,7 +597,10 @@ function Trainer({ pass, onGateLost }) {
   // A coached member's own routine slots (single coached member): their settings, never saved back.
   const memberSlots = cur && cur.kind === 'member' ? (peopleData.current.get(cur.id)?.routines || []).flatMap(rt => (rt?.ex || []).map((e, i) => ({ rt, e, i })))
     .filter(x => cleanVitruvianSettings(x.e?.vitruvian) && TRAINER_MODES.includes(x.e.vitruvian.mode) && !x.e.vitruvian.justLift) : []
-  const nameOf = (id, who = cur) => (who && peopleData.current.get(who.id)?.exNames?.[id]) || exerciseNameText(exOr(id))
+  // Shown without a leading "Cable" or "Vitruvian" (owner, 2026-12-12: "it doesn't need to say Cable on
+  // the Vitruvian"; lib/cable-exercises.ts shortName, the picker's). Display only: the library name and
+  // what is logged stay as they are.
+  const nameOf = (id, who = cur) => shortName((who && peopleData.current.get(who.id)?.exNames?.[id]) || exerciseNameText(exOr(id)))
 
   const saveSlot = (routineId, slot) => {
     // The shared shape is in 0.5 kg steps: whole pounds go in as the nearest (log-set.ts settingsOfResult).
@@ -768,7 +771,7 @@ function Trainer({ pass, onGateLost }) {
   })
   const classSubtitle = c => {
     const ss = supersetCount(c)
-    return [exerciseNameText(exOr(c.parts[0].exId)), ss ? t('{0} supersets', ss) : c.parts.length > 1 ? t('{0} circuits', c.parts.length) : ''].filter(Boolean).join(' · ')
+    return [shortName(exerciseNameText(exOr(c.parts[0].exId))), ss ? t('{0} supersets', ss) : c.parts.length > 1 ? t('{0} circuits', c.parts.length) : ''].filter(Boolean).join(' · ')
   }
 
   const loadMembers = async () => {
@@ -1518,7 +1521,7 @@ function Trainer({ pass, onGateLost }) {
         <div data-solo-pick><Row icon="list" title={t('Run a routine…')} onClick={openSoloSheet} accessory="chevron" /></div>
       </Section>)}
       {(!rot || cur) && <Section title={cur ? t('Set for {0}', cur.name) : t('Set')}>
-        {!together && shownWay !== 'quick' && <Row icon="dumbbell" iconTint="var(--acc)" title={t('Exercise')} value={exName} accessory="chevron" onClick={pickExercise} />}
+        {!together && shownWay !== 'quick' && <Row icon="dumbbell" iconTint="var(--acc)" title={t('Exercise')} value={exName} accessory="chevron" onClick={pickExercise} className="vt-ex-row" />}
         {/* Quick is Just Lift (owner, 2026-12-11): your own set with the weight, mode and reps below
             and no exercise; logged as "Vitruvian lift". Start set runs it: the same countdown, caps
             and STOP. */}
@@ -1620,6 +1623,15 @@ const CSS = `
 .vt-count { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: color-mix(in srgb, var(--bg, #000) 88%, transparent); }
 .vt-count-n { font-size: 160px; font-weight: 800; color: var(--acc); line-height: 1; font-variant-numeric: tabular-nums; }
 .vt-count-who, .vt-live-who { font-size: 44px; font-weight: 800; text-align: center; }
+/* The exercise's name is never cut with "…" (owner, 2026-12-12): it wraps, and on a phone it goes under "Exercise". */
+.vt .vt-ex-row > .lrow-v { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+@media (max-width: 600px) {
+  .vt .lrow.vt-ex-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 3px; }
+  .vt .vt-ex-row > .lrow-i { grid-column: 1; grid-row: 1 / span 2; }
+  .vt .vt-ex-row > .lrow-m { grid-column: 2; grid-row: 1; }
+  .vt .vt-ex-row > .lrow-v { grid-column: 2; grid-row: 2; max-width: none; text-align: start; color: var(--label); }
+  .vt .vt-ex-row > .lrow-c { grid-column: 3; grid-row: 1 / span 2; }
+}
 .vt-run-where { font-size: 26px; font-weight: 800; line-height: 1.2; text-align: center; color: var(--acc); overflow-wrap: anywhere; }
 .vt-live { position: relative; border-radius: 20px; padding: 18px 22px; margin: 8px 0 16px; background: var(--card, rgba(127,127,127,.08)); }
 .vt-reps { display: flex; justify-content: center; align-items: baseline; gap: 10px; }

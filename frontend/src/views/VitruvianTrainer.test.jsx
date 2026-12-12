@@ -445,7 +445,7 @@ describe('Just Lift: a set with only weight, mode and reps, no exercise', () => 
     expect($('[data-last]').textContent).toContain('Vitruvian lift')
     // The exercise picked on the row is untouched: Solo's next Start logs it again.
     await click('[data-way="solo"]')
-    expect(host.textContent).toMatch(/cable seated row/i)
+    expect(host.textContent).toMatch(/seated row/i)
   }, 20_000)
 
   it('its countdown is cancelled by STOP like any other: nothing but a release is sent', async () => {
@@ -528,10 +528,10 @@ describe('voice entry: the mic fills in the idle lift view, never starts or chan
     await listen()
     await rec.say('cable curl, 12 kilos')
     expect($('[data-kg]').textContent).toBe('12')
-    expect(exerciseText()).toMatch(/cable curl/i)
+    expect(exerciseText()).toMatch(/^Exercise ?Curl$/i)
     await click('[data-heard-undo]')
     expect($('[data-kg]').textContent).toBe('5')
-    expect(exerciseText()).toMatch(/cable seated row/i)
+    expect(exerciseText()).toMatch(/seated row/i)
   })
 
   it('Undo after a weight alone puts back only the weight, never the exercise', async () => {
@@ -539,13 +539,13 @@ describe('voice entry: the mic fills in the idle lift view, never starts or chan
     await connected()
     await listen()
     await rec.say('cable curl')
-    expect(exerciseText()).toMatch(/cable curl/i)
+    expect(exerciseText()).toMatch(/^Exercise ?Curl$/i)
     await listen()
     await rec.say('twelve kilos')
     expect($('[data-kg]').textContent).toBe('12')
     await click('[data-heard-undo]')
     expect($('[data-kg]').textContent).toBe('5')
-    expect(exerciseText()).toMatch(/cable curl/i)
+    expect(exerciseText()).toMatch(/curl/i)
   })
 
   it('an interim result sets nothing; only what was finally heard does', async () => {
@@ -998,12 +998,17 @@ describe('the lift view: no plans list, the Exercise row opens the cable picker'
     await mount()
     expect([...host.querySelectorAll('.sect-t')].map(h => h.textContent)).not.toContain('Plans')
     expect(host.textContent).not.toContain('Michael · Vitruvian')
-    expect([...host.querySelectorAll('.lrow')].filter(r => /cable curl/i.test(r.textContent))).toHaveLength(0)
+    expect([...host.querySelectorAll('.lrow')].filter(r => /curl/i.test(r.textContent))).toHaveLength(0)
   })
 
   it('the Exercise row opens the picker; picking sets the exercise on the lift view and closes it', async () => {
     await mount()
-    expect(exerciseRow().textContent).toMatch(/cable seated row/i)
+    expect(exerciseRow().textContent).toMatch(/Seated row/i)
+    // Without "Cable" on the Vitruvian (owner, 2026-12-12); the library name is unchanged.
+    expect(exerciseRow().textContent).not.toMatch(/cable/i)
+    // never cut with "…": the trainer's own row wraps (vt-ex-row)
+    expect(exerciseRow().classList.contains('vt-ex-row')).toBe(true)
+    expect(host.querySelector('style').textContent).toMatch(/\.vt-ex-row > \.lrow-v \{ white-space: normal; overflow: visible; text-overflow: clip;/)
     await act(async () => exerciseRow().click())
     expect(useUI.getState().sheets).toHaveLength(1)
     await renderSheet()
@@ -1012,7 +1017,7 @@ describe('the lift view: no plans list, the Exercise row opens the cable picker'
     await act(async () => sheetHost.querySelector('[data-cable-ex="0868"]').click())
     await tick(10)
     expect(useUI.getState().sheets).toHaveLength(0)
-    expect(exerciseRow().textContent).toMatch(/cable curl/i)
+    expect(exerciseRow().textContent).toMatch(/curl/i)
   })
 
   it('the squat belt move (catalogue 2950, a lever exercise) sets and logs like any other', async () => {
@@ -1814,6 +1819,9 @@ describe('the camera mirror and the TV', () => {
     await tick(3100)
     expect($('[data-live]')).not.toBeNull()
     expect($('[data-live-where]').textContent).toContain(want)
+    // the exercise after it, without "Cable" (owner, 2026-12-12)
+    expect($('[data-live-where]').textContent).toMatch(/ · \S/)
+    expect($('[data-live-where]').textContent).not.toMatch(/cable/i)
     expect($('[data-overlay-where]').textContent).toContain(want)
     expect(tv.update.mock.calls.at(-1)[0].where).toContain(want)
     await click('[data-stop]')
@@ -2814,7 +2822,7 @@ describe('Quick · Solo · Group', () => {
     expect($('[data-solo-where]').textContent).toContain('Exercise 1 of 2 · Set 2 of 2')
     await lift()
     expect($('[data-solo-where]').textContent).toContain('Exercise 2 of 2 · Set 1 of 1')
-    expect(host.textContent).toMatch(/cable curl/i)
+    expect(host.textContent).toMatch(/curl/i)
     expect($('[data-solo-next]')).toBeNull()
     await lift()
     expect($('[data-solo-where]').textContent).toContain('Done')
@@ -3361,7 +3369,7 @@ describe('Quick: name the lift afterwards, or do not log it', () => {
     expect(after[0]).toMatchObject({ w: before.w, r: before.r, src: 'vitruvian', at: before.at })
     expect(after[0].vit).toEqual(before.vit)
     expect($('[data-name-lift-row]')).toBeNull()
-    expect($('[data-last]').textContent).toMatch(/cable seated row/i)
+    expect($('[data-last]').textContent).toMatch(/seated row/i)
     // the history: the finished session files it under the exercise (PRs and 1RM read these rows)
     await act(async () => { useStore.getState().update(st => { if (st.active) { st.workouts = [...st.workouts, st.active]; st.active = null } }) })
     expect(useStore.getState().S.workouts.flatMap(w => w.entries.map(e => e.id))).toEqual(['0861'])
