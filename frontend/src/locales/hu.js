@@ -6283,6 +6283,8 @@ export default {
   "Voice start and stop": "Indítás és leállítás hanggal",
   "Listening for “start set” and “stop”": "Figyeli: „start set” és „stop”",
   "Not listening right now": "Most nem figyel",
+  "Starting to listen…": "Hallgatás indítása…",
+  "Listening. Connect the machine to start a set by voice.": "Figyel. Csatlakoztasd a gépet, hogy hanggal indíthass sorozatot.",
   "Voice start and stop is not available here.": "A hangos indítás és leállítás itt nem érhető el.",
   // --- Vitruvian trainer: camera mirror and the TV (MJH Training fork) ---
   "Camera": "Kamera",

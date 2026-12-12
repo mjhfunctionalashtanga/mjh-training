@@ -6280,6 +6280,8 @@ export default {
   "Voice start and stop": "음성으로 시작과 정지",
   "Listening for “start set” and “stop”": "“start set”과 “stop”을 듣는 중",
   "Not listening right now": "지금은 듣고 있지 않음",
+  "Starting to listen…": "듣기를 시작하는 중…",
+  "Listening. Connect the machine to start a set by voice.": "듣는 중. 음성으로 세트를 시작하려면 기기를 연결하세요.",
   "Voice start and stop is not available here.": "여기서는 음성 시작과 정지를 쓸 수 없습니다.",
   // --- Vitruvian trainer: camera mirror and the TV (MJH Training fork) ---
   "Camera": "카메라",

@@ -145,7 +145,7 @@ describe('the Swift plugin and how the app builds it', () => {
     const finish = code.slice(code.indexOf('private func finish('), code.indexOf('@objc private func resignActive'))
     expect(finish).not.toMatch(/inputNode|AVAudioEngine\(\)/)
     // A configuration change restarts in place before it gives up.
-    expect(code).toMatch(/private func engineChanged\(\) \{[\s\S]*try startEngine\(\)[\s\S]*finish\(reason: "interrupted"\)/)
+    expect(code).toMatch(/private func engineChanged\(\) \{[\s\S]*try startEngine\(\)[\s\S]*finish\(reason: "interrupted"/)
   })
 
   it('is registered with the bridge and compiled into the App target', () => {
@@ -240,5 +240,125 @@ describe('listening on and on (keepListening)', () => {
     expect(f.made).toHaveLength(2)
     k.stop()
     expect(d.ls.size).toBe(0)
+  })
+})
+
+// Builds 13/14 on the phone (owner, 2026-12-11: "It says not listening right now and it does not use
+// voice"): the native listener said "not listening" before it passed on why a start failed, the keeper
+// re-armed on that end, and the error that followed was ignored. A refused permission or no recogniser
+// then looked exactly like a quiet re-arm, forever. These run the keeper over a fake plugin.
+describe('the keeper over the iPhone plugin (a mocked SpeechInput)', () => {
+  const fake = (startImpl) => {
+    const fns = { result: new Set(), state: new Set() }
+    const p = {
+      start: vi.fn(async o => startImpl(o, fns)),
+      stop: vi.fn(async () => {}),
+      addListener: (ev, fn) => { fns[ev].add(fn); return { remove() { fns[ev].delete(fn) } } },
+      emit: (ev, e) => { for (const f of [...fns[ev]]) f(e) },
+    }
+    return p
+  }
+  const run = p => {
+    vi.useFakeTimers()
+    setSpeechInputPlugin(p)
+    const log = { states: [], errors: [], failures: [], starting: 0 }
+    const k = keepListening('native', {
+      lang: 'en-US', onResult: () => {},
+      onState: (on, reason, info) => log.states.push([on, reason ?? null, info?.code ?? null, info?.onDevice ?? null]),
+      onError: (e, code) => log.errors.push([e, code]),
+      onFailure: code => log.failures.push(code),
+      onStarting: () => { log.starting++ },
+    }, null)
+    return { k, log }
+  }
+  afterEach(() => vi.useRealTimers())
+
+  for (const [code, err] of [['speech-denied', 'not-allowed'], ['mic-denied', 'not-allowed'], ['speech-restricted', 'not-allowed'], ['not-allowed', 'not-allowed'], ['unavailable', 'unavailable'], ['no-on-device', 'unavailable']]) {
+    it(`a start refused with "${code}" ends it for good and says "${err}" with the code`, async () => {
+      const p = fake(() => { throw Object.assign(new Error('no'), { code }) })
+      const { log } = run(p)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(p.start).toHaveBeenCalledTimes(1)
+      expect(log.errors).toEqual([[err, code]])
+      expect(log.states.every(s => s[0] === false)).toBe(true)
+    })
+  }
+
+  for (const code of ['no-input', 'session', 'engine']) {
+    it(`a start failing with "${code}" is not fatal: said as a failure with its code, then tried again`, async () => {
+      const p = fake(() => { throw Object.assign(new Error('x'), { code }) })
+      const { log } = run(p)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(log.failures).toEqual([code])
+      expect(log.errors).toEqual([])
+      await vi.advanceTimersByTimeAsync(300)
+      expect(p.start).toHaveBeenCalledTimes(2)
+      expect(log.starting).toBe(2)
+    })
+  }
+
+  it('listens on the phone where it can, else Apple\'s service: never refused for being off the phone, and says which', async () => {
+    const p = fake((o, fns) => { for (const f of fns.state) f({ listening: true, onDevice: false }); return { onDevice: false } })
+    const { log } = run(p)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(p.start.mock.calls[0][0]).toMatchObject({ continuous: true, onDeviceOnly: false })
+    expect(log.states).toEqual([[true, null, null, false]])
+  })
+
+  it('an end with a code (a task error, the session lost) is a failure with that code, and it re-arms', async () => {
+    const p = fake((o, fns) => { for (const f of fns.state) f({ listening: true, onDevice: true }); return { onDevice: true } })
+    const { log } = run(p)
+    await vi.advanceTimersByTimeAsync(0)
+    p.emit('state', { listening: false, reason: 'failed', code: 'task 1101' })
+    expect(log.failures).toEqual(['task 1101'])
+    await vi.advanceTimersByTimeAsync(300)
+    expect(p.start).toHaveBeenCalledTimes(2)
+  })
+
+  it('an interruption comes back at once, without the backoff growing', async () => {
+    const p = fake((o, fns) => { for (const f of fns.state) f({ listening: true }); return { onDevice: true } })
+    run(p)
+    await vi.advanceTimersByTimeAsync(0)
+    for (let i = 0; i < 4; i++) { p.emit('state', { listening: false, reason: 'interrupted' }); await vi.advanceTimersByTimeAsync(300) }
+    expect(p.start).toHaveBeenCalledTimes(5)
+  })
+
+  it('stop() during a pending start (iOS still asking) lets go and never re-arms', async () => {
+    let answer
+    const p = fake(() => new Promise((_, rej) => { answer = rej }))
+    const { k } = run(p)
+    await vi.advanceTimersByTimeAsync(0)
+    k.stop()
+    answer(Object.assign(new Error('x'), { code: 'no-input' }))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(p.start).toHaveBeenCalledTimes(1)
+  })
+
+  it('permissions and Open Settings reach the plugin; an older app build without them is no error', async () => {
+    const { speechPermissions, openSpeechSettings } = await import('./speech-input.ts')
+    const p = { permissions: vi.fn(async () => ({ speech: 'granted', microphone: 'denied', available: true, onDevice: true })), openSettings: vi.fn(async () => {}) }
+    setSpeechInputPlugin(p)
+    expect(await speechPermissions('native', 'en-US')).toMatchObject({ microphone: 'denied' })
+    expect(await speechPermissions('web', 'en-US')).toBeNull()
+    expect(await openSpeechSettings()).toBe(true)
+    setSpeechInputPlugin({})
+    expect(await speechPermissions('native', 'en-US')).toBeNull()
+    expect(await openSpeechSettings()).toBe(false)
+  })
+})
+
+describe('the Swift plugin: says why, and logs every change', () => {
+  const swift = read('App/SpeechInputPlugin.swift')
+  it('each refusal and failure has its own code', () => {
+    for (const c of ['speech-denied', 'speech-restricted', 'mic-denied', 'no-on-device', 'session', 'no-input', 'engine', 'unavailable']) expect(swift).toContain(`"${c}"`)
+  })
+  it('logs with os Logger, and exposes permissions and openSettings', () => {
+    expect(swift).toMatch(/Logger\(subsystem: "yoga\.mjh\.training", category: "SpeechInput"\)/)
+    expect(swift).toMatch(/CAPPluginMethod\(name: "permissions"/)
+    expect(swift).toMatch(/CAPPluginMethod\(name: "openSettings"/)
+    expect((swift.match(/SpeechInputPlugin\.log\./g) || []).length).toBeGreaterThanOrEqual(12)
+  })
+  it('falls back to en-US on the phone for any English before Apple\'s service', () => {
+    expect(swift).toMatch(/hasPrefix\("en"\), let us = SFSpeechRecognizer\(locale: Locale\(identifier: "en-US"\)\), us\.supportsOnDeviceRecognition/)
   })
 })

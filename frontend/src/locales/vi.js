@@ -6246,6 +6246,8 @@ export default {
   "Voice start and stop": "Bắt đầu và dừng bằng giọng nói",
   "Listening for “start set” and “stop”": "Đang nghe “start set” và “stop”",
   "Not listening right now": "Hiện không nghe",
+  "Starting to listen…": "Đang bắt đầu nghe…",
+  "Listening. Connect the machine to start a set by voice.": "Đang nghe. Kết nối máy để bắt đầu hiệp bằng giọng nói.",
   "Voice start and stop is not available here.": "Không dùng được bắt đầu và dừng bằng giọng nói ở đây.",
   // --- Vitruvian trainer: camera mirror and the TV (MJH Training fork) ---
   "Camera": "Camera",

@@ -6280,6 +6280,8 @@ export default {
   "Voice start and stop": "Sesle başlat ve durdur",
   "Listening for “start set” and “stop”": "“start set” ve “stop” için dinliyor",
   "Not listening right now": "Şu anda dinlemiyor",
+  "Starting to listen…": "Dinlemeye başlanıyor…",
+  "Listening. Connect the machine to start a set by voice.": "Dinliyor. Sesle set başlatmak için makineyi bağlayın.",
   "Voice start and stop is not available here.": "Sesle başlatma ve durdurma burada kullanılamıyor.",
   // --- Vitruvian trainer: camera mirror and the TV (MJH Training fork) ---
   "Camera": "Kamera",

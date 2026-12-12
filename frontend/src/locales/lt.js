@@ -6276,6 +6276,8 @@ export default {
   "Voice start and stop": "Pradėti ir sustabdyti balsu",
   "Listening for “start set” and “stop”": "Klausausi „start set“ ir „stop“",
   "Not listening right now": "Šiuo metu neklausau",
+  "Starting to listen…": "Pradedama klausytis…",
+  "Listening. Connect the machine to start a set by voice.": "Klausomasi. Prijunkite treniruoklį, kad galėtumėte pradėti seriją balsu.",
   "Voice start and stop is not available here.": "Pradėti ir sustabdyti balsu čia negalima.",
   // --- Vitruvian trainer: camera mirror and the TV (MJH Training fork) ---
   "Camera": "Kamera",

@@ -34,6 +34,8 @@ export { parseVoiceEntry, voiceLangFor, voiceRecognitionLang, type VoiceEntry } 
 // Voice commands (a setting, off by default): which command was said; the screen decides and calls
 // the same start and STOP as the buttons.
 export { parseVoiceCommand, voiceCommandsOf, stopWordsIn, type VoiceCommand } from './voice-entry.ts'
+// What voice start and stop says it is doing (voice-status.ts): the one status line.
+export { voiceCommandStatus, VOICE_TEXT, type VoicePhase, type VoiceStatus } from './voice-status.ts'
 export { clampKgPerCable }
 // The lifter's unit (units.ts): kg stays inside, lb at the edge, whole pounds, never over a cap.
 export { KG_PER_LB, unitOf, kgToUnit, unitToKg, fmtWeight, capInUnit, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, STEP_IN, LIVE_STEP_IN, MIN_IN, type WeightUnit } from './units.ts'

@@ -31,7 +31,7 @@ import { useUI } from '../store/useUI.js'
 import { exerciseNameText } from '../lib/format.js'
 import { exOr, allExercises, searchExercises } from '../lib/exercises.js'
 import { cableExercises, cableExerciseFinder } from '../lib/cable-exercises.ts'
-import { speechInputKind, createSpeechListener, speechLeavesDevice, keepListening } from '../lib/speech-input.ts'
+import { speechInputKind, createSpeechListener, speechLeavesDevice, keepListening, openSpeechSettings } from '../lib/speech-input.ts'
 import { speechLang } from '../lib/speech.js'
 import { cleanCircuit } from '../lib/circuit.js'
 import { buildLoggedWorkout, appendLoggedWorkout } from '../lib/log-workout.js'
@@ -68,7 +68,7 @@ import {
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, nameLift, workoutOf, stillUnnamed, parseVoiceEntry, clampKgPerCable,
   unitOf, unitToKg, fmtWeight, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
-  parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang,
+  parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang, voiceCommandStatus,
 } from '../lib/vitruvian/control.ts'
 
 /** "Save to a routine…": the routines that contain the current exercise; one tap saves there. */
@@ -1143,8 +1143,14 @@ function Trainer({ pass, onGateLost }) {
   //     plan check runs as for a tap; the set is then sent at once with a "Go" (owner, 2026-12-11:
   //     "I don't think I need the countdown when I say start set"). "start" or "go" alone do nothing.
   const commandsOn = useStore(s => voiceCommandsOf(s.S))
-  const [cmdListening, setCmdListening] = useState(false)
-  const [cmdProblem, setCmdProblem] = useState('')
+  // The keeper's state (lib/vitruvian/voice-status.ts says the one line for it): 'starting', 'listening',
+  // 'retrying', 'blocked' (a refused permission), 'unavailable'; `cmdCode` the last failure's raw code.
+  const [cmdPhase, setCmdPhase] = useState('starting')
+  const [cmdCode, setCmdCode] = useState('')
+  const [cmdOnDevice, setCmdOnDevice] = useState(null)
+  const cmdListening = cmdPhase === 'listening'
+  /** Bumped to start the keeper again (back from Settings after a refusal). */
+  const [cmdRetry, setCmdRetry] = useState(0)
   const voiceMayStart = connected && machine.canStart && countdown === null && !running && (!rot || !!cur)
     && (val.mode === 'echo' || (val.kgPerCable >= KG_STEP && val.kgPerCable <= cap))
   const onCommand = useRef(null)
@@ -1160,25 +1166,41 @@ function Trainer({ pass, onGateLost }) {
   }
   useEffect(() => {
     if (!commandsOn || !voiceKind || shownView !== 'lift' || micHeld) return
-    setCmdProblem('')
+    setCmdPhase('starting')
+    let fatal = false
+    // Switched on, it starts at once: on the iPhone that start asks iOS for speech recognition and the
+    // microphone while they are undecided, so the questions come right after the tap.
     const k = keepListening(voiceKind, {
       lang: voiceRecognitionLang(speechLang()),
       onResult: (text, final) => onCommand.current?.(text, final),
-      onState: on => {
-        setCmdListening(on)
+      onStarting: () => { if (!fatal) setCmdPhase(p => p === 'listening' ? p : 'starting') },
+      onState: (on, _reason, info) => {
         stopsHeard.current = 0
-        // The same one line as the mic's, the first time the audio leaves the device.
-        if (on && !voiceNoteSeen()) {
-          void speechLeavesDevice(voiceKind, voiceRecognitionLang(speechLang())).then(away => {
-            if (away && !voiceNoteSeen()) { markVoiceNoteSeen(); setVoiceNote(voiceKind === 'web' ? t('Your browser sends this to its speech service.') : t('Your iPhone sends this to Apple’s speech service.')) }
-          })
-        }
+        if (fatal) return
+        if (on) {
+          setCmdPhase('listening'); setCmdCode('')
+          if (typeof info?.onDevice === 'boolean') setCmdOnDevice(info.onDevice)
+          else if (voiceKind === 'native') void speechLeavesDevice(voiceKind, voiceRecognitionLang(speechLang())).then(away => setCmdOnDevice(!away))
+        } else setCmdPhase('retrying')
       },
-      onError: e => setCmdProblem(e === 'not-allowed' ? t('Voice needs the microphone and speech recognition. Allow them in Settings, then try again.') : t('Voice start and stop is not available here.')),
+      onFailure: code => { if (!fatal) { setCmdCode(code); setCmdPhase('retrying') } },
+      onError: (e, code) => { fatal = true; setCmdCode(code || e); setCmdPhase(e === 'not-allowed' ? 'blocked' : 'unavailable') },
     })
     keeperRef.current = k
-    return () => { if (keeperRef.current === k) keeperRef.current = null; k.stop(); setCmdListening(false) }
-  }, [commandsOn, voiceKind, shownView, micHeld])
+    return () => { if (keeperRef.current === k) keeperRef.current = null; k.stop() }
+  }, [commandsOn, voiceKind, shownView, micHeld, cmdRetry])
+  // Back from Settings (or any return to the app) after a refusal or "not available": try once more.
+  const cmdPhaseRef = useRef(cmdPhase)
+  cmdPhaseRef.current = cmdPhase
+  useEffect(() => {
+    if (!commandsOn || !voiceKind) return undefined
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && (cmdPhaseRef.current === 'blocked' || cmdPhaseRef.current === 'unavailable')) setCmdRetry(n => n + 1)
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [commandsOn, voiceKind])
+  const cmdStatus = voiceKind ? voiceCommandStatus({ phase: cmdPhase, connected, kind: voiceKind, onDevice: cmdOnDevice, code: cmdCode }) : null
 
   // Start set, one element (owner, 2026-12-11: "Turning on the camera doesn't make it clear that I then
   // also need to click Start Set"): with the camera on it moves to right under the picture, above
@@ -1197,6 +1219,7 @@ function Trainer({ pass, onGateLost }) {
     const on = !commandsOn
     // Inside the tap: the audio context starts here, so a voice start's "Go" tone can play later (iOS).
     if (on && repSounds === 'tones') { try { unlock(true) } catch { /* no audio */ } }
+    if (on) setCmdRetry(n => n + 1)
     update(st => { st.vitVoiceCommands = on })
   }
 
@@ -1298,7 +1321,7 @@ function Trainer({ pass, onGateLost }) {
         {startButton}
         {voiceKind && <Button variant={commandsOn ? 'primary' : 'tinted'} icon="mic" className="vt-voice-q" aria-pressed={commandsOn} onClick={toggleVoice} data-voice-quick>{t('Voice')}</Button>}
         {commandsOn && voiceKind && <div className="vt-voice-hint sub" data-voice-hint={cmdListening ? 'listening' : 'off'}>
-          <span className={'vt-dot' + (cmdListening ? ' on' : '')} aria-hidden="true" />{cmdProblem || t('Say “start set” or “stop”')}
+          <span className={'vt-dot' + (cmdListening ? ' on' : '')} aria-hidden="true" />{cmdListening && connected ? t('Say “start set” or “stop”') : t(cmdStatus.text)}
         </div>}
       </div> : null} />}
 
@@ -1321,8 +1344,11 @@ function Trainer({ pass, onGateLost }) {
     {/* Voice start and stop: what it is doing right now, never "listening" when it is not, and off in one tap. */}
     {commandsOn && voiceKind && shownView === 'lift' && <div className={'vt-listen' + (cmdListening ? ' on' : '')} role="status" data-voice-commands={cmdListening ? 'listening' : 'off'}>
       <Icon name="mic" />
-      <span className="vt-listen-t">{cmdProblem || (cmdListening ? t('Listening for “start set” and “stop”') : t('Not listening right now'))}
-        {voiceNote && <span className="sub" data-voice-note-commands> {voiceNote}</span>}</span>
+      <span className="vt-listen-t" data-voice-status={cmdPhase}>{t(cmdStatus.text)}
+        {cmdStatus.away && <span className="sub" data-voice-away> {t(cmdStatus.away)}</span>}
+        {/* The plugin's last failure, small, only while it is not listening: what to read back from the phone. */}
+        {cmdStatus.code && <span className="sub vt-mono" data-voice-code> ({cmdStatus.code})</span>}</span>
+      {cmdStatus.settings && <Button size="sm" onClick={() => { void openSpeechSettings() }} data-voice-settings>{t('Open Settings')}</Button>}
       <Button size="sm" onClick={() => update(st => { st.vitVoiceCommands = false })} data-voice-commands-off>{t('Turn off')}</Button>
     </div>}
 

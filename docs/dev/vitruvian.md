@@ -447,23 +447,44 @@ music, or be between two listens; never count on it to stop a set.
   - The commands are English, and the recogniser listens in English unless the app's language has
     its own word table (`voiceRecognitionLang`). The rep voice's "Go!", "Last one" and "Done" are
     not commands.
-- iPhone: listening on and on runs only where the phone recognises speech itself (`onDeviceOnly`);
-  elsewhere it says it is not available. In continuous mode a pause ends the utterance with what was
+- iPhone: the plugin picks the phone's own recogniser where it can; for any English it tries en-US on
+  the phone before anything else (the commands are English); only then Apple's speech service. While it
+  listens off the phone the status line says "Your iPhone sends this to Apple's speech service." for as
+  long as it listens (not a one-time note). In continuous mode a pause ends the utterance with what was
   heard and the next starts at once, so nothing said in between is lost. An end caused by the audio
   around it changing ("interrupted") is re-armed at once, without growing the backoff. On the web,
   the first listen shows the same one-time "sent to its speech service" note as the mic.
 - Limits: "start set" must be the whole utterance, so it needs a short quiet gap; music with vocals
   near the phone can block it. A spoken start is not a tap, so on the iPhone the very first set's
   page tones may stay silent until the screen has been touched once.
-- On screen: "Listening for "start set" and "stop"" only while the recogniser really listens, "Not
-  listening right now" otherwise, and **Turn off** in one tap. The mic button takes the recogniser
+- On screen, one status line (`lib/vitruvian/voice-status.ts` `voiceCommandStatus`, from the keeper's
+  state): "Starting to listen…" (the first start may be showing iOS's two questions); "Listening for
+  "start set" and "stop"" only while the recogniser really listens; "Listening. Connect the machine to
+  start a set by voice." when it listens with no machine; "Voice needs the microphone and speech
+  recognition…" with **Open Settings** after a refusal (tried again when the app comes back); "Voice
+  start and stop is not available here." when no recogniser can listen; "Not listening right now"
+  between tries. While something failed, the plugin's raw code shows small beside it
+  (`mic-denied`, `no-on-device`, `session`, `no-input`, `engine`, `task 1101`…): no diagnostics flag
+  exists, and it is what to read back from a TestFlight phone. **Turn off** in one tap. Under the
+  camera, the hint beside the Voice switch shows the same line until it listens with the machine.
+- **Builds 13/14 said "Not listening right now" and never listened** (owner, 2026-12-11, connected,
+  both permissions granted). `nativeListener` reported "not listening" before it passed on why a start
+  failed; the keeper re-armed on that end and then ignored the error, so a fatal refusal ("unavailable",
+  then also the on-device-only refusal) and every non-fatal failure looked the same: a silent re-arm
+  forever, with nothing on screen. Now the error comes first, the keeper lets the start's own outcome
+  decide while it is pending, fatal ends say why, and non-fatal ones show their code. Which failure his
+  phone hits is not known from here: the plugin now logs every state change with `os.Logger`
+  (subsystem `yoga.mjh.training`, category `SpeechInput`; Console.app with the phone attached) and the
+  code on screen says it. The mic button takes the recogniser
   over while it is used, then gives it back.
 - iPhone audio: as for the mic above. The session mixes with the music the whole time it listens (a
   set included), the rep cues play in it without the duck, and it is let go when listening stops.
 
 Tests: `voice-entry.test.js` (the commands, casing, punctuation, "start" and "go" alone, stop inside
 a sentence, the setting's reader), `speech-input.test.js` (the backoff, a refusal ends it, hidden and
-visible, stop), `VitruvianTrainer.test.jsx` "voice start and stop" (off by default; "start set" runs
+visible, stop; the keeper over a mocked plugin: each refusal code fatal with its code, `no-input` /
+`session` / `engine` re-armed with their code, off-device not refused, an interruption back at once,
+stop during a pending start), `voice-status.test.js` (every line), `VitruvianTrainer.test.jsx` "voice start and stop" (off by default; "start set" runs
 the button's start and countdown; not while disconnected or during a set; "stop"
 cancels the countdown and releases a set; the STOP button still works; re-armed after an end; Turn
 off and leaving tear it down; the mic takes over and gives back).

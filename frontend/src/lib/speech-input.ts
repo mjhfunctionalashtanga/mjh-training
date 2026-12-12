@@ -23,12 +23,16 @@ export interface SpeechInputOptions {
   onResult: (text: string, final: boolean) => void
   /** Listening for real, or not. Never "listening" before the recogniser said so. `reason` (iPhone):
    *  'interrupted' when the audio around it changed (a call, a route change, another sound taking the
-   *  session), 'backgrounded', 'done', 'failed', 'stopped'. */
-  onState?: (listening: boolean, reason?: string) => void
+   *  session), 'backgrounded', 'done', 'failed', 'stopped'. `info.code`: the plugin's own code for an end
+   *  that failed; `info.onDevice` with a start: whether the audio stays on the phone. */
+  onState?: (listening: boolean, reason?: string, info?: SpeechStateInfo) => void
   /** iPhone: refuse ('unavailable') rather than send the audio to Apple's service. */
   onDeviceOnly?: boolean
-  onError?: (e: SpeechInputError) => void
+  /** `code`: the plugin's (or browser's) own code, e.g. 'mic-denied', 'no-on-device', 'session', 'no-input'. */
+  onError?: (e: SpeechInputError, code?: string) => void
 }
+
+export interface SpeechStateInfo { code?: string, onDevice?: boolean }
 
 export interface SpeechListener {
   /** Resolves once listening (or rejects with a SpeechInputError). */
@@ -92,12 +96,18 @@ export function speechInputKind(): SpeechInputKind | null {
 // The iPhone plugin
 
 interface PluginHandle { remove(): Promise<void> | void }
+export type SpeechPermission = 'granted' | 'denied' | 'restricted' | 'prompt'
+export interface SpeechPermissions { speech: SpeechPermission, microphone: SpeechPermission, available: boolean, onDevice: boolean }
 export interface SpeechInputPlugin {
   available(o: { lang: string }): Promise<{ available: boolean, onDevice: boolean }>
+  /** What iOS has decided, asking nothing (absent in builds before 15). */
+  permissions?(o: { lang: string }): Promise<SpeechPermissions>
+  /** The app's page in Settings (absent in builds before 15). */
+  openSettings?(): Promise<void>
   start(o: { lang: string, continuous: boolean, silenceMs: number, maxMs: number, onDeviceOnly: boolean }): Promise<{ onDevice: boolean }>
   stop(): Promise<void>
   addListener(ev: 'result', fn: (e: { text: string, final: boolean }) => void): Promise<PluginHandle> | PluginHandle
-  addListener(ev: 'state', fn: (e: { listening: boolean, reason?: string }) => void): Promise<PluginHandle> | PluginHandle
+  addListener(ev: 'state', fn: (e: { listening: boolean, reason?: string, code?: string, onDevice?: boolean }) => void): Promise<PluginHandle> | PluginHandle
 }
 let plugin: SpeechInputPlugin | null = null
 /** Tests pass a fake; the app registers the real one once. */
@@ -113,10 +123,39 @@ export async function speechLeavesDevice(kind: SpeechInputKind | null, lang: str
   try { return !(await nativePlugin().available({ lang })).onDevice } catch { return true }
 }
 
+/**
+ * What iOS has decided about speech recognition and the microphone, without asking; null where it
+ * cannot be told (a browser, an app build without the call).
+ */
+export async function speechPermissions(kind: SpeechInputKind | null, lang: string): Promise<SpeechPermissions | null> {
+  if (kind !== 'native') return null
+  try {
+    const p = nativePlugin()
+    return typeof p.permissions === 'function' ? await p.permissions({ lang }) : null
+  } catch { return null }
+}
+
+/** Opens the app's page in Settings (iPhone); false where it cannot. */
+export async function openSpeechSettings(): Promise<boolean> {
+  try {
+    const p = nativePlugin()
+    if (typeof p.openSettings !== 'function') return false
+    await p.openSettings()
+    return true
+  } catch { return false }
+}
+
+/** The raw code of a failure, as the plugin or the browser gave it ('mic-denied', 'no-input', …). */
+export const codeOf = (e: unknown): string => {
+  if (typeof e === 'string') return e
+  const o = e as { code?: unknown, error?: unknown, message?: unknown } | null
+  return String(o?.code ?? o?.error ?? o?.message ?? e ?? '')
+}
+
 const errorOf = (e: unknown): SpeechInputError => {
-  const s = String((e as { code?: unknown, error?: unknown, message?: unknown })?.code ?? (e as { error?: unknown })?.error ?? (e as { message?: unknown })?.message ?? e)
-  if (/not-allowed|denied|permission|service-not-allowed/i.test(s)) return 'not-allowed'
-  if (/unavailable|not-supported|language/i.test(s)) return 'unavailable'
+  const s = codeOf(e)
+  if (/not-allowed|denied|restricted|permission|service-not-allowed/i.test(s)) return 'not-allowed'
+  if (/unavailable|no-on-device|not-supported|language/i.test(s)) return 'unavailable'
   if (/no-speech/i.test(s)) return 'no-speech'
   return 'failed'
 }
@@ -132,16 +171,21 @@ function nativeListener(o: SpeechInputOptions): SpeechListener {
       handles.push(p.addListener('result', e => { if (live) o.onResult(String(e?.text ?? ''), e?.final === true) }))
       handles.push(p.addListener('state', e => {
         if (!live) return
-        o.onState?.(e?.listening === true, typeof e?.reason === 'string' ? e.reason : undefined)
+        const info: SpeechStateInfo = {}
+        if (typeof e?.code === 'string' && e.code) info.code = e.code
+        if (typeof e?.onDevice === 'boolean') info.onDevice = e.onDevice
+        o.onState?.(e?.listening === true, typeof e?.reason === 'string' ? e.reason : undefined, info)
         if (e?.listening !== true) { live = false; drop() }
       }))
       try {
         await p.start({ lang: o.lang, continuous: !!o.continuous, silenceMs: o.continuous ? 900 : 1300, maxMs: o.continuous ? 0 : 8000, onDeviceOnly: !!o.onDeviceOnly })
       } catch (e) {
         live = false; drop()
-        o.onState?.(false)
         const err = errorOf(e)
-        o.onError?.(err)
+        // The error first, then "not listening": a keeper must see why before it hears the end
+        // (build 13/14: the end came first, the keeper re-armed, and a refusal was never said).
+        o.onError?.(err, codeOf(e))
+        o.onState?.(false, 'failed', { code: codeOf(e) })
         throw err
       }
     },
@@ -185,7 +229,7 @@ function webListener(o: SpeechInputOptions): SpeechListener {
         }
         r.onerror = ev => {
           const err = errorOf(ev)
-          if (rec === r && ev?.error !== 'aborted') o.onError?.(err)
+          if (rec === r && ev?.error !== 'aborted') o.onError?.(err, codeOf(ev))
           if (!started) reject(err)
         }
         r.onend = () => { if (rec === r) { rec = null; set(false) } if (!started) reject('failed' as SpeechInputError) }
@@ -223,7 +267,14 @@ interface DocLike { readonly visibilityState?: string, addEventListener(t: strin
  * hidden stops it; visible again, it starts afresh. `onState` is the recogniser's real state, so the
  * screen never says "listening" while it is not. stop() ends everything.
  */
-export function keepListening(kind: SpeechInputKind, o: Omit<SpeechInputOptions, 'continuous' | 'onDeviceOnly'>, doc: DocLike | null = typeof document !== 'undefined' ? document : null): { stop(): void } {
+export interface KeepListeningOptions extends Omit<SpeechInputOptions, 'continuous' | 'onDeviceOnly'> {
+  /** A start is being tried (on the iPhone the first one may be showing iOS's permission questions). */
+  onStarting?: () => void
+  /** A start or a listen that failed without being fatal: the raw code; it tries again after the backoff. */
+  onFailure?: (code: string) => void
+}
+
+export function keepListening(kind: SpeechInputKind, o: KeepListeningOptions, doc: DocLike | null = typeof document !== 'undefined' ? document : null): { stop(): void } {
   let stopped = false
   let ends = 0
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -243,28 +294,46 @@ export function keepListening(kind: SpeechInputKind, o: Omit<SpeechInputOptions,
   }
   const arm = () => {
     if (stopped || hidden() || current) return
+    // While a start is pending its outcome is decided by the start itself (resolve or reject), never by an
+    // end the listener reports on the way: the native path says "not listening" when a start fails, and a
+    // re-arm from that swallowed a refused permission for good (builds 13/14: "Not listening right now").
+    let pending = true
+    let failCode = ''
     const l = createSpeechListener(kind, {
       lang: o.lang,
       continuous: true,
-      // Listening on and on: on the iPhone only where the audio stays on the phone.
-      onDeviceOnly: true,
+      // On the iPhone the plugin picks the phone's own recogniser where it can (en-US for any English) and
+      // only then Apple's service; the screen says which (onDevice), for as long as it listens.
+      onDeviceOnly: false,
       onResult: (text, final) => { if (current === l) { ends = 0; o.onResult(text, final) } },
-      onState: (on, reason) => {
+      onState: (on, reason, info) => {
         if (current !== l) return
-        o.onState?.(on, reason)
+        if (!on && pending) return
+        o.onState?.(on, reason, info)
         if (on) since = Date.now()
-        else { current = null; later(reason === 'interrupted') }
+        else {
+          current = null
+          if (info?.code) o.onFailure?.(info.code)
+          later(reason === 'interrupted')
+        }
       },
-      onError: e => {
-        if (current !== l) return
-        if (fatal(e)) { stopped = true; clear(); current = null; o.onState?.(false); o.onError?.(e) }
+      onError: (e, code) => {
+        failCode = code || e
+        if (current !== l || pending) return
+        if (fatal(e)) { stopped = true; clear(); current = null; o.onState?.(false); o.onError?.(e, code) }
       },
     })
     current = l
-    l.start().catch((e: unknown) => {
+    o.onStarting?.()
+    l.start().then(() => { pending = false }, (e: unknown) => {
+      pending = false
       if (current !== l) return
       current = null
-      if (fatal(e as SpeechInputError)) { if (!stopped) { stopped = true; o.onState?.(false); o.onError?.(e as SpeechInputError) } return }
+      const err = (typeof e === 'string' ? e : errorOf(e)) as SpeechInputError
+      const code = failCode || codeOf(e)
+      if (fatal(err)) { if (!stopped) { stopped = true; clear(); o.onState?.(false); o.onError?.(err, code) } return }
+      o.onState?.(false, 'failed', { code })
+      o.onFailure?.(code)
       later()
     })
   }

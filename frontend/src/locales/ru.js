@@ -6284,6 +6284,8 @@ export default {
   "Voice start and stop": "Старт и стоп голосом",
   "Listening for “start set” and “stop”": "Слушаю «start set» и «stop»",
   "Not listening right now": "Сейчас не слушаю",
+  "Starting to listen…": "Начинаю слушать…",
+  "Listening. Connect the machine to start a set by voice.": "Слушаю. Подключите тренажёр, чтобы начать подход голосом.",
   "Voice start and stop is not available here.": "Старт и стоп голосом здесь недоступны.",
   // --- Vitruvian trainer: camera mirror and the TV (MJH Training fork) ---
   "Camera": "Камера",

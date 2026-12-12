@@ -1,6 +1,7 @@
 import AVFoundation
 import Capacitor
 import Foundation
+import os
 import Speech
 import UIKit
 
@@ -34,11 +35,18 @@ import UIKit
  *   await S.start({ lang, continuous, silenceMs, maxMs })         // { onDevice }; asks for speech + mic the first time
  *   await S.stop()
  *   S.addListener('result', ({ text, final }) => …)               // the current utterance; final after a pause
- *   S.addListener('state', ({ listening, reason }) => …)          // reason: 'stopped' | 'done' | 'backgrounded' | 'interrupted' | 'failed'
+ *   S.addListener('state', ({ listening, reason, code }) => …)    // reason: 'stopped' | 'done' | 'backgrounded' | 'interrupted' | 'failed'
+ *   await S.permissions({ lang })   // { speech, microphone: 'granted'|'denied'|'restricted'|'prompt', available, onDevice }; asks nothing
+ *   await S.openSettings()          // the app's page in Settings (after a "Don't Allow", only it can turn them on)
+ * A refused start rejects with its own code: 'speech-denied', 'speech-restricted', 'mic-denied', 'unavailable'
+ * (no recogniser right now), 'no-on-device' (onDeviceOnly and the phone cannot), 'session' (the audio session would
+ * not record), 'no-input' (the microphone gave no audio), 'engine' (it would not start). Every state change is logged
+ * (subsystem yoga.mjh.training, category SpeechInput: Console.app on a Mac with the phone attached).
  * `continuous`: a pause ends the utterance with what was heard (final) and the next one starts at once on the
  * same running microphone; otherwise it waits for the recogniser's final text and ends. `onDeviceOnly`: refuse
- * ('unavailable') where the phone cannot recognise the language itself (voice start and stop listens on and on,
- * and only on the phone). `silenceMs`: a pause this long after some words ends the utterance. `maxMs` (one-shot): the
+ * ('no-on-device') where the phone cannot recognise the language itself. Otherwise, where the language cannot be
+ * recognised on the phone but en-US can (an English variant), en-US on the phone is used; only then Apple's
+ * service (`onDevice: false`, which the page says). `silenceMs`: a pause this long after some words ends the utterance. `maxMs` (one-shot): the
  * most it listens, 0 for no limit.
  */
 @objc(SpeechInputPlugin)
@@ -49,7 +57,11 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "available", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "permissions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
     ]
+
+    private static let log = Logger(subsystem: "yoga.mjh.training", category: "SpeechInput")
 
     /// True while the mic holds the audio session (main thread). RestAlertPlugin then plays its cues in it and
     /// does not change the category or deactivate it.
@@ -85,6 +97,8 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
     private var listening = false
     private var quickErrors = 0
     private var onDevice = false
+    private var utteranceStarted = Date()
+    private var lastErrorCode = ""
 
     override public func load() {
         let nc = NotificationCenter.default
@@ -98,8 +112,52 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
     // MARK: the calls
 
     @objc func available(_ call: CAPPluginCall) {
-        let r = SFSpeechRecognizer(locale: Locale(identifier: call.getString("lang") ?? "en-US"))
+        let r = pickRecognizer(lang: call.getString("lang") ?? "en-US")
         call.resolve(["available": r?.isAvailable ?? false, "onDevice": r?.supportsOnDeviceRecognition ?? false])
+    }
+
+    /// What iOS has decided, asking nothing: the page says what is missing before a start fails.
+    @objc func permissions(_ call: CAPPluginCall) {
+        let speech: String
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .authorized: speech = "granted"
+        case .denied: speech = "denied"
+        case .restricted: speech = "restricted"
+        default: speech = "prompt"
+        }
+        var mic = "prompt"
+        if #available(iOS 17.0, *) {
+            switch AVAudioApplication.shared.recordPermission {
+            case .granted: mic = "granted"
+            case .denied: mic = "denied"
+            default: mic = "prompt"
+            }
+        } else {
+            switch AVAudioSession.sharedInstance().recordPermission {
+            case .granted: mic = "granted"
+            case .denied: mic = "denied"
+            default: mic = "prompt"
+            }
+        }
+        let r = pickRecognizer(lang: call.getString("lang") ?? "en-US")
+        SpeechInputPlugin.log.info("permissions speech=\(speech, privacy: .public) mic=\(mic, privacy: .public) available=\(r?.isAvailable ?? false) onDevice=\(r?.supportsOnDeviceRecognition ?? false)")
+        call.resolve(["speech": speech, "microphone": mic, "available": r?.isAvailable ?? false, "onDevice": r?.supportsOnDeviceRecognition ?? false])
+    }
+
+    @objc func openSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            call.resolve()
+        }
+    }
+
+    /// The recogniser for `lang`: on the phone if it can; else en-US on the phone for any English (the
+    /// commands are English); else `lang` (or en-US) through Apple's service. Nil when none exists.
+    private func pickRecognizer(lang: String) -> SFSpeechRecognizer? {
+        let mine = SFSpeechRecognizer(locale: Locale(identifier: lang))
+        if let r = mine, r.supportsOnDeviceRecognition { return r }
+        if lang.lowercased().hasPrefix("en"), let us = SFSpeechRecognizer(locale: Locale(identifier: "en-US")), us.supportsOnDeviceRecognition { return us }
+        return mine ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     }
 
     @objc func stop(_ call: CAPPluginCall) {
@@ -115,10 +173,19 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         let silence = max(400, min(5000, call.getInt("silenceMs") ?? 1000))
         let maxMs = max(0, min(60_000, call.getInt("maxMs") ?? 8000))
         let onDeviceOnly = call.getBool("onDeviceOnly") ?? false
-        askSpeech { speechOK in
-            guard speechOK else { call.reject("Speech recognition is not allowed", "not-allowed"); return }
+        SpeechInputPlugin.log.info("start lang=\(lang, privacy: .public) continuous=\(continuous) onDeviceOnly=\(onDeviceOnly)")
+        askSpeech { speech in
+            guard speech == nil else {
+                SpeechInputPlugin.log.error("start refused: \(speech!, privacy: .public)")
+                call.reject(speech == "speech-restricted" ? "Speech recognition is restricted on this iPhone" : "Speech recognition is not allowed", speech!)
+                return
+            }
             self.askMicrophone { micOK in
-                guard micOK else { call.reject("The microphone is not allowed", "not-allowed"); return }
+                guard micOK else {
+                    SpeechInputPlugin.log.error("start refused: mic-denied")
+                    call.reject("The microphone is not allowed", "mic-denied")
+                    return
+                }
                 DispatchQueue.main.async {
                     // A session still running is replaced quietly: its page listener has let go already,
                     // and the new one must not hear the old one's "stopped".
@@ -127,11 +194,14 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
                         try self.begin(lang: lang, continuous: continuous, silenceMs: silence, maxMs: maxMs, onDeviceOnly: onDeviceOnly)
                         call.resolve(["onDevice": self.onDevice])
                     } catch let e as StartError {
-                        self.finish(reason: "failed")
+                        SpeechInputPlugin.log.error("start failed: \(e.code, privacy: .public) \(e.message, privacy: .public)")
+                        self.finish(reason: "failed", code: e.code)
                         call.reject(e.message, e.code)
                     } catch {
-                        self.finish(reason: "failed")
-                        call.reject("Could not start listening: \(error.localizedDescription)", "failed")
+                        let ns = error as NSError
+                        SpeechInputPlugin.log.error("start failed: engine \(ns.domain, privacy: .public) \(ns.code)")
+                        self.finish(reason: "failed", code: "engine")
+                        call.reject("Could not start listening: \(error.localizedDescription) (\(ns.domain) \(ns.code))", "engine")
                     }
                 }
             }
@@ -140,11 +210,24 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: permissions (each asked once by iOS; after a "no" only Settings can change it)
 
-    private func askSpeech(_ done: @escaping (Bool) -> Void) {
-        switch SFSpeechRecognizer.authorizationStatus() {
-        case .authorized: done(true)
-        case .notDetermined: SFSpeechRecognizer.requestAuthorization { done($0 == .authorized) }
-        default: done(false)
+    /// nil when allowed, else the code: asks iOS (its alert) only while it is undecided.
+    private func askSpeech(_ done: @escaping (String?) -> Void) {
+        let code: (SFSpeechRecognizerAuthorizationStatus) -> String? = { s in
+            switch s {
+            case .authorized: return nil
+            case .restricted: return "speech-restricted"
+            default: return "speech-denied"
+            }
+        }
+        let now = SFSpeechRecognizer.authorizationStatus()
+        if now == .notDetermined {
+            SpeechInputPlugin.log.info("asking for speech recognition")
+            SFSpeechRecognizer.requestAuthorization { s in
+                SpeechInputPlugin.log.info("speech recognition answer: \(s.rawValue)")
+                done(code(s))
+            }
+        } else {
+            done(code(now))
         }
     }
 
@@ -152,14 +235,18 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         if #available(iOS 17.0, *) {
             switch AVAudioApplication.shared.recordPermission {
             case .granted: done(true)
-            case .undetermined: AVAudioApplication.requestRecordPermission { done($0) }
+            case .undetermined:
+                SpeechInputPlugin.log.info("asking for the microphone")
+                AVAudioApplication.requestRecordPermission { ok in SpeechInputPlugin.log.info("microphone answer: \(ok)"); done(ok) }
             default: done(false)
             }
         } else {
             let s = AVAudioSession.sharedInstance()
             switch s.recordPermission {
             case .granted: done(true)
-            case .undetermined: s.requestRecordPermission { done($0) }
+            case .undetermined:
+                SpeechInputPlugin.log.info("asking for the microphone")
+                s.requestRecordPermission { ok in SpeechInputPlugin.log.info("microphone answer: \(ok)"); done(ok) }
             default: done(false)
             }
         }
@@ -170,29 +257,37 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
     private struct StartError: Error { let code: String; let message: String }
 
     private func begin(lang: String, continuous: Bool, silenceMs: Int, maxMs: Int, onDeviceOnly: Bool) throws {
-        guard let r = SFSpeechRecognizer(locale: Locale(identifier: lang)) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
-              r.isAvailable else {
-            throw StartError(code: "unavailable", message: "Speech recognition is not available right now")
+        guard let r = pickRecognizer(lang: lang) else {
+            throw StartError(code: "unavailable", message: "No speech recogniser for \(lang)")
         }
-        // Listening on and on (voice start and stop) only where the audio stays on the phone.
+        guard r.isAvailable else {
+            throw StartError(code: "unavailable", message: "Speech recognition is not available right now (\(r.locale.identifier), onDevice \(r.supportsOnDeviceRecognition))")
+        }
         if onDeviceOnly && !r.supportsOnDeviceRecognition {
-            throw StartError(code: "unavailable", message: "This iPhone cannot recognise speech on the phone")
+            throw StartError(code: "no-on-device", message: "This iPhone cannot recognise \(r.locale.identifier) on the phone")
         }
         recognizer = r
         onDevice = r.supportsOnDeviceRecognition
+        SpeechInputPlugin.log.info("recogniser \(r.locale.identifier, privacy: .public) onDevice=\(r.supportsOnDeviceRecognition)")
         self.continuous = continuous
         self.silenceMs = silenceMs
         quickErrors = 0
 
         let session = AVAudioSession.sharedInstance()
         SpeechInputPlugin.holdsAudio = true
-        try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
-        try session.setActive(true)
+        do {
+            try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            try session.setActive(true)
+        } catch {
+            let ns = error as NSError
+            throw StartError(code: "session", message: "The audio session would not record (\(ns.domain) \(ns.code)): \(ns.localizedDescription)")
+        }
 
         try startEngine()
         listening = true
         newUtterance()
-        notifyListeners("state", data: ["listening": true])
+        SpeechInputPlugin.log.info("listening (\(r.locale.identifier, privacy: .public), onDevice=\(self.onDevice))")
+        notifyListeners("state", data: ["listening": true, "onDevice": onDevice])
         if maxMs > 0 && !continuous {
             let w = DispatchWorkItem { [weak self] in self?.endUtterance() }
             maxTimer = w
@@ -211,14 +306,19 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let input = e.inputNode
         let format = input.outputFormat(forBus: 0)
+        SpeechInputPlugin.log.info("input format \(format.sampleRate) Hz \(format.channelCount) ch")
         guard format.sampleRate > 0, format.channelCount > 0 else {
             dropEngine()
-            throw StartError(code: "no-input", message: "No microphone input")
+            throw StartError(code: "no-input", message: "No microphone input (\(format.sampleRate) Hz, \(format.channelCount) ch)")
         }
         let box = self.box
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in box.append(buffer) }
         e.prepare()
-        do { try e.start() } catch { dropEngine(); throw error }
+        do { try e.start() } catch {
+            dropEngine()
+            let ns = error as NSError
+            throw StartError(code: "engine", message: "The microphone would not start (\(ns.domain) \(ns.code))")
+        }
     }
 
     /// Stops and forgets the engine, if there is one; never creates one.
@@ -244,6 +344,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         box.set(req)
         lastText = ""
         sentFinal = false
+        utteranceStarted = Date()
         cancelTimers(keepMax: true)
         task = recognizer.recognitionTask(with: req) { [weak self] result, error in
             DispatchQueue.main.async { self?.handle(result: result, error: error, gen: gen) }
@@ -264,10 +365,17 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
             if !text.isEmpty { armSilence() }
             return
         }
-        if error != nil {
+        if let error = error {
             // "No speech" and the like end a task; in continuous mode a new one starts, unless they come
-            // one after another (then the page re-arms later, with its own backoff).
+            // one after another (then the page re-arms later, with its own backoff). A quiet room is not a
+            // failure: "no speech" after a real listen (2 s or more) starts the next one and counts nothing.
+            let ns = error as NSError
+            let code = "\(ns.domain) \(ns.code)"
+            lastErrorCode = "task \(ns.code)"
+            let quiet = ns.code == 1110 && Date().timeIntervalSince(utteranceStarted) >= 2
+            SpeechInputPlugin.log.info("task ended: \(code, privacy: .public) \(ns.localizedDescription, privacy: .public) quiet=\(quiet)")
             if !lastText.isEmpty && !sentFinal { notifyListeners("result", data: ["text": lastText, "final": true]); sentFinal = true }
+            if continuous && quiet { quickErrors = 0; newUtterance(); return }
             quickErrors += 1
             if continuous && quickErrors < 5 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(300 * quickErrors)) { [weak self] in
@@ -275,7 +383,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
                     self.newUtterance()
                 }
             } else {
-                finish(reason: continuous ? "failed" : "done")
+                finish(reason: continuous ? "failed" : "done", code: lastErrorCode)
             }
         }
     }
@@ -326,7 +434,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Stops everything and gives the audio back; tells the page if it was listening. Safe to call any time.
-    private func finish(reason: String, notify: Bool = true) {
+    private func finish(reason: String, notify: Bool = true, code: String = "") {
         generation += 1
         cancelTimers()
         task?.cancel(); task = nil
@@ -341,7 +449,8 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
             RestAlertPlugin.mixWithMusic()
         }
-        if was && notify { notifyListeners("state", data: ["listening": false, "reason": reason]) }
+        if was || reason != "replaced" { SpeechInputPlugin.log.info("stopped: \(reason, privacy: .public) \(code, privacy: .public) wasListening=\(was)") }
+        if was && notify { notifyListeners("state", data: ["listening": false, "reason": reason, "code": code]) }
     }
 
     // MARK: the app and the audio around it
@@ -353,6 +462,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc private func audioInterrupted(_ note: Notification) {
         guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
+        SpeechInputPlugin.log.info("audio interruption began")
         DispatchQueue.main.async { if self.listening { self.finish(reason: "interrupted") } }
     }
 
@@ -361,6 +471,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
     /// utterance going on; only if that fails does it end (the page starts again if it still wants to).
     private func engineChanged() {
         guard listening, let e = engine, !e.isRunning else { return }
+        SpeechInputPlugin.log.info("engine configuration changed; restarting in place")
         do {
             let session = AVAudioSession.sharedInstance()
             if session.category != .playAndRecord {
@@ -369,7 +480,9 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
             try session.setActive(true)
             try startEngine()
         } catch {
-            finish(reason: "interrupted")
+            let ns = error as NSError
+            SpeechInputPlugin.log.error("restart after a configuration change failed: \(ns.domain, privacy: .public) \(ns.code)")
+            finish(reason: "interrupted", code: "session")
         }
     }
 }

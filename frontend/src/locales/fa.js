@@ -6246,6 +6246,8 @@ export default {
   "Voice start and stop": "شروع و توقف با صدا",
   "Listening for “start set” and “stop”": "در حال گوش دادن برای «start set» و «stop»",
   "Not listening right now": "الان گوش نمی‌دهد",
+  "Starting to listen…": "در حال شروع گوش دادن…",
+  "Listening. Connect the machine to start a set by voice.": "در حال گوش دادن. برای شروع ست با صدا، دستگاه را وصل کنید.",
   "Voice start and stop is not available here.": "شروع و توقف با صدا اینجا در دسترس نیست.",
   // --- Vitruvian trainer: camera mirror and the TV (MJH Training fork) ---
   "Camera": "دوربین",

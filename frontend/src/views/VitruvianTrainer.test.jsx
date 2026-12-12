@@ -2838,14 +2838,14 @@ describe('voice start and stop on the iPhone (the SpeechInput plugin)', () => {
   })
 
   for (const way of ['quick', 'solo']) {
-    it(`${way}: the keeper listens on the phone, continuous and on-device only, and "start set" starts`, async () => {
+    it(`${way}: the keeper listens on the phone, continuous, on the phone where it can, and "start set" starts`, async () => {
       known()
       localStorage.setItem('mjh_vitruvian_way_v1', way)
       useStore.getState().update(s => { s.vitVoiceCommands = true; s.vitRepSounds = 'off' })
       const landed = await connected()
       expect($(`[data-way="${way}"]`).getAttribute('aria-pressed')).toBe('true')
       expect(plugin.start).toHaveBeenCalled()
-      expect(plugin.starts.at(-1)).toMatchObject({ continuous: true, onDeviceOnly: true })
+      expect(plugin.starts.at(-1)).toMatchObject({ continuous: true, onDeviceOnly: false })
       expect($('[data-voice-commands]').getAttribute('data-voice-commands')).toBe('listening')
       await plugin.say('start set')
       expect($('[data-countdown]')).toBeNull()
@@ -2908,6 +2908,60 @@ describe('voice start and stop on the iPhone (the SpeechInput plugin)', () => {
     const n = plugin.start.mock.calls.length
     await tick(1000)
     expect(plugin.start.mock.calls.length).toBeGreaterThan(n) // a "no-input" is not fatal: re-armed
+  })
+
+  // Builds 13/14 (owner, 2026-12-11: "It says not listening right now and it does not use voice when I
+  // turn voice on"): a refusal or "no recogniser" from the plugin was swallowed and re-armed forever.
+  it('a refused permission says so with Open Settings and the code, and stops trying', async () => {
+    plugin.openSettings = vi.fn(async () => {})
+    plugin.start.mockImplementation(async () => { throw Object.assign(new Error('The microphone is not allowed'), { code: 'mic-denied' }) })
+    useStore.getState().update(s => { s.vitVoiceCommands = true })
+    await connected()
+    await tick(50)
+    expect($('[data-voice-status]').getAttribute('data-voice-status')).toBe('blocked')
+    expect($('[data-voice-commands]').textContent).toContain('Allow them in Settings')
+    expect($('[data-voice-code]').textContent).toContain('mic-denied')
+    const n = plugin.start.mock.calls.length
+    await tick(1000)
+    expect(plugin.start.mock.calls.length).toBe(n)
+    await click('[data-voice-settings]')
+    expect(plugin.openSettings).toHaveBeenCalled()
+  })
+
+  it('no recogniser on this phone: "not available here" with the reason code, not "Not listening right now"', async () => {
+    plugin.start.mockImplementation(async () => { throw Object.assign(new Error('Speech recognition is not available right now'), { code: 'unavailable' }) })
+    useStore.getState().update(s => { s.vitVoiceCommands = true })
+    await connected()
+    await tick(50)
+    expect($('[data-voice-status]').getAttribute('data-voice-status')).toBe('unavailable')
+    expect($('[data-voice-commands]').textContent).toContain('Voice start and stop is not available here.')
+    expect($('[data-voice-code]').textContent).toContain('unavailable')
+  })
+
+  it('an audio session that will not record is shown with its code while it tries again', async () => {
+    plugin.start.mockImplementation(async () => { throw Object.assign(new Error('x'), { code: 'session' }) })
+    useStore.getState().update(s => { s.vitVoiceCommands = true })
+    await connected()
+    await tick(50)
+    expect($('[data-voice-status]').getAttribute('data-voice-status')).toBe('retrying')
+    expect($('[data-voice-commands]').textContent).toContain('Not listening right now')
+    expect($('[data-voice-code]').textContent).toContain('session')
+    plugin.start.mockImplementation(async o => { plugin.starts.push(o); return { onDevice: true } })
+  })
+
+  it('listens without the machine and says to connect it; off the phone it says Apple hears it', async () => {
+    plugin.start.mockImplementation(async () => ({ onDevice: false }))
+    const fns = []
+    const add = plugin.addListener
+    plugin.addListener = (ev, fn) => { if (ev === 'state') fns.push(fn); return add(ev, fn) }
+    plugin.start.mockImplementation(async () => { for (const f of fns) f({ listening: true, onDevice: false }); return { onDevice: false } })
+    useStore.getState().update(s => { s.vitVoiceCommands = true })
+    await mount()
+    await tick(50)
+    expect($('[data-voice-commands]').getAttribute('data-voice-commands')).toBe('listening')
+    expect($('[data-voice-commands]').textContent).toContain('Connect the machine to start a set by voice.')
+    expect($('[data-voice-away]').textContent).toContain('Apple')
+    expect($('[data-voice-code]')).toBeNull()
   })
 
   it('with voice start and stop on, the camera records without sound and the settings say so', async () => {

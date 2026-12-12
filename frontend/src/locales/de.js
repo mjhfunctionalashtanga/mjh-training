@@ -6300,6 +6300,8 @@ export default {
   "Voice start and stop": "Start und Stopp per Sprache",
   "Listening for “start set” and “stop”": "Hört auf „start set“ und „stop“",
   "Not listening right now": "Hört gerade nicht zu",
+  "Starting to listen…": "Beginnt zuzuhören…",
+  "Listening. Connect the machine to start a set by voice.": "Hört zu. Verbinde das Gerät, um einen Satz per Stimme zu starten.",
   "Voice start and stop is not available here.": "Start und Stopp per Sprache gibt es hier nicht.",
   // --- Vitruvian trainer: camera mirror and the TV (MJH Training fork) ---
   "Camera": "Kamera",
