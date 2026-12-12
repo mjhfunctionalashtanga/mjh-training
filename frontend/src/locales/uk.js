@@ -6395,4 +6395,10 @@ export default {
   "Circuit done": "Коло завершено",
   "Pick a class in Group to run its clock for everyone.": "Виберіть заняття в розділі «Група», щоб запустити його таймер для всіх.",
   "next: {0}": "далі: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Будь-хто, хто ввійшов в акаунт, приєднується за кодом: тут у студії на твоєму тренажері або вдома на своєму. Кожного впускаєш ти.",
+  "I’m at home": "Я вдома",
+  "I’m here in the studio": "Я тут, у студії",
+  "People scan this or type the code, signed in on their own phone.": "Люди сканують це або вводять код, увійшовши в акаунт на своєму телефоні.",
+  "Where are you?": "Де ти?",
+  "{0} wants to join in the studio": "{0} хоче приєднатися в студії",
 }

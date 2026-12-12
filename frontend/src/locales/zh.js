@@ -6398,4 +6398,10 @@ export default {
   "Circuit done": "循环完成",
   "Pick a class in Group to run its clock for everyone.": "在小组中选一堂课，为大家开始它的计时。",
   "next: {0}": "下一个：{0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "任何已登录的人都可以用代码加入：在这里的工作室用你的器械，或在家用自己的器械。每个人都由你放行。",
+  "I’m at home": "我在家",
+  "I’m here in the studio": "我在工作室这里",
+  "People scan this or type the code, signed in on their own phone.": "大家在自己的手机上登录后，扫描这个或输入代码。",
+  "Where are you?": "你在哪里？",
+  "{0} wants to join in the studio": "{0} 想在工作室加入",
 }

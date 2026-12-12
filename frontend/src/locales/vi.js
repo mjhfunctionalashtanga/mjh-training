@@ -6364,4 +6364,10 @@ export default {
   "Circuit done": "Xong vòng",
   "Pick a class in Group to run its clock for everyone.": "Chọn một lớp trong Nhóm để chạy đồng hồ cho mọi người.",
   "next: {0}": "tiếp: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Ai đã đăng nhập cũng có thể tham gia bằng mã: ở đây tại phòng tập trên máy của bạn, hoặc ở nhà trên máy của họ. Bạn là người cho từng người vào.",
+  "I’m at home": "Tôi đang ở nhà",
+  "I’m here in the studio": "Tôi đang ở đây tại phòng tập",
+  "People scan this or type the code, signed in on their own phone.": "Mọi người quét mã này hoặc nhập mã, đã đăng nhập trên điện thoại của mình.",
+  "Where are you?": "Bạn đang ở đâu?",
+  "{0} wants to join in the studio": "{0} muốn tham gia tại phòng tập",
 };

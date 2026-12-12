@@ -6477,4 +6477,10 @@ export default {
   "Circuit done": "সার্কিট শেষ",
   "Pick a class in Group to run its clock for everyone.": "সবার জন্য ঘড়ি চালাতে গ্রুপে একটি ক্লাস বেছে নিন।",
   "next: {0}": "পরের: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "সাইন ইন করা যে কেউ কোড দিয়ে যোগ দিতে পারে: এখানে স্টুডিওতে তোমার মেশিনে, অথবা বাড়িতে নিজের মেশিনে। প্রত্যেককে তুমি ভেতরে আসতে দাও।",
+  "I’m at home": "আমি বাড়িতে আছি",
+  "I’m here in the studio": "আমি এখানে স্টুডিওতে আছি",
+  "People scan this or type the code, signed in on their own phone.": "সবাই নিজের ফোনে সাইন ইন করে এটি স্ক্যান করে বা কোডটি লেখে।",
+  "Where are you?": "তুমি কোথায়?",
+  "{0} wants to join in the studio": "{0} স্টুডিওতে যোগ দিতে চায়",
 }

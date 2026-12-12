@@ -6402,4 +6402,10 @@ export default {
   "Circuit done": "Круг завершён",
   "Pick a class in Group to run its clock for everyone.": "Выберите занятие в разделе «Группа», чтобы запустить его таймер для всех.",
   "next: {0}": "дальше: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Любой, кто вошёл в аккаунт, присоединяется по коду: здесь в студии на твоём тренажёре или дома на своём. Каждого впускаешь ты.",
+  "I’m at home": "Я дома",
+  "I’m here in the studio": "Я здесь, в студии",
+  "People scan this or type the code, signed in on their own phone.": "Люди сканируют это или вводят код, войдя в аккаунт на своём телефоне.",
+  "Where are you?": "Где ты?",
+  "{0} wants to join in the studio": "{0} хочет присоединиться в студии",
 }

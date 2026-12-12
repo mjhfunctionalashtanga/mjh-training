@@ -9,6 +9,15 @@ count, weight, cable bars and heart rate; between sets, a leaderboard.
 Phase 1 is built: the session, turns, the live count, set results, the leaderboard, the TV's
 multi-view slots with placeholders. No video yet. This file is the design for every phase.
 
+**One button, one code** (owner, 2026-12-11). Group has one way to bring people in: "Start a
+session" on the live session panel, one code and one link (`#/together/<code>`). The joiner says
+where they are, **"I'm here in the studio"** or **"I'm at home"**, and the host lets each one in.
+In the studio they take turns on the host's machine and their sets go into their own history (the
+old partner session's write, ported: see "One code: the studio side" below); at home they run their
+own machine, as before. The old in-memory partner session (`api/partner-sessions.js`, `ps_` ids,
+`#/partner/<code>`, "Start a partner session") is gone; its links open the same join with "here in
+the studio" picked.
+
 Code: `api/together.js`, `api/together-score.js`, `frontend/src/lib/together.ts`,
 `frontend/src/components/TogetherSession.jsx`, `frontend/src/views/TogetherJoin.jsx`, the
 `together` part of the TV state (`lib/lift-camera.ts` `TvState`) and its drawing in
@@ -58,18 +67,25 @@ session) and every kind of failed poll (502, 401, 404, offline), idle and mid-se
   The host's other devices (the house iPad, a phone on the TV) open the same code and read the
   session as the host (`self: true`).
 - **Studio lifter**: anyone on the host's rotation (`lib/machine-rotation.ts`): the host, coached
-  members, partner-session friends, guests. They have no device role; the host's phone posts their
-  live count and results. Shown by first name; their key is opaque, the host's own reference (the
-  rotation id) stays in the host's answer only.
+  members, people let in to the studio with the code, guests. They have no device role; the host's
+  phone posts their live count and results. Shown by first name; their key is opaque, the host's own
+  reference (the rotation id) stays in the host's answer only.
+- **Studio joiner** (role `studio`): someone with an MJH Training account, who need not be the host's
+  member, who asked with "I'm here in the studio" and was let in. Their phone only shows (whose turn,
+  the boards, their own name); it posts nothing. The host's phone lists them (`joiners`, the host's
+  answer only: `{ id, firstName, unit }`), offers each as a chip already picked in the setup, and runs
+  their sets on the studio machine like anyone's. At most 5 (the old partner session's limit).
 - **Remote lifter**: someone at home with an MJH Training account, signed in on their own phone.
-  Asks to join with the code (the host gives it to them: that is the invite), and **waits until the
-  host lets them in** (below). Posts their own live count and results, for themselves only. At most 4.
+  Asks to join with the code and "I'm at home" (the host gives it to them: that is the invite), and
+  **waits until the host lets them in** (below). Posts their own live count and results, for
+  themselves only. At most 4.
 - **Camera** (phase 2): a device that only sends a picture (the house iPad facing the machine or
   the coach). Signed in as the host. No machine, no posts beyond signalling.
 - **Display** (phase 2): a device that only shows (a second TV, a tablet). Signed in as the host.
 
 **Sizes.** Host plus up to 6 studio people (the rotation's own limit, `MAX_PEOPLE`; Michael's
-class has about 4) plus up to 4 at home, plus camera devices. 120 sets a person a session.
+class has about 4; of them up to 5 let in with the code, the rest members, guests and the host) plus
+up to 4 at home, plus camera devices. 8 waiting at once. 120 sets a person a session.
 
 **People, stations and the turn.** Each person is `{ key, name, where: studio|remote, status,
 station, stationIndex }`. For the studio, `status` is the rotation board's (`on`, `next`, `stations`,
@@ -174,12 +190,18 @@ a phase brings its own (LiveKit, below), on its own path.
 
 **Joining needs the host** (owner, 2026-12-11). The code alone lets nobody in:
 
-- The joiner's tap asks (`POST /api/together/join {code, confirm}` answers `waiting: true`). Their
-  phone shows "Waiting for Michael to let you in." Their snapshot then has `role: waiting`, the
-  host's first name and nothing else: no people, order, boards, turn, class or live counts.
-- The host's lift view shows "Lea wants to join from home" with **Let in** and **Not now**, inline
-  (never a sheet: it can come mid-set, and nothing covers STOP). `POST …/admit {wk, admit}`; the
-  request key `wk` is opaque, like a person's key.
+- The joiner picks where they are and taps Join (`POST /api/together/join {code, confirm, where}`,
+  `where` `studio` or `home`, absent meaning `home` for apps from before; answers `waiting: true`).
+  Their phone shows "Waiting for Michael to let you in." Their snapshot then has `role: waiting`,
+  `where`, the host's first name and nothing else: no people, order, boards, turn, class or live
+  counts. The join screen (`views/TogetherJoin.jsx`) waits on the session's own long poll, so a
+  studio joiner without the trainer still sees "You are in" (or "Not now" and Ask again).
+- **Where is the joiner's own word.** Changing it before the host answers keeps the one request at
+  the new place; "Let in" takes no place and never changes it (a host cannot turn someone at home into
+  someone whose history the host's phone may write).
+- The host's lift view shows "Lea wants to join from home" or "Sam wants to join in the studio" with
+  **Let in** and **Not now**, inline (never a sheet: it can come mid-set, and nothing covers STOP).
+  `POST …/admit {wk, admit}`; the request key `wk` is opaque, like a person's key.
 - Until let in, a person is in no list, board, order, TV or anyone else's answer. "Not now" shows
   "Michael said not now." with **Ask again**; the joiner may also cancel. At most 8 waiting.
 - The long poll wakes the joiner when the host answers.
@@ -197,6 +219,39 @@ kept for the session (`num`). Worked out per viewer on every answer, boards and 
 switch turned off mid-class takes effect on the next answer. The host's own name always shows; the
 studio (the host's devices) sees every name; people at home always show by first name to everyone
 (joining is their consent).
+
+### One code: the studio side (owner, 2026-12-11)
+
+The old partner session, inside the together session. Every capability it had is kept:
+
+- **Who.** Anyone signed in, not only the host's members: the code is the invite, Let in the yes.
+  At most 5 in the studio. Guests stay as they were: added on the host's phone ("Add a guest"), never
+  saved anywhere.
+- **The rotation.** A studio joiner let in appears in the setup as a chip, picked for the next start
+  (the host can untick them); one who leaves is unpicked. The snapshot only offers chips: a running
+  rotation, a choice, a weight or a set is never changed by what the session says (the hostile-channel
+  test sends made-up, broken and vanishing joiners, idle and mid-set). The rotation id is their
+  account id, as the old partner session's was, so "Show my first name in live classes" works for
+  them as for a member: they can consent themselves.
+- **Their sets go into their own history.** After the host's phone logs a set for a studio joiner,
+  the trainer's outbox sends it to `POST /api/together/sessions/{id}/workouts {uid, workout}` (the
+  old partner write, ported): only the session's host, only while it is live, only for someone let
+  in to the studio (never someone from home, waiting, told "not now", or gone: `not-joined`; never
+  the host: `self`), only into that person's account. `cleanLog`, then `workout.log` through
+  `writeStateAs` (idempotent by id, merges with their phones' stale copies), marked
+  `_by: {kind: 'partner', id, name}` with the host's first name. Budget `together.log` 300/h.
+- **A drop never touches a set.** The set is logged first; the outbox keeps it on the device and
+  sends it again with the same workout id (`logOutcome`: no answer, 401, 5xx and 429 wait). Since the
+  session is kept in `together.json`, a redeploy mid-class no longer loses the people who joined (the
+  old partner session lived in memory). An outbox item kept from an old partner session (a `ps_` id)
+  is not sent anywhere.
+- **On the session.** Their live count and results go up from the host's phone under their studio
+  key, like anyone in the studio, so they are on the TV, the boards and the clock's who's-where, by
+  name under the rules in "Names". Their own phone (`role: studio`) posts nothing (`not-yours`).
+- **Leaving.** "Leave" on their phone takes them out of `joiners`: nothing more is saved for them.
+- **Old links.** `#/partner/<code>` opens the same join screen with "here in the studio" picked. An
+  installed app from before still shows the old button until it updates; its calls to
+  `/api/partner/*` answer 404.
 
 ## Leaderboard
 
@@ -376,13 +431,15 @@ log-file=stdout
   birth year. The host sees each studio person's own reference (the rotation's id), nobody else
   does. A stranger gets the same 404 as a wrong id.
 - **Who may post**: the host for studio people only; a remote person for themselves only (the key
-  they send is ignored). Budgets per account: `together.host` 30/h, `together.join` 60/h (wrong
+  they send is ignored); a studio joiner for nobody. Only the host writes into a studio joiner's
+  history (`/workouts`). Budgets per account: `together.host` 30/h, `together.join` 60/h (wrong
   codes also back off per address and account), `together.host.update` 1800/h, `together.live`
-  7200/h, `together.result` 900/h.
+  7200/h, `together.result` 900/h, `together.log` 300/h.
 - **Approval and names**: see "Joining needs the host" and "Names" above. Budget `me.liveName` 60/h.
-- **Audit**: create, ask, join (let in), decline, leave and end, with the session id only (never the
-  code); `user.liveName.on` / `.off`. Sets and live
-  counts are not audited (one per rep would flood the log).
+- **Audit**: `together.create`, `.ask`, `.join` (let in, studio or home), `.decline`, `.leave` and
+  `.end`, with the session id only (never the code); `user.liveName.on` / `.off`. Sets, the
+  history writes and live counts are not audited (one per rep would flood the log), as the old
+  partner session did not audit its writes either.
 - **Kept**: until the session ends or expires (3 h), then dropped from `together.json`. Each
   person's own sets live in their own history, as always.
 
@@ -426,6 +483,11 @@ in this repo) does not cut `/api/` requests under 30 s. The api writes one new f
 
 ## Tests
 
+- `api/test/server-together-studio.test.js` (the old partner session's tests, ported): join with a
+  studio or home choice, the choice kept through Let in, the write into a studio joiner's history
+  (host only, the right account, once by id, merged with a stale phone, never someone from home,
+  waiting or gone, never after the end or expiry), the trainer's real payloads, the 5 and 4 limits,
+  a restart that keeps the studio joiners, self-consent for names, wrong codes backing off.
 - `api/test/server-together.test.js`: who hosts and joins, nobody else reads, first names and opaque
   keys only, the code never audited; who may post for whom; the turn (order, host moves it, a result
   moves it on, leave); the long poll wakes on a change and times out quietly; results kept once and
@@ -433,9 +495,12 @@ in this repo) does not cut `/api/` requests under 30 s. The api writes one new f
 - `frontend/src/lib/together.test.js`: the channel, the queue, the live sender, a set as a result,
   your turn, who lifts, the class line, the TV payload in each view and the pusher; the together
   files import nothing that reaches a machine.
-- `frontend/src/views/TogetherJoin.test.jsx`: preview, consent, join only on the tap.
+- `frontend/src/views/TogetherJoin.test.jsx`: preview, the where choice and its consent, join only
+  on the tap, waiting on the long poll for Let in or Not now, the old `#/partner/` link.
 - `frontend/src/views/VitruvianTrainer.together.test.jsx`: the host's session and the TV; a studio
   set's live count and result; joining with a code in Group, leaving; Your turn as words only; a
-  result through a 502 sent again with the same id; the safety rule, idle and mid-set.
+  result through a 502 sent again with the same id; the safety rule, idle and mid-set. One code:
+  a studio joiner let in becomes a picked chip, the rotation has them, their set goes to `/workouts`
+  with their id; a snapshot dropping them mid-rotation changes nothing; a kept `ps_` item is not sent.
 - The Swift (TV tiles, board, turn view) type-checks against the iOS simulator SDK; it has not been
   run on a device or a TV yet.

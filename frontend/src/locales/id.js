@@ -6363,4 +6363,10 @@ export default {
   "Circuit done": "Sirkuit selesai",
   "Pick a class in Group to run its clock for everyone.": "Pilih kelas di Grup untuk menjalankan jamnya bagi semua.",
   "next: {0}": "berikutnya: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Siapa pun yang sudah masuk bisa bergabung dengan kode: di sini di studio dengan mesinmu, atau di rumah dengan mesin mereka sendiri. Kamu yang mengizinkan masing-masing masuk.",
+  "I’m at home": "Saya di rumah",
+  "I’m here in the studio": "Saya di sini di studio",
+  "People scan this or type the code, signed in on their own phone.": "Orang memindai ini atau mengetik kodenya, sudah masuk di ponsel mereka sendiri.",
+  "Where are you?": "Kamu di mana?",
+  "{0} wants to join in the studio": "{0} ingin bergabung di studio",
 };

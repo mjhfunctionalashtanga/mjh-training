@@ -6401,4 +6401,10 @@ export default {
   "Circuit done": "A kör kész",
   "Pick a class in Group to run its clock for everyone.": "Válassz órát a Csoportban, hogy mindenkinek fusson az órája.",
   "next: {0}": "következő: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Bárki, aki be van jelentkezve, csatlakozhat a kóddal: itt a stúdióban a te gépeden, vagy otthon a sajátján. Mindenkit te engedsz be.",
+  "I’m at home": "Otthon vagyok",
+  "I’m here in the studio": "Itt vagyok a stúdióban",
+  "People scan this or type the code, signed in on their own phone.": "A saját telefonjukon bejelentkezve beolvassák ezt, vagy beírják a kódot.",
+  "Where are you?": "Hol vagy?",
+  "{0} wants to join in the studio": "{0} csatlakozna a stúdióban",
 }

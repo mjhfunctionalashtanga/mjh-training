@@ -12,7 +12,7 @@ import { Button, Section, Segmented } from './ui.jsx'
 import QrCanvas from './QrCanvas.jsx'
 import {
   togetherApi, createChannel, createResultQueue, createLiveSender, keyOfRef, personOf, yourTurn, displayName, isWaiting, fmtPct,
-  whereRows, JOINED_KEY, QUEUE_KEY,
+  whereRows, joinersOf, JOINED_KEY, QUEUE_KEY,
 } from '../lib/together.ts'
 import { createOffset, clockNow, stepEndsAt, fmtClock } from '../lib/together-clock.ts'
 
@@ -110,12 +110,15 @@ export function useTogether({ api, meId }) {
       setProblem('')
       try { return await tg.current.join(cleanCode(code)) } catch (e) { setProblem(words(e)); return null }
     },
-    /** Asks to join (the host lets them in); the channel runs meanwhile and shows when they are in. */
-    async join(code) {
+    /**
+     * Asks to join (the host lets them in); the channel runs meanwhile and shows when they are in.
+     * `where`: 'studio' (on the host's machine) or 'home' (their own), the joiner's own answer.
+     */
+    async join(code, where = 'home') {
       setProblem('')
       try {
-        const r = await tg.current.join(cleanCode(code), true)
-        enter({ id: r.id, role: r.self ? 'host' : 'remote', at: Date.now(), code: cleanCode(code) })
+        const r = await tg.current.join(cleanCode(code), true, where)
+        enter({ id: r.id, role: r.self ? 'host' : 'remote', at: Date.now(), code: cleanCode(code), where: r.where || where })
         channel.current?.poke()
         return true
       } catch (e) { setProblem(words(e)); return false }
@@ -125,12 +128,17 @@ export function useTogether({ api, meId }) {
       const j = joinedRef.current
       if (!j?.code) return false
       setProblem('')
-      try { await tg.current.join(j.code, true); channel.current?.poke(); return true } catch (e) { setProblem(words(e)); return false }
+      try { await tg.current.join(j.code, true, j.where === 'studio' ? 'studio' : 'home'); channel.current?.poke(); return true } catch (e) { setProblem(words(e)); return false }
     },
     /** When this device's part of the session began: a set's "best before" is from before it. */
     since: joined?.at ?? null,
     /** This is the phone that started the session (it runs the studio machine and the class). */
     isOwner: !!joined?.owner,
+    /**
+     * The host's phone that started it: the people let in to the studio, to offer as chips in the
+     * setup (first name and unit). Never acted on by itself: picking and starting is the host's tap.
+     */
+    joiners: joined?.owner ? joinersOf(snap) : [],
     /** The server's time on this device (the clock's countdown). */
     offset: offset.current,
     /** The host: the shared clock. `start` takes the plan's steps; then pause, resume, skip, stop. */
@@ -197,7 +205,8 @@ export function useTogether({ api, meId }) {
     /** The live count of a set on this device's machine (`ref`: the lifter, for the host). */
     pushLive(ref, live) {
       const s = snapRef.current
-      if (!s || s.ended || isWaiting(s)) return
+      // Someone in the studio lifts on the host's machine: the host's phone posts for them, never theirs.
+      if (!s || s.ended || isWaiting(s) || s.role === 'studio') return
       const key = s.role === 'host' ? keyOfRef(s, ref) : null
       if (s.role === 'host' && !key) return
       sender.current.push({ sid: s.id, key, live })
@@ -205,7 +214,7 @@ export function useTogether({ api, meId }) {
     /** A finished set on this device's machine: queued, sent, sent again until the session has it. */
     addResult(ref, result) {
       const j = joinedRef.current
-      if (!j || snapRef.current?.ended || isWaiting(snapRef.current)) return
+      if (!j || snapRef.current?.ended || isWaiting(snapRef.current) || snapRef.current?.role === 'studio' || j.where === 'studio') return
       const host = j.role === 'host'
       // Only the phone that started it files studio sets (the host's other devices run no machine).
       if (host && !j.owner) return
@@ -328,7 +337,7 @@ export function TogetherWaiting({ tg }) {
   if (!s || s.role !== 'host' || s.ended || !s.waiting?.length) return null
   return <div className="tg-wait" role="status" data-together-waiting>
     {s.waiting.map(w => <div key={w.wk} className="tg-wait-row" data-waiting-wk={w.wk}>
-      <span className="tg-wait-name">{t('{0} wants to join from home', w.name)}</span>
+      <span className="tg-wait-name" data-waiting-where={w.where === 'studio' ? 'studio' : 'home'}>{w.where === 'studio' ? t('{0} wants to join in the studio', w.name) : t('{0} wants to join from home', w.name)}</span>
       <Button size="small" variant="primary" onClick={() => tg.admit(w.wk, true)} data-together-admit={w.wk}>{t('Let in')}</Button>
       <Button size="small" onClick={() => tg.admit(w.wk, false)} data-together-decline={w.wk}>{t('Not now')}</Button>
     </div>)}
@@ -350,11 +359,33 @@ export function TogetherTurn({ snap }) {
   return <div className="tg-turn" data-turn={who.key}>{who.where === 'remote' ? t('{0}’s turn, at home', displayName(who, t)) : t('{0}’s turn', displayName(who, t))}</div>
 }
 
+/**
+ * "I'm here in the studio" or "I'm at home": the joiner's own answer, asked before they join (owner,
+ * 2026-12-11: one code for both). `value` null: nothing picked yet.
+ */
+export function WhereChoice({ value, onChange }) {
+  return <div className="tg-where-pick" role="radiogroup" aria-label={t('Where are you?')} data-join-where={value || ''}>
+    <p className="sub">{t('Where are you?')}</p>
+    <div className="vt-row">
+      {[['studio', t('I’m here in the studio')], ['home', t('I’m at home')]].map(([v, label]) => <button key={v} type="button" role="radio" aria-checked={value === v}
+        className={'vt-chip' + (value === v ? ' on' : '')} onClick={() => onChange(v)} data-join-where-pick={v}>{label}</button>)}
+    </div>
+  </div>
+}
+
+/** What joining means, for where they are. */
+export function joinConsent(where, hostName) {
+  return where === 'studio'
+    ? t('Your sets on {0}’s screen will be saved to your history until this session ends.', hostName)
+    : t('Your first name, your sets and your live count show to everyone in {0}’s session until it ends. Your own phone runs your own machine.', hostName)
+}
+
 /** In Group: start a session, join one with a code, or the session you are in. */
 /** `waiting`: show who asks to join here too (off where the lift view already shows it). */
 export function TogetherPanel({ tg, waiting = true, plan = null, clock = true }) {
   const [code, setCode] = useState('')
   const [peek, setPeek] = useState(null)
+  const [where, setWhere] = useState(null)
   const s = tg.snap
   if (tg.ended) return <Section title={t('Live session')}>
     <div className="vt-pad" data-together-ended>
@@ -362,7 +393,8 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true })
       <Button size="small" onClick={tg.dismissEnded}>{t('OK')}</Button>
     </div>
   </Section>
-  if (!tg.joined) return <Section title={t('Live session')} footer={t('People at home with their own Vitruvian join with the code. Each phone runs its own machine; the session only shows turns, counts and the leaderboard.')}>
+  // One button, one code (owner, 2026-12-11): people here in the studio and people at home join with it.
+  if (!tg.joined) return <Section title={t('Live session')} footer={t('Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.')}>
     <div className="vt-pad" data-together-setup>
       <div className="vt-row">
         <Button size="small" variant="primary" onClick={() => tg.start()} data-together-start-session>{t('Start a session')}</Button>
@@ -373,8 +405,9 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true })
         {!peek && <Button size="small" onClick={async () => setPeek(await tg.preview(code))} disabled={cleanCode(code).length !== 6} data-together-check>{t('Join with code')}</Button>}
       </div>
       {peek && !peek.self && <div data-together-consent>
-        <p>{t('Your first name, your sets and your live count show to everyone in {0}’s session until it ends. Your own phone runs your own machine.', peek.host)}</p>
-        <Button size="small" variant="primary" onClick={() => tg.join(code)} data-together-join>{t('Join')}</Button>
+        <WhereChoice value={where} onChange={setWhere} />
+        {where && <p data-consent-where={where}>{joinConsent(where, peek.host)}</p>}
+        <Button size="small" variant="primary" onClick={() => tg.join(code, where)} disabled={!where} data-together-join>{t('Join')}</Button>
       </div>}
       {peek && peek.self && <div data-together-consent>
         <p>{t('This is your own session. Open it here too?')}</p>
@@ -384,6 +417,15 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true })
     </div>
   </Section>
   if (!s) return <Section title={t('Live session')}><div className="vt-pad"><p className="sub">{t('Loading…')}</p></div></Section>
+  if (s.role === 'studio') return <Section title={t('Live session')}>
+    <div className="vt-pad" data-together-session="studio">
+      <p style={{ fontSize: 20 }}>{t('You are in. Train on {0}’s screen; your sets land in your history.', s.host)}</p>
+      <TogetherTurn snap={s} />
+      <div className="vt-row">
+        <Button size="small" onClick={() => tg.leave()} data-together-leave>{t('Leave')}</Button>
+      </div>
+    </div>
+  </Section>
   if (s.role === 'waiting') return <Section title={t('Live session')}>
     <div className="vt-pad" data-together-session="waiting">
       <p style={{ fontSize: 20 }}>{t('Waiting for {0} to let you in.', s.host)}</p>
@@ -410,7 +452,7 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true })
         {s.url && <QrCanvas value={s.url} size={140} />}
         <div>
           <div className="vt-code">{s.code}</div>
-          <p className="sub">{t('People at home scan this or type the code, signed in on their own phone.')}</p>
+          <p className="sub">{t('People scan this or type the code, signed in on their own phone.')}</p>
         </div>
       </div>}
       {!host && <p>{t('In {0}’s session.', s.host)}</p>}
@@ -479,4 +521,5 @@ export const TOGETHER_SESSION_CSS = `
 .tg-where-name { font-weight: 700; min-width: 7em; }
 .tg-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; }
 .tg-name-row > span:first-child { font-weight: 700; min-width: 6em; }
+.tg-where-pick { margin: 6px 0; }
 `

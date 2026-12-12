@@ -6391,4 +6391,10 @@ export default {
   "Circuit done": "循環完成",
   "Pick a class in Group to run its clock for everyone.": "在群組中選一堂課，為大家開始它的計時。",
   "next: {0}": "下一個：{0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "任何已登入的人都可以用代碼加入：在這裡的工作室用你的器材，或在家用自己的器材。每個人都由你放行。",
+  "I’m at home": "我在家",
+  "I’m here in the studio": "我在工作室這裡",
+  "People scan this or type the code, signed in on their own phone.": "大家在自己的手機上登入後，掃描這個或輸入代碼。",
+  "Where are you?": "你在哪裡？",
+  "{0} wants to join in the studio": "{0} 想在工作室加入",
 }

@@ -6398,4 +6398,10 @@ export default {
   "Circuit done": "Devre bitti",
   "Pick a class in Group to run its clock for everyone.": "Herkes için saatini çalıştırmak üzere Grup'ta bir ders seç.",
   "next: {0}": "sonra: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Oturum açmış herkes kodla katılır: burada stüdyoda senin makinende ya da evde kendi makinesinde. Herkesi tek tek sen içeri alırsın.",
+  "I’m at home": "Evdeyim",
+  "I’m here in the studio": "Buradayım, stüdyodayım",
+  "People scan this or type the code, signed in on their own phone.": "Kişiler kendi telefonlarında oturum açıkken bunu tarar ya da kodu yazar.",
+  "Where are you?": "Neredesin?",
+  "{0} wants to join in the studio": "{0} stüdyoda katılmak istiyor",
 }

@@ -6338,4 +6338,10 @@ export default {
   "Circuit done": "Runden er færdig",
   "Pick a class in Group to run its clock for everyone.": "Vælg et hold under Gruppe for at køre dets ur for alle.",
   "next: {0}": "næste: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Alle, der er logget ind, kan deltage med koden: her i studiet på din maskine eller hjemme på deres egen. Du lukker hver enkelt ind.",
+  "I’m at home": "Jeg er hjemme",
+  "I’m here in the studio": "Jeg er her i studiet",
+  "People scan this or type the code, signed in on their own phone.": "Folk scanner denne eller skriver koden, logget ind på deres egen telefon.",
+  "Where are you?": "Hvor er du?",
+  "{0} wants to join in the studio": "{0} vil være med i studiet",
 }

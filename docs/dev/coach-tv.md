@@ -200,5 +200,5 @@ member's history. It sends `w` as the TOTAL of both cables (kg per cable × 2, c
 member's unit), the same as the trainer's own logged sets, and keeps `kgPerCable` and the mode in
 the set's `vitruvian` object. On 403 `level` or `self` it files the set in the coach's own history
 and says so; on no answer, 401, 429 and 503 it retries with the same id; anything else is shown as
-not saved. Partner sessions (friends who joined on their own phone) use their own route,
-`POST /api/partner/sessions/{id}/workouts`, with the same append.
+not saved. People let in to the studio with the live session's code (friends who joined on their
+own phone) use the session's route, `POST /api/together/sessions/{id}/workouts`, with the same append.

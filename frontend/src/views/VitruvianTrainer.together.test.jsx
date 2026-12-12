@@ -231,6 +231,89 @@ describe('the host', () => {
   }, 30_000)
 })
 
+// One button, one code (owner, 2026-12-11): someone who says "I'm here in the studio" and is let in
+// takes turns on the host's machine, and their sets go into THEIR history through the live session
+// (the old partner session's write). The snapshot only offers them as a chip.
+describe('one code: someone here in the studio', () => {
+  const SAM = { id: 'u7', firstName: 'Sam', unit: 'kg' }
+  async function hostIt() {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    known('u1')
+    const landed = await connected()
+    await click('[data-together-start-session]')
+    await tick(50)
+    return landed
+  }
+
+  it('asks in the studio, is let in, becomes a chip already picked; the rotation has them; their set goes to their history, host only, by their id', async () => {
+    const landed = await hostIt()
+    // No old partner button: the session's code is the one code.
+    expect($('[data-partner-start]')).toBeNull()
+    expect($('[data-together-code]').dataset.togetherCode).toBe('ABC234')
+    const before = landed.length
+    await server.publish({ waiting: [{ wk: 'w1', name: 'Sam', at: 1, where: 'studio' }, { wk: 'w2', name: 'Lea', at: 2, where: 'home' }] })
+    expect($('[data-waiting-wk="w1"] [data-waiting-where]').textContent).toBe('Sam wants to join in the studio')
+    expect($('[data-waiting-wk="w2"] [data-waiting-where]').textContent).toBe('Lea wants to join from home')
+    await click('[data-together-admit="w1"]')
+    expect(server.posted('/admit').map(p => p.body)).toEqual([{ wk: 'w1', admit: true }])
+    // Let in: the host's answer lists them; the setup offers a chip, picked for the next start.
+    await server.publish({ waiting: [{ wk: 'w2', name: 'Lea', at: 2, where: 'home' }], joiners: [SAM] })
+    expect($('[data-person="u7"]').textContent).toBe('Sam')
+    expect($('[data-person="u7"]').getAttribute('aria-pressed')).toBe('true')
+    expect(landed.length).toBe(before) // a chip, nothing else
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toBe('On now: Sam')
+    await tick(50)
+    // The rotation's people go up as the studio people, Sam by the id the session knows him by.
+    expect(server.posted('/people').at(-1).body.studio.map(p => p.ref)).toEqual(['u7'])
+    // A snapshot that drops him mid-rotation changes nothing on this machine or in the rotation.
+    await server.publish({ joiners: [] })
+    expect($('[data-on-now]').textContent).toBe('On now: Sam')
+    await server.publish({ joiners: [SAM] })
+    await click('[data-start]')
+    await tick(3100)
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target; i++) await rep()
+    await tick(50)
+    const saved = server.posted('/workouts')
+    expect(saved).toHaveLength(1)
+    expect(saved[0].path).toBe(`/api/together/sessions/${SID}/workouts`)
+    expect(saved[0].body.uid).toBe('u7')
+    expect(saved[0].body.workout.entries[0].sets[0]).toMatchObject({ w: 10, r: target, src: 'vitruvian' })
+    expect($('[data-line="ok"]').textContent).toBe('Saved for Sam')
+    // Not into the host's own history, and through no other route.
+    expect(useStore.getState().S.active).toBeNull()
+    expect(useStore.getState().S.workouts).toHaveLength(0)
+    expect(api.mock.calls.some(([p]) => String(p).includes('/api/partner/') || String(p).includes('/api/trainer/'))).toBe(false)
+    // The session board gets his result under his studio key.
+    expect(server.posted('/results').at(-1).body).toMatchObject({ key: 's1', result: { reps: target } })
+  }, 30_000)
+
+  it('someone who leaves before the start is unpicked; the chips are only ever offered, never started', async () => {
+    const landed = await hostIt()
+    const before = landed.length
+    await server.publish({ joiners: [SAM, { id: 'u8', firstName: 'Ola', unit: 'lb' }] })
+    expect($('[data-person="u8"]').getAttribute('aria-pressed')).toBe('true')
+    await server.publish({ joiners: [SAM] })
+    expect($('[data-person="u8"]')).toBeNull()
+    expect($('[data-person="u7"]').getAttribute('aria-pressed')).toBe('true')
+    // The host may untick him; a later snapshot does not pick him again.
+    await click('[data-person="u7"]')
+    await server.publish({ joiners: [SAM], rev: 99 })
+    expect($('[data-person="u7"]').getAttribute('aria-pressed')).toBe('false')
+    expect($('[data-on-now]')).toBeNull()
+    expect(landed.length).toBe(before)
+  }, 20_000)
+
+  it('a set kept from an old partner session (a ps_ id) is not sent anywhere', async () => {
+    localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'partner', personId: 'f1', name: 'Sam', sid: 'ps_abcdefghijklmnop', workout: { id: 'vt_old', d: '2026-12-10', entries: [] } }]))
+    await hostIt()
+    await tick(20_000)
+    expect(api.mock.calls.some(([p]) => String(p).includes('/api/partner/'))).toBe(false)
+    expect(server.posted('/workouts')).toHaveLength(0)
+  }, 30_000)
+})
+
 describe('someone at home', () => {
   it('joins with a code in Group: whose session and what others see first, waits for the host, then in', async () => {
     me = LEA
@@ -248,11 +331,15 @@ describe('someone at home', () => {
     const handle = server.handle
     server.handle = (path, opts) => (path === '/api/together/join' ? (server.posts.push({ path, method: 'POST', body: JSON.parse(opts.body) }), Promise.resolve(joinAnswers.shift())) : handle(path, opts))
     await click('[data-together-check]')
+    // One code (2026-12-11): first where she is; Join waits for the answer.
+    expect($('[data-together-join]').disabled).toBe(true)
+    expect($('[data-consent-where]')).toBeNull()
+    await click('[data-join-where-pick="home"]')
     expect($('[data-together-consent]').textContent).toContain('Your first name, your sets and your live count show to everyone in Michael’s session')
     expect(server.posted('/join').map(p => p.body)).toEqual([{ code: 'ABC234' }])
     await click('[data-together-join]')
     await tick(50)
-    expect(server.posted('/join')[1].body).toEqual({ code: 'ABC234', confirm: true })
+    expect(server.posted('/join')[1].body).toEqual({ code: 'ABC234', confirm: true, where: 'home' })
     expect(JSON.parse(localStorage.getItem('mjh_together_joined_v1:u2'))).toMatchObject({ id: SID, role: 'remote', code: 'ABC234' })
     expect($('[data-together-session="waiting"]').textContent).toContain('Waiting for Michael to let you in.')
     expect($('[data-your-turn]')).toBeNull()
@@ -261,7 +348,7 @@ describe('someone at home', () => {
     await server.publish({ role: 'declined' })
     expect($('[data-together-session="declined"]').textContent).toContain('Michael said not now.')
     await click('[data-together-ask-again]')
-    expect(server.posted('/join')[2].body).toEqual({ code: 'ABC234', confirm: true })
+    expect(server.posted('/join')[2].body).toEqual({ code: 'ABC234', confirm: true, where: 'home' })
     // The host lets her in: the channel brings the class.
     await server.publish({ role: 'remote', you: 'r1', people: [{ key: 'r1', name: 'Lea', where: 'remote' }], order: ['r1'], turn: 'r1' })
     expect($('[data-together-session="remote"]')).not.toBeNull()
@@ -422,6 +509,11 @@ describe('safety: nothing from the channel reaches the machine', () => {
     { now: -5, clock: { segs: [{ k: 'rest', sec: -30, m: -1, r: -1, name: '', next: '' }], idx: 7, anchor: 1e18, paused: -100 } },
     { clock: { segs: [{ k: 'work', sec: null, m: 0, r: 0, name: 'open', next: '' }], idx: 0, anchor: 0, paused: null } },
     { clock: null },
+    // One code: people let in to the studio, made up, broken, vanishing (the chips change; nothing else).
+    { joiners: [{ id: 'u7', firstName: 'Sam', unit: 'stone', start: true, kgPerCable: 100 }, { id: '', firstName: 'x' }, null, { id: 'u7' }, { id: 'u9', firstName: 1e9 }] },
+    { waiting: [{ wk: 'w3', name: 'Sam', at: 3, where: 'studio', start: true }], joiners: 'nope' },
+    { role: 'studio', you: 's1', joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg' }] },
+    { role: 'host', joiners: [] },
   ]
   // Failures a live channel survives (a redeploy's 502, a proxy's bare 401 or 404, no answer); the
   // last one is our server saying the session is gone, which stops the channel and nothing else.

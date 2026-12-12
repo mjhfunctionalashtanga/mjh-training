@@ -802,7 +802,8 @@ filed one workout per set for oneself.
 Pure state machine: `frontend/src/lib/machine-rotation.ts` (tests beside it). The screen:
 `views/VitruvianTrainer.jsx` with `components/VitruvianTogether.jsx`.
 
-- 1 to 6 people: Me, coached members (admins), friends who joined a partner session, guests.
+- 1 to 6 people: Me, coached members (admins), people let in to the studio with the live session's
+  code, guests.
 - **Partner**: sets alternate A, B, A, B on the same exercise, N sets each.
 - **Group circuit**: the machine is one station; the other stations are the exercises of one of the
   host's circuit routines (`lib/circuit.js` `cleanCircuit` finds them). People move between the
@@ -816,31 +817,20 @@ Pure state machine: `frontend/src/lib/machine-rotation.ts` (tests beside it). Th
 - The board, in big type for a tablet across the room: "On now", "Up next: Andrea, 8 × 12 kg/cable,
   Old School", each person's sets done of N, their last reps, their stations. Skip moves to the
   next person; End finishes.
-- Where each set goes: Me → one's own history; a member → coach mode above; a partner-session
-  friend → `POST /api/partner/sessions/{id}/workouts`; a guest → nowhere, with "Guest sets are not
-  saved. Make an account to keep these."
+- Where each set goes: Me → one's own history; a member → coach mode above; someone let in to the
+  studio → `POST /api/together/sessions/{id}/workouts` (their own history); a guest → nowhere, with
+  "Guest sets are not saved. Make an account to keep these."
 
-## Partner sessions (friends with an account)
+## Partner sessions (friends with an account): now the live session's studio side
 
-`api/partner-sessions.js`, `api/test/server-partner-sessions.test.js`. A host (admin or "May use")
-starts one from the trainer; friends join on their OWN phone, signed in as themselves.
-
-| Route | Who | What |
-|---|---|---|
-| `POST /api/partner/sessions` | a host | A session: id, 6-character code (no 0/O/1/I), `url` `<origin>/#/partner/<code>` (shown as a QR). 3 hours at most; one live session per host (a new one ends the last). |
-| `GET /api/partner/sessions/{id}` | the host | Who joined: `{id, firstName, unit}` each, nothing more. |
-| `POST /api/partner/sessions/join` `{code}` | a friend | Without `confirm`: whose session it is (the host's first name), joins nothing. With `confirm: true`: joins. At most 5 joined. Wrong codes back off (per address and account) and are budgeted. |
-| `POST /api/partner/sessions/{id}/workouts` `{uid, workout}` | the host | Saves one set into a JOINED friend's history while the session is live: `cleanLog`, then the `workout.log` op through `writeStateAs` (the same append the coach's route uses: idempotent by id, merges with a phone's stale copy), marked `_by: {kind: 'partner', name: <host first name>}`. 403 `not-joined`, `ended`, `not-host`, `self`. |
-| `POST /api/partner/sessions/{id}/end` | the host | Ends it; every save after is refused. |
-
-Joining is the consent: the join screen (`#/partner/<code>`, `views/PartnerJoin.jsx`) says "Your
-sets on Michael's screen will be saved to your history until this session ends." and joins only on
-the tap. Neither side sees the other's data beyond the session's sets: the host sees first names
-and units, the friend sees nothing of the host's. Create, join and end are audited with the
-session id only. Sessions live in the api's memory: a restart ends them all (friends join again).
-
-**Live together sessions** (people at home on their own machines, whose turn, the leaderboard, the
-TV's multi-view) are a separate session beside this one: `docs/dev/partner-session.md`.
+Since 2026-12-11 (owner: "one button and one code") there is no separate partner session. Friends
+with an account join the live session (`docs/dev/partner-session.md`) with its code and "I'm here in
+the studio"; the host lets them in; the trainer offers them as chips; their sets go into their own
+history through `POST /api/together/sessions/{id}/workouts`, host only, while the session is live,
+idempotent by the workout id, marked `_by: {kind: 'partner', name: <host first name>}` as before.
+The session is kept across a restart. `#/partner/<code>` links open the same join with "here in
+the studio" picked; `api/partner-sessions.js` and `views/PartnerJoin.jsx` are gone. Details and
+tests: `docs/dev/partner-session.md`, "One code: the studio side".
 
 ## Shared settings shape
 

@@ -11,7 +11,8 @@
 //
 // Who may do what (decided by the pass, control.ts): an admin has coach mode
 // (members from GET /api/trainer/tv/members, sets saved into their history); anyone the gate lets
-// in may train together: a partner session friends join from their own phone, or guests. Partner
+// in may train together: people let in to the studio with the live session's code (one code, from
+// their own phone), or guests. Partner
 // and group sessions rotate the ONE machine (lib/machine-rotation.ts, components/VitruvianTogether.jsx);
 // every set still goes through the full safety flow below. No per-person weight caps (owner,
 // 2026-12-11): the one ceiling is the protocol's 100 kg per cable.
@@ -83,7 +84,6 @@ function SaveToRoutineSheet({ targets, onPick }) {
   </div>
 }
 
-const PARTNER_POLL_MS = 4000
 const OUTBOX_TICK_MS = 5000
 /** The TV's cable bars: at most this often (about 10 a second). */
 const TV_CABLES_MS = 100
@@ -212,9 +212,6 @@ function Trainer({ pass, onGateLost }) {
   const rotRef = useRef(null)
   rotRef.current = rot
   const [members, setMembers] = useState(null)
-  const [partner, setPartner] = useState(null)
-  const partnerRef = useRef(null)
-  partnerRef.current = partner
   const [guests, setGuests] = useState([])
   const [picked, setPicked] = useState([])
   const [pattern, setPattern] = useState('partner')
@@ -257,6 +254,9 @@ function Trainer({ pass, onGateLost }) {
   // The live session across the studio and people at home (components/TogetherSession.jsx): display
   // only. It is handed what happened on this machine; nothing it hears comes back to the machine.
   const sess = useTogether({ api, meId })
+  // The live session this phone hosts: the studio joiners' sets go into their history through it.
+  const sessRef = useRef(null)
+  sessRef.current = sess.isOwner && sess.snap?.role === 'host' && !sess.snap.ended ? sess.snap.id : null
   const cur = rot ? onMachine(rot) : null
   const lifterId = cur ? cur.id : meId
   const val = cur ? cur.choice : { exId, mode, kgPerCable: kg, reps, echoLevel, eccentricPct: ecc }
@@ -443,7 +443,9 @@ function Trainer({ pass, onGateLost }) {
   }
   /** How an outbox item is sent, from what is kept of it. Null when this pass cannot send it. */
   const senderOf = sv => sv.kind === 'member' && coach ? () => coach.log(sv.personId, sv.workout)
-    : sv.kind === 'partner' && partnerApi && sv.sid ? () => partnerApi.log(sv.sid, sv.personId, sv.workout)
+    // Someone let in to the studio (one code, owner 2026-12-11): through the live session it was saved
+    // for. An item kept from before (an old partner session's `ps_` id) is not sent anywhere.
+    : sv.kind === 'partner' && partnerApi && typeof sv.sid === 'string' && sv.sid.startsWith('ts_') ? () => partnerApi.log(sv.sid, sv.personId, sv.workout)
     : null
 
   /** Sends one item to someone else's history; what happens on each answer is logOutcome's. */
@@ -488,7 +490,7 @@ function Trainer({ pass, onGateLost }) {
 
   const sendFor = (who, workout, own, ownRes = null) => {
     const sv = who.kind === 'member' && coach ? { kind: 'member', personId: who.id, name: who.name, workout, ownRes }
-      : who.kind === 'partner' && partnerApi && partnerRef.current ? { kind: 'partner', personId: who.id, name: who.name, sid: partnerRef.current.id, workout }
+      : who.kind === 'partner' && partnerApi && sessRef.current ? { kind: 'partner', personId: who.id, name: who.name, sid: sessRef.current, workout }
       : null
     const send = sv ? senderOf(sv) : null
     if (!send) { say(t('Not saved for {0}.', who.name), 'bad'); return false }
@@ -628,7 +630,9 @@ function Trainer({ pass, onGateLost }) {
   const candidates = [
     meCand,
     ...(members || []).map(m => ({ id: m.id, name: m.firstName, kind: 'member', unit: m.unit === 'lb' ? 'lb' : 'kg' })),
-    ...(partner?.people || []).map(p => ({ id: p.id, name: p.firstName, kind: 'partner', unit: p.unit === 'lb' ? 'lb' : 'kg' })),
+    // The people let in to the studio with the session's code (they take turns on this machine; their
+    // sets go to their own history). A chip each: picking them and Start stay the host's taps.
+    ...sess.joiners.map(p => ({ id: p.id, name: p.firstName, kind: 'partner', unit: p.unit })),
     ...guests,
   ]
   const circuits = (routines || []).filter(rt => (rt?.ex || []).some(e => cleanCircuit(e?.sgCircuit))).map(rt => ({ id: rt.id, name: rt.name || '', rounds: (rt.ex || []).map(e => cleanCircuit(e?.sgCircuit)?.rounds).find(Boolean) || 0 }))
@@ -768,24 +772,21 @@ function Trainer({ pass, onGateLost }) {
     }
   }
 
-  const startPartner = async () => {
-    if (!partnerApi) return
-    try { setPartner(await partnerApi.create()) } catch (e) { setSetupProblem(e?.message || String(e)) }
-  }
-  const endPartner = async () => {
-    const p = partner
-    setPartner(null)
-    setPicked(ids => ids.filter(id => !(p?.people || []).some(x => x.id === id)))
-    if (p && partnerApi) { try { await partnerApi.end(p.id) } catch { /* it ends by itself within 3 h */ } }
-  }
-  // Who joined: asked while the session is open.
+  // Someone let in to the studio: picked for the next start (a chip the host can untick), as the old
+  // partner session's friends were once they joined. Someone who left: unpicked. Only the setup's
+  // picks: a running rotation is never changed by what the session says.
+  const joinerIds = sess.joiners.map(j => j.id).join('\n')
+  const seenJoiners = useRef(new Set())
   useEffect(() => {
-    if (!partner?.id || !partnerApi) return
-    const iv = setInterval(async () => {
-      try { const p = await partnerApi.get(partner.id); setPartner(x => (x && x.id === p.id ? p : x)) } catch { /* next time */ }
-    }, PARTNER_POLL_MS)
-    return () => clearInterval(iv)
-  }, [partner?.id])
+    const now = sess.joiners.map(j => j.id)
+    const fresh = now.filter(id => !seenJoiners.current.has(id))
+    for (const id of fresh) seenJoiners.current.add(id)
+    setPicked(ids => {
+      let next = ids.filter(id => !(seenJoiners.current.has(id) && !now.includes(id)))
+      for (const id of fresh) if (!next.includes(id) && next.length < 6) next = [...next, id]
+      return next.length === ids.length && next.every((x, i) => x === ids[i]) ? ids : next
+    })
+  }, [joinerIds])
 
   const addGuest = () => {
     const n = guests.length + 1
@@ -1483,7 +1484,7 @@ function Trainer({ pass, onGateLost }) {
         pattern={pattern} onPattern={setPattern} setsEach={setsEach} onSetsEach={setSetsEach}
         circuits={circuits} circuitId={circuitId || circuits[0]?.id || ''} onCircuit={setCircuitId}
         onLoadMembers={coach ? loadMembers : null} membersLoaded={!!members}
-        partner={partner} onStartPartner={startPartner} onEndPartner={endPartner} onAddGuest={addGuest}
+        onAddGuest={addGuest}
         onStart={startTogether} problem={setupProblem}
       />}
 

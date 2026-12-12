@@ -6453,4 +6453,10 @@ export default {
   "Circuit done": "انتهت الدائرة",
   "Pick a class in Group to run its clock for everyone.": "اختر حصة في المجموعة لتشغيل ساعتها للجميع.",
   "next: {0}": "التالي: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "يمكن لأي شخص مسجّل الدخول الانضمام بالرمز: هنا في الاستوديو على جهازك، أو في المنزل على جهازه. أنت تسمح لكل واحد بالدخول.",
+  "I’m at home": "أنا في المنزل",
+  "I’m here in the studio": "أنا هنا في الاستوديو",
+  "People scan this or type the code, signed in on their own phone.": "يمسح الناس هذا أو يكتبون الرمز، وهم مسجّلون الدخول على هواتفهم.",
+  "Where are you?": "أين أنت؟",
+  "{0} wants to join in the studio": "{0} يريد الانضمام في الاستوديو",
 }

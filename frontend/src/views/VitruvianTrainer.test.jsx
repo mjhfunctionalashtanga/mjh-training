@@ -903,7 +903,9 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     await openSettings()
     expect(sheetHosts[0].textContent).toContain('Rep sounds')
     expect(sheetHosts[0].textContent).not.toContain('Admin limits')
-    expect($('[data-partner-start]')).not.toBeNull()
+    // One button, one code (2026-12-11): the live session's "Start a session"; the old partner button is gone.
+    expect($('[data-together-start-session]')).not.toBeNull()
+    expect($('[data-partner-start]')).toBeNull()
     expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
   })
 
@@ -964,38 +966,6 @@ describe('coach mode (admins)', () => {
     // Her set, kept for the coach, is a workout of its own: never in the coach's session workout.
     expect(useStore.getState().S.active).toBeNull()
     expect(useStore.getState().S.workouts).toHaveLength(1)
-  }, 30_000)
-})
-
-describe('a partner session (anyone the gate lets in hosts)', () => {
-  it('a member hosts: the code shows, a friend who joined appears by first name, their set is saved through the session', async () => {
-    localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
-    const posted = []
-    const PS = { id: 'ps_abcdefghijklmnop', code: 'K7M2QX', url: 'https://x.test/#/partner/K7M2QX', expires: 0, ended: false }
-    api.mockImplementation(async (path, opts) => {
-      if (path === '/api/me') return MEMBER
-      if (path === '/api/partner/sessions') return { ...PS, people: [] }
-      if (path === `/api/partner/sessions/${PS.id}`) return { ...PS, people: [{ id: 'f1', firstName: 'Sam', unit: 'kg' }] }
-      if (path === `/api/partner/sessions/${PS.id}/workouts`) { posted.push(JSON.parse(opts.body)); return { ok: true } }
-      return {}
-    })
-    useStore.setState({ user: MEMBER.user })
-    await connected()
-    await click('[data-partner-start]')
-    expect($('[data-partner-code]').getAttribute('data-partner-code')).toBe('K7M2QX')
-    await tick(4100)
-    expect($('[data-person="f1"]').textContent).toBe('Sam')
-    await click('[data-person="f1"]')
-    await click('[data-together-start]')
-    expect($('[data-on-now]').textContent).toBe('On now: Sam')
-    const target = await liftASet()
-    await tick(50)
-    expect(posted).toHaveLength(1)
-    expect(posted[0].uid).toBe('f1')
-    expect(posted[0].workout.entries[0].sets[0]).toMatchObject({ w: 10, r: target })
-    expect($('[data-line="ok"]').textContent).toBe('Saved for Sam')
-    expect(own()).toHaveLength(0)
-    expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
   }, 30_000)
 })
 

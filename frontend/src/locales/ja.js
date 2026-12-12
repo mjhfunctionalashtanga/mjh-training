@@ -6330,4 +6330,10 @@ export default {
   "Circuit done": "サーキット終了",
   "Pick a class in Group to run its clock for everyone.": "全員にタイマーを流すには、グループでクラスを選んでください。",
   "next: {0}": "次：{0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "サインインしている人なら誰でもコードで参加できます。ここのスタジオであなたのマシンで、または自宅で自分のマシンで。一人ずつあなたが入室を許可します。",
+  "I’m at home": "自宅にいます",
+  "I’m here in the studio": "ここのスタジオにいます",
+  "People scan this or type the code, signed in on their own phone.": "自分のスマートフォンでサインインして、これをスキャンするかコードを入力します。",
+  "Where are you?": "どこにいますか？",
+  "{0} wants to join in the studio": "{0}さんがスタジオで参加したいと言っています",
 }

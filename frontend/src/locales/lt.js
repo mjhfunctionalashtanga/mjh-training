@@ -6394,4 +6394,10 @@ export default {
   "Circuit done": "Ratas baigtas",
   "Pick a class in Group to run its clock for everyone.": "Pasirink treniruotę skiltyje Grupė, kad jos laikrodis eitų visiems.",
   "next: {0}": "toliau: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Bet kas, prisijungęs prie paskyros, prisijungia su kodu: čia studijoje prie tavo treniruoklio arba namie prie savo. Kiekvieną įleidi tu.",
+  "I’m at home": "Esu namie",
+  "I’m here in the studio": "Esu čia, studijoje",
+  "People scan this or type the code, signed in on their own phone.": "Žmonės nuskenuoja tai arba įveda kodą, prisijungę savo telefone.",
+  "Where are you?": "Kur tu esi?",
+  "{0} wants to join in the studio": "{0} nori prisijungti studijoje",
 }

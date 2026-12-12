@@ -1,23 +1,24 @@
 // Partner and group training on the Vitruvian trainer (docs/dev/vitruvian.md, "Partner and group
-// training"): picking who trains, the partner-session code, and the rotation board. Presentation
+// training"): picking who trains and the rotation board. Presentation
 // only. It imports nothing from lib/vitruvian and starts nothing: views/VitruvianTrainer.jsx owns
 // the machine and runs every set through its safety flow; the rotation itself is
 // lib/machine-rotation.ts.
 import { t } from '../lib/i18n.js'
 import { Button, Section, Segmented, Stepper } from './ui.jsx'
 import Icon from './Icon.jsx'
-import QrCanvas from './QrCanvas.jsx'
 import { MAX_PEOPLE } from '../lib/machine-rotation.ts'
 
 const statusText = s => (s === 'on' ? t('On the machine') : s === 'next' ? t('Up next') : s === 'stations' ? t('At the stations') : s === 'rest' ? t('Resting') : t('Done'))
 
 /**
- * Who trains. `candidates`: [{ id, name, kind }] (Me, coached members, friends who joined, guests);
- * `picked`: ids. Members appear only for an admin (`onLoadMembers` is null otherwise).
+ * Who trains. `candidates`: [{ id, name, kind }] (Me, coached members, people let in to the studio
+ * with the live session's code, guests); `picked`: ids. Members appear only for an admin
+ * (`onLoadMembers` is null otherwise). The code itself is the live session's (TogetherSession.jsx
+ * TogetherPanel, "Start a session"): one button, one code, for the studio and home.
  */
 export function TogetherSetup({
   candidates, picked, onToggle, pattern, onPattern, setsEach, onSetsEach, circuits, circuitId, onCircuit,
-  onLoadMembers, membersLoaded, partner, onStartPartner, onEndPartner, onAddGuest, onStart, problem,
+  onLoadMembers, membersLoaded, onAddGuest, onStart, problem,
 }) {
   const n = picked.length
   const group = n >= 2
@@ -29,17 +30,8 @@ export function TogetherSetup({
       </div>
       <div className="vt-row">
         {onLoadMembers && !membersLoaded && <Button size="sm" onClick={onLoadMembers} data-load-members>{t('Load my members')}</Button>}
-        {!partner && <Button size="sm" onClick={onStartPartner} data-partner-start>{t('Start a partner session')}</Button>}
         <Button size="sm" onClick={onAddGuest} data-add-guest>{t('Add a guest')}</Button>
       </div>
-      {partner && <div className="vt-partner" data-partner-code={partner.code}>
-        <QrCanvas value={partner.url} size={160} />
-        <div>
-          <div className="vt-code">{partner.code}</div>
-          <p className="sub">{t('Friends scan this with their own phone, signed in. Their sets are saved to their own history until this session ends.')}</p>
-          <Button size="sm" onClick={onEndPartner} data-partner-end>{t('End partner session')}</Button>
-        </div>
-      </div>}
       {group && <Segmented options={[{ value: 'partner', label: t('Partner') }, { value: 'group', label: t('Group circuit') }]} value={pattern} onChange={onPattern} />}
       {group && pattern === 'group' && (circuits.length
         // A plain list, one row per routine (build 10: a segmented control squeezed every routine name into

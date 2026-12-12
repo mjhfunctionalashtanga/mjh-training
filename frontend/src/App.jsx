@@ -133,10 +133,8 @@ const VitruvianTest = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => import
 // let use the Vitruvian, Web Bluetooth (or the iPhone app), and a fresh /api/me answer inside the
 // screen. Reached from Settings, Account.
 const VitruvianTrainer = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => import('./views/VitruvianTrainer.jsx')) : null
-// Joining a friend's partner session on the Vitruvian (#/partner/<code>, docs/dev/vitruvian.md): any
-// signed-in person, on their own phone. Only talks to the server; nothing here touches a machine.
-const PartnerJoin = lazy(() => import('./views/PartnerJoin.jsx'))
-// Joining a live together session from home (#/together/<code>, docs/dev/partner-session.md): any
+// Joining a live session, here in the studio or from home (#/together/<code>, and the old #/partner/<code>
+// links; docs/dev/partner-session.md "One code"): any
 // signed-in person, on their own phone. Only talks to the server; nothing here touches a machine.
 const TogetherJoin = lazy(() => import('./views/TogetherJoin.jsx'))
 // Web Bluetooth, or the iPhone app (a MOBILE build in the iOS shell), whose VitruvianBLE plugin stands
@@ -469,7 +467,8 @@ function Shell() {
       {/* The dashboard decides for itself once the config is in, so a deep link survives the boot. */}
       {VitruvianTest && user?.admin && webBluetooth() && <Route path="/vitruvian-test" element={<Suspense fallback={null}><VitruvianTest /></Suspense>} />}
       {VitruvianTrainer && (user?.admin || user?.vitruvian) && webBluetooth() && <Route path="/vitruvian" element={<Suspense fallback={null}><VitruvianTrainer /></Suspense>} />}
-      {user && <Route path="/partner/:code" element={<Suspense fallback={null}><PartnerJoin /></Suspense>} />}
+      {/* The old partner-session links (one code since 2026-12-11): the same join, "here in the studio" picked. */}
+      {user && <Route path="/partner/:code" element={<Suspense fallback={null}><TogetherJoin defaultWhere="studio" canTrain={!!(VitruvianTrainer && (user?.admin || user?.vitruvian) && webBluetooth())} /></Suspense>} />}
       {user && <Route path="/together/:code" element={<Suspense fallback={null}><TogetherJoin canTrain={!!(VitruvianTrainer && (user?.admin || user?.vitruvian) && webBluetooth())} /></Suspense>} />}
       {user && <Route path="/trainer" element={<Trainer />} />}
       {user && <Route path="/trainer/m/:id" element={<Trainer />} />}

@@ -6398,4 +6398,10 @@ export default {
   "Circuit done": "सर्किट पूरा",
   "Pick a class in Group to run its clock for everyone.": "सबके लिए घड़ी चलाने के लिए ग्रुप में एक क्लास चुनें।",
   "next: {0}": "अगला: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "साइन इन किया हुआ कोई भी कोड से जुड़ सकता है: यहाँ स्टूडियो में आपकी मशीन पर, या घर पर अपनी मशीन पर। हर किसी को आप अंदर आने देते हैं।",
+  "I’m at home": "मैं घर पर हूँ",
+  "I’m here in the studio": "मैं यहाँ स्टूडियो में हूँ",
+  "People scan this or type the code, signed in on their own phone.": "लोग अपने फ़ोन पर साइन इन करके इसे स्कैन करते हैं या कोड लिखते हैं।",
+  "Where are you?": "आप कहाँ हैं?",
+  "{0} wants to join in the studio": "{0} स्टूडियो में जुड़ना चाहता है",
 }

@@ -101,8 +101,8 @@ export function setLogInput(r: SetResult, exerciseId: string, now: number = r.en
 
 // ---------------------------------------------------------------------------------------------
 // The same set, saved into SOMEONE ELSE's history over the API: a coached member
-// (POST /api/trainer/member/workouts, docs/dev/coach-tv.md) or a friend who joined a partner
-// session (POST /api/partner/sessions/{id}/workouts). One set is one workout, exactly as the
+// (POST /api/trainer/member/workouts, docs/dev/coach-tv.md) or someone let in to the studio of a live
+// session (POST /api/together/sessions/{id}/workouts). One set is one workout, exactly as the
 // trainer files one into its own history: weight = kg per cable × 2, the working reps, the row
 // marked `src: 'vitruvian'`. The server keeps unknown set fields out, so the settings ride as the
 // set's `vitruvian` object (which it stores as sent) rather than `vit`.
@@ -154,7 +154,7 @@ export function remoteWorkoutOf(r: SetResult, opts: { id: string, exerciseId: st
  *           into the signed-in person's own history and the screen says so (coach mode);
  *   retry   no answer, a timeout, 401, 429, any 5xx, or an answer that is not openGym's (a
  *           redeploy): kept (also across leaving the screen) and sent again later, same id;
- *   fail    anything else (400, 413, 404, 409, 403 `not-shared`, a partner session that ended):
+ *   fail    anything else (400, 413, 404, 409, 403 `not-shared`, a live session that ended):
  *           not resent; the screen says it was not saved.
  */
 export interface LogOutcome { kind: 'saved' | 'own' | 'retry' | 'fail', code: string, retryAfterSec?: number }

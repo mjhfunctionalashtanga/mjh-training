@@ -27,7 +27,7 @@
 //    These are tested below and in control-session.test.js ("who may do what"); the screen side
 //    (a member renders, a stale cached flag renders nothing, no coach or cap controls for a
 //    non-admin) in views/VitruvianTrainer.test.jsx.
-// 7. The partner-join screen, the rotation helper and the together components import nothing from
+// 7. The join screen (also the old partner links), the rotation helper and the together components import nothing from
 //    the folder: joining a session or planning a rotation can never reach a machine.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -156,8 +156,8 @@ describe('Vitruvian gate', () => {
     for (const l of lines) expect(l).toMatch(/import\.meta\.env\.VITE_VITRUVIAN === '1' && \(user\.admin \|\| user\.vitruvian\) && webBluetooth\(\) &&/)
   })
 
-  it('the partner-join screen, the rotation helper and the together components import nothing from the folder', () => {
-    for (const f of ['views/PartnerJoin.jsx', 'lib/machine-rotation.ts', 'components/VitruvianTogether.jsx', 'lib/together.ts', 'lib/together-clock.ts', 'components/TogetherSession.jsx', 'views/TogetherJoin.jsx']) {
+  it('the join screen, the rotation helper and the together components import nothing from the folder', () => {
+    for (const f of ['lib/machine-rotation.ts', 'components/VitruvianTogether.jsx', 'lib/together.ts', 'lib/together-clock.ts', 'components/TogetherSession.jsx', 'views/TogetherJoin.jsx']) {
       const src = readFileSync(join(SRC, f), 'utf8')
       expect(specsOf(src).filter(s => /vitruvian\//i.test(s)), f).toEqual([])
       expect(src, f).not.toMatch(SET_STARTERS)

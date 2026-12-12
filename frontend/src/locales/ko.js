@@ -6398,4 +6398,10 @@ export default {
   "Circuit done": "서킷 끝",
   "Pick a class in Group to run its clock for everyone.": "모두에게 타이머를 돌리려면 그룹에서 수업을 고르세요.",
   "next: {0}": "다음: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "로그인한 사람이라면 누구나 코드로 참여할 수 있어요. 여기 스튜디오에서 내 기계로, 또는 집에서 자기 기계로요. 한 명씩 내가 들여보내요.",
+  "I’m at home": "집에 있어요",
+  "I’m here in the studio": "여기 스튜디오에 있어요",
+  "People scan this or type the code, signed in on their own phone.": "각자 자기 휴대폰에서 로그인한 채로 이것을 스캔하거나 코드를 입력해요.",
+  "Where are you?": "어디에 있나요?",
+  "{0} wants to join in the studio": "{0} 님이 스튜디오에서 참여하려고 해요",
 }

@@ -6364,4 +6364,10 @@ export default {
   "Circuit done": "Okruh hotový",
   "Pick a class in Group to run its clock for everyone.": "Vyber lekci ve Skupině a spusť její hodiny pro všechny.",
   "next: {0}": "další: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Kdokoli přihlášený se připojí kódem: tady ve studiu na tvém stroji, nebo doma na svém. Každého pouštíš dovnitř ty.",
+  "I’m at home": "Jsem doma",
+  "I’m here in the studio": "Jsem tady ve studiu",
+  "People scan this or type the code, signed in on their own phone.": "Lidé to naskenují nebo napíšou kód, přihlášení na svém telefonu.",
+  "Where are you?": "Kde jsi?",
+  "{0} wants to join in the studio": "{0} se chce připojit ve studiu",
 }

@@ -6364,4 +6364,10 @@ export default {
   "Circuit done": "مدار تمام شد",
   "Pick a class in Group to run its clock for everyone.": "یک کلاس در گروه انتخاب کن تا ساعتش برای همه اجرا شود.",
   "next: {0}": "بعدی: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "هر کسی که وارد حساب شده با کد می‌پیوندد: اینجا در استودیو روی دستگاه تو، یا در خانه روی دستگاه خودش. تو هر کدام را راه می‌دهی.",
+  "I’m at home": "من در خانه‌ام",
+  "I’m here in the studio": "من اینجا در استودیو هستم",
+  "People scan this or type the code, signed in on their own phone.": "افراد این را اسکن می‌کنند یا کد را می‌نویسند، با ورود به حساب روی گوشی خودشان.",
+  "Where are you?": "کجایی؟",
+  "{0} wants to join in the studio": "{0} می‌خواهد در استودیو بپیوندد",
 }

@@ -25,12 +25,22 @@ export interface TogetherLive { phase: 'countdown' | 'calibrating' | 'working', 
 export interface TogetherResult { id: string, at: number, reps: number, loadKg?: number, mode: string, echoPeakKg?: number, bpm?: number, zone?: number, sec?: number, exId?: string, best?: number }
 export interface BoardRow { key: string, name: string, where: Where, num?: number, rank: number, points: number, sets: number, reps: number, movedKg: number, echoPeakKg: number, heartPoints: number }
 export interface ImprovedRow { key: string, name: string, where: Where, num?: number, rank: number, sets: number, improvedPct: number | null }
-export interface Waiting { wk: string, name: string, at: number }
+/** `where`: what the person said when they asked: here in the studio (the host's machine) or at home (their own). */
+export type JoinWhere = 'studio' | 'home'
+export interface Waiting { wk: string, name: string, at: number, where?: JoinWhere }
+/** Someone let in to the studio (the host's answer only): added to the host's rotation by `id`, their sets saved to their history. */
+export interface Joiner { id: string, firstName: string, unit: 'kg' | 'lb' }
 export interface TogetherClass { name: string, part: number, parts: number, round: number, rounds: number, stations: string[] }
-/** `waiting`: asked to join, the host has not answered; `declined`: the host said "Not now". */
+/**
+ * `remote`: let in from home (their own machine); `studio`: let in to take turns on the host's machine
+ * (their phone only shows; the host's phone posts for them). `waiting`: asked to join, the host has not
+ * answered; `declined`: the host said "Not now".
+ */
 export interface Snapshot {
-  id: string, rev: number, ended: boolean, expires: number, host: string, role: 'host' | 'remote' | 'waiting' | 'declined', you: string | null,
-  code?: string, url?: string, waiting?: Waiting[], people: TogetherPerson[], order: string[], turn: string | null, turnAt: number,
+  id: string, rev: number, ended: boolean, expires: number, host: string, role: 'host' | 'remote' | 'studio' | 'waiting' | 'declined', you: string | null,
+  /** Waiting or declined: where they said they are. */
+  where?: JoinWhere,
+  code?: string, url?: string, waiting?: Waiting[], joiners?: Joiner[], people: TogetherPerson[], order: string[], turn: string | null, turnAt: number,
   cls: TogetherClass | null, live: Record<string, TogetherLive>, board: BoardRow[], improved?: ImprovedRow[],
   /** The shared circuit clock (lib/together-clock.ts), and the server's ms as the answer was written. */
   clock?: Clock | null, now?: number,
@@ -66,7 +76,8 @@ export function togetherApi(api: ApiFn) {
   const post = (p: string, body: unknown) => api(p, { method: 'POST', body: JSON.stringify(body ?? {}) })
   return {
     create: () => post('/api/together/sessions', {}) as Promise<Snapshot>,
-    join: (code: string, confirm = false) => post('/api/together/join', { code, ...(confirm ? { confirm: true } : {}) }) as Promise<{ ok: boolean, joined: boolean, waiting?: boolean, self?: boolean, id?: string, you?: string, host: string, expires: number }>,
+    /** `where`: the joiner's own answer, here in the studio or at home (asked on the join screen). */
+    join: (code: string, confirm = false, where?: JoinWhere) => post('/api/together/join', { code, ...(confirm ? { confirm: true } : {}), ...(where ? { where } : {}) }) as Promise<{ ok: boolean, joined: boolean, waiting?: boolean, self?: boolean, id?: string, you?: string, where?: JoinWhere, host: string, expires: number }>,
     /** The snapshot; with `since`, held up to `wait` seconds until it changes. */
     get: (id: string, since?: number, wait = 0) => api(`${at(id)}${since ? `?since=${since}&wait=${wait}` : ''}`, { timeout: (wait + 10) * 1000 }) as Promise<Snapshot>,
     people: (id: string, body: { studio?: StudioPerson[], order?: string[], cls?: TogetherClass | null }) => post(`${at(id)}/people`, body) as Promise<Snapshot>,
@@ -296,6 +307,23 @@ export const keyOfRef = (s: Snapshot | null, ref: string | null | undefined): st
   (s && ref ? s.people.find(p => p.where === 'studio' && p.ref === ref && !p.gone)?.key ?? null : null)
 
 /** A remote person whose turn it is, on their own phone: the prompt to press Start themselves. */
+/**
+ * The people let in to the studio, as the host's setup lists them (a chip each, kind 'partner'): first
+ * name and unit only, cleaned, at most 5. Only the host's answer has them. A snapshot can only offer a
+ * chip: what the host picks and starts is the host's own tap (it never changes a running rotation).
+ */
+export function joinersOf(s: Snapshot | null): Joiner[] {
+  if (!s || s.role !== 'host' || s.ended || !Array.isArray(s.joiners)) return []
+  const out: Joiner[] = []
+  for (const j of s.joiners) {
+    if (!j || typeof j.id !== 'string' || !j.id || j.id.length > 80 || out.some(x => x.id === j.id)) continue
+    const name = typeof j.firstName === 'string' ? j.firstName.trim().slice(0, 40) : ''
+    out.push({ id: j.id, firstName: name || 'Partner', unit: j.unit === 'lb' ? 'lb' : 'kg' })
+    if (out.length >= 5) break
+  }
+  return out
+}
+
 export const yourTurn = (s: Snapshot | null): boolean => !!s && !s.ended && s.role === 'remote' && !!s.you && s.turn === s.you
 
 /** Whoever lifts now (a live set), the turn holder first; null between sets. */

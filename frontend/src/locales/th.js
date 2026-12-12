@@ -6409,4 +6409,10 @@ export default {
   "Circuit done": "จบเซอร์กิตแล้ว",
   "Pick a class in Group to run its clock for everyone.": "เลือกคลาสในกลุ่มเพื่อเดินนาฬิกาให้ทุกคน",
   "next: {0}": "ถัดไป: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "ใครก็ตามที่ลงชื่อเข้าใช้แล้วเข้าร่วมด้วยรหัสได้: ที่สตูดิโอนี้บนเครื่องของคุณ หรือที่บ้านบนเครื่องของตัวเอง คุณเป็นคนให้แต่ละคนเข้ามา",
+  "I’m at home": "ฉันอยู่ที่บ้าน",
+  "I’m here in the studio": "ฉันอยู่ที่สตูดิโอนี้",
+  "People scan this or type the code, signed in on their own phone.": "ทุกคนสแกนสิ่งนี้หรือพิมพ์รหัส โดยลงชื่อเข้าใช้บนโทรศัพท์ของตัวเอง",
+  "Where are you?": "คุณอยู่ที่ไหน?",
+  "{0} wants to join in the studio": "{0} อยากเข้าร่วมที่สตูดิโอ",
 }

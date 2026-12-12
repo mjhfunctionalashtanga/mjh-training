@@ -228,7 +228,7 @@ export function recordLoadedSet(device: string, lifterId: string, now: number = 
   return s
 }
 
-/** Guests in a partner session: their sets are not saved and they never count as known. */
+/** Guests training together: their sets are not saved and they never count as known. */
 export const isGuestId = (id: string): boolean => typeof id === 'string' && id.startsWith('guest:')
 
 /** Whether this browser has seen `device` run a loaded set (anyone's). */
@@ -326,21 +326,16 @@ export function coachTools(pass: ControlPass | null, api: Api): null | {
 }
 
 /**
- * A partner session on the server, for anyone the gate let in: start one (a code and a link for
- * friends to join from their own phone), see who joined, save a joined person's set, end it.
+ * Saving the set of someone let in to the STUDIO with the live session's code (one code for the studio
+ * and home, owner 2026-12-11; this was the old partner session's write), for anyone the gate let in:
+ * POST /api/together/sessions/{sid}/workouts. The server takes it only from the session's host, only
+ * for a person who joined in the studio, only into that person's own history.
  */
 export function partnerTools(pass: ControlPass | null, api: Api): null | {
-  create: () => Promise<unknown>
-  get: (id: string) => Promise<unknown>
-  log: (id: string, uid: string, workout: RemoteWorkout) => Promise<unknown>
-  end: (id: string) => Promise<unknown>
+  log: (sid: string, uid: string, workout: RemoteWorkout) => Promise<unknown>
 } {
   if (!pass || !passes.has(pass)) return null
-  const at = (id: string): string => `/api/partner/sessions/${encodeURIComponent(id)}`
   return {
-    create: () => api('/api/partner/sessions', { method: 'POST', body: '{}' }),
-    get: id => api(at(id)),
-    log: (id, uid, workout) => api(`${at(id)}/workouts`, { method: 'POST', body: JSON.stringify({ uid, workout }) }),
-    end: id => api(`${at(id)}/end`, { method: 'POST', body: '{}' }),
+    log: (sid, uid, workout) => api(`/api/together/sessions/${encodeURIComponent(sid)}/workouts`, { method: 'POST', body: JSON.stringify({ uid, workout }) }),
   }
 }

@@ -4806,6 +4806,12 @@ export const PT_BR_OVERRIDES = {
   "Circuit done": "Circuito concluído",
   "Pick a class in Group to run its clock for everyone.": "Escolha uma aula em Grupo para rodar o relógio dela para todos.",
   "next: {0}": "depois: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Qualquer pessoa conectada entra com o código: aqui no estúdio na sua máquina, ou em casa na dela. Você deixa cada um entrar.",
+  "I’m at home": "Estou em casa",
+  "I’m here in the studio": "Estou aqui no estúdio",
+  "People scan this or type the code, signed in on their own phone.": "As pessoas escaneiam isto ou digitam o código, conectadas no próprio celular.",
+  "Where are you?": "Onde você está?",
+  "{0} wants to join in the studio": "{0} quer entrar no estúdio",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import {
   createChannel, createResultQueue, createLiveSender, resultOf, studioOf, yourTurn, lifting, keyOfRef, tvTogether, classLine, sessionGone,
   displayName, isWaiting, bestSetWork, fmtPct, improvedRows, whereRows,
+  joinersOf, togetherApi,
 } from './together.ts'
 import { createOffset } from './together-clock.ts'
 import { createTvPusher } from './lift-camera.ts'
@@ -291,5 +292,37 @@ describe('phase 1b: the clock on the channel, who is where, the TV', () => {
     expect(tv.clock).toMatchObject({ line: 'Station 2 · Bench', next: 'next: Station 3 · Row', big: '0:43', endsAt: 1_044_000, round: 'Round 2 of 2' })
     expect(tv.sub).toBe('Class 12 · Circuit 2 of 3 · Round 2 of 2')
     expect(tvTogether(snap({ cls }), { localLifting: false, coach: null }, words).clock).toBeNull()
+  })
+})
+
+describe('one code: the studio and home', () => {
+  const snap = o => ({ id: 'ts_A', rev: 1, ended: false, expires: 0, host: 'Michael', role: 'host', you: null, people: [], order: [], turn: null, turnAt: 0, cls: null, live: {}, board: [], ...o })
+  it('the join says where the joiner is; an older call says nothing (home on the server)', async () => {
+    const api = vi.fn(async () => ({ ok: true }))
+    const tg = togetherApi(api)
+    await tg.join('ABC234', true, 'studio')
+    await tg.join('ABC234', true)
+    await tg.join('ABC234')
+    expect(api.mock.calls.map(([p, o]) => [p, JSON.parse(o.body)])).toEqual([
+      ['/api/together/join', { code: 'ABC234', confirm: true, where: 'studio' }],
+      ['/api/together/join', { code: 'ABC234', confirm: true }],
+      ['/api/together/join', { code: 'ABC234' }],
+    ])
+  })
+  it('the studio joiners as chips: the host only, cleaned, once each, at most 5', () => {
+    expect(joinersOf(snap({ joiners: [{ id: 'u7', firstName: 'Sam', unit: 'lb' }] }))).toEqual([{ id: 'u7', firstName: 'Sam', unit: 'lb' }])
+    expect(joinersOf(snap({ role: 'remote', joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg' }] }))).toEqual([])
+    expect(joinersOf(snap({ role: 'studio', joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg' }] }))).toEqual([])
+    expect(joinersOf(snap({ ended: true, joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg' }] }))).toEqual([])
+    expect(joinersOf(snap({ joiners: 'nope' }))).toEqual([])
+    expect(joinersOf(null)).toEqual([])
+    const odd = joinersOf(snap({ joiners: [null, { id: '' }, { id: 'u7', firstName: 'Sam', unit: 'stone', start: true }, { id: 'u7', firstName: 'Again' }, { id: 'u8', firstName: 7 }] }))
+    expect(odd).toEqual([{ id: 'u7', firstName: 'Sam', unit: 'kg' }, { id: 'u8', firstName: 'Partner', unit: 'kg' }])
+    expect(joinersOf(snap({ joiners: Array.from({ length: 9 }, (_, i) => ({ id: 'u' + i, firstName: 'P' + i, unit: 'kg' })) }))).toHaveLength(5)
+  })
+  it('someone in the studio gets no "Your turn" (the host’s phone runs their set)', () => {
+    const s = snap({ role: 'studio', you: 's2', turn: 's2', people: [{ key: 's2', name: 'Sam', where: 'studio' }], order: ['s2'] })
+    expect(yourTurn(s)).toBe(false)
+    expect(isWaiting(s)).toBe(false)
   })
 })

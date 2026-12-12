@@ -6445,4 +6445,10 @@ export default {
   "Circuit done": "Cirkeln klar",
   "Pick a class in Group to run its clock for everyone.": "Välj ett pass under Grupp för att köra dess klocka för alla.",
   "next: {0}": "sedan: {0}",
+  "Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.": "Alla som är inloggade går med med koden: här i studion på din maskin eller hemma på sin egen. Du släpper in var och en.",
+  "I’m at home": "Jag är hemma",
+  "I’m here in the studio": "Jag är här i studion",
+  "People scan this or type the code, signed in on their own phone.": "Man skannar den här eller skriver koden, inloggad på sin egen telefon.",
+  "Where are you?": "Var är du?",
+  "{0} wants to join in the studio": "{0} vill vara med i studion",
 }
