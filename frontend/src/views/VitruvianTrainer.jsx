@@ -1267,6 +1267,16 @@ function Trainer({ pass, onGateLost }) {
   useEffect(() => { if (inSet && settingsSheet.current) { const h = settingsSheet.current; settingsSheet.current = null; h.close() } }, [inSet])
   useEffect(() => () => { settingsSheet.current?.close(); settingsSheet.current = null }, [])
 
+  // Group between sets: who is lifting comes first, the set after (see the render below).
+  const peopleFirst = shownWay === 'group' && !running && countdown === null
+  const togetherSetup = <TogetherSetup
+    candidates={candidates} picked={picked} onToggle={toggle}
+    pattern={pattern} onPattern={setPattern} setsEach={setsEach} onSetsEach={setSetsEach}
+    circuits={circuits} circuitId={circuitId || circuits[0]?.id || ''} onCircuit={setCircuitId}
+    onLoadMembers={coach ? loadMembers : null} membersLoaded={!!members}
+    onAddGuest={addGuest}
+    onStart={startTogether} problem={setupProblem}
+  />
   return <div className={'narrow vt' + (stopShown ? ' vt-has-stop' : '')} data-vitruvian-trainer>
     <style>{CSS + TOGETHER_CSS + TOGETHER_SESSION_CSS + (stopShown ? STOP_ROOM_CSS : '')}</style>
     {/* The way out, in every state (owner, 2026-12-10: after a set on the iPhone there was none:
@@ -1324,8 +1334,16 @@ function Trainer({ pass, onGateLost }) {
     {problem && <div className="vt-problem" role="status">{problem}</div>}
     {lines.map(l => <div key={l.id} className={'vt-line ' + l.kind} role="status" data-line={l.kind}>{l.text}</div>)}
     {waiting > 0 && <div className="vt-line warn" data-waiting-count={waiting}>{t('{0} sets waiting to be saved', waiting)}</div>}
+    {/* Group, people first (owner, 2026-12-11: "you set up who's lifting first, then put in the
+        weights"): the live session (code, Let in) and Train together, right under the way switch and
+        the connection line; the class, the exercise and the weights come after. Not during a set or
+        its countdown: those keep their own view. */}
+    {peopleFirst && <div style={{ display: 'contents' }} data-people-first>
+      <TogetherPanel tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />
+      {!rot && togetherSetup}
+    </div>}
     {/* The live session: whose turn, or "Your turn" for someone at home (words only: Start is theirs). */}
-    {sess.snap && shownView === 'lift' && <TogetherWaiting tg={sess} />}
+    {sess.snap && shownView === 'lift' && !peopleFirst && <TogetherWaiting tg={sess} />}
     {sess.snap && shownView === 'lift' && <TogetherTurn snap={sess.snap} />}
     {sess.snap && shownView === 'lift' && <TogetherClock tg={sess} plan={clockPlan} compact />}
 
@@ -1477,16 +1495,9 @@ function Trainer({ pass, onGateLost }) {
 
       {shownWay === 'group' && (!rot || !!cur) && noLogRow}
       {sess.snap && shownView === 'lift' && <TogetherBoard snap={sess.snap} fmtLoad={kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`} compact />}
-      {(shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel tg={sess} waiting={!(sess.snap && shownView === 'lift')} clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />}
+      {!peopleFirst && (shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel tg={sess} waiting={!(sess.snap && shownView === 'lift')} clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />}
 
-      {shownWay === 'group' && !rot && <TogetherSetup
-        candidates={candidates} picked={picked} onToggle={toggle}
-        pattern={pattern} onPattern={setPattern} setsEach={setsEach} onSetsEach={setSetsEach}
-        circuits={circuits} circuitId={circuitId || circuits[0]?.id || ''} onCircuit={setCircuitId}
-        onLoadMembers={coach ? loadMembers : null} membersLoaded={!!members}
-        onAddGuest={addGuest}
-        onStart={startTogether} problem={setupProblem}
-      />}
+      {!peopleFirst && shownWay === 'group' && !rot && togetherSetup}
 
       </>}
     </>}

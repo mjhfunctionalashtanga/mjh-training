@@ -234,6 +234,47 @@ describe('the host', () => {
 // One button, one code (owner, 2026-12-11): someone who says "I'm here in the studio" and is let in
 // takes turns on the host's machine, and their sets go into THEIR history through the live session
 // (the old partner session's write). The snapshot only offers them as a chip.
+// Owner, 2026-12-11: in Group, who is lifting comes first ("you set up who's lifting first, then put
+// in the weights"): Live session and Train together right under the way switch and the connection
+// line, then the class, the exercise and the weights. Quick and Solo, and a set, keep their view.
+describe('Group: the people first, then the set', () => {
+  const order = (...sels) => {
+    const all = [...host.querySelectorAll('*')]
+    return sels.map(sel => all.indexOf($(sel)))
+  }
+  it('Live session, then Train together, then the set section; not in Quick or Solo; not during a set', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    known('u1')
+    await connected()
+    const [status, live, together, set] = order('.vt-status', '[data-together-setup]', '[data-together]', '[data-kg]')
+    expect(status).toBeGreaterThanOrEqual(0)
+    expect(status < live && live < together && together < set).toBe(true)
+    // With a session, the code and Let in are still first, then Train together, then the set.
+    await click('[data-together-start-session]')
+    await tick(50)
+    await server.publish({ waiting: [{ wk: 'w1', name: 'Sam', at: 1, where: 'studio' }] })
+    const [code, letIn, together2, set2] = order('[data-together-code]', '[data-together-admit="w1"]', '[data-together]', '[data-kg]')
+    expect(code < letIn && letIn < together2 && together2 < set2).toBe(true)
+    expect(host.querySelectorAll('[data-together-admit="w1"]')).toHaveLength(1)
+    // Quick and Solo: no people block.
+    await click('[data-way="quick"]')
+    expect($('[data-people-first]')).toBeNull()
+    expect($('[data-together]')).toBeNull()
+    await click('[data-way="solo"]')
+    expect($('[data-people-first]')).toBeNull()
+    // During a set (and its countdown) the set view is as it was: no people block above it.
+    await click('[data-way="group"]')
+    expect($('[data-people-first]')).not.toBeNull()
+    await click('[data-start]')
+    expect($('[data-countdown]')).not.toBeNull()
+    expect($('[data-people-first]')).toBeNull()
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    expect($('[data-people-first]')).toBeNull()
+    expect($('[data-together]')).toBeNull()
+  }, 30_000)
+})
+
 describe('one code: someone here in the studio', () => {
   const SAM = { id: 'u7', firstName: 'Sam', unit: 'kg' }
   async function hostIt() {
