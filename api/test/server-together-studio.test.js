@@ -24,8 +24,8 @@ const mint = uid => {
 };
 const USERS = [
   { id: 'u_admin', name: 'Adam Admin', admin: true, owner: true },
-  { id: 'u_host', name: 'Hana Host', vitruvian: true },
-  { id: 'u_host2', name: 'Hugo', vitruvian: true },
+  { id: 'u_host', name: 'Hana Host' },
+  { id: 'u_host2', name: 'Hugo' },
   { id: 'u_lea', name: 'Lea Maria Schmidt', email: 'lea@example.com' },
   { id: 'u_tim', name: 'Tim' },
   { id: 'u_ola', name: 'Ola Home', liveName: true },
@@ -318,4 +318,50 @@ test('wrong codes back off; the old partner routes are gone', async t => {
   for (let i = 0; i < 12; i++) last = await h.call('u_lea', 'POST', '/api/together/join', { code: 'QQQQQ' + (i % 9), confirm: true, where: 'studio' });
   assert.deepEqual([last.status, last.body.code], [429, 'rate-limited']);
   assert.equal((await h.call('u_host', 'POST', '/api/partner/sessions', {})).status, 404);
+});
+
+// No more "May use the Vitruvian" (owner, 2026-12-12): any signed-in account hosts, and what a host
+// may write for others is bounded by its own live session alone: only for someone who asked in the
+// studio and was let in, only while it is live, only by that session's host.
+test('a host with no admin and no flag: logs for the person they let in, nobody else, nowhere else', async t => {
+  const h = await start(t);
+  const { call } = h;
+  // Pia is a plain account: no admin, no flag.
+  const made = await call('u_plain', 'POST', '/api/together/sessions', {});
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const { id, code } = made.body;
+  await letIn(call, 'u_plain', 'u_lea', code, id, 'studio');
+
+  // An admitted person: the set goes into their own history.
+  let r = await call('u_plain', 'POST', S(id) + '/workouts', { uid: 'u_lea', workout: set('vt_pia1') });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(h.state('u_lea').workouts.find(w => w.id === 'vt_pia1')._by.name, 'Pia');
+
+  // Someone who never asked: refused, nothing written.
+  r = await call('u_plain', 'POST', S(id) + '/workouts', { uid: 'u_tim', workout: set('vt_pia2') });
+  assert.deepEqual([r.status, r.body.code], [403, 'not-joined']);
+  // Someone who asked but was not let in yet: refused.
+  assert.equal((await call('u_ola', 'POST', '/api/together/join', { code, confirm: true, where: 'studio' })).body.waiting, true);
+  r = await call('u_plain', 'POST', S(id) + '/workouts', { uid: 'u_ola', workout: set('vt_pia3') });
+  assert.deepEqual([r.status, r.body.code], [403, 'not-joined']);
+  // A host cannot let in someone who never asked: there is no waiting key to admit.
+  r = await call('u_plain', 'POST', S(id) + '/admit', { wk: 'u_tim', admit: true });
+  assert.deepEqual([r.status, r.body.code], [404, 'not-waiting']);
+  // Someone let in to ANOTHER host's session: not Pia's to log for, in her session or in theirs.
+  const other = (await call('u_host', 'POST', '/api/together/sessions', {})).body;
+  await letIn(call, 'u_host', 'u_tim', other.code, other.id, 'studio');
+  r = await call('u_plain', 'POST', S(id) + '/workouts', { uid: 'u_tim', workout: set('vt_pia4') });
+  assert.deepEqual([r.status, r.body.code], [403, 'not-joined']);
+  assert.equal((await call('u_plain', 'POST', S(other.id) + '/workouts', { uid: 'u_tim', workout: set('vt_pia5') })).status, 404);
+  assert.equal(h.state('u_tim').workouts.length, 0);
+
+  // Not the host: refused, whether in the session (Lea herself) or not (Hugo).
+  assert.equal((await call('u_lea', 'POST', S(id) + '/workouts', { uid: 'u_lea', workout: set('vt_pia6') })).body.code, 'not-host');
+  assert.equal((await call('u_host2', 'POST', S(id) + '/workouts', { uid: 'u_lea', workout: set('vt_pia7') })).status, 404);
+
+  // Outside a session: once it has ended, nothing more goes in, even for the person who was let in.
+  assert.equal((await call('u_plain', 'POST', S(id) + '/end', {})).status, 200);
+  r = await call('u_plain', 'POST', S(id) + '/workouts', { uid: 'u_lea', workout: set('vt_pia8') });
+  assert.deepEqual([r.status, r.body.code], [403, 'ended']);
+  assert.deepEqual(h.state('u_lea').workouts.filter(w => w.id.startsWith('vt_pia')).map(w => w.id), ['vt_pia1']);
 });

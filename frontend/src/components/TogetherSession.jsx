@@ -92,7 +92,8 @@ export function useTogether({ api, meId }) {
   const words = e => {
     const c = e?.data?.code
     if (c === 'full') return t('This session is full.')
-    if (c === 'not-allowed') return t('Only someone who may use the Vitruvian starts a session.')
+    // An older server still answers this to anyone but an admin or its old Vitruvian switch.
+    if (c === 'not-allowed') return t('This server does not let you start a session yet. Ask the person who runs it.')
     if (c === 'no-session') return t('That code did not work. Check it, or ask for a new one.')
     return t('Could not reach the server. Try again in a moment.')
   }
@@ -383,11 +384,10 @@ export function joinConsent(where, hostName) {
 /** In Group: start a session, join one with a code, or the session you are in. */
 /** `waiting`: show who asks to join here too (off where the lift view already shows it). */
 /**
- * `account`: false with no server account (an unpaired phone): "Needs an account" instead.
- * `canHost`: false for someone who may not host (the server lets only an admin or "May use the
- * Vitruvian" host, api/together.js mayHost): no "Start a session", joining with a code stays.
+ * `account`: false with no server account (an unpaired phone): "Needs an account" instead. Anyone
+ * signed in may start a session (owner, 2026-12-12; api/together.js mayHost).
  */
-export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true, canHost = true }) {
+export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true }) {
   const [code, setCode] = useState('')
   const [peek, setPeek] = useState(null)
   const [where, setWhere] = useState(null)
@@ -409,9 +409,9 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, a
   // One button, one code (owner, 2026-12-11): people here in the studio and people at home join with it.
   if (!tg.joined) return <Section title={t('Live session')} footer={t('Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.')}>
     <div className="vt-pad" data-together-setup>
-      {canHost && <div className="vt-row">
+      <div className="vt-row">
         <Button size="small" variant="primary" onClick={() => tg.start()} data-together-start-session>{t('Start a session')}</Button>
-      </div>}
+      </div>
       <div className="vt-row">
         <input className="tg-code-in" value={code} onChange={e => { setCode(e.target.value); setPeek(null) }} placeholder={t('Code')} aria-label={t('Code')}
           autoCapitalize="characters" autoComplete="off" maxLength={8} data-together-code />

@@ -22,8 +22,9 @@
 //    Settings.jsx and Home.jsx show the trainer entry the same way without importing the folder.
 // 6. Training is everyone's; ACTING FOR OTHERS is the pass's, from a FRESH /api/me (never the cached
 //    store user), and fails closed: coach mode (tv/members, member logging) for an admin only,
-//    logging for people in a live session for an admin or "May use the Vitruvian" (only `true`
-//    counts); with no account, no answer or neither flag, none of it. The server's answer later
+//    logging for people let in to a live session for any signed-in account (owner, 2026-12-12: no
+//    more "May use the Vitruvian"; the server checks the session, the host and the person); with no
+//    account or no answer, none of it. An old `vitruvian` field counts for nothing. The server's answer later
 //    moves that role and never ends a set. Tested below and in control-session.test.js ("who may do
 //    what"); the screen side in views/VitruvianTrainer.test.jsx.
 // 7. The join screen (also the old partner links), the rotation helper and the together components import nothing from
@@ -169,22 +170,25 @@ describe('Vitruvian gate', () => {
     }
   })
 
-  it('the read-only test screen stays admin-only: the flag alone does not open it', async () => {
+  it('the read-only test screen stays admin-only: a signed-in user (even with an old vitruvian field) does not open it', async () => {
     buildWithBluetooth()
     const { readOnlyGate } = await import('./readonly.ts')
     expect(await readOnlyGate(async () => ({ user: { id: 'u1', vitruvian: true } }))).toBe(null)
     expect(await readOnlyGate(async () => ({ user: { id: 'u1', admin: true } }))).not.toBe(null)
   })
 
-  it('the trainer gate: everyone trains (no account, no answer, no flag); acting for others needs admin or the flag, and only true counts', async () => {
+  it('the trainer gate: everyone trains (no account, no answer); live-session logging for anyone signed in, coach mode for admin only', async () => {
     buildWithBluetooth()
     const { controlGate, passIsAdmin, passRole, coachTools, partnerTools } = await import('./control.ts')
-    const member = await controlGate(async () => ({ user: { id: 'u1', vitruvian: true } }))
-    expect(passRole(member)).toBe('member')
-    expect(passIsAdmin(member)).toBe(false)
-    expect(coachTools(member, async () => ({}))).toBe(null)
-    expect(partnerTools(member, async () => ({}))).not.toBe(null)
-    for (const me of [{ user: { id: 'u1' } }, { user: { id: 'u1', vitruvian: 'true' } }, { user: { id: 'u1', vitruvian: 1 } }, { user: { id: 'u1', admin: 'true' } }, { user: null }, null]) {
+    // any signed-in user, an old `vitruvian` field or not, and `admin` only when exactly true
+    for (const me of [{ user: { id: 'u1' } }, { user: { id: 'u1', vitruvian: true } }, { user: { id: 'u1', vitruvian: false } }, { user: { id: 'u1', admin: 'true' } }]) {
+      const pass = await controlGate(async () => me)
+      expect(passRole(pass), JSON.stringify(me)).toBe('account')
+      expect(passIsAdmin(pass)).toBe(false)
+      expect(coachTools(pass, async () => ({}))).toBe(null)
+      expect(partnerTools(pass, async () => ({}))).not.toBe(null)
+    }
+    for (const me of [{ user: {} }, { user: { id: '' } }, { vitruvian: true }, { user: null }, null]) {
       const pass = await controlGate(async () => me)
       expect(pass, JSON.stringify(me)).not.toBe(null)
       expect(passRole(pass), JSON.stringify(me)).toBe('open')

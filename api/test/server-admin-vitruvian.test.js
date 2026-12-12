@@ -1,6 +1,7 @@
-/* "May use the Vitruvian" (MJH Training fork, docs/dev/vitruvian.md) against the real server.js:
-   only an admin sets it, /api/me says `vitruvian: true` only while it is on, the admin detail
-   shows it, and every change is audited. */
+/* No more "May use the Vitruvian" (MJH Training fork, docs/dev/vitruvian.md; owner, 2026-12-12: "I
+   don't even want the mark box"): the admin route is gone, /api/me and the admin detail never carry
+   the flag, and a `vitruvian: true` left in db.json from before is harmless: kept, ignored, no more
+   power than anyone else (anyone signed in hosts a live session now). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -19,7 +20,8 @@ const mint = uid => {
 };
 const USERS = [
   { id: 'u_admin', name: 'Adam', admin: true, owner: true },
-  { id: 'u_ana', name: 'Ana' },
+  // switched on by an admin before the switch went away
+  { id: 'u_ana', name: 'Ana', vitruvian: true },
   { id: 'u_bo', name: 'Bo' },
 ];
 
@@ -48,42 +50,32 @@ async function start(t) {
   return h;
 }
 
-test('an admin switches "May use the Vitruvian"; /api/me and the detail follow it; audited', async t => {
-  const { call, audit, db } = await start(t);
-  // Off by default: /api/me does not say it at all.
-  let me = await call('u_ana', 'GET', '/api/me');
-  assert.equal(me.status, 200);
-  assert.equal(me.body.user.vitruvian, undefined);
-  assert.equal((await call('u_admin', 'GET', '/api/admin/user?id=u_ana')).body.user.vitruvian, false);
-
-  const on = await call('u_admin', 'POST', '/api/admin/user/vitruvian', { id: 'u_ana', vitruvian: true });
-  assert.equal(on.status, 200);
-  assert.deepEqual(on.body, { ok: true, id: 'u_ana', vitruvian: true });
-  me = await call('u_ana', 'GET', '/api/me');
-  assert.equal(me.body.user.vitruvian, true);
-  assert.equal(me.body.user.admin, false);
-  assert.equal((await call('u_admin', 'GET', '/api/admin/user?id=u_ana')).body.user.vitruvian, true);
+test('the switch is gone: no route, no flag in /api/me or the admin detail; an old value stays in db.json, ignored', async t => {
+  const { call, db, audit } = await start(t);
+  for (const who of ['u_admin', 'u_ana', 'u_bo']) {
+    const r = await call(who, 'POST', '/api/admin/user/vitruvian', { id: 'u_bo', vitruvian: true });
+    assert.equal(r.status, 404, who);
+  }
+  assert.equal(db().users.find(u => u.id === 'u_bo').vitruvian, undefined);
+  for (const who of ['u_ana', 'u_bo', 'u_admin']) {
+    const me = await call(who, 'GET', '/api/me');
+    assert.equal(me.status, 200);
+    assert.equal('vitruvian' in me.body.user, false, who);
+  }
+  const detail = await call('u_admin', 'GET', '/api/admin/user?id=u_ana');
+  assert.equal(detail.status, 200);
+  assert.equal('vitruvian' in detail.body.user, false);
+  // not migrated, not deleted: the old value sits there, read by nothing
   assert.equal(db().users.find(u => u.id === 'u_ana').vitruvian, true);
-  // Someone else is untouched.
-  assert.equal((await call('u_bo', 'GET', '/api/me')).body.user.vitruvian, undefined);
-
-  const off = await call('u_admin', 'POST', '/api/admin/user/vitruvian', { id: 'u_ana', vitruvian: false });
-  assert.deepEqual(off.body, { ok: true, id: 'u_ana', vitruvian: false });
-  assert.equal((await call('u_ana', 'GET', '/api/me')).body.user.vitruvian, undefined);
-  assert.equal('vitruvian' in db().users.find(u => u.id === 'u_ana'), false);
-
-  const evs = audit().filter(e => /^admin\.vitruvian\./.test(e.ev));
-  assert.deepEqual(evs.map(e => e.ev), ['admin.vitruvian.grant', 'admin.vitruvian.revoke']);
-  assert.ok(evs.every(e => e.tgt === 'u_ana' && e.uid === 'u_admin'), JSON.stringify(evs));
+  // nothing was switched, so nothing was audited (the log may not even exist)
+  let evs = []; try { evs = audit() } catch { /* no audit.log: nothing written */ }
+  assert.equal(evs.filter(e => /^admin\.vitruvian\./.test(e.ev)).length, 0);
 });
 
-test('only an admin may switch it, never the person themself; bad input is refused', async t => {
+test('an old flag gives nothing extra: both host, neither reaches the admin pages', async t => {
   const { call } = await start(t);
-  assert.equal((await call('u_ana', 'POST', '/api/admin/user/vitruvian', { id: 'u_ana', vitruvian: true })).status, 403);
-  assert.equal((await call('u_bo', 'POST', '/api/admin/user/vitruvian', { id: 'u_ana', vitruvian: true })).status, 403);
-  assert.equal((await call(null, 'POST', '/api/admin/user/vitruvian', { id: 'u_ana', vitruvian: true })).status, 401);
-  assert.equal((await call('u_ana', 'GET', '/api/me')).body.user.vitruvian, undefined);
-  assert.equal((await call('u_admin', 'POST', '/api/admin/user/vitruvian', { id: 'u_ana', vitruvian: 'yes' })).status, 400);
-  assert.equal((await call('u_admin', 'POST', '/api/admin/user/vitruvian', { id: 'u_ana' })).status, 400);
-  assert.equal((await call('u_admin', 'POST', '/api/admin/user/vitruvian', { id: 'u_nobody', vitruvian: true })).status, 404);
+  for (const who of ['u_ana', 'u_bo']) {
+    assert.equal((await call(who, 'POST', '/api/together/sessions', {})).status, 200, who);
+    assert.equal((await call(who, 'GET', '/api/admin/user?id=u_bo')).status, 403, who);
+  }
 });

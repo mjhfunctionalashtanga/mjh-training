@@ -190,8 +190,8 @@ screen's `VitruvianTrainer.test.jsx`):
 | Echo load | Echo sets its load itself, so the screen shows the machine's measured load (the cable carrying more, `LiveStats.loadKg`, u16/100 kg) big, per cable in the lifter's unit, with the last rep's peak and the set's best (owner, 2026-12-11). The camera overlay and the TV show it in place of the set weight; the TV at most once a second. The set is logged with its peak and mean load while loaded (`SetResult.avgKg`, samples of 0.5 kg or more): in the note, and on the row as `vitLoad: { peak, avg, unit }`. | session: "the measured load"; screen: "Echo: the load the machine measures" |
 | Cable bars | During a set, a thin bar on each side (left cable left, right cable right) of the lift view, the camera picture and the TV, filled from the bottom with how far that cable is out (owner, 2026-12-11: "so you know to stay within the safety reps"). The 3 Form check reps' range is shaded as a band that builds up while it is learned, then is frozen with ticks at its ends; the fill is neutral inside it, green at the top, amber past the top or below the bottom. The band is the machine's own learned range (the 24-byte reps notification's rangeTop/rangeBottom) when it reports one that fits the positions seen; its unit is unverified, so otherwise it is the trainer's own: each cable's travel in the form check (`cable-bars.ts`). Drawn from refs once an animation frame, never a React render per reading; the TV gets it at most every 100 ms (`TrainerTVCableBar`). | `cable-bars.test.js`; screen: "the cable bars" |
 | Trainer settings | The header's gear opens one sheet with every setting (owner, 2026-12-11): voice entry, rep sounds, voice start and stop, the camera's recording sound, Vertical TV. The gear is off during a countdown or a set, and a set that starts (voice) closes the sheet, so it never covers STOP. | screen: "trainer settings" |
-| Safety screen | Before the first Connect on a device, the trainer shows a one-time safety screen instead of the screen (the workout panel shows it as its card): start light; STOP is the red button, Space or Esc, or "stop", and the machine lets go if you hold still; leaving the screen releases the weight; keep clear of the cables and check the anchor; "MJH Training isn't made by or affiliated with Vitruvian. Use at your own risk."; **I understand**. Kept on the device (`mjh_vitruvian_safety_v1`) and on the profile (`S.vitSafetyAt`, synced like any setting, so another device of the account does not ask again). The machine hook's `connect` refuses until then (owner, 2026-12-12). | screen: "the one-time safety notes", "accepted on another device"; panel: "the one-time safety notes come first" |
-| The server never stops a set | Since 2026-12-12 the server's answer gates nothing about driving the machine. On a paired account `/api/me` is asked again every 30 s and when the page comes back (`gateCheck`), only to move the role for **acting for others** (below): the flag taken away, an admin demoted, or a 401/403 (the account revoked or deleted) drops coach mode and logging for others at once (the tools refuse at call time too), and the screen draws again; the set, the countdown and the link carry on. No answer (the network, a timeout, a 5xx, a proxy's page during a redeploy, Cloudflare Access) changes nothing (owner, 2026-12-11: a redeploy mid-set used to stop the set). An unpaired phone is never asked. After a 401 the store stops syncing to that server by itself (the sync status says so); your own sets stay in the log on the device. Sets for someone else that meet no answer, or no role for now (the first `/api/me` unanswered, the role taken away or a 401 since), wait in an outbox kept on the device and go again with the same id once it is back: never dropped (the tools refuse with no HTTP status, which the outbox reads as "not now"). | "the re-check never ends a set", "a kept set when the trainer opens with the server away", "a 401 while a member's set waits", "who may do what", screen: "the server away mid-set", "losing the admin answer mid-set", "the flag removed while training", "a 401", "a crash during a set" |
+| Safety screen | Before the first Connect on a device, the trainer shows a one-time safety screen instead of the screen (the workout panel shows it as its card): start light; STOP is the red button, Space or Esc, or say "stop" if voice is on (spoken stop is off by default; build 19 says so), and the machine lets go if you hold still; leaving the screen releases the weight; keep clear of the cables and check the anchor; "MJH Training isn't made by or affiliated with Vitruvian. Use at your own risk."; **I understand**. Kept on the device (`mjh_vitruvian_safety_v1`) and on the profile (`S.vitSafetyAt`, synced like any setting, so another device of the account does not ask again). The machine hook's `connect` refuses until then (owner, 2026-12-12). | screen: "the one-time safety notes", "accepted on another device"; panel: "the one-time safety notes come first" |
+| The server never stops a set | Since 2026-12-12 the server's answer gates nothing about driving the machine. On a paired account `/api/me` is asked again every 30 s and when the page comes back (`gateCheck`), only to move the role for **acting for others** (below): an admin demoted drops coach mode; a 401/403 (the account revoked or deleted) drops coach mode and logging for others at once (the tools refuse at call time too), and the screen draws again; the set, the countdown and the link carry on. No answer (the network, a timeout, a 5xx, a proxy's page during a redeploy, Cloudflare Access) changes nothing (owner, 2026-12-11: a redeploy mid-set used to stop the set). An unpaired phone is never asked. After a 401 the store stops syncing to that server by itself (the sync status says so); your own sets stay in the log on the device. Sets for someone else that meet no answer, or no role for now (the first `/api/me` unanswered, the role taken away or a 401 since), wait in an outbox kept on the device and go again with the same id once it is back: never dropped (the tools refuse with no HTTP status, which the outbox reads as "not now"). | "the re-check never ends a set", "a kept set when the trainer opens with the server away", "a 401 while a member's set waits", "who may do what", screen: "the server away mid-set", "losing the admin answer mid-set", "the account refused (a 401) while training", "a 401", "a crash during a set" |
 | Set to set | No step-up limit between sets (owner, 2026-12-11); a reconnect starts fresh. | "no step-up limit between sets" |
 | Live weight changes | During the calibration (warm-up) reps only, at most +2.5 kg per step, never over 100 kg per cable. Lowering is always allowed. | "weight changes during a set" |
 | Status bits | DELOAD (`0x8000`), WARN (`0x0040`), SPOTTER (`0x0020`): any one stops the set, the alarm names it. | "status bits and telemetry" |
@@ -884,7 +884,7 @@ the others off"), unless a `chooseDevice` callback is passed.
 **Which link.** `control.ts` is the one place it is picked. `bluetoothAvailable()` is true with Web
 Bluetooth, or in a MOBILE build running in the iOS shell with the plugin registered
 (`nativeVitruvianBle()`); `openControlLink` takes Web Bluetooth where the page has it and the plugin
-otherwise. The gate is the same as in a browser: the flag and that (open to everyone since
+otherwise. The gate is the same as in a browser: the build flag and that (open to everyone since
 2026-12-12, "Who may use it"). `App.jsx` and `Settings.jsx` show the route and the Settings row on the
 iPhone app too (their `webBluetooth()` helpers also say yes there); the read-only test screen still
 needs Web Bluetooth and stays empty on the iPhone.
@@ -952,38 +952,56 @@ The app goes to the App Store free for any Vitruvian owner.
 `control.ts` `controlGate` makes a pass in a Vitruvian build with Web Bluetooth or the iPhone plugin,
 for anyone. A FRESH `/api/me` (never the cached user) decides only what the pass allows **for other
 people** (its role, kept inside `control.ts`, not on the object): `admin` for `user.admin === true`,
-`member` for `user.vitruvian === true`, `open` for anything else (no account: the hook passes no
-fetch at all on an unpaired phone or for a guest; an error; no answer; neither flag; only `true`
-counts).
+`account` for any other signed-in user (a `user` with an id), `open` for anything else (no account:
+the hook passes no fetch at all on an unpaired phone or for a guest; an error; no answer).
 
-| | Admin | "May use the Vitruvian" | Everyone else (open) |
+**Owner decision, 2026-12-12, build 19** ("I don't even want the mark box for 'Can use the
+Vitruvian'"): the per-person "May use the Vitruvian" switch is gone: no admin checkbox, no
+`POST /api/admin/user/vitruvian`, no `vitruvian` in `/api/me` or the admin user detail, no role for
+it in `control.ts`. A `vitruvian: true` left in db.json from before is kept and ignored (not migrated,
+not deleted). Hosting a live session needs only a signed-in account; acting for others is bounded by
+the session itself, on the server.
+
+| | Admin | Signed in (any account) | No account (open) |
 |---|---|---|---|
 | Train (your own sets) | yes | yes | yes |
-| Where your sets go | the profile (synced) | the profile (synced) | the profile: synced when paired, the log on this device when not |
+| Where your sets go | the profile (synced) | the profile (synced) | the log on this device |
 | Most kg per cable | 100 (the protocol's) | 100 | 100 |
 | People on this phone (guests, a rotation, a group circuit) | yes | yes | yes |
-| Live session (Group, "Live session") | host or join | host or join | paired: join with a code only (hosting stays admin or the flag: the server's `mayHost`, `api/together.js`, so no "Start a session"); unpaired: "Needs an account" |
-| Logging for people let in to a live session (`partnerTools`) | yes | yes | no |
+| Live session (Group, "Live session") | host or join | host or join | "Needs an account" |
+| Logging for people let in to your own live session (`partnerTools`) | yes | yes | no |
 | Coach mode: members via `GET /api/trainer/tv/members`, "Their plans", logging into their history (`coachTools`) | yes | no | no |
 | Read-only test screen | yes | no | no |
 
-So the `vitruvian` flag and admin now gate only **acting for others**. Entry points: Home's card
-(`views/Home.jsx` `vitruvianHere`), the `/vitruvian` route (`App.jsx`), `TogetherJoin`'s `canTrain`,
-and the browser's Settings row: the flag and Bluetooth, nothing about the user. A kept link is let
-go on signing out or another account, never because a flag changed.
+**Acting for others, checked on the server** (`api/together.js`): any signed-in, not disabled account
+hosts (`mayHost`). The host's write, `POST /api/together/sessions/{id}/workouts`, is taken only from
+that session's host, only while it is live, and only for someone in its `joinedStudio`: a person who
+asked "I'm here in the studio" with the code and whom the host let in (`/admit` takes only a waiting
+request's key, so a host cannot add anyone who never asked). Names at home still need each person's
+own consent (docs/dev/partner-session.md, "Names"). Coach mode stays admin-only (and the member's own
+"My coach may log my workouts" switch).
 
-The switch: Admin → a user → "May use the Vitruvian" (shown only in a Vitruvian build; its label is
-unchanged, it now means "may log sets for people in a live session").
-`POST /api/admin/user/vitruvian {id, vitruvian: true|false}` (admins only, audited
-`admin.vitruvian.grant` / `admin.vitruvian.revoke`); `GET /api/me` then carries `vitruvian: true`.
-Taking it away ends logging for others within 30 s (the re-check); the person's own training goes on.
+The outbox for others is unchanged: a set for someone else that meets no answer or no role for now
+(the first `/api/me` unanswered, a 401 since) waits on the device and goes again with the same id.
+An older server (before build 19's api) still answers `not-allowed` to a non-admin host; the panel
+then says "This server does not let you start a session yet. Ask the person who runs it."
 
-The tests that pin each rule: `gate.test.js` (everyone trains, only `true` counts for acting for
-others, an unpaired phone is never asked, the test screen stays admin-only, the routes and the
-Settings and Home entries), `control-session.test.js` "who may do what" and "the re-check never ends
-a set", `VitruvianTrainer.test.jsx` "who may use the trainer" (no flag, no answer, no account; an
-unpaired phone logs on the device and sees "Needs an account"; the flag removed mid-set) and the
-safety-screen tests, `VitruvianWorkoutPanel.test.jsx`, `api/test/server-admin-vitruvian.test.js`.
+Entry points: Home's card (`views/Home.jsx` `vitruvianHere`), the `/vitruvian` route (`App.jsx`),
+`TogetherJoin`'s `canTrain`, and the browser's Settings row: the build flag and Bluetooth, nothing
+about the user. "Start a session" shows for everyone signed in (`TogetherPanel` has no `canHost` since
+build 19). A kept link is let go on signing out or another account, never because a role changed.
+
+The tests that pin each rule: `gate.test.js` (everyone trains, signed in acts for its live session,
+admin only coaches, an old `vitruvian` field counts for nothing, an unpaired phone is never asked,
+the test screen stays admin-only, the routes and the Settings and Home entries),
+`control-session.test.js` "who may do what" and "the re-check never ends a set",
+`VitruvianTrainer.test.jsx` "who may use the trainer" (no answer, no account; an unpaired phone logs
+on the device and sees "Needs an account"; a 401 mid-set) and the safety-screen tests,
+`VitruvianTrainer.together.test.jsx` (a plain signed-in host), `VitruvianWorkoutPanel.test.jsx`,
+`api/test/server-admin-vitruvian.test.js` (the route gone, the field gone, an old value ignored) and
+`api/test/server-together-studio.test.js` "a host with no admin and no flag" (logs for the person let
+in; not for someone who never asked, is still waiting, or joined another host's session; not after
+the end; not by anyone but the host).
 
 ## Coach mode (admins)
 

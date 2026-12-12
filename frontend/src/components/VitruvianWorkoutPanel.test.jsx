@@ -158,7 +158,7 @@ describe('when the panel shows', () => {
     expect(await connect()).not.toHaveLength(0)
   })
 
-  it('a member with "May use the Vitruvian" gets it; no cap line (no per-person caps since 2026-12-11)', async () => {
+  it('a signed-in member (an old vitruvian field or not) gets it; no cap line (no per-person caps since 2026-12-11)', async () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 40, devices: { Vee_TEST1: { sets: 3, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu2': { sets: 3, lastAt: 1 } } }))
     api.mockImplementation(async path => (path === '/api/me' ? { user: { id: 'u2', vitruvian: true } } : {}))
     session(plain())

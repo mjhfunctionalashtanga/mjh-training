@@ -65,29 +65,6 @@ function RecoveryCodeSheet({ name, code, expires, close }) {
   </>
 }
 
-// The per-person Vitruvian switch. The server keeps the flag; the trainer asks /api/me for it fresh.
-function VitruvianSwitch({ u, onChanged }) {
-  const toast = useUI(s => s.toast)
-  const [on, setOn] = useState(u.vitruvian === true)
-  const [busy, setBusy] = useState(false)
-  const flip = () => {
-    if (busy) return
-    const next = !on
-    setBusy(true)
-    api('/api/admin/user/vitruvian', { method: 'POST', body: JSON.stringify({ id: u.id, vitruvian: next }) })
-      .then(r => { setOn(r.vitruvian === true); toast(r.vitruvian ? adminT('{0} may use the Vitruvian', u.name) : adminT('{0} may no longer use the Vitruvian', u.name)); onChanged() })
-      .catch(e => toast(e.message))
-      .finally(() => setBusy(false))
-  }
-  return <div style={{ margin: '12px 0 4px' }} data-vitruvian-switch>
-    <label className="row between" style={{ gap: 12, cursor: 'pointer' }}>
-      <span className="small" style={{ fontWeight: 600 }}>{adminT('May use the Vitruvian')}</span>
-      <input type="checkbox" role="switch" checked={on} disabled={busy} onChange={flip} aria-checked={on} />
-    </label>
-    <div className="adm-hint">{adminT('They can run sets on the Vitruvian cable machine from this app. Admins always can.')}</div>
-  </div>
-}
-
 function UserDetail({ id, viewerOwner, onChanged, close }) {
   const me = useStore(s => s.user)
   useLang()
@@ -182,8 +159,6 @@ function UserDetail({ id, viewerOwner, onChanged, close }) {
       <div className="tile"><div className="l">{adminT("Last sync")}</div><div className="v" style={{ fontSize: 'var(--fs-subhead)' }}>{rel(d.lastSync)}</div></div>
       {typeof d.bytes === 'number' && <div className="tile"><div className="l">{adminT("On disk")}</div><div className="v" style={{ fontSize: 'var(--fs-subhead)' }}>{fmtBytes(d.bytes)}</div></div>}
     </div>
-    {/* MJH Training fork: "May use the Vitruvian" (docs/dev/vitruvian.md), only in a Vitruvian build. */}
-    {import.meta.env.VITE_VITRUVIAN === '1' && <VitruvianSwitch u={u} onChanged={onChanged} />}
     {d.roles && <TrainerRoles id={u.id} name={u.name} roles={d.roles} grants={d.grants} onChanged={onChanged} close={close} />}
     {viewerOwner && !u.owner && !u.disabled && <>
       <button className="btn" style={{ margin: '12px 0 4px' }}

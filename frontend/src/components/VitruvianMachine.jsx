@@ -205,7 +205,7 @@ export function SafetyNotes({ onAccept, compact = false }) {
     <h2 style={{ fontSize: compact ? 17 : 22, margin: '0 0 10px' }}>{t('Before you connect')}</h2>
     <ul style={{ paddingInlineStart: 20, margin: '0 0 12px', lineHeight: 1.45 }}>
       <li>{t('Start light.')}</li>
-      <li>{t('STOP is the red button, Space or Esc, or say “stop”. The machine also lets go if you hold still.')}</li>
+      <li>{t('STOP is the red button, Space or Esc, or say “stop” if voice is on. The machine also lets go if you hold still.')}</li>
       <li>{t('Leaving the screen releases the weight.')}</li>
       <li>{t('Keep clear of the cables and check the anchor before each set.')}</li>
     </ul>

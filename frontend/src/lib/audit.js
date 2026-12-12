@@ -87,7 +87,8 @@ const LABELS = {
   'admin.role.grant': 'Made someone an admin',
   'admin.role.revoke': 'Removed someone as admin',
   'admin.owner.transfer': 'Handed the owner role on',
-  // MJH Training fork: "May use the Vitruvian" switched for a profile (docs/dev/vitruvian.md).
+  // MJH Training fork: the old "May use the Vitruvian" switch (gone since 2026-12-12); kept so
+  // older audit lines still read (docs/dev/vitruvian.md).
   'admin.vitruvian.grant': 'Let someone use the Vitruvian',
   'admin.vitruvian.revoke': 'Took the Vitruvian away from someone',
   // Partner sessions on the Vitruvian: `msg` is the session id, nothing else.

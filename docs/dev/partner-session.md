@@ -62,7 +62,12 @@ session) and every kind of failed poll (502, 401, 404, offline), idle and mid-se
 
 **Roles.**
 
-- **Host**: an admin or someone with "May use the Vitruvian" (the trainer's own gate). Starts it,
+- **Host**: any signed-in account (owner, 2026-12-12: the "May use the Vitruvian" switch is gone;
+  `api/together.js` `mayHost`). What a host may do for others is bounded by its own session: each
+  person who asks waits for the host's "Let in", names at home need the person's own consent
+  ("Names"), and the host's phone writes sets only for someone let in to the host's own live
+  session in the studio, only while it is live (`POST /api/together/sessions/{id}/workouts`,
+  checked on the server: host, live, `joinedStudio`). Coach mode stays admin-only. Starts it,
   runs the studio machine, publishes the studio people and the class, moves the turn, ends it.
   The host's other devices (the house iPad, a phone on the TV) open the same code and read the
   session as the host (`self: true`).

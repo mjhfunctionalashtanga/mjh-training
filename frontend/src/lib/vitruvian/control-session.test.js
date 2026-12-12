@@ -15,6 +15,7 @@ import { programFrame, echoFrame, initPresetFrame, officialStopFrame, testerStar
 const RESET = '0a000000'
 const PRESET = toHex(initPresetFrame())
 const ADMIN = { user: { id: 'u1', name: 'Michael', admin: true } }
+// signed in, not an admin; the old `vitruvian` field (a server from before 2026-12-12) counts for nothing
 const MEMBER = { user: { id: 'u9', name: 'Ana', admin: false, vitruvian: true } }
 
 /** A 26-byte sample like Michael's machine sends: positions raw = value × 10, load u16 / 100, status @16. */
@@ -449,12 +450,17 @@ describe('the door', () => {
   })
 })
 
-describe('who may do what: everyone trains; admin and "May use the Vitruvian" act for others', () => {
-  it('every pass trains; what it allows for others comes from the answer, and only true counts', async () => {
+describe('who may do what: everyone trains; anyone signed in hosts and logs for their live session; admin coaches', () => {
+  it('every pass trains; what it allows for others comes from the answer: admin, signed in, or open', async () => {
     setBluetooth(fakeBluetooth().bluetooth)
     expect(passRole(await controlGate(async () => ADMIN))).toBe('admin')
-    expect(passRole(await controlGate(async () => MEMBER))).toBe('member')
-    for (const me of [{ user: { id: 'u9', admin: false } }, { user: { id: 'u9', vitruvian: 'true' } }, { user: { id: 'u9', vitruvian: 1 } }, { vitruvian: true }, { user: null }, null]) {
+    // no more "May use the Vitruvian" (owner, 2026-12-12): any signed-in user; an old field counts for nothing
+    for (const me of [MEMBER, { user: { id: 'u9', admin: false } }, { user: { id: 'u9', vitruvian: 'true' } }, { user: { id: 'u9', admin: 'true' } }]) {
+      const pass = await controlGate(async () => me)
+      expect(passRole(pass), JSON.stringify(me)).toBe('account')
+      expect(passIsAdmin(pass)).toBe(false)
+    }
+    for (const me of [{ vitruvian: true }, { user: {} }, { user: null }, null]) {
       const pass = await controlGate(async () => me)
       expect(pass, JSON.stringify(me)).not.toBeNull()
       expect(passRole(pass), JSON.stringify(me)).toBe('open')
@@ -464,22 +470,25 @@ describe('who may do what: everyone trains; admin and "May use the Vitruvian" ac
     expect(passRole(await controlGate(async () => { throw Object.assign(new Error('x'), { status: 401 }) }))).toBe('open')
   })
 
-  it('the flag taken away, or an admin demoted to flag-only, changes the role and nothing else; given back, it comes back', async () => {
+  it('a 401, or an admin demoted, changes the role and nothing else; signed in again, it comes back', async () => {
     setBluetooth(fakeBluetooth().bluetooth)
     const member = await controlGate(async () => MEMBER)
     expect(await gateCheck(member, async () => MEMBER)).toBe('same')
-    expect(await gateCheck(member, async () => ({ user: { id: 'u9', admin: false } }))).toBe('changed')
+    // the old flag gone from the answer changes nothing: still signed in
+    expect(await gateCheck(member, async () => ({ user: { id: 'u9', admin: false } }))).toBe('same')
+    expect(await gateCheck(member, async () => { throw Object.assign(new Error('gone'), { status: 401 }) })).toBe('changed')
     expect(passRole(member)).toBe('open')
     expect(partnerTools(member, async () => ({}))).toBeNull()
     expect(await gateCheck(member, async () => MEMBER)).toBe('changed')
-    expect(passRole(member)).toBe('member')
+    expect(passRole(member)).toBe('account')
     const admin = await controlGate(async () => ADMIN)
     expect(await gateCheck(admin, async () => MEMBER)).toBe('changed')
-    expect(passRole(admin)).toBe('member')
+    expect(passRole(admin)).toBe('account')
     expect(coachTools(admin, async () => ({}))).toBeNull()
+    expect(partnerTools(admin, async () => ({}))).not.toBeNull()
   })
 
-  it('acting for others: coach mode for an admin only, live-session logging for an admin or the flag, neither for an open pass', async () => {
+  it('acting for others: coach mode for an admin only, live-session logging for anyone signed in, neither for an open pass', async () => {
     const t = await trainer({ me: MEMBER, lifter: 'u9' })
     expect(coachTools(t.pass, async () => ({}))).toBeNull()
     expect(t.s.limits.maxKgPerCable).toBe(100)
@@ -490,16 +499,19 @@ describe('who may do what: everyone trains; admin and "May use the Vitruvian" ac
     const admin = await controlGate(async () => ADMIN)
     expect(coachTools(admin, async () => ({}))).not.toBeNull()
     expect(partnerTools(admin, async () => ({}))).not.toBeNull()
-    const open = await controlGate(async () => ({ user: { id: 'u5' } }))
+    const plain = await controlGate(async () => ({ user: { id: 'u5' } }))
+    expect(coachTools(plain, async () => ({}))).toBeNull()
+    expect(partnerTools(plain, async () => ({}))).not.toBeNull()
+    const open = await controlGate(null)
     expect(coachTools(open, async () => ({}))).toBeNull()
     expect(partnerTools(open, async () => ({}))).toBeNull()
     expect(coachTools({ control: true }, async () => ({}))).toBeNull()
     expect(partnerTools({ control: true }, async () => ({}))).toBeNull()
-    // tools handed out before the role was taken away refuse at call time, and never reach the server
+    // tools handed out before the role was taken away (a 401) refuse at call time, and never reach the server
     const api = vi.fn(async () => ({ ok: true }))
     const tools = coachTools(admin, api)
     const partner = partnerTools(admin, api)
-    await gateCheck(admin, async () => ({ user: { id: 'u1' } }))
+    await gateCheck(admin, async () => { throw Object.assign(new Error('gone'), { status: 401 }) })
     const refused = await tools.log('m1', {}).catch(e => e)
     expect(refused).toMatchObject({ status: 0, code: 'role' })
     await expect(partner.log('ts_1', 'u2', {})).rejects.toMatchObject({ status: 0, code: 'role' })

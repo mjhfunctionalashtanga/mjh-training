@@ -4139,52 +4139,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
-  /api/admin/user/vitruvian:
-    post:
-      tags: [admin]
-      operationId: adminUserVitruvian
-      summary: 'Admin: switch "May use the Vitruvian" for a user'
-      description: |
-        MJH Training fork (docs/dev/vitruvian.md). Sets or clears the per-person `vitruvian` flag.
-        With it on, `GET /api/me` answers `user.vitruvian: true` and the app's Vitruvian trainer
-        opens for that person (only in a `VITE_VITRUVIAN=1` build, in a browser with Web Bluetooth,
-        after a fresh `/api/me`). Admins reach the trainer without it. Audited as
-        `admin.vitruvian.grant` or `admin.vitruvian.revoke`.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [id, vitruvian]
-              properties:
-                id: { type: string, description: The user id. }
-                vitruvian: { type: boolean }
-      responses:
-        '200':
-          description: Flag updated.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok: { type: boolean, const: true }
-                  id: { type: string }
-                  vitruvian: { type: boolean }
-        '400':
-          description: '`vitruvian` is not a boolean.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404':
-          description: No user with that id.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-              example: { error: "no such user" }
-
   /api/admin/owner:
     post:
       tags: [admin]
@@ -6804,7 +6758,7 @@ paths:
       description: >-
         A live session across the studio and people at home (MJH Training fork, docs/dev/partner-session.md):
         whose turn it is at the Vitruvian, the live count, set results and the leaderboard. Display only:
-        nothing here reaches a machine. Admins and people with "May use the Vitruvian" host; a new one ends
+        nothing here reaches a machine. Any signed-in account hosts (since 2026-12-12); a new one ends
         the host's last. 3 hours at most; kept in DATA_DIR/together.json across a restart (the live count is
         memory only). Audit event `together.create` (the session id only). Budget `together.host`.
       requestBody:
@@ -7946,7 +7900,6 @@ components:
         owner: { type: boolean, description: Present (true) only for the instance owner. }
         admin: { type: boolean }
         oidc: { type: boolean, description: Present (true) when the profile is linked to the configured identity provider. }
-        vitruvian: { type: boolean, description: 'Present (true) only when an admin switched on "May use the Vitruvian" for this profile (MJH Training fork, POST /api/admin/user/vitruvian).' }
       example: { id: "Zk3q9XyPbA2LmN0v", name: "Ada", admin: false }
 
     # ------------------------------------------------------------------ WebAuthn
@@ -8418,7 +8371,6 @@ components:
             disabled: { type: boolean }
             owner: { type: boolean, description: The one admin who manages the others. }
             admin: { type: boolean }
-            vitruvian: { type: boolean, description: '"May use the Vitruvian" (MJH Training fork).' }
             invitedBy: { oneOf: [{ type: string }, { type: 'null' }] }
             password: { type: boolean, description: PASSWORD_LOGIN instances only. }
             email:
@@ -8506,7 +8458,7 @@ components:
             Event name. Currently one of:
             `auth.register.ok|fail|denied`, `auth.login.ok|fail`, `auth.logout`,
             `auth.logout.all`, `auth.account.delete`, `auth.pair.create|ok|fail`,
-            `admin.denied`, `admin.user.disable|enable`, `admin.vitruvian.grant|revoke` (MJH Training fork),
+            `admin.denied`, `admin.user.disable|enable`, `admin.vitruvian.grant|revoke` (MJH Training fork, until 2026-12-12),
             `admin.invite.create|revoke`, `admin.audit.clear`.
         ok: { type: boolean, description: false for failed/denied attempts. }
         uid: { type: string, description: Acting (or affected) user id. }

@@ -200,8 +200,9 @@ frame. It is registered in `MainViewController.capacitorDidLoad`.
 - **Who sees it.** Everyone (owner, 2026-12-12, from build 18): the flag and the plugin, with or
   without a server account ("Use on this device" included), behind a one-time safety screen before
   the first Connect. The card is on Home. A fresh `/api/me` (paired phones only) decides only acting
-  for others: coach mode for an admin, logging for people in a live session for an admin or "May use
-  the Vitruvian" (docs/dev/vitruvian.md, "Who may use it"). Unpaired, sets go into the log on the
+  for others: coach mode for an admin; hosting a live session and logging for the people let in to it
+  for any signed-in account (no "May use the Vitruvian" switch since build 19; docs/dev/vitruvian.md,
+  "Who may use it"). Unpaired, sets go into the log on the
   phone, and the live session says "Needs an account".
 - **Permissions.** No new entitlement and no new key: `NSBluetoothAlwaysUsageDescription` (and the
   old `NSBluetoothPeripheralUsageDescription`) were already there for the Garmin; their text now

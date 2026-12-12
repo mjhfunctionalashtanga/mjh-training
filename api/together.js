@@ -161,7 +161,11 @@ export function togetherRoutes({
   const sessions = new Map();
   const waiters = new Map(); // id -> Set<fn>
   const live = s => s && !s.ended && s.expires > now();
-  const mayHost = u => !!u && (isAdmin(u) || u.vitruvian === true);
+  // Any signed-in account hosts (owner, 2026-12-12: no more "May use the Vitruvian" switch). What a
+  // host may do for others stays bounded per session: the host's approval of each person who asks,
+  // and writes only for people let in to the host's own live session (the workouts route below).
+  // A disabled account signs in nowhere (server.js sessionUser); a disabled host's code stops working.
+  const mayHost = u => !!u && !u.disabled;
 
   // Kept across a restart: everything but the live counts and the waiting requests.
   const toDisk = s => ({
@@ -295,7 +299,7 @@ export function togetherRoutes({
     'POST /api/together/sessions': async (req, res) => {
       const user = readSession(req);
       if (!user) return json(res, 401, { error: 'not signed in' });
-      if (!mayHost(user)) return json(res, 403, { error: 'only someone who may use the Vitruvian hosts a session', code: 'not-allowed' });
+      if (!mayHost(user)) return json(res, 403, { error: 'this account may not host a session', code: 'not-allowed' });
       const wait = budgets.take('together.host', user.id);
       if (wait) return tooMany(res, wait);
       sweep();
@@ -566,7 +570,7 @@ export function togetherRoutes({
     'POST /api/together/sessions/{id}/workouts': async (req, res) => {
       const m = member(req, res, { hostOnly: true }); if (!m) return;
       const { s, user } = m;
-      if (!mayHost(user)) return json(res, 403, { error: 'only someone who may use the Vitruvian hosts a session', code: 'not-allowed' });
+      if (!mayHost(user)) return json(res, 403, { error: 'this account may not host a session', code: 'not-allowed' });
       if (!live(s)) return json(res, 403, { error: 'the session has ended', code: 'ended' });
       if (!state) return json(res, 503, { error: 'saving is not available', code: 'no-state' });
       const wait = budgets.take('together.log', user.id);

@@ -21,8 +21,8 @@ const mint = uid => {
 };
 const USERS = [
   { id: 'u_admin', name: 'Michael Hall', admin: true, owner: true },
-  { id: 'u_host', name: 'Hana Host', vitruvian: true },
-  { id: 'u_lea', name: 'Lea Maria Schmidt', vitruvian: true },
+  { id: 'u_host', name: 'Hana Host' },
+  { id: 'u_lea', name: 'Lea Maria Schmidt' },
   { id: 'u_tim', name: 'Tim' },
   { id: 'u_plain', name: 'Pia' },
   ...['a', 'b', 'c', 'd'].map(x => ({ id: 'u_f' + x, name: 'Friend ' + x })),
@@ -72,7 +72,8 @@ async function letIn(call, host, uid, code, id) {
 test('who hosts and joins; nobody else reads it; answers carry first names and opaque keys only', async t => {
   const { call, audit } = await start(t);
   assert.equal((await call(null, 'POST', '/api/together/sessions', {})).status, 401);
-  assert.equal((await call('u_plain', 'POST', '/api/together/sessions', {})).status, 403);
+  // Any signed-in account hosts (owner, 2026-12-12: no more "May use the Vitruvian").
+  assert.equal((await call('u_plain', 'POST', '/api/together/sessions', {})).status, 200);
   const made = await call('u_admin', 'POST', '/api/together/sessions', {});
   assert.equal(made.status, 200);
   const { id, code, url } = made.body;

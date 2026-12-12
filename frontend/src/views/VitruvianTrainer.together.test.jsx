@@ -20,7 +20,7 @@ const { setTrainerTVPlugin } = await import('../lib/trainer-tv.ts')
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const HOST = { id: 'u1', name: 'Michael Hall', admin: true }
-const LEA = { id: 'u2', name: 'Lea Schmidt', vitruvian: true }
+const LEA = { id: 'u2', name: 'Lea Schmidt' }
 const SID = 'ts_AAAAAAAAAAAAAAAA'
 const setBluetooth = bt => Object.defineProperty(navigator, 'bluetooth', { value: bt, configurable: true, writable: true })
 const sampleBytes = pos => { const b = new Uint8Array(26); const v = new DataView(b.buffer); v.setInt16(4, pos * 10, true); v.setInt16(10, pos * 10, true); v.setUint16(8, 250, true); v.setUint16(14, 250, true); return b }
@@ -348,8 +348,8 @@ describe('one code: someone here in the studio', () => {
     expect(landed.length).toBe(before)
   }, 20_000)
 
-  it('a "May use" host (not an admin): a 502 on the history write keeps the set on this phone and sends it again with the same id; joiners changing mid-set write nothing to the machine', async () => {
-    me = { id: 'u5', name: 'Hana Host', vitruvian: true }
+  it('a plain signed-in host (not an admin, no switch since 2026-12-12): a 502 on the history write keeps the set on this phone and sends it again with the same id; joiners changing mid-set write nothing to the machine', async () => {
+    me = { id: 'u5', name: 'Hana Host' }
     useStore.setState({ user: me })
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u5')

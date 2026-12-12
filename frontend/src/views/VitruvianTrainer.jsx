@@ -283,8 +283,8 @@ function Trainer({ pass }) {
     onStop: () => cancelAuto(),
   })
   const { connected, linkState, device, busy, running, alarm, setAlarm, countdown, count, live, loadedKg, problem, setProblem, connect, disconnect, stop, changeLive } = machine
-  // Acting for others (owner, 2026-12-12): coach mode for an admin, logging for people in a live
-  // session for an admin or "May use the Vitruvian"; null for anyone else. Drawn again when a
+  // Acting for others (owner, 2026-12-12): coach mode for an admin, logging for people let in to a
+  // live session for anyone signed in (no more "May use the Vitruvian"); null with no account. Drawn again when a
   // paired account's re-check changes the role (machine.roleKey); the set itself never depends on it.
   const coach = useMemo(() => coachTools(pass, api), [pass, machine.roleKey])
   const partnerApi = useMemo(() => partnerTools(pass, api), [pass, machine.roleKey])
@@ -488,8 +488,8 @@ function Trainer({ pass }) {
   /**
    * How an outbox item is sent, from what is kept of it; null for an item that is sent nowhere (an old
    * partner session's `ps_` id). The tools are read when it is SENT (refs): a set queued for someone
-   * else is never dropped because the role is missing for now (the first /api/me unanswered, or the
-   * flag taken away or a 401 since, 2026-12-12); it waits, kept on the device, and goes with the same
+   * else is never dropped because the role is missing for now (the first /api/me unanswered, or a
+   * 401 since, 2026-12-12); it waits, kept on the device, and goes with the same
    * id once the role is back.
    */
   const coachRef = useRef(coach)
@@ -1571,7 +1571,7 @@ function Trainer({ pass }) {
         the connection line; the class, the exercise and the weights come after. Not during a set or
         its countdown: those keep their own view. */}
     {peopleFirst && <div style={{ display: 'contents' }} data-people-first>
-      <TogetherPanel account={!!user} canHost={!!partnerApi} tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />
+      <TogetherPanel account={!!user} tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />
       {!rot && togetherSetup}
     </div>}
     {/* The live session: whose turn, or "Your turn" for someone at home (words only: Start is theirs). */}
@@ -1737,7 +1737,7 @@ function Trainer({ pass }) {
 
       {shownWay === 'group' && (!rot || !!cur) && noLogRow}
       {sess.snap && shownView === 'lift' && <TogetherBoard snap={sess.snap} fmtLoad={kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`} compact />}
-      {!peopleFirst && (shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel account={!!user} canHost={!!partnerApi} tg={sess} waiting={!(sess.snap && shownView === 'lift')} clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />}
+      {!peopleFirst && (shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel account={!!user} tg={sess} waiting={!(sess.snap && shownView === 'lift')} clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />}
 
       {!peopleFirst && shownWay === 'group' && !rot && togetherSetup}
 

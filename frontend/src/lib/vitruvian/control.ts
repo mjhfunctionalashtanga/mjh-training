@@ -12,9 +12,11 @@
 // object, so nothing can edit it), and only that:
 //   admin             coach mode (tv/members, logging into a member's history), logging for people
 //                     in a live session;
-//   "May use" only    logging for people in a live session; no coach mode;
-//   anyone else       (no account, an unpaired phone, a user without either flag) their own sets and
-//                     people on this phone (guests, a rotation); nothing filed into anyone's history.
+//   signed in         any account the server answers for (owner, 2026-12-12: no more "May use the
+//                     Vitruvian" switch): hosting a live session and logging for the people let in to
+//                     it (the server checks each one: its own session, live, admitted); no coach mode;
+//   anyone else       (no account, an unpaired phone, no answer) their own sets and people on this
+//                     phone (guests, a rotation); nothing filed into anyone's history.
 // No per-person weight caps for anyone (owner, 2026-12-11: "that cap and all caps like that go
 // away"): the one ceiling is the protocol's own, MAX_KG_PER_CABLE.
 import { vitruvianEnabled } from './flag.ts'
@@ -101,20 +103,21 @@ export function bluetoothAvailable(): boolean {
 /** Proof that the control gate passed. Only controlGate() makes one; what it allows is kept here, not on it. */
 export interface ControlPass { readonly control: true }
 /**
- * What a pass allows beyond your own sets (owner, 2026-12-12: the trainer is open to everyone):
- *   'admin'   coach mode (members, logging into their history) and logging for people in a live session;
- *   'member'  "May use the Vitruvian" (an admin's switch): logging for people in a live session;
- *   'open'    everyone else, with or without a server account: your own sets, people on this phone.
+ * What a pass allows beyond your own sets (owner, 2026-12-12: the trainer is open to everyone, and
+ * the "May use the Vitruvian" switch is gone):
+ *   'admin'    coach mode (members, logging into their history) and logging for people in a live session;
+ *   'account'  any signed-in account: logging for the people let in to its own live session;
+ *   'open'     no account or no answer: your own sets, people on this phone.
  */
-export type PassRole = 'admin' | 'member' | 'open'
+export type PassRole = 'admin' | 'account' | 'open'
 const passes = new WeakMap<object, PassRole>()
 
-/** Who a /api/me answer says this is: 'admin', 'member' (May use the Vitruvian), or 'open'. */
+/** Who a /api/me answer says this is: 'admin', 'account' (signed in), or 'open'. A `vitruvian` field (an old server) counts for nothing. */
 function roleOf(me: unknown): PassRole {
-  const user = (me as { user?: { admin?: unknown, vitruvian?: unknown } } | null | undefined)?.user
+  const user = (me as { user?: { id?: unknown, admin?: unknown } } | null | undefined)?.user
   if (!user || typeof user !== 'object') return 'open'
   if (user.admin === true) return 'admin'
-  if (user.vitruvian === true) return 'member'
+  if (typeof user.id === 'string' && user.id) return 'account'
   return 'open'
 }
 
@@ -123,8 +126,8 @@ function roleOf(me: unknown): PassRole {
  * else (owner, 2026-12-12: open to everyone using the app, behind the one-time safety notes the
  * screen shows before the first Connect). `fetchMe` (a FRESH /api/me, never the cached user) only
  * decides what the pass allows FOR OTHER PEOPLE; null (no server account: an unpaired phone) or any
- * error, no answer or a user without either flag is an 'open' pass. Only `true` counts. Touches no
- * Bluetooth.
+ * error, no answer or no user is an 'open' pass; a signed-in user is 'account', and only
+ * `admin: true` is 'admin'. Touches no Bluetooth.
  */
 export async function controlGate(fetchMe: (() => Promise<unknown>) | null): Promise<ControlPass | null> {
   if (!vitruvianEnabled() || !bluetoothAvailable()) return null
@@ -136,7 +139,7 @@ export async function controlGate(fetchMe: (() => Promise<unknown>) | null): Pro
   return pass
 }
 
-/** What this pass allows for others now ('admin', 'member', 'open'), or null for no pass at all. */
+/** What this pass allows for others now ('admin', 'account', 'open'), or null for no pass at all. */
 export function passRole(pass: ControlPass | null): PassRole | null {
   return pass ? passes.get(pass) ?? null : null
 }
@@ -144,10 +147,10 @@ export function passRole(pass: ControlPass | null): PassRole | null {
 export function passIsAdmin(pass: ControlPass | null): boolean {
   return passRole(pass) === 'admin'
 }
-/** Whether this pass may file sets into other people's histories (admin or "May use the Vitruvian"). */
+/** Whether this pass may file sets into other people's histories (admin, or any signed-in account for its live session). */
 export function passActsForOthers(pass: ControlPass | null): boolean {
   const r = passRole(pass)
-  return r === 'admin' || r === 'member'
+  return r === 'admin' || r === 'account'
 }
 
 /**
@@ -155,7 +158,7 @@ export function passActsForOthers(pass: ControlPass | null): boolean {
  * asked). It NEVER ends a set or the link (owner, 2026-12-12): BLE control is local, and the server
  * only keeps the history. It only moves what the pass allows for others:
  *   'same'     the answer gives the role the pass has;
- *   'changed'  the server ANSWERED with another one: the flag given or taken away, or a 401/403 from
+ *   'changed'  the server ANSWERED with another one: an admin made or demoted, or a 401/403 from
  *              openGym (the account revoked or deleted; the pass drops to 'open'). The screen draws
  *              again (no coach tools, no logging for others); your own sets go on, and the store
  *              stops syncing to that server by itself;
@@ -366,10 +369,11 @@ export function coachTools(pass: ControlPass | null, api: Api): null | {
 
 /**
  * Saving the set of someone let in to the STUDIO with the live session's code (one code for the studio
- * and home, owner 2026-12-11; this was the old partner session's write), for an admin or "May use the
- * Vitruvian" (acting for others; owner, 2026-12-12), null for anyone else:
+ * and home, owner 2026-12-11; this was the old partner session's write), for any signed-in account
+ * (owner, 2026-12-12: no more "May use the Vitruvian"), null with no account or no answer:
  * POST /api/together/sessions/{sid}/workouts. The server takes it only from the session's host, only
- * for a person who joined in the studio, only into that person's own history.
+ * while it is live, only for a person who asked in the studio and was let in, only into that
+ * person's own history.
  */
 export function partnerTools(pass: ControlPass | null, api: Api): null | {
   log: (sid: string, uid: string, workout: RemoteWorkout) => Promise<unknown>

@@ -126,7 +126,7 @@ describe('the gate', () => {
     expect($('[data-vitruvian-trainer]')).toBeNull()
     expect($('[data-vitruvian-safety]')).not.toBeNull()
     expect($('[data-connect]')).toBeNull()
-    for (const line of ['Start light.', 'STOP is the red button, Space or Esc, or say “stop”.', 'Leaving the screen releases the weight.', 'check the anchor', 'MJH Training isn’t made by or affiliated with Vitruvian. Use at your own risk.']) {
+    for (const line of ['Start light.', 'STOP is the red button, Space or Esc, or say “stop” if voice is on.', 'Leaving the screen releases the weight.', 'check the anchor', 'MJH Training isn’t made by or affiliated with Vitruvian. Use at your own risk.']) {
       expect(host.textContent).toContain(line)
     }
     expect($('[data-exit]')).not.toBeNull()
@@ -929,10 +929,11 @@ async function liftASet() {
   }
   return target
 }
+// signed in, not an admin (an old `vitruvian` field from a server before 2026-12-12 counts for nothing)
 const MEMBER = { user: { id: 'u2', name: 'Andrea Person', vitruvian: true } }
 
 describe('who may use the trainer (the screen side of gate.test.js)', () => {
-  it('a member with "May use the Vitruvian" trains: no coach mode, no cap (none for anyone now)', async () => {
+  it('a signed-in member trains and may host: no coach mode, no cap (none for anyone now)', async () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group') // training together is Group
     api.mockResolvedValue(MEMBER)
     useStore.setState({ user: MEMBER.user })
@@ -951,16 +952,16 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
   })
 
-  it('no flag, no answer, or no account at all: the trainer for your own sets, no coach mode, no logging for others', async () => {
+  it('no switch (2026-12-12), no answer, or no account at all: the trainer for your own sets, no coach mode', async () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
-    // a stale cached flag is not trusted for acting for others: the fresh answer says neither
-    useStore.setState({ user: { id: 'u2', name: 'Andrea', vitruvian: true } })
+    // a stale cached admin is not trusted for coach mode: the fresh answer decides
+    useStore.setState({ user: { id: 'u2', name: 'Andrea', admin: true } })
     api.mockResolvedValue({ user: { id: 'u2', name: 'Andrea' } })
     await mount()
     expect($('[data-vitruvian-trainer]')).not.toBeNull()
     expect($('[data-load-members]')).toBeNull()
-    // hosting a live session stays the server's rule (admin or the flag): no Start, joining with a code stays
-    expect($('[data-together-start-session]')).toBeNull()
+    // anyone signed in may start a live session (owner, 2026-12-12); joining with a code stays
+    expect($('[data-together-start-session]')).not.toBeNull()
     expect($('[data-together-code]')).not.toBeNull()
     expect($('[data-together-needs-account]')).toBeNull()
     await act(async () => roots.pop().unmount())
@@ -998,14 +999,14 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     expect(api).not.toHaveBeenCalled()
   }, 60_000)
 
-  it('the flag removed while training: the set runs on, the link stays; only acting for others goes', async () => {
+  it('the account refused (a 401) while training: the set runs on, the link stays; only acting for others goes', async () => {
     api.mockResolvedValue(MEMBER)
     useStore.setState({ user: MEMBER.user })
     const landed = await connected()
     await click('[data-start]')
     await tick(3100)
     const n = landed.length
-    api.mockResolvedValue({ user: { id: 'u2', name: 'Andrea Person' } })
+    api.mockRejectedValue(Object.assign(new Error('gone'), { status: 401 }))
     await tick(30_100)
     expect(landed.slice(n)).not.toContain(RESET)
     expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
