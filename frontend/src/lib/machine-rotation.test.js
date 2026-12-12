@@ -150,6 +150,16 @@ describe('starting weights', () => {
     expect(startingKg({ unit: 'kg', cap: 3 })).toBe(3)
   })
 
+  it('with no per-person cap (2026-12-11) a heavy history row becomes kg PER CABLE, halved, and never passes 100', () => {
+    // A 160 kg row logged (both cables, or a gym stack) starts at 80 per cable, not 160.
+    expect(startingKg({ lastTopW: 160, unit: 'kg', cap: 100 })).toBe(80)
+    // 300 lb is 136 kg in all, 68 per cable.
+    expect(startingKg({ lastTopW: 300, unit: 'lb', cap: 100 })).toBe(68)
+    // Even an absurd row stops at the protocol's 100 kg per cable.
+    expect(startingKg({ lastTopW: 900, unit: 'kg', cap: 100 })).toBe(100)
+    expect(startingKg({ slotKg: 250, unit: 'kg', cap: 100 })).toBe(100)
+  })
+
   it('reads the newest top weight of an exercise from the picker\'s workout lines', () => {
     const lines = [{ exercises: [{ id: 'x', topW: 9 }] }, { exercises: [{ id: '0861', topW: 24 }] }, { exercises: [{ id: '0861', topW: 30 }] }]
     expect(lastTopW(lines, '0861')).toBe(24)

@@ -16,12 +16,12 @@ Code: `api/together.js`, `api/together-score.js`, `frontend/src/lib/together.ts`
 
 ## The safety rules (they outrank everything below)
 
-1. **Each person's own phone runs their own machine**, with their own caps, their own 5 kg first
-   set, their own STOP. Nothing in a session changes that.
+1. **Each person's own phone runs their own machine**, with its own limits (the protocol's 100 kg
+   per cable; no per-person caps since 2026-12-11), its own plan check, its own STOP. Nothing in a session changes that.
 2. **Nothing remote can start, change or stop someone else's machine.** The channel is display only.
    The one thing that comes "from" the session is the words "Your turn" on a remote person's screen;
    they press Start themselves, and that tap runs the trainer's full flow (plan check, countdown,
-   caps). Remote state is never fed into the machine hook.
+   the protocol maximum). Remote state is never fed into the machine hook.
 3. **Machine connection and STOP outrank all session and video work.** The session code runs beside
    the machine, never in its path. A video stream that stalls, a camera that is busy, a decoder that
    heats the phone: none of them may delay a BLE write or cover STOP (phase 2 adds thermal rules).

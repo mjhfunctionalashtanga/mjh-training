@@ -215,7 +215,7 @@ struct VerticalRoot: View {
         r.append(VRow(id: "history", title: model.pendingCount > 0 ? "History (\(model.pendingCount) to save)" : "History", perform: { nav.push(.history) }))
         r.append(VRow(id: "settings", title: "Settings", perform: { nav.push(.settings) }))
         c.rows = r
-        c.footer = ["Cap \(Fmt.kg(limits.hardCapKg)) kg per cable" + (session.deviceHasRunSet || !ble.isConnected ? "" : " · first set on this machine at most \(Fmt.kg(limits.firstSetCapKg)) kg"),
+        c.footer = ["At most \(Fmt.kg(limits.hardCapKg)) kg per cable",
                     "Play/Pause is STOP on every screen."]
         return c
     }
@@ -330,9 +330,6 @@ struct VerticalRoot: View {
                       detail: "If the picture is upside down, pick the other", kind: .adjust, adjust: { d in
             model.screen.turn = d < 0 ? .left : .right
         }))
-        r.append(VRow(id: "cap", title: "Cap per cable", value: "\(Fmt.kg(limits.hardCapKg)) kg", kind: .adjust, adjust: { d in
-            model.settings.limits.hardCapKg = min(SafetyLimits.ceilingKg, max(SafetyLimits.minKg, model.settings.limits.hardCapKg + 0.5 * Double(d)))
-        }))
         if model.user != nil {
             r.append(VRow(id: "coach", title: "Coach mode", value: model.settings.coachMode ? "On" : "Off", perform: {
                 model.settings.coachMode.toggle()
@@ -352,7 +349,7 @@ struct VerticalRoot: View {
         } else {
             c.notes = ["To pair this TV, turn Vertical TV off: pairing needs the on-screen keyboard."]
         }
-        c.footer = ["The first set on a machine is at most \(Fmt.kg(limits.firstSetCapKg)) kg per cable; between sets the weight rises at most \(Fmt.kg(limits.maxStepUpKg)) kg per press.",
+        c.footer = ["At most \(Fmt.kg(SafetyLimits.ceilingKg)) kg per cable, the machine's own maximum; between sets the weight rises \(Fmt.kg(limits.maxStepUpKg)) kg per press.",
                     "The protocol is reverse-engineered and unofficial; Vitruvian does not support it."]
         return c
     }

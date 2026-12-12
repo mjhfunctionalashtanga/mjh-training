@@ -61,10 +61,10 @@ the machine (below).
 
 `tvos/MJHTV/Core/Safety.swift`, tested in `SessionTests` and `LogicTests`.
 
-- A hard cap per cable, a setting, 15 kg by default (at most 100). The worst case counts
-  progression: kg + |progression| x (reps + 3).
-- The **first set on a device** is capped at 5 kg. Echo is refused until a weighted set has run
-  on that device.
+- The one ceiling is the protocol's own 100 kg per cable. No per-person cap, no cap setting and no
+  first-set cap since 2026-12-11 (owner: "that cap and all caps like that go away"); a cap stored
+  by an older build is ignored. The worst case counts progression: kg + |progression| x (reps + 3).
+- Echo may be the first set on a device; its eccentric stays 0..150 %.
 - A 3-2-1 countdown before the frame is sent; Play/Pause or Menu cancels it and nothing is written.
 - STOP on: a warning status bit, 1.5 s without telemetry while loaded, the app leaving the
   foreground, a disconnect. After a reconnect a set is **never** resumed.
@@ -205,7 +205,7 @@ in `RootView`, nothing wrapped). The setting is kept in UserDefaults under its o
 - The status bits at rest and under load (a false warning would stop every set).
 - What the machine does when the Bluetooth link drops mid-set (the TV stops and never resumes;
   the machine's own behaviour is unknown).
-- The remote's buttons on the live screen, the first-set 5 kg flow, and that Echo feels right.
+- The remote's buttons on the live screen, and that Echo feels right.
 
 ## Files
 

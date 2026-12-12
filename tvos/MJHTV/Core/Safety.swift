@@ -3,12 +3,12 @@
 import Foundation
 
 struct SafetyLimits: Codable, Equatable {
-    /// Hard cap per cable, a setting (default 15 kg). Never above `ceilingKg`.
-    var hardCapKg: Double = 15
-    /// The first set on a device (a machine this TV has not run a set on) is at most this.
-    var firstSetCapKg: Double = 5
-    /// One + step during or after a set raises the next set by at most this.
+    /// One + press on the live screen raises the next set by this much (a step, not a cap).
     var maxStepUpKg: Double = 2.5
+    /// The one ceiling: the protocol's own 100 kg per cable. No per-person cap, no setting and no
+    /// first-set cap (owner, 2026-12-11: "that cap and all caps like that go away"). A cap stored by
+    /// an older build (`hardCapKg`, `firstSetCapKg`) is ignored when the settings are read.
+    var hardCapKg: Double { Self.ceilingKg }
 
     static let ceilingKg = 100.0          // app.js:1214: the reference refuses over 100 kg
     static let minKg = 0.5
@@ -17,11 +17,7 @@ struct SafetyLimits: Codable, Equatable {
     static let telemetryTimeout: TimeInterval = 1.5
     static let countdownSeconds = 3
 
-    var clamped: SafetyLimits {
-        var c = self
-        c.hardCapKg = min(max(hardCapKg, Self.minKg), Self.ceilingKg)
-        return c
-    }
+    var clamped: SafetyLimits { self }
 }
 
 enum SetKind: Equatable {
@@ -57,7 +53,7 @@ struct SetPlan: Equatable {
     }
 
     /// The highest per-cable load the plan can reach: progression adds (or, unverified, removes)
-    /// kg per rep, so the cap is checked on weight + |progression| x reps.
+    /// kg per rep, so the maximum is checked on weight + |progression| x reps.
     var worstCaseKg: Double {
         perCableKg + abs(progressionKg) * Double(justLift ? 0 : reps + 3)
     }
@@ -65,16 +61,12 @@ struct SetPlan: Equatable {
 
 enum SafetyRefusal: Equatable, Error, CustomStringConvertible {
     case overHardCap(Double)
-    case overFirstSetCap(Double)
-    case echoBeforeWeightedSet
     case progressionWithJustLift
     case badValue(String)
 
     var description: String {
         switch self {
-        case .overHardCap(let c): return "Over the cap of \(Fmt.kg(c)) kg per cable."
-        case .overFirstSetCap(let c): return "The first set on this machine is at most \(Fmt.kg(c)) kg per cable."
-        case .echoBeforeWeightedSet: return "Echo sets no weight of its own: run one weighted set on this machine first."
+        case .overHardCap(let c): return "Over the machine's \(Fmt.kg(c)) kg per cable."
         case .progressionWithJustLift: return "Progression needs a rep target; Just Lift runs without one."
         case .badValue(let s): return s
         }
@@ -82,7 +74,8 @@ enum SafetyRefusal: Equatable, Error, CustomStringConvertible {
 }
 
 enum Safety {
-    /// Whether this plan may be sent. `deviceHasRunSet`: a set already ran on this machine from this TV.
+    /// Whether this plan may be sent. `deviceHasRunSet` no longer changes the answer (no first-set
+    /// cap since 2026-12-11); it stays in the signature for the callers.
     static func check(_ plan: SetPlan, limits: SafetyLimits, deviceHasRunSet: Bool) -> SafetyRefusal? {
         let l = limits.clamped
         // The reference's own input checks (app.js:1211-1231 and 1354-1366).
@@ -96,26 +89,22 @@ enum Safety {
         if !plan.progressionKg.isFinite || plan.progressionKg < -3 || plan.progressionKg > 3 { return .badValue("Progression must be -3 to 3 kg.") }
         if plan.eccentricPct < 0 || plan.eccentricPct > 150 { return .badValue("Eccentric must be 0 to 150 %.") }
         if plan.justLift && plan.progressionKg != 0 { return .progressionWithJustLift }
-        if plan.isEcho {
-            if !deviceHasRunSet { return .echoBeforeWeightedSet }
-            return nil
-        }
+        if plan.isEcho { return nil }
         if plan.worstCaseKg > l.hardCapKg + 1e-9 { return .overHardCap(l.hardCapKg) }
-        if !deviceHasRunSet && plan.worstCaseKg > l.firstSetCapKg + 1e-9 { return .overFirstSetCap(l.firstSetCapKg) }
         return nil
     }
 
-    /// One press of + from the live screen: at most +2.5 kg per step, never over the cap (or the
-    /// first-set cap). The reference never changes the load inside a set, so this sets the NEXT
+    /// One press of + from the live screen: at most +2.5 kg per step, never over 100 kg per cable.
+    /// The reference never changes the load inside a set, so this sets the NEXT
     /// set's weight; nothing is sent mid-set.
     static func stepUp(from kg: Double, requested: Double, limits: SafetyLimits, deviceHasRunSet: Bool) -> Double {
         let l = limits.clamped
-        let cap = deviceHasRunSet ? l.hardCapKg : min(l.hardCapKg, l.firstSetCapKg)
+        let cap = l.hardCapKg
         let wanted = min(requested, kg + l.maxStepUpKg)
         return roundHalf(min(max(wanted, 0), cap))
     }
 
-    /// Home's +/-: 0.5 kg steps inside 0.5...cap.
+    /// Home's +/-: 0.5 kg steps inside 0.5...100.
     static func adjust(_ kg: Double, by delta: Double, limits: SafetyLimits) -> Double {
         roundHalf(min(max(kg + delta, SafetyLimits.minKg), limits.clamped.hardCapKg))
     }

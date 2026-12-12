@@ -25,7 +25,7 @@ final class VerticalTVTests: XCTestCase {
         // Settings saved by the build before Vertical TV existed.
         var old = TVSettings()
         old.coachMode = true
-        old.limits.hardCapKg = 22.5
+        old.limits.maxStepUpKg = 5
         old.exerciseId = "1234"
         d.set(try JSONEncoder().encode(old), forKey: "mjhtv.settings")
         let store = LocalStore(defaults: d)

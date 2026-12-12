@@ -172,13 +172,18 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.phase, .finished(.disconnected))
     }
 
-    func testCapsRefuseBeforeAnythingIsSent() {
-        XCTAssertEqual(session.start(plan(15.5)), .overHardCap(15))
-        let fresh = SetSession(link: link, limits: SafetyLimits(), devicesWithSets: [])
-        XCTAssertEqual(fresh.start(plan(5.5)), .overFirstSetCap(5))
-        var echo = plan(); echo.kind = .echo(.hard)
-        XCTAssertEqual(fresh.start(echo), .echoBeforeWeightedSet)
+    func testOverTheMachineMaximumIsRefusedBeforeAnythingIsSent() {
+        XCTAssertEqual(session.start(plan(100.5)), .overHardCap(100))
         XCTAssertTrue(link.events.isEmpty)
+    }
+
+    func testNoFirstSetCapAndEchoMayBeFirst() {
+        // No per-person caps since 2026-12-11: a new machine takes any weight up to 100, and Echo.
+        let fresh = SetSession(link: link, limits: SafetyLimits(), devicesWithSets: [])
+        XCTAssertNil(Safety.check(plan(40), limits: SafetyLimits(), deviceHasRunSet: false))
+        var echo = plan(); echo.kind = .echo(.hard)
+        XCTAssertNil(Safety.check(echo, limits: SafetyLimits(), deviceHasRunSet: false))
+        XCTAssertFalse(fresh.deviceHasRunSet)
     }
 
     func testFirstLoadedSetMarksTheMachine() async {

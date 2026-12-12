@@ -124,11 +124,11 @@ final class AppModel: ObservableObject, SetSaver {
     private func apply(_ slot: RoutineSlot) {
         if let v = slot.vitruvian { plan = v.plan(base: plan) }
         else if let reps = slot.reps, reps >= 1, reps <= 30 { plan.reps = reps; plan.justLift = false }
-        // The caps still apply: a stored weight over the cap is brought down to it, and said so.
+        // The machine's maximum still applies: a stored weight over it is brought down, and said so.
         if !plan.isEcho {
-            let cap = session.deviceHasRunSet ? settings.limits.hardCapKg : min(settings.limits.hardCapKg, settings.limits.firstSetCapKg)
+            let cap = settings.limits.hardCapKg
             if plan.perCableKg > cap {
-                banner = "\(slot.name): \(Fmt.kg(plan.perCableKg)) kg per cable is over the cap here, so it starts at \(Fmt.kg(cap)) kg."
+                banner = "\(slot.name): \(Fmt.kg(plan.perCableKg)) kg per cable is over the machine's maximum, so it starts at \(Fmt.kg(cap)) kg."
                 plan.perCableKg = cap
             }
         }

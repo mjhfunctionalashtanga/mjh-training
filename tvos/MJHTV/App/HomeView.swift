@@ -102,7 +102,7 @@ struct HomeView: View {
                                  plus: { model.plan.progressionKg = min(3, ((model.plan.progressionKg + 0.1) * 10).rounded() / 10) })
                     }
                 }
-                Text("Cap \(Fmt.kg(limits.hardCapKg)) kg per cable" + (session.deviceHasRunSet || !ble.isConnected ? "" : " · first set on this machine at most \(Fmt.kg(limits.firstSetCapKg)) kg"))
+                Text("At most \(Fmt.kg(limits.hardCapKg)) kg per cable")
                     .font(.system(size: 26)).foregroundColor(.secondary)
                 if let r = refusal { Text(r).font(.system(size: 32, weight: .semibold)).foregroundColor(.red) }
                 Button {

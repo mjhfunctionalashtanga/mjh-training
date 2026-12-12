@@ -47,10 +47,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 Text("Settings").font(.system(size: 60, weight: .bold))
-                Stepper2(label: "Cap per cable", value: "\(Fmt.kg(model.settings.limits.hardCapKg)) kg",
-                         minus: { model.settings.limits.hardCapKg = max(SafetyLimits.minKg, model.settings.limits.hardCapKg - 0.5) },
-                         plus: { model.settings.limits.hardCapKg = min(SafetyLimits.ceilingKg, model.settings.limits.hardCapKg + 0.5) })
-                Text("The first set on a machine is at most \(Fmt.kg(model.settings.limits.firstSetCapKg)) kg per cable; between sets the weight rises at most \(Fmt.kg(model.settings.limits.maxStepUpKg)) kg per press.")
+                Text("At most \(Fmt.kg(SafetyLimits.ceilingKg)) kg per cable, the machine's own maximum; between sets the weight rises \(Fmt.kg(model.settings.limits.maxStepUpKg)) kg per press.")
                     .font(.system(size: 26)).foregroundColor(.secondary)
                 Divider()
                 Text("Screen").font(.system(size: 44, weight: .bold))

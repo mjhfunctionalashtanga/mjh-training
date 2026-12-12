@@ -76,26 +76,33 @@ final class SafetyTests: XCTestCase {
         SetPlan(kind: .program(.oldSchool), perCableKg: kg, reps: reps, justLift: justLift, progressionKg: prog, eccentricPct: 100)
     }
 
-    func testCaps() {
-        XCTAssertNil(Safety.check(plan(15), limits: limits, deviceHasRunSet: true))
-        XCTAssertEqual(Safety.check(plan(15.5), limits: limits, deviceHasRunSet: true), .overHardCap(15))
-        XCTAssertNil(Safety.check(plan(5), limits: limits, deviceHasRunSet: false))
-        XCTAssertEqual(Safety.check(plan(5.5), limits: limits, deviceHasRunSet: false), .overFirstSetCap(5))
-        var high = limits; high.hardCapKg = 500
-        XCTAssertEqual(Safety.check(plan(101), limits: high, deviceHasRunSet: true), .overHardCap(100))
+    func testTheOneCeilingIsTheProtocolMaximum() {
+        // No per-person cap and no first-set cap (owner, 2026-12-11).
+        XCTAssertEqual(limits.hardCapKg, 100)
+        XCTAssertNil(Safety.check(plan(100), limits: limits, deviceHasRunSet: true))
+        XCTAssertNil(Safety.check(plan(40), limits: limits, deviceHasRunSet: false))
+        XCTAssertEqual(Safety.check(plan(100.5), limits: limits, deviceHasRunSet: true), .overHardCap(100))
+        XCTAssertEqual(Safety.check(plan(100.5), limits: limits, deviceHasRunSet: false), .overHardCap(100))
     }
 
-    func testProgressionCountsTowardsTheCap() {
-        // 10 kg + 0.5 x (10 + 3) = 16.5 > 15
-        XCTAssertEqual(Safety.check(plan(10, prog: 0.5), limits: limits, deviceHasRunSet: true), .overHardCap(15))
-        XCTAssertEqual(Safety.check(plan(10, prog: -0.5), limits: limits, deviceHasRunSet: true), .overHardCap(15))
-        XCTAssertNil(Safety.check(plan(10, prog: 0.1), limits: limits, deviceHasRunSet: true))
+    func testAnOldStoredCapIsIgnored() throws {
+        let old = #"{"hardCapKg":15,"firstSetCapKg":5,"maxStepUpKg":2.5}"#.data(using: .utf8)!
+        let l = try JSONDecoder().decode(SafetyLimits.self, from: old)
+        XCTAssertEqual(l.hardCapKg, 100)
+        XCTAssertNil(Safety.check(plan(15.5), limits: l, deviceHasRunSet: false))
+    }
+
+    func testProgressionCountsTowardsTheMaximum() {
+        // 90 kg + 1 x (10 + 3) = 103 > 100
+        XCTAssertEqual(Safety.check(plan(90, prog: 1), limits: limits, deviceHasRunSet: true), .overHardCap(100))
+        XCTAssertEqual(Safety.check(plan(90, prog: -1), limits: limits, deviceHasRunSet: true), .overHardCap(100))
+        XCTAssertNil(Safety.check(plan(90, prog: 0.5), limits: limits, deviceHasRunSet: true))
         XCTAssertEqual(Safety.check(plan(5, prog: 0.1, justLift: true), limits: limits, deviceHasRunSet: true), .progressionWithJustLift)
     }
 
-    func testEchoNeedsAWeightedSetFirst() {
+    func testEchoMayBeTheFirstSetAndKeeps150() {
         var e = plan(0); e.kind = .echo(.epic); e.reps = 5
-        XCTAssertEqual(Safety.check(e, limits: limits, deviceHasRunSet: false), .echoBeforeWeightedSet)
+        XCTAssertNil(Safety.check(e, limits: limits, deviceHasRunSet: false))
         XCTAssertNil(Safety.check(e, limits: limits, deviceHasRunSet: true))
         e.eccentricPct = 155
         XCTAssertNotNil(Safety.check(e, limits: limits, deviceHasRunSet: true))
@@ -103,14 +110,16 @@ final class SafetyTests: XCTestCase {
 
     func testStepUpIsAtMostTwoAndAHalf() {
         XCTAssertEqual(Safety.stepUp(from: 5, requested: 12, limits: limits, deviceHasRunSet: true), 7.5)
-        XCTAssertEqual(Safety.stepUp(from: 14, requested: 16.5, limits: limits, deviceHasRunSet: true), 15)
-        XCTAssertEqual(Safety.stepUp(from: 4, requested: 6.5, limits: limits, deviceHasRunSet: false), 5)
+        XCTAssertEqual(Safety.stepUp(from: 14, requested: 16.5, limits: limits, deviceHasRunSet: true), 16.5)
+        XCTAssertEqual(Safety.stepUp(from: 4, requested: 6.5, limits: limits, deviceHasRunSet: false), 6.5)
+        XCTAssertEqual(Safety.stepUp(from: 99, requested: 101.5, limits: limits, deviceHasRunSet: true), 100)
         XCTAssertEqual(Safety.stepUp(from: 10, requested: 8, limits: limits, deviceHasRunSet: true), 8)   // drops are fine
     }
 
     func testHomeStepsAreHalfKilos() {
         XCTAssertEqual(Safety.adjust(5, by: 0.5, limits: limits), 5.5)
-        XCTAssertEqual(Safety.adjust(15, by: 0.5, limits: limits), 15)
+        XCTAssertEqual(Safety.adjust(15, by: 0.5, limits: limits), 15.5)
+        XCTAssertEqual(Safety.adjust(100, by: 0.5, limits: limits), 100)
         XCTAssertEqual(Safety.adjust(0.5, by: -0.5, limits: limits), 0.5)
     }
 }
