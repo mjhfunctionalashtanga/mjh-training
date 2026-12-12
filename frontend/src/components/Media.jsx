@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { imgSrc, gifSrc, isVideoSrc, isCustomEx, figureOf, NO_EXERCISE_MEDIA } from '../lib/exercises.js'
+import { imgSrc, gifSrc, isVideoSrc, isCustomEx, figureOf } from '../lib/exercises.js'
 import { MOBILE } from '../lib/mobile.js'
 import { useStore } from '../store/useStore.js'
 import { t, exerciseNameFor } from '../lib/i18n.js'
@@ -31,12 +31,10 @@ export default function Media(p) {
   const own = useOwnMedia(p.ex)
   const links = youtubeLinks(p.notes).filter(url => !custom || youtubeId(url) !== youtubeId(p.ex?.url))
   // Yours or the animation, whichever the exercise shows first, with a switch on the picture.
-  // A build without the media (MJH Training) has no animation to switch to: yours shows on its own.
-  const anim = !NO_EXERCISE_MEDIA && !!p.ex?.gif
-  const flip = own && anim ? <OwnMediaFlip exId={p.ex.id} showing={own.show} /> : null
+  const flip = own && p.ex?.gif ? <OwnMediaFlip exId={p.ex.id} showing={own.show} /> : null
   return <>
     {custom ? <CustomMedia {...p} />
-      : own && (own.show === 'own' || !anim)
+      : own && (own.show === 'own' || !p.ex?.gif)
         ? <div className="own-wrap"><CustomMedia {...p} ex={{ ...p.ex, custom: true, media: own.m, url: undefined }} />{flip}</div>
         : own ? <div className="own-wrap"><BuiltinMedia {...p} />{flip}</div> : <BuiltinMedia {...p} />}
     {(!p.minimizable || size !== 'off') && links.map(url => <LinkCard key={url} url={url} compact={p.compact} mini={p.minimizable && size === 'mini'} />)}
@@ -74,7 +72,7 @@ function BuiltinMedia({ ex, id, compact, minimizable, sayAs }) {
   const clip = ex.gif && isVideoSrc(gif) ? gif : null
   const clipSrc = useClipInMemory(clip)
   const mini = minimizable && gifSize === 'mini'
-  const hidden = NO_EXERCISE_MEDIA || !ex.gif || (minimizable && gifSize === 'off')
+  const hidden = !ex.gif || (minimizable && gifSize === 'off')
   const hasClip = !hidden && failed == null && !anim.still && Boolean(clip && clipSrc)
   const videoRef = useRef(null)
   useEffect(() => {
@@ -226,8 +224,7 @@ export function autoplayClip(el) {
 // that re-renders does not ask again; a new exercise in the same slot tries its own.
 export function Thumb(p) {
   const own = useOwnMedia(p.ex)
-  // Yours also stands in where the build has no picture of its own (MJH Training, NO_EXERCISE_MEDIA).
-  if (own && (own.show === 'own' || NO_EXERCISE_MEDIA)) return <CustomThumb ex={{ custom: true, media: own.m }} />
+  if (own && own.show === 'own') return <CustomThumb ex={{ custom: true, media: own.m }} />
   return isCustomEx(p.ex) ? <CustomThumb {...p} /> : <BuiltinThumb {...p} />
 }
 function BuiltinThumb({ ex }) {

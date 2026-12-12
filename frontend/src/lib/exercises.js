@@ -3,15 +3,8 @@ import MUSCLE_MAP from './exercise-muscle-map.json' with { type: 'json' }
 import V13_IDS from './catalogue-v13-ids.json' with { type: 'json' }
 import { t, getVersion, exerciseNameSearchText, bindOwnExercise } from './i18n-core.js'
 import { exerciseAliases, aliasSnapshot } from './exercise-aliases.js'
-import { exerciseMediaOff, withoutMedia } from './exercise-media-off.js'
 
 export { EXDB }
-
-// MJH Training fork: a build without the Gym visual media (lib/exercise-media-off.js) drops the
-// catalogue's picture fields before anything reads them, so every screen takes the path it already
-// has for a built-in without media, and imgSrc/gifSrc below name nothing.
-export const NO_EXERCISE_MEDIA = exerciseMediaOff(import.meta.env)
-if (NO_EXERCISE_MEDIA) EXDB.forEach(withoutMedia)
 
 // EXDB carries each exercise as the catalogue describes it in words (target, secondary muscles).
 // Where someone has drawn the muscles more precisely (catalogue "muscleMap": the compound lifts,
@@ -230,11 +223,9 @@ export const figureOf = S => (S?.exFigure === 'female' || S?.exFigure === 'male'
   ? S.exFigure
   : (S?.body === 'female' ? 'female' : 'male')
 const drawing = (ex, figure) => (figure === 'female' ? ex.fv : figure === 'male' ? ex.mv : null) || null
-// Without the media (NO_EXERCISE_MEDIA) both are '' whatever the object carries, an older copy of a
-// catalogue entry in a saved state included: nothing is ever fetched from exercise-media/.
-export const imgSrc = (ex, figure) => NO_EXERCISE_MEDIA ? '' : IMG_BASE + (drawing(ex, figure) ? drawing(ex, figure) + '.webp' : ex.img)
+export const imgSrc = (ex, figure) => IMG_BASE + (drawing(ex, figure) ? drawing(ex, figure) + '.webp' : ex.img)
 const clipFile = f => (CLIP_EXT !== '.mp4' && f.endsWith('.mp4') ? f.slice(0, -4) + CLIP_EXT : f)
-export const gifSrc = (ex, figure) => NO_EXERCISE_MEDIA ? '' : GIF_BASE + clipFile(drawing(ex, figure) ? drawing(ex, figure) + '.mp4' : ex.gif)
+export const gifSrc = (ex, figure) => GIF_BASE + clipFile(drawing(ex, figure) ? drawing(ex, figure) + '.mp4' : ex.gif)
 // The catalogue's animations are short MP4 loops; a fork's or an older build's may still be GIFs.
 export const isVideoSrc = src => /\.(mp4|webm)(\?|$)/i.test(src || '')
 

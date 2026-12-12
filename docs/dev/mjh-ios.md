@@ -169,29 +169,24 @@ can still be changed. The first-launch choice ("on this phone only" or connect) 
 
 ## Exercise media
 
-**MJH Training ships without the Gym visual exercise stills and animations** (owner decision,
-2026-12-12, from build 20; NOTICE.md). Not in the iPhone app, its watch app and widgets, nor the
-web build at training.mjh.yoga.
+`npm run build:mobile` stages the repository's own media (`catalogue/media`, 180 px stills and MP4
+animations) into `App/App/public/exercise-media`. That is the only size allowed in CI. Unlike
+upstream's `device-archive` job, `mjh-ios.yml` **keeps them in the archive**, so the app has
+exercise pictures. The step "Check the exercise media (180 px only)" then measures every file
+inside the archived app and fails on anything larger.
 
-- **The flag.** `frontend/src/lib/exercise-media-off.js`: on with `VITE_NO_EXERCISE_MEDIA=1`, and
-  with `VITE_VITRUVIAN=1` unless `VITE_NO_EXERCISE_MEDIA=0`. Every MJH build sets `VITE_VITRUVIAN=1`
-  (mjh-ios.yml, the Mac build scripts, the web image from `mjh` in docker-publish.yml), so none can
-  forget it. Upstream sets neither, so openGym's code paths are unchanged and merges stay simple.
-- **The page.** `lib/exercises.js` drops `img`, `gif`, `fv` and `mv` from every catalogue entry at
-  load (`NO_EXERCISE_MEDIA`), and `imgSrc` / `gifSrc` return `''`, so nothing is ever asked of
-  `exercise-media/`. Every screen then takes the path a built-in without media always had: the
-  dumbbell tile in lists and pickers, nothing above the sets in a workout, text only in a printed
-  plan, no clip or still to the watch or the Live Activity. A person's own photo or video on an
-  exercise still shows (and stands in for the missing picture). Settings hides "Exercise drawings",
-  "Animation quality" and the Gym visual credit. Test: `src/lib/exercise-media-off.test.jsx`.
-- **The builds.** `scripts/catalogue/stage-media.mjs` copies nothing; `check-mobile-bundle.mjs`
-  (via `check-app-media.mjs`) then fails if any media file is in `dist/` or `ios/App/App/public`.
-  mjh-ios.yml's "Check the archive has no exercise media" and `mjh-export-upload.sh` refuse an app
-  that carries any. The web image (`web/Dockerfile`) adds the media in its build stage only when
-  the flag is off, so an MJH image has them in no layer; nginx's `/exercise-media/` then has nothing
-  to serve. The server's data folder (people's own uploads) is not touched.
-- **Build 19 and earlier** carried the repository's 180 px set (13,109 files, about 215 MB).
-  The pack downloader stays off (see "Known limits").
+Upstream's App Store build (docs/APP_STORES.md, "iPhone") goes further. Its CI archive
+(`ios.yml` `device-archive`) leaves the media out. The release machine then builds the page again
+with the built-in animations as animated WebP from a private folder (`VITE_CLIP_EXT=webp`,
+`VITE_BUILTIN_CLIP_PX=<px>`, `APP_MEDIA_DIR=<media>/quality/<px>`; the App Store app carries the
+box-free 180 px set, about 6,000 animations). `scripts/ios/finish-ipa.sh` puts that into the IPA
+and signs it with `rcodesign`. The sharper qualities (240, 360, 480, 720, 1080 px) are
+Apple-hosted Background Assets packs, `anim-<px>-<male|female>`, uploaded to openGym's own app
+record with `xcrun ba-package`.
+
+MJH Training has neither. The media licence (NOTICE.md) is openGym's, and no larger copy is in
+this repository. So the app shows the repository's 180 px stills and MP4 animations, and the
+pack downloader is off (see "Known limits").
 
 ## Vitruvian trainer (Bluetooth)
 
@@ -223,7 +218,7 @@ frame. It is registered in `MainViewController.capacitorDidLoad`.
 Run it by hand (`workflow_dispatch` only), on `mjh`. It runs on `macos-26` and does this:
 
 1. Reads `MJH.xcconfig` and writes the ids to the run summary.
-2. `npm ci`, then `npm run build:mobile` (Vite mobile build, no exercise media, `cap sync`, which
+2. `npm ci`, then `npm run build:mobile` (Vite mobile build, the 180 px media, `cap sync`, which
    runs `pod install`), with three tries like `ios.yml`. This step sets `VITE_VITRUVIAN=1` (as its
    `env`), so the archive carries the Vitruvian trainer ("Vitruvian trainer" below).
    `build:mobile` itself is upstream's and stays without it.
@@ -239,7 +234,7 @@ Run it by hand (`workflow_dispatch` only), on `mjh`. It runs on `macos-26` and d
    - `mjhtraining` is not registered;
    - any Info.plist still holds one of openGym's bundle ids or its App Group (the BGTask id
      `ch.opengym.app.nudge-check` is allowed).
-6. Fails if any exercise still or animation is in the app.
+6. Measures every exercise still and animation in the app (180x180 at most).
 7. Uploads `mjh-ios-archive.zip` (the `.xcarchive`, zipped with `ditto`, with `ci-commit.txt`) as
    the artifact **mjh-ios-xcarchive**, kept 7 days. The archive log is the artifact
    **mjh-ios-archive-log**.
@@ -375,8 +370,10 @@ openGym, AGPL, Gym visual) stay.
   export still drops HealthKit or the App Group, the check stops the script before any upload.
   The fallback is a signed archive made in Xcode (Product → Archive with the same commit), or
   upstream's route (`finish-ipa.sh`, with profiles made by hand).
-- **The media licence.** Settled by leaving them out: MJH Training ships without the Gym visual
-  media from build 20 (owner decision 2026-12-12, "Exercise media" above).
+- **The media licence.** NOTICE.md: "A non-commercial fork of openGym may keep the unmodified
+  180 px media together with this notice. A commercial fork, or any other use, needs its own
+  licence from gymvisual.com." If MJH Training is part of paid coaching, it may count as
+  commercial. Michael's call, before a public release.
 - **AGPL and the App Store.** NOTICE.md's App Store exception is granted for "the openGym mobile
   application". Whether it covers a renamed fork is a question for upstream (or a lawyer). The
   fork's source is public (github.com/mjhfunctionalashtanga/mjh-training), which the AGPL asks

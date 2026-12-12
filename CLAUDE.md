@@ -186,10 +186,6 @@ enforces it). Larger sizes exist only inside the APK and store packages, built o
 machine, or as Apple-hosted / Play asset packs. Never commit, upload or serve anything larger, and
 never feed the media to an AI tool.
 
-**MJH Training fork:** every MJH build ships WITHOUT these media (owner decision 2026-12-12):
-`frontend/src/lib/exercise-media-off.js` (`VITE_NO_EXERCISE_MEDIA=1`, implied by `VITE_VITRUVIAN=1`),
-NOTICE.md and docs/dev/mjh-ios.md "Exercise media". Never open or view the media files.
-
 ## Guidelines from CONTRIBUTING.md worth knowing before changing code
 
 - **Dependency-light is a hard constraint.** Frontend: React + Router + Zustand (plus Capacitor

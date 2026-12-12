@@ -86,18 +86,6 @@ describe('check-app-media', () => {
     expect(run([], { env: 'VITE_GIF_BASE:`https://cdn.example/clip/`,VITE_IMG_BASE:`https://cdn.example/still/`,' })).toEqual([])
   })
 
-  // MJH Training ships without the media (src/lib/exercise-media-off.js): the check turns round.
-  it('in a build without the media, passes with none and fails on a single file', () => {
-    for (const env of ['VITE_VITRUVIAN:`1`,', 'VITE_NO_EXERCISE_MEDIA:`1`,']) {
-      expect(bundleMediaConfig(chunk(env)).noMedia).toBe(true)
-      expect(run([], { env })).toEqual([])
-      const [p] = run(['exercise-media/still/0001.webp'], { env })
-      expect(p).toMatch(/1 media files in a build without the exercise media/)
-    }
-    expect(bundleMediaConfig(chunk('VITE_VITRUVIAN:`1`,VITE_NO_EXERCISE_MEDIA:`0`,')).noMedia).toBe(false)
-    expect(bundleMediaConfig(chunk('')).noMedia).toBe(false)
-  })
-
   it('reads a WebP canvas width, and nothing from what is not one', () => {
     expect(webpWidth(header(720))).toBe(720)
     expect(webpWidth(Buffer.from('not a webp at all, honestly, no'))).toBe(null)

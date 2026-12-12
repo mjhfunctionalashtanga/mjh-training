@@ -17,13 +17,11 @@
 import { existsSync, readdirSync, readFileSync, openSync, readSync, closeSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { exerciseMediaOff } from '../src/lib/exercise-media-off.js'
 
 const DEFAULT_CLIP_BASE = 'exercise-media/clip/'
 const DEFAULT_STILL_BASE = 'exercise-media/still/'
 
-/** What the built bundle asks for: { ext, builtinPx, clipBase, stillBase, noMedia } from its env object.
- * `noMedia`: a build without the media at all (MJH Training, src/lib/exercise-media-off.js). */
+/** What the built bundle asks for: { ext, builtinPx, clipBase, stillBase } from its env object. */
 export function bundleMediaConfig(js) {
   const val = key => {
     const m = new RegExp(key + '\\s*:\\s*([`"\'])([^`"\']*)\\1').exec(js)
@@ -35,7 +33,6 @@ export function bundleMediaConfig(js) {
     builtinPx: px > 0 ? px : 180,
     clipBase: val('VITE_GIF_BASE'),
     stillBase: val('VITE_IMG_BASE'),
-    noMedia: exerciseMediaOff({ VITE_NO_EXERCISE_MEDIA: val('VITE_NO_EXERCISE_MEDIA') ?? undefined, VITE_VITRUVIAN: val('VITE_VITRUVIAN') ?? undefined }),
   }
 }
 
@@ -92,12 +89,6 @@ export function checkAppMedia(dir, exdb) {
   const js = exercisesChunk(dir)
   if (!js) return [`${dir}: no bundle chunk names ${DEFAULT_CLIP_BASE}, cannot tell what the app asks for`]
   const cfg = bundleMediaConfig(js)
-  // MJH Training ships without the media: the check turns round, and one file is one too many.
-  if (cfg.noMedia) {
-    const media = join(dir, 'exercise-media')
-    const files = existsSync(media) ? readdirSync(media, { recursive: true }).filter(f => /\.(webp|mp4|gif|png|jpe?g|md)$/i.test(String(f))) : []
-    return files.length ? [`${media}: ${files.length} media files in a build without the exercise media (VITE_NO_EXERCISE_MEDIA / VITE_VITRUVIAN): ${sample(files.map(String).sort())}`] : []
-  }
   // A build that points the media at a CDN (the demo) has nothing of its own to check.
   if (cfg.clipBase || cfg.stillBase) return []
   const problems = []
@@ -140,5 +131,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     for (const p of problems) console.error('✗ ' + p)
     process.exit(1)
   }
-  console.log(`Exercise media OK in ${dirs.join(', ')}: every still and animation the app asks for is there (none, in a build without them).`)
+  console.log(`Exercise media OK in ${dirs.join(', ')}: every still and animation the app asks for is there.`)
 }

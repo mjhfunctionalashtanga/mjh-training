@@ -3,7 +3,7 @@ import { useStore } from '../store/useStore.js'
 import { t } from '../lib/i18n.js'
 import { nameIn } from '../lib/a11y-name.js'
 import { exMediaOf, setExMedia, clearExMedia, setExMediaShow, serverTakesExMedia } from '../lib/ex-media.js'
-import { isCustomEx, NO_EXERCISE_MEDIA } from '../lib/exercises.js'
+import { isCustomEx } from '../lib/exercises.js'
 import { useMediaPicker } from './CustomMediaField.jsx'
 import { CustomThumb } from './CustomMedia.jsx'
 import { Row, Segmented, Button } from './ui.jsx'
@@ -44,8 +44,7 @@ export default function OwnExerciseMedia({ ex }) {
           onClick={() => update(s => { clearExMedia(s, ex.id) })} />}
       </div>
     </Row>
-    {/* No animation to choose in a build without the media (MJH Training, NO_EXERCISE_MEDIA). */}
-    {m && !NO_EXERCISE_MEDIA && <Row icon="image" iconTint="var(--blue)" title={t('Show first')}>
+    {m && <Row icon="image" iconTint="var(--blue)" title={t('Show first')}>
       <Segmented value={own.show} onChange={v => update(s => { setExMediaShow(s, ex.id, v) })}
         options={[{ value: 'own', label: t('Yours') }, { value: 'stock', label: t('Animation') }]} />
     </Row>}

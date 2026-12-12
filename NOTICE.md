@@ -63,14 +63,6 @@ What that means in practice:
 - The media may not be used to train, prompt or feed any AI system, or as a basis for generated
   images, animations or video.
 
-**MJH Training (this fork) ships without these media** (owner decision, 2026-12-12). Its iPhone
-app (with its Apple Watch app and widgets) and its web build at training.mjh.yoga carry no Gym
-visual still or animation and fetch none: every MJH build leaves them out
-(`frontend/src/lib/exercise-media-off.js`, `VITE_NO_EXERCISE_MEDIA=1`, implied by the fork's
-`VITE_VITRUVIAN=1`), and exercises show a plain placeholder instead. The 180 px files stay in
-`catalogue/media/` of this source repository, as inherited from openGym and under the notice
-above, for openGym's own builds; MJH Training does not use them.
-
 ## Exercise text (names, muscles, descriptions, instructions)
 
 The catalogue in `catalogue/` is openGym's own and is edited by its community (see

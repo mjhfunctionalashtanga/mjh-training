@@ -67,9 +67,7 @@ export function printPictureSource(S, id, index = EXIDX) {
   }
   if (!ex.img && !ex.fv && !ex.mv) return null
   // The still, never gifSrc or an animation pack: see the licence note at the top.
-  const url = imgSrc(ex, figureOf(S))
-  // '' in a build without the media (MJH Training, lib/exercises.js NO_EXERCISE_MEDIA): text only.
-  return url ? { kind: 'catalogue', url } : null
+  return { kind: 'catalogue', url: imgSrc(ex, figureOf(S)) }
 }
 
 // A file as a data: URL, in plain JS (no FileReader, so it runs the same in every WebView and in
