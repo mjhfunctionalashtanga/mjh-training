@@ -959,8 +959,10 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     await mount()
     expect($('[data-vitruvian-trainer]')).not.toBeNull()
     expect($('[data-load-members]')).toBeNull()
-    // a signed-in person may still start a live session (the people in it log their own sets)
-    expect($('[data-together-start-session]')).not.toBeNull()
+    // hosting a live session stays the server's rule (admin or the flag): no Start, joining with a code stays
+    expect($('[data-together-start-session]')).toBeNull()
+    expect($('[data-together-code]')).not.toBeNull()
+    expect($('[data-together-needs-account]')).toBeNull()
     await act(async () => roots.pop().unmount())
     api.mockRejectedValue(new Error('offline'))
     await mount()

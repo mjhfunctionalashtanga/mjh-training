@@ -1571,7 +1571,7 @@ function Trainer({ pass }) {
         the connection line; the class, the exercise and the weights come after. Not during a set or
         its countdown: those keep their own view. */}
     {peopleFirst && <div style={{ display: 'contents' }} data-people-first>
-      <TogetherPanel account={!!user} tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />
+      <TogetherPanel account={!!user} canHost={!!partnerApi} tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />
       {!rot && togetherSetup}
     </div>}
     {/* The live session: whose turn, or "Your turn" for someone at home (words only: Start is theirs). */}
@@ -1737,7 +1737,7 @@ function Trainer({ pass }) {
 
       {shownWay === 'group' && (!rot || !!cur) && noLogRow}
       {sess.snap && shownView === 'lift' && <TogetherBoard snap={sess.snap} fmtLoad={kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`} compact />}
-      {!peopleFirst && (shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel account={!!user} tg={sess} waiting={!(sess.snap && shownView === 'lift')} clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />}
+      {!peopleFirst && (shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel account={!!user} canHost={!!partnerApi} tg={sess} waiting={!(sess.snap && shownView === 'lift')} clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />}
 
       {!peopleFirst && shownWay === 'group' && !rot && togetherSetup}
 

@@ -382,8 +382,12 @@ export function joinConsent(where, hostName) {
 
 /** In Group: start a session, join one with a code, or the session you are in. */
 /** `waiting`: show who asks to join here too (off where the lift view already shows it). */
-/** `account`: false with no server account (an unpaired phone): "Needs an account" instead. */
-export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true }) {
+/**
+ * `account`: false with no server account (an unpaired phone): "Needs an account" instead.
+ * `canHost`: false for someone who may not host (the server lets only an admin or "May use the
+ * Vitruvian" host, api/together.js mayHost): no "Start a session", joining with a code stays.
+ */
+export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true, canHost = true }) {
   const [code, setCode] = useState('')
   const [peek, setPeek] = useState(null)
   const [where, setWhere] = useState(null)
@@ -405,9 +409,9 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, a
   // One button, one code (owner, 2026-12-11): people here in the studio and people at home join with it.
   if (!tg.joined) return <Section title={t('Live session')} footer={t('Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.')}>
     <div className="vt-pad" data-together-setup>
-      <div className="vt-row">
+      {canHost && <div className="vt-row">
         <Button size="small" variant="primary" onClick={() => tg.start()} data-together-start-session>{t('Start a session')}</Button>
-      </div>
+      </div>}
       <div className="vt-row">
         <input className="tg-code-in" value={code} onChange={e => { setCode(e.target.value); setPeek(null) }} placeholder={t('Code')} aria-label={t('Code')}
           autoCapitalize="characters" autoComplete="off" maxLength={8} data-together-code />

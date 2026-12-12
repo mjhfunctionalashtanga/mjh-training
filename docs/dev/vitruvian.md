@@ -962,7 +962,7 @@ counts).
 | Where your sets go | the profile (synced) | the profile (synced) | the profile: synced when paired, the log on this device when not |
 | Most kg per cable | 100 (the protocol's) | 100 | 100 |
 | People on this phone (guests, a rotation, a group circuit) | yes | yes | yes |
-| Live session (Group, "Live session") | yes | yes | paired: yes, but studio joiners' sets are not filed ("Not saved for …"); unpaired: "Needs an account" |
+| Live session (Group, "Live session") | host or join | host or join | paired: join with a code only (hosting stays admin or the flag: the server's `mayHost`, `api/together.js`, so no "Start a session"); unpaired: "Needs an account" |
 | Logging for people let in to a live session (`partnerTools`) | yes | yes | no |
 | Coach mode: members via `GET /api/trainer/tv/members`, "Their plans", logging into their history (`coachTools`) | yes | no | no |
 | Read-only test screen | yes | no | no |
