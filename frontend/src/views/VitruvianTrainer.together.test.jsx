@@ -305,6 +305,52 @@ describe('one code: someone here in the studio', () => {
     expect(landed.length).toBe(before)
   }, 20_000)
 
+  it('a "May use" host (not an admin): a 502 on the history write keeps the set on this phone and sends it again with the same id; joiners changing mid-set write nothing to the machine', async () => {
+    me = { id: 'u5', name: 'Hana Host', vitruvian: true }
+    useStore.setState({ user: me })
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    known('u5')
+    const landed = await connected()
+    await click('[data-together-start-session]')
+    await tick(50)
+    await server.publish({ joiners: [SAM] })
+    expect($('[data-person="u7"]').getAttribute('aria-pressed')).toBe('true')
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toBe('On now: Sam')
+    await tick(50)
+    server.failPosts = err(502)
+    await click('[data-start]')
+    await tick(3100)
+    const during = landed.slice()
+    // Mid-set: he vanishes, comes back, someone else appears; the machine hears none of it.
+    await server.publish({ joiners: [] })
+    await rep()
+    await server.publish({ joiners: [SAM, { id: 'u8', firstName: 'Ola', unit: 'lb' }] })
+    await rep()
+    await server.publish({ joiners: [SAM] })
+    expect(landed).toEqual(during)
+    expect($('[data-on-now]').textContent).toBe('On now: Sam')
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 1 + target; i++) await rep()
+    await tick(50)
+    // The set finished; its history write failed and waits on this phone with the session's id.
+    expect($('[data-live]')).toBeNull()
+    const first = server.posted('/workouts')
+    expect(first).toHaveLength(1)
+    const kept = JSON.parse(localStorage.getItem('mjh_vitruvian_outbox_v1:u5'))
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatchObject({ kind: 'partner', personId: 'u7', sid: SID })
+    // The server is back: the same set, the same id, once more, and the outbox is empty.
+    server.failPosts = null
+    await tick(36_000) // 30 s after a 5xx, on the outbox's 5 s tick
+    const all = server.posted('/workouts')
+    expect(all.length).toBeGreaterThan(1)
+    expect(new Set(all.map(p => p.body.workout.id)).size).toBe(1)
+    expect(all.every(p => p.body.uid === 'u7')).toBe(true)
+    expect(localStorage.getItem('mjh_vitruvian_outbox_v1:u5')).toBeNull()
+    expect($('[data-line="ok"]').textContent).toBe('Saved for Sam')
+  }, 60_000)
+
   it('a set kept from an old partner session (a ps_ id) is not sent anywhere', async () => {
     localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'partner', personId: 'f1', name: 'Sam', sid: 'ps_abcdefghijklmnop', workout: { id: 'vt_old', d: '2026-12-10', entries: [] } }]))
     await hostIt()

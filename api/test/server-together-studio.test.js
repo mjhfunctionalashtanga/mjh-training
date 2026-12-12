@@ -119,6 +119,10 @@ test('join with a studio or home choice; the host lets them in; only a studio jo
   await call('u_lea', 'POST', '/api/together/join', { code, confirm: true, where: 'studio' });
   host = (await call('u_host', 'GET', S(id))).body;
   assert.deepEqual(host.waiting.map(w => [w.name, w.where]), [['Lea', 'studio']]);
+  // Asking again without saying (an older app's retry) keeps the place.
+  await call('u_lea', 'POST', '/api/together/join', { code, confirm: true });
+  host = (await call('u_host', 'GET', S(id))).body;
+  assert.deepEqual(host.waiting.map(w => [w.name, w.where]), [['Lea', 'studio']]);
   // "Let in" takes no place: the joiner's own word stands (a made-up `where` changes nothing).
   r = await call('u_host', 'POST', S(id) + '/admit', { wk: host.waiting[0].wk, admit: true, where: 'home' });
   assert.equal(r.status, 200);

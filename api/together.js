@@ -333,11 +333,13 @@ export function togetherRoutes({
       if (s.hostId === user.id) return json(res, 200, { ok: true, self: true, joined: true, id: s.id, host: hostName, expires: s.expires });
       // Where they are is their own word, said when they ask (an app from before "one code" says
       // nothing: at home, as it always meant). The host's "Let in" never changes it.
-      const where = body.where === 'studio' ? 'studio' : 'home';
+      const said = body.where === 'studio' || body.where === 'home' ? body.where : null;
       const inHome = s.remote.has(user.id);
       const inStudio = s.joinedStudio.has(user.id);
       const already = inHome || inStudio;
       const asked = s.pending.has(user.id);
+      // Asking again without saying keeps what they said before.
+      const where = said ?? (asked ? s.pending.get(user.id).where : 'home');
       const whereNow = inStudio ? 'studio' : inHome ? 'home' : asked ? s.pending.get(user.id).where : null;
       if (body.confirm !== true) return json(res, 200, { ok: true, joined: already, waiting: asked, host: hostName, expires: s.expires, ...(already || asked ? { id: s.id, where: whereNow } : {}) });
       if (already) return json(res, 200, { ok: true, joined: true, id: s.id, where: whereNow, ...(inHome ? { you: s.remote.get(user.id).key } : {}), host: hostName, expires: s.expires });
