@@ -6327,6 +6327,7 @@ export default {
   "Voice start and stop": "Starta och stoppa med rösten",
   "Listening for “start set” and “stop”": "Lyssnar efter ”start set” och ”stop”",
   "Not listening right now": "Lyssnar inte just nu",
+  "Search Vitruvian workouts": "Sök Vitruvian-pass",
   "Starting to listen…": "Börjar lyssna…",
   "Listening. Connect the machine to start a set by voice.": "Lyssnar. Anslut maskinen för att starta ett set med rösten.",
   "Voice start and stop is not available here.": "Start och stopp med rösten finns inte här.",

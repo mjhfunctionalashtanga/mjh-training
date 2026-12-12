@@ -2782,6 +2782,63 @@ describe('Quick · Solo · Group', () => {
     expect($('[data-solo-run]')).toBeNull()
   }, 60_000)
 
+  // Owner, 2026-12-11: "a small filter on the top of the Vitruvian routines for the grouping, like you did
+  // for the body parts for exercise". The cable picker's chips, by focus and by length.
+  const shelfWorkout = (id, name) => ({ id, name, ex: ['6544', '6552'].map((x, i) => ({ id: x, reps: 10, sg: 'a', sgName: 'Pair', sgCircuit: { mode: 'intervals', work: 50, rest: 15, rounds: 3 }, vitruvian: { v: 1, mode: 'oldSchool', reps: 10, kgPerCable: 5 + i } })) })
+  const shelfSet = () => [
+    shelfWorkout('v1', 'Vitruvian · Lower · 20 min · 1'),
+    shelfWorkout('v2', 'Vitruvian · Upper Pull · 20 min · 1'),
+    shelfWorkout('v3', 'Vitruvian · Lower · 30 min · 2'),
+    shelfWorkout('v4', 'Vitruvian · Glutes + Core · 45 min · 1'),
+  ]
+  const chipsOf = (root, row) => [...root.querySelectorAll(`[data-shelf-${row}-chip]`)].map(b => b.textContent.replace(/\s+/g, ' ').trim())
+
+  it('Run a routine, Vitruvian only: focus and length chips with counts; the search narrows within them, kept while open', async () => {
+    known()
+    localStorage.setItem('mjh_vitruvian_run_filter_v1', 'vitruvian')
+    useStore.getState().update(s => { s.routines = shelfSet() })
+    await connected()
+    await act(async () => $('[data-solo-pick] button').click())
+    await renderSheet()
+    const listed = () => [...sheetHost.querySelectorAll('[data-solo-routine]')].map(b => b.dataset.soloRoutine)
+    expect(chipsOf(sheetHost, 'focus')).toEqual(['All 4', 'Lower 2', 'Upper Pull 1', 'Glutes + Core 1'])
+    expect(chipsOf(sheetHost, 'minutes')).toEqual(['All 4', '20 min 2', '30 min 1', '45 min 1'])
+    await act(async () => sheetHost.querySelector('[data-shelf-focus-chip="Lower"]').click())
+    expect(listed()).toEqual(['v1', 'v3'])
+    expect(chipsOf(sheetHost, 'minutes')).toEqual(['All 2', '20 min 1', '30 min 1', '45 min 0'])
+    await act(async () => sheetHost.querySelector('[data-shelf-minutes-chip="30"]').click())
+    expect(listed()).toEqual(['v3'])
+    await act(async () => sheetHost.querySelector('[data-shelf-minutes-chip="all"]').click())
+    // the search narrows within the chip picked
+    const input = sheetHost.querySelector('[data-shelf-search] input, input[data-shelf-search]')
+    await act(async () => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, 'pull'); input.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect(listed()).toEqual([])
+    expect(sheetHost.querySelector('[data-shelf-none]')).not.toBeNull()
+    await act(async () => sheetHost.querySelector('[data-shelf-focus-chip="all"]').click())
+    expect(listed()).toEqual(['v2'])
+    // My routines and back: the chips are as left
+    await act(async () => sheetHost.querySelector('[data-solo-filter="mine"]').click())
+    expect(sheetHost.querySelector('[data-shelf-bar]')).toBeNull()
+    await act(async () => sheetHost.querySelector('[data-solo-filter="vitruvian"]').click())
+    expect(sheetHost.querySelector('[data-shelf-focus-chip="all"]').getAttribute('aria-pressed')).toBe('true')
+  }, 60_000)
+
+  it('Group, Vitruvian only shelf: the same chips; a chip picked lists its workouts', async () => {
+    useStore.getState().update(s => { s.routines = shelfSet() })
+    await connected()
+    await click('[data-way="group"]')
+    const shelf = () => host.querySelector('.vt-shelf-vitruvian')
+    const rows = () => [...shelf().querySelectorAll('.lrow-t')].map(e => e.textContent)
+    expect(shelf().querySelector('[data-shelf-bar="vitruvian"]')).not.toBeNull()
+    expect(chipsOf(shelf(), 'focus')).toEqual(['All 4', 'Lower 2', 'Upper Pull 1', 'Glutes + Core 1'])
+    expect(rows()).toHaveLength(4)
+    await act(async () => shelf().querySelector('[data-shelf-focus-chip="Lower"]').click())
+    expect(rows()).toEqual(['Vitruvian · Lower · 20 min · 1', 'Vitruvian · Lower · 30 min · 2'])
+    await act(async () => shelf().querySelector('[data-shelf-minutes-chip="20"]').click())
+    expect(rows()).toEqual(['Vitruvian · Lower · 20 min · 1'])
+    expect(shelf().querySelector('[data-shelf-focus-chip="Lower"]').getAttribute('aria-pressed')).toBe('true')
+  }, 60_000)
+
   it('Solo: today\'s routine is one tap', async () => {
     useStore.getState().update(s => { s.routines = [{ id: 'r9', name: 'Today pull', ex: [{ id: '0861', sets: 1, reps: 10 }] }, { id: 'r8', name: 'Other day', ex: [{ id: '0861', sets: 1 }] }] })
     const history = await import('../lib/history.js')

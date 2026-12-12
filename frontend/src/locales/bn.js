@@ -6359,6 +6359,7 @@ export default {
   "Voice start and stop": "ভয়েসে শুরু ও থামানো",
   "Listening for “start set” and “stop”": "“start set” আর “stop” শুনছে",
   "Not listening right now": "এখন শুনছে না",
+  "Search Vitruvian workouts": "Vitruvian ওয়ার্কআউট খুঁজুন",
   "Starting to listen…": "শোনা শুরু হচ্ছে…",
   "Listening. Connect the machine to start a set by voice.": "শুনছে। ভয়েসে সেট শুরু করতে মেশিন সংযুক্ত করুন।",
   "Voice start and stop is not available here.": "এখানে ভয়েসে শুরু ও থামানো পাওয়া যায় না।",

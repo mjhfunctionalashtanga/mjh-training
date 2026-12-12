@@ -6335,6 +6335,7 @@ export default {
   "Voice start and stop": "البدء والإيقاف بالصوت",
   "Listening for “start set” and “stop”": "يستمع إلى “start set” و“stop”",
   "Not listening right now": "لا يستمع الآن",
+  "Search Vitruvian workouts": "ابحث في تمارين Vitruvian",
   "Starting to listen…": "جارٍ بدء الاستماع…",
   "Listening. Connect the machine to start a set by voice.": "يستمع. صِل الجهاز لبدء مجموعة بالصوت.",
   "Voice start and stop is not available here.": "البدء والإيقاف بالصوت غير متاحين هنا.",

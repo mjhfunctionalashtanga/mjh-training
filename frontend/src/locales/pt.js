@@ -6280,6 +6280,7 @@ export default {
   "Voice start and stop": "Iniciar e parar por voz",
   "Listening for “start set” and “stop”": "A ouvir «start set» e «stop»",
   "Not listening right now": "Não está a ouvir agora",
+  "Search Vitruvian workouts": "Pesquisar treinos Vitruvian",
   "Starting to listen…": "A começar a ouvir…",
   "Listening. Connect the machine to start a set by voice.": "A ouvir. Liga a máquina para começar uma série por voz.",
   "Voice start and stop is not available here.": "Iniciar e parar por voz não está disponível aqui.",

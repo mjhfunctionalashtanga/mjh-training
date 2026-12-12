@@ -6277,6 +6277,7 @@ export default {
   "Voice start and stop": "Старт і стоп голосом",
   "Listening for “start set” and “stop”": "Слухаю «start set» і «stop»",
   "Not listening right now": "Зараз не слухаю",
+  "Search Vitruvian workouts": "Шукати тренування Vitruvian",
   "Starting to listen…": "Починаю слухати…",
   "Listening. Connect the machine to start a set by voice.": "Слухаю. Під’єднайте тренажер, щоб почати підхід голосом.",
   "Voice start and stop is not available here.": "Старт і стоп голосом тут недоступні.",

@@ -4688,6 +4688,7 @@ export const PT_BR_OVERRIDES = {
   "Voice start and stop": "Iniciar e parar por voz",
   "Listening for “start set” and “stop”": "Ouvindo “start set” e “stop”",
   "Not listening right now": "Não está ouvindo agora",
+  "Search Vitruvian workouts": "Buscar treinos Vitruvian",
   "Starting to listen…": "Começando a ouvir…",
   "Listening. Connect the machine to start a set by voice.": "Ouvindo. Conecte a máquina para iniciar uma série por voz.",
   "Voice start and stop is not available here.": "Iniciar e parar por voz não está disponível aqui.",

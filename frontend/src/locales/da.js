@@ -6220,6 +6220,7 @@ export default {
   "Voice start and stop": "Start og stop med stemmen",
   "Listening for “start set” and “stop”": "Lytter efter »start set« og »stop«",
   "Not listening right now": "Lytter ikke lige nu",
+  "Search Vitruvian workouts": "Søg i Vitruvian-træninger",
   "Starting to listen…": "Begynder at lytte…",
   "Listening. Connect the machine to start a set by voice.": "Lytter. Forbind maskinen for at starte et sæt med stemmen.",
   "Voice start and stop is not available here.": "Start og stop med stemmen er ikke tilgængeligt her.",

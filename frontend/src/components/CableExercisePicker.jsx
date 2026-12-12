@@ -9,6 +9,7 @@ import { exerciseNameText } from '../lib/format.js'
 import { allExercises, searchExercises, warmSearch } from '../lib/exercises.js'
 import { cableExercises, groupCable, cableChips, filterGroups, commonFirstWord, shortName } from '../lib/cable-exercises.ts'
 import Icon from './Icon.jsx'
+import FilterChips from './FilterChips.jsx'
 import { SearchField, Segmented } from './ui.jsx'
 
 /** Thunks, so each label is a literal t() the string checks can see. */
@@ -79,12 +80,8 @@ function CableExercisePicker({ current, onPick, close }) {
     <div className="picker-search cxp-bar" ref={bar}>
       <SearchField value={q} onChange={e => setQ(e.target.value)} onClear={() => setQ('')}
         placeholder={t('Search cable exercises')} aria-label={t('Search cable exercises')} data-cable-search />
-      {filtered && <div className="chips cxp-chips" role="group" aria-label={FILTER_LABEL[mode]()} data-cable-chips={mode}>
-        {chips.map(c => <button key={c.key} type="button" className={'chip nocap' + (c.key === picked ? ' on' : '')}
-          aria-pressed={c.key === picked} onClick={() => setChip(s => ({ ...s, [mode]: c.key }))} data-cable-chip={c.key}>
-          {chipLabel(c.key)} <span className="dim" data-cable-count>{c.count}</span>
-        </button>)}
-      </div>}
+      {filtered && <FilterChips chips={chips} picked={picked} onPick={k => setChip(s => ({ ...s, [mode]: k }))}
+        labelOf={chipLabel} label={FILTER_LABEL[mode]()} attr="cable" value={mode} />}
     </div>
     {groups.map(g => <section key={`${mode}-${g.key}`} aria-label={title(g.key)} data-cable-group={g.key}>
       {/* Each header carries its count ("Bar · 9"), and stays in view while its rows scroll. */}

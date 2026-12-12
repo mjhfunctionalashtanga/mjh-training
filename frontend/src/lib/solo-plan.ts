@@ -125,3 +125,73 @@ export function soloSheetLists<R extends SheetRoutine>(solo: readonly R[], shelf
   }
   return { vitruvian: groups, mine, counts: { vitruvian: n, mine: mine.length } }
 }
+
+// The shelf's chips (owner, 2026-12-11: "a small filter on the top of the Vitruvian routines for the
+// grouping, like you did for the body parts"): the same chip row as the cable picker's target areas,
+// one row by focus (All, Lower, Upper Push, Upper Pull, Full Body, Glutes + Core) and one by length
+// (All, 20, 30, 45 min), each with its count. Read from the name, "Vitruvian · <focus> · <n> min · <k>".
+// Used in Solo's "Run a routine…" (Vitruvian only) and Group's Vitruvian only shelf; a search narrows
+// within the chips picked, and the counts follow the search and the other row.
+
+/** The foci in the order the chips show them; a focus not listed here comes after, in the shelf's order. */
+export const SHELF_FOCI: readonly string[] = ['Lower', 'Upper Push', 'Upper Pull', 'Full Body', 'Glutes + Core']
+
+/** A shelf name's length in minutes ("… · 20 min · 1" is 20), or null. */
+export function shelfMinutes(name: string): number | null {
+  const m = /(?:^|·)\s*(\d+)\s*min\b/i.exec(String(name || ''))
+  return m ? Number(m[1]) : null
+}
+
+export interface ShelfPick { focus: string, minutes: string }
+export const SHELF_ALL: ShelfPick = Object.freeze({ focus: 'all', minutes: 'all' })
+export interface ShelfChip { key: string, count: number }
+
+const focusOf = (name: string) => shelfFocus(name).focus
+const minutesKey = (name: string) => { const n = shelfMinutes(name); return n === null ? '' : String(n) }
+const passes = (name: string, pick: ShelfPick, skip?: 'focus' | 'minutes') =>
+  (skip === 'focus' || pick.focus === 'all' || focusOf(name) === pick.focus)
+  && (skip === 'minutes' || pick.minutes === 'all' || minutesKey(name) === pick.minutes)
+
+/**
+ * The two chip rows. `all`: every shelf workout (which chips exist); `found`: the ones the search
+ * leaves (what each counts). A row's counts follow the other row's pick, so "Lower" with "20" picked
+ * says how many 20-minute Lower workouts there are. A row with one value or none is left out.
+ */
+export function shelfChips(all: ReadonlyArray<{ name: string }>, found: ReadonlyArray<{ name: string }>, pick: ShelfPick = SHELF_ALL): { focus: ShelfChip[], minutes: ShelfChip[] } {
+  const foci: string[] = []
+  const mins = new Set<number>()
+  for (const c of all) {
+    const f = focusOf(c.name)
+    if (f && !foci.includes(f)) foci.push(f)
+    const n = shelfMinutes(c.name)
+    if (n !== null) mins.add(n)
+  }
+  const ordered = [...SHELF_FOCI.filter(f => foci.includes(f)), ...foci.filter(f => !SHELF_FOCI.includes(f))]
+  const forFocus = found.filter(c => passes(c.name, pick, 'focus'))
+  const forMinutes = found.filter(c => passes(c.name, pick, 'minutes'))
+  const focus = ordered.length > 1
+    ? [{ key: 'all', count: forFocus.length }, ...ordered.map(f => ({ key: f, count: forFocus.filter(c => focusOf(c.name) === f).length }))]
+    : []
+  const minutes = mins.size > 1
+    ? [{ key: 'all', count: forMinutes.length }, ...[...mins].sort((a, b) => a - b).map(n => ({ key: String(n), count: forMinutes.filter(c => minutesKey(c.name) === String(n)).length }))]
+    : []
+  return { focus, minutes }
+}
+
+/** The workouts the chips picked leave, in their order. */
+export function filterShelf<T extends { name: string }>(items: readonly T[], pick: ShelfPick = SHELF_ALL): T[] {
+  return items.filter(c => passes(c.name, pick))
+}
+
+/** Whether any chip other than All is picked. */
+export const shelfPicked = (pick: ShelfPick): boolean => pick.focus !== 'all' || pick.minutes !== 'all'
+
+/** The words of a search, each in the name (a number matches a whole number in it: "2" is not "20"). */
+export function searchShelf<T extends { name: string }>(items: readonly T[], query: string): T[] {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return [...items]
+  return items.filter(c => {
+    const name = c.name.toLowerCase()
+    return words.every(w => (/^\d+$/.test(w) ? new RegExp(`(^|\\D)0*${Number(w)}(\\D|$)`).test(name) : name.includes(w)))
+  })
+}

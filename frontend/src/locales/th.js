@@ -6291,6 +6291,7 @@ export default {
   "Voice start and stop": "เริ่มและหยุดด้วยเสียง",
   "Listening for “start set” and “stop”": "กำลังฟัง “start set” และ “stop”",
   "Not listening right now": "ตอนนี้ไม่ได้ฟัง",
+  "Search Vitruvian workouts": "ค้นหาการฝึก Vitruvian",
   "Starting to listen…": "กำลังเริ่มฟัง…",
   "Listening. Connect the machine to start a set by voice.": "กำลังฟัง เชื่อมต่อเครื่องเพื่อเริ่มเซ็ตด้วยเสียง",
   "Voice start and stop is not available here.": "ที่นี่ใช้การเริ่มและหยุดด้วยเสียงไม่ได้",

@@ -6246,6 +6246,7 @@ export default {
   "Voice start and stop": "Spuštění a zastavení hlasem",
   "Listening for “start set” and “stop”": "Poslouchám „start set“ a „stop“",
   "Not listening right now": "Teď neposlouchám",
+  "Search Vitruvian workouts": "Hledat tréninky Vitruvian",
   "Starting to listen…": "Začíná poslouchat…",
   "Listening. Connect the machine to start a set by voice.": "Poslouchá. Připojte stroj, abyste mohli spustit sérii hlasem.",
   "Voice start and stop is not available here.": "Spuštění a zastavení hlasem tu není k dispozici.",

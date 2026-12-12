@@ -53,7 +53,8 @@ import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRo
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
 import { isTrainerSession, canJoin, newTrainerSession, doneRows, sessionIdle, sessionEntryOf, appendToSession } from '../lib/trainer-session.ts'
 import { honestEnd } from '../lib/forgotten-workout.js'
-import { soloRoutines, startRun, afterSet, nextStep, runFinished } from '../lib/solo-plan.ts'
+import { soloRoutines, startRun, afterSet, nextStep, runFinished, shelfChips, filterShelf, shelfPicked, SHELF_ALL } from '../lib/solo-plan.ts'
+import FilterChips from '../components/FilterChips.jsx'
 import SoloRoutineSheet from '../components/SoloRoutineSheet.jsx'
 import { effectiveRoutines } from '../lib/history.js'
 import { todayISO } from '../lib/format.js'
@@ -231,6 +232,8 @@ function Trainer({ pass, onGateLost }) {
   const [solo, setSolo] = useState(null)
   /** The search on each shelf of the class list: { [shelf]: text }. */
   const [classQuery, setClassQuery] = useState({})
+  /** The Vitruvian only shelf's chips (focus and length), kept while the screen is open. */
+  const [shelfPick, setShelfPick] = useState(SHELF_ALL)
   const [lastClass, setLastClass] = useState(readLastClass)
   const [setupProblem, setSetupProblem] = useState('')
   const [lines, setLines] = useState([])
@@ -749,10 +752,19 @@ function Trainer({ pass, onGateLost }) {
   }
   // Shelves (owner, 2026-12-11): the classes, then "Vitruvian only" (lib/trainer-classes.ts shelvesOf),
   // each with its own search and "Next class" once it holds CLASS_SEARCH_FROM or more.
+  // The Vitruvian only shelf also has the chip rows (lib/solo-plan.ts shelfChips): the search narrows
+  // within the chips picked, and a chip picked lists its workouts without a search.
   const shelves = shelvesOf(classes).map(sh => {
     const q = classQuery[sh.key] || ''
     const many = sh.items.length >= CLASS_SEARCH_FROM
-    return { ...sh, q, many, upcoming: nextClass(sh.items, lastClass), shown: many ? (q.trim() ? findClasses(sh.items, q).slice(0, CLASS_LIST_MAX) : []) : sh.items }
+    const vit = sh.key === 'vitruvian'
+    const pick = vit ? shelfPick : SHELF_ALL
+    const searched = q.trim() ? findClasses(sh.items, q) : sh.items
+    const chips = vit ? shelfChips(sh.items, searched, pick) : { focus: [], minutes: [] }
+    const picked = shelfPicked(pick)
+    const narrowed = filterShelf(searched, pick)
+    const shown = !many ? narrowed : q.trim() ? narrowed.slice(0, CLASS_LIST_MAX) : picked ? narrowed : []
+    return { ...sh, q, many, chips, picked, upcoming: nextClass(sh.items, lastClass), shown }
   })
   const classSubtitle = c => {
     const ss = supersetCount(c)
@@ -1457,12 +1469,16 @@ function Trainer({ pass, onGateLost }) {
           machine's exercise and settings from that slot, and the routine's other exercises as the
           group circuit's stations with its rounds; then people are added and Start training. */}
       {shownView === 'classes' && !rot && shelves.map(sh => <Section key={sh.key} title={sh.key === 'vitruvian' ? t('Vitruvian only') : t('Classes')} footer={sh.key === 'classes' ? t('One tap loads the machine exercise and the stations. Then add people and tap Start training.') : undefined} className={`vt-shelf-${sh.key}`}>
-        {sh.many && <div className="vt-pad">
-          <input className="input" type="search" value={sh.q} onChange={e => { const v = e.target.value; setClassQuery(q => ({ ...q, [sh.key]: v })) }} placeholder={t('Search classes: number, focus or level')} aria-label={t('Search classes: number, focus or level')} data-class-search={sh.key} />
+        {(sh.many || sh.chips.focus.length > 0 || sh.chips.minutes.length > 0) && <div className="vt-pad vt-shelf-bar cxp-bar" data-shelf-bar={sh.key}>
+          {sh.many && <input className="input" type="search" value={sh.q} onChange={e => { const v = e.target.value; setClassQuery(q => ({ ...q, [sh.key]: v })) }} placeholder={t('Search classes: number, focus or level')} aria-label={t('Search classes: number, focus or level')} data-class-search={sh.key} />}
+          <FilterChips chips={sh.chips.focus} picked={shelfPick.focus} onPick={k => setShelfPick(p => ({ ...p, focus: k }))}
+            labelOf={k => k === 'all' ? t('All') : k} label={t('Focus')} attr="shelf-focus" />
+          <FilterChips chips={sh.chips.minutes} picked={shelfPick.minutes} onPick={k => setShelfPick(p => ({ ...p, minutes: k }))}
+            labelOf={k => k === 'all' ? t('All') : t('{0} min', k)} label={t('Duration')} attr="shelf-minutes" />
         </div>}
-        {sh.many && sh.upcoming && !sh.q.trim() && <Row key="class-next" icon="list" title={t('Next class: {0}', sh.upcoming.name)} subtitle={classSubtitle(sh.upcoming)} onClick={() => pickClass(sh.upcoming)} accessory="chevron" className="vt-next-class" />}
+        {sh.many && sh.upcoming && !sh.q.trim() && !sh.picked && <Row key="class-next" icon="list" title={t('Next class: {0}', sh.upcoming.name)} subtitle={classSubtitle(sh.upcoming)} onClick={() => pickClass(sh.upcoming)} accessory="chevron" className="vt-next-class" />}
         {sh.shown.map(c => <Row key={`class-${c.id}`} icon="list" title={c.name} subtitle={classSubtitle(c)} onClick={() => pickClass(c)} accessory="chevron" />)}
-        {sh.many && sh.q.trim() && !sh.shown.length && <div className="vt-pad sub">{t('No class matches that.')}</div>}
+        {(sh.q.trim() || sh.picked) && !sh.shown.length && <div className="vt-pad sub" data-shelf-none>{t('No class matches that.')}</div>}
       </Section>)}
       {shownWay === 'group' && !rot && selClass && (shownView === 'lift' || selClass.parts.length > 1) && <ClassPartBar cls={selClass} part={classSel.part} onNext={nextCircuit} onList={shownView === 'lift' && classes.length ? () => setView('classes') : null} />}
 
@@ -1552,6 +1568,10 @@ const STOP_ROOM_CSS = `
 const CSS = `
 .vt { padding-bottom: 24px; }
 .vt-hdr { position: sticky; top: var(--sat, 0px); z-index: 55; justify-content: flex-start; align-items: center; margin: 0 -4px 6px; padding: 6px 4px; background: var(--bg, #fff); }
+/* The Vitruvian only shelf's search and chips stay under the header while its list scrolls (the cable picker's bar). */
+.vt-shelf-bar { position: sticky; top: calc(var(--sat, 0px) + 58px); z-index: 4; background: var(--surface, var(--bg, #fff)); padding-top: 8px; padding-bottom: 8px; box-shadow: none; }
+/* .sect-b clips with overflow: hidden, which would make it the bar's scroll box (never sticking); clip keeps the corners without that. */
+.vt-shelf-vitruvian .sect-b { overflow: clip; }
 .vt-gear { margin-left: auto; flex: none; }
 .vt-cam-b { flex: none; }
 .vt-cam-b.on { background: var(--orange); color: #fff; }

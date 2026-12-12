@@ -299,6 +299,16 @@ filter button: <Vitruvian Only> <My Routines>"), each with its count: **Vitruvia
 Vitruvian only shelf (the same workouts Group lists there), by focus ("Vitruvian · Lower · 20 min · 1"
 is Lower); **My routines** is every other routine Solo can run. The last chip is kept
 (`mjh_vitruvian_run_filter_v1`), My routines the first time (`soloSheetLists`, `SoloRoutineSheet.jsx`).
+Vitruvian only has its own sticky bar (owner, 2026-12-11: "a small filter on the top of the Vitruvian
+routines for the grouping, like you did for the body parts for exercise"): a search and the cable
+picker's chip rows (`components/FilterChips.jsx`, the same element the picker now uses), one by focus
+(All, Lower, Upper Push, Upper Pull, Full Body, Glutes + Core; a focus not in that list comes after)
+and one by length (All, 20, 30, 45 min), read from the name (`solo-plan.ts` `shelfChips`,
+`filterShelf`, `shelfMinutes`). Each chip has its count, which follows the search and the other row;
+a row with one value is left out. The search narrows within the chips picked. The picks are kept while
+the sheet is open (and in Group while the screen is open). Group's Vitruvian only shelf has the same
+rows under its search; a chip picked lists its workouts even before a search, and "Next class" shows
+only with nothing picked.
 A shelf workout in Solo runs the way Group runs it, with the same class stepping (`useClass`,
 `nextCircuit`, the same bar): A1 round 1, A2 round 1, A1 round 2, sides one after the other, each set
 you lift moves it on, Next set skips, and A1 round 2 comes back at the weight you set on A1. Save to a routine is in Solo and Group. **Group** is the class list, the Vitruvian only shelf

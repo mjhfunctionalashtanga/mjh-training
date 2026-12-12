@@ -6273,6 +6273,7 @@ export default {
   "Voice start and stop": "語音開始與停止",
   "Listening for “start set” and “stop”": "正在聆聽「start set」和「stop」",
   "Not listening right now": "目前沒有在聆聽",
+  "Search Vitruvian workouts": "搜尋 Vitruvian 訓練",
   "Starting to listen…": "正在開始聆聽…",
   "Listening. Connect the machine to start a set by voice.": "正在聆聽。連接器材即可用語音開始一組。",
   "Voice start and stop is not available here.": "這裡無法使用語音開始與停止。",
