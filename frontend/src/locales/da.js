@@ -6334,4 +6334,5 @@ export default {
   "vs your best": "mod dit bedste",
   "{0} said not now.": "{0} sagde ikke nu.",
   "{0} wants to join from home": "{0} vil være med hjemmefra",
+  "Live classes": "Livehold",
 }

@@ -6398,4 +6398,5 @@ export default {
   "vs your best": "против вашего лучшего",
   "{0} said not now.": "{0} ответил: не сейчас.",
   "{0} wants to join from home": "{0} хочет присоединиться из дома",
+  "Live classes": "Живые занятия",
 }

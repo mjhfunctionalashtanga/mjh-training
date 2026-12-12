@@ -15,9 +15,14 @@ import {
   JOINED_KEY, QUEUE_KEY,
 } from '../lib/together.ts'
 
-/** The host's own "people at home may see this name" answers, per studio person (the rotation's id), kept on this device. */
+/**
+ * The host's own "people at home may see this name" answers for ONE session: `{ sid, ok: { ref: true } }`,
+ * kept on this device so a reload mid-class keeps them. A new session starts with none (a guest's
+ * ref like `guest:1` is next week's different guest), and ending the session drops them.
+ */
 export const NAMES_KEY = 'mjh_together_names_v1'
-const readNames = () => { try { const v = JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } }
+const readNames = () => { try { const v = JSON.parse(localStorage.getItem(NAMES_KEY) || 'null'); return v && typeof v.sid === 'string' && v.ok && typeof v.ok === 'object' ? v : { sid: '', ok: {} } } catch { return { sid: '', ok: {} } } }
+const writeNames = v => { try { if (v && Object.keys(v.ok).length) localStorage.setItem(NAMES_KEY, JSON.stringify(v)); else localStorage.removeItem(NAMES_KEY) } catch { /* this visit only */ } }
 
 const readJoined = key => { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v && typeof v.id === 'string' ? v : null } catch { return null } }
 const writeJoined = (key, v) => { try { if (v) localStorage.setItem(key, JSON.stringify(v)); else localStorage.removeItem(key) } catch { /* this visit only */ } }
@@ -37,6 +42,8 @@ export function useTogether({ api, meId }) {
   const [ended, setEnded] = useState(false)
   const [problem, setProblem] = useState('')
   const [names, setNames] = useState(readNames)
+  // Only this session's answers count.
+  const okFor = sid => (names.sid && names.sid === sid ? names.ok : {})
   const snapRef = useRef(null)
   snapRef.current = snap
   const joinedRef = useRef(joined)
@@ -66,7 +73,7 @@ export function useTogether({ api, meId }) {
     const ch = createChannel({
       get: (since, wait) => tg.current.get(joined.id, since, wait),
       onSnap: take,
-      onEnd: () => { setEnded(true); writeJoined(storeKey, null); queue.current.dropSession(joined.id); setJoined(null) },
+      onEnd: () => { setEnded(true); writeJoined(storeKey, null); queue.current.dropSession(joined.id); if (joined.role === 'host') { writeNames(null); setNames({ sid: '', ok: {} }) } setJoined(null) },
     })
     channel.current = ch
     void queue.current.flush()
@@ -123,11 +130,14 @@ export function useTogether({ api, meId }) {
       if (s && s.role === 'host') tg.current.admit(s.id, wk, yes).then(take, () => {})
     },
     /** The host's own yes for showing a studio person's name to people at home (kept on this device). */
-    nameOk: ref => names[ref] === true,
+    nameOk: ref => okFor(snapRef.current?.id)[ref] === true,
     setNameOk(ref, on) {
-      const next = { ...readNames() }
-      if (on) next[ref] = true; else delete next[ref]
-      try { localStorage.setItem(NAMES_KEY, JSON.stringify(next)) } catch { /* this visit only */ }
+      const sid = snapRef.current?.id
+      if (!sid) return
+      const ok = { ...okFor(sid) }
+      if (on) ok[ref] = true; else delete ok[ref]
+      const next = { sid, ok }
+      writeNames(next)
       setNames(next)
     },
     namesKey: JSON.stringify(names),
@@ -138,6 +148,7 @@ export function useTogether({ api, meId }) {
       setSnap(null)
       if (!j) return
       queue.current.dropSession(j.id)
+      if (j.role === 'host') { writeNames(null); setNames({ sid: '', ok: {} }) }
       try { await (j.role === 'host' ? tg.current.end(j.id) : tg.current.leave(j.id)) } catch { /* it ends by itself within 3 h */ }
     },
     dismissEnded() { setEnded(false) },
@@ -146,7 +157,8 @@ export function useTogether({ api, meId }) {
       const s = snapRef.current
       // Only the phone that started it runs the studio machine; the host's other devices only show.
       if (!s || s.role !== 'host' || s.ended || !joinedRef.current?.owner) return
-      const withNames = studio.map(p => (names[p.ref] === true ? { ...p, nameOk: true } : p))
+      const ok = okFor(s.id)
+      const withNames = studio.map(p => (ok[p.ref] === true ? { ...p, nameOk: true } : p))
       const k = JSON.stringify([s.id, withNames, cls])
       if (k === lastStudio.current) return
       lastStudio.current = k
@@ -260,7 +272,8 @@ export function TogetherTurn({ snap }) {
 }
 
 /** In Group: start a session, join one with a code, or the session you are in. */
-export function TogetherPanel({ tg }) {
+/** `waiting`: show who asks to join here too (off where the lift view already shows it). */
+export function TogetherPanel({ tg, waiting = true }) {
   const [code, setCode] = useState('')
   const [peek, setPeek] = useState(null)
   const s = tg.snap
@@ -322,6 +335,7 @@ export function TogetherPanel({ tg }) {
         </div>
       </div>}
       {!host && <p>{t('In {0}’s session.', s.host)}</p>}
+      {waiting && <TogetherWaiting tg={tg} />}
       <TogetherTurn snap={s} />
       {order.length > 0 && <ol className="tg-order" data-together-order>
         {order.map((p, i) => <li key={p.key} className={s.turn === p.key ? 'on' : ''} data-order-key={p.key}>

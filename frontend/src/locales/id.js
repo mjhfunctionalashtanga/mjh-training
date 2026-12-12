@@ -6359,4 +6359,5 @@ export default {
   "vs your best": "dibanding rekormu",
   "{0} said not now.": "{0} bilang jangan sekarang.",
   "{0} wants to join from home": "{0} ingin ikut dari rumah",
+  "Live classes": "Kelas langsung",
 };

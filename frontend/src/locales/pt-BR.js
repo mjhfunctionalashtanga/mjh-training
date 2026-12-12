@@ -4802,6 +4802,7 @@ export const PT_BR_OVERRIDES = {
   "vs your best": "contra seu melhor",
   "{0} said not now.": "{0} disse agora não.",
   "{0} wants to join from home": "{0} quer entrar de casa",
+  "Live classes": "Aulas ao vivo",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

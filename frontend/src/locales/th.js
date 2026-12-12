@@ -6405,4 +6405,5 @@ export default {
   "vs your best": "เทียบกับสถิติของคุณ",
   "{0} said not now.": "{0} บอกว่ายังไม่ใช่ตอนนี้",
   "{0} wants to join from home": "{0} อยากเข้าร่วมจากบ้าน",
+  "Live classes": "คลาสสด",
 }

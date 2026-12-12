@@ -6394,4 +6394,5 @@ export default {
   "vs your best": "face ao teu melhor",
   "{0} said not now.": "{0} disse agora não.",
   "{0} wants to join from home": "{0} quer juntar-se a partir de casa",
+  "Live classes": "Aulas ao vivo",
 }

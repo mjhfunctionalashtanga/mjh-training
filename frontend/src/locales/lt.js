@@ -6390,4 +6390,5 @@ export default {
   "vs your best": "prieš tavo rekordą",
   "{0} said not now.": "{0} pasakė: ne dabar.",
   "{0} wants to join from home": "{0} nori prisijungti iš namų",
+  "Live classes": "Tiesioginės treniruotės",
 }

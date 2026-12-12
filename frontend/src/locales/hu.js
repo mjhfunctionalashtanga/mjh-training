@@ -6397,4 +6397,5 @@ export default {
   "vs your best": "a legjobbadhoz képest",
   "{0} said not now.": "{0} azt mondta: most nem.",
   "{0} wants to join from home": "{0} otthonról csatlakozna",
+  "Live classes": "Élő órák",
 }

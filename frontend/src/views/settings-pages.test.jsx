@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('../store/useStore.js', () => {
   const useStore = selector => selector ? selector(mocks.snapshot()) : mocks.snapshot()
   useStore.getState = mocks.snapshot
+  useStore.setState = fn => { const next = typeof fn === 'function' ? fn(mocks.snapshot()) : fn; if (next.user !== undefined) mocks.user = next.user }
   return { useStore, DEF: { reminder: { time: '17:30' } }, hasData: () => false }
 })
 vi.mock('../store/useUI.js', () => {
@@ -185,6 +186,26 @@ describe('the root', () => {
     mount()
     expect(titles()).toContain('Zepp OS watch')
     expect(titles()).not.toContain('Watches')
+  })
+
+  it('Vitruvian build: any signed-in member, phone app too, has "Show my first name in live classes", off by default', async () => {
+    vi.stubEnv('VITE_VITRUVIAN', '1')
+    const { api } = await import('../lib/api.js')
+    api.mockClear()
+    mocks.user = { id: 'u1', name: 'Dana' }
+    for (const mobile of [false, true]) {
+      mocks.MOBILE = mobile
+      for (const page of [null, 'account']) {
+        mount(page)
+        if (host.querySelector('[data-live-name]')) break
+      }
+      const sw = host.querySelector('[data-live-name]')
+      expect(sw, mobile ? 'phone' : 'browser').not.toBeNull()
+      expect(sw.getAttribute('aria-checked') ?? String(sw.checked)).toBe('false')
+    }
+    await act(async () => { host.querySelector('[data-live-name]').click() })
+    expect(api.mock.calls.filter(([p]) => p === '/api/me/live-name').map(([, o]) => JSON.parse(o.body))).toEqual([{ on: true }])
+    vi.unstubAllEnvs()
   })
 
   it('a row opens its page; the Coach row opens the phone Coach setup; the card opens Account', () => {

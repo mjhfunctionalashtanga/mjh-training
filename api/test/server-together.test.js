@@ -384,3 +384,32 @@ test('most improved, by itself', () => {
     { a: [{ reps: 10, loadKg: 10, exId: 'x', best: 50 }], b: [{ reps: 10, loadKg: 10, exId: 'x', best: 50 }] });
   assert.deepEqual(b.map(r => [r.name, r.rank, r.improvedPct]), [['Ana', 1, 100], ['Ben', 1, 100], ['Cy', 3, null]]);
 });
+
+test('approval: full at 4 from home, and who waits or was told "not now" survives a restart', async t => {
+  const h = await start(t);
+  const { id, code } = (await h.call('u_host', 'POST', '/api/together/sessions', {})).body;
+  for (const x of ['a', 'b', 'c']) await letIn(h.call, 'u_host', 'u_f' + x, code, id);
+  // Tim and Pia ask while there is room; then the fourth seat goes.
+  await h.call('u_tim', 'POST', '/api/together/join', { code, confirm: true });
+  await h.call('u_plain', 'POST', '/api/together/join', { code, confirm: true });
+  await letIn(h.call, 'u_host', 'u_fd', code, id).catch(() => null);
+  const waiting = (await h.call('u_host', 'GET', S(id))).body.waiting;
+  const tim = waiting.find(w => w.name === 'Tim'), pia = waiting.find(w => w.name === 'Pia');
+  // Full: asking now is refused, and "Let in" says so; Tim keeps waiting.
+  assert.equal((await h.call('u_admin', 'POST', '/api/together/join', { code, confirm: true })).body.code, 'full');
+  const full = await h.call('u_host', 'POST', S(id) + '/admit', { wk: tim.wk, admit: true });
+  assert.deepEqual([full.status, full.body.code], [409, 'full']);
+  await h.call('u_host', 'POST', S(id) + '/admit', { wk: pia.wk, admit: false });
+  // A redeploy: Tim still waits, Pia still hears "not now", and neither is in the class.
+  h.child.kill('SIGKILL');
+  const h2 = await boot(t, h.dataDir);
+  assert.equal((await h2.call('u_tim', 'GET', S(id))).body.role, 'waiting');
+  assert.equal((await h2.call('u_plain', 'GET', S(id))).body.role, 'declined');
+  const host = (await h2.call('u_host', 'GET', S(id))).body;
+  assert.deepEqual(host.waiting.map(w => w.name), ['Tim']);
+  assert.equal(host.people.some(p => p.name === 'Tim' || p.name === 'Pia'), false);
+  // A seat frees up: now Tim can be let in.
+  assert.equal((await h2.call('u_fa', 'POST', S(id) + '/leave', {})).status, 200);
+  assert.equal((await h2.call('u_host', 'POST', S(id) + '/admit', { wk: host.waiting[0].wk, admit: true })).status, 200);
+  assert.equal((await h2.call('u_tim', 'GET', S(id))).body.role, 'remote');
+});

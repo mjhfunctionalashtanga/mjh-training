@@ -6441,4 +6441,5 @@ export default {
   "vs your best": "mot ditt bästa",
   "{0} said not now.": "{0} sa inte nu.",
   "{0} wants to join from home": "{0} vill vara med hemifrån",
+  "Live classes": "Livepass",
 }

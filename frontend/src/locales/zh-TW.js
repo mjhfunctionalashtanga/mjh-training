@@ -6387,4 +6387,5 @@ export default {
   "vs your best": "對比你的最佳",
   "{0} said not now.": "{0} 說現在不行。",
   "{0} wants to join from home": "{0} 想從家裡加入",
+  "Live classes": "直播課",
 }

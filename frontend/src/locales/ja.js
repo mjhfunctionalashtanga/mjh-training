@@ -6326,4 +6326,5 @@ export default {
   "vs your best": "自己ベスト比",
   "{0} said not now.": "{0} は「今はだめ」と言いました。",
   "{0} wants to join from home": "{0} が自宅から参加したいそうです",
+  "Live classes": "ライブクラス",
 }

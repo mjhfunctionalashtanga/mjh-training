@@ -163,7 +163,7 @@ describe('the host', () => {
     await click('[data-name-toggle="u1"]')
     await tick(50)
     expect(server.posted('/people').at(-1).body.studio).toEqual([{ ref: 'u1', name: 'Michael Hall', nameOk: true }])
-    expect(JSON.parse(localStorage.getItem('mjh_together_names_v1'))).toEqual({ u1: true })
+    expect(JSON.parse(localStorage.getItem('mjh_together_names_v1'))).toEqual({ sid: SID, ok: { u1: true } })
     // Both boards: tabs on the screen, both on the TV.
     await server.publish({
       board: [{ key: 's1', name: 'Michael', where: 'studio', num: 1, rank: 1, points: 10, sets: 1, reps: 10, movedKg: 0, echoPeakKg: 0, heartPoints: 0 }],
@@ -175,6 +175,13 @@ describe('the host', () => {
     expect(last().together.heads).toMatchObject({ work: 'Most work', improved: 'Most improved' })
     // None of it wrote to the machine.
     expect(landed.length).toBe(before)
+    // The host's yes is for this session only: ending it forgets it, and the next one starts without.
+    await click('[data-together-leave]')
+    expect(localStorage.getItem('mjh_together_names_v1')).toBeNull()
+    localStorage.setItem('mjh_together_names_v1', JSON.stringify({ sid: 'ts_OLDOLDOLDOLDOLDO', ok: { u1: true } }))
+    await click('[data-together-start-session]')
+    await tick(50)
+    expect(server.posted('/people').at(-1).body.studio).toEqual([{ ref: 'u1', name: 'Michael Hall' }])
   }, 20_000)
 
   it('a set on the studio machine: the live count goes up, then the result (kg internally), and the TV shows the set itself', async () => {

@@ -167,8 +167,9 @@ studio (the host's devices) sees every name; people at home always show by first
 
 **Two boards, side by side** (owner, 2026-12-11: "both"): **Most work** (below) and **Most
 improved**. On the phone they are two tabs; on the TV they stand side by side on a landscape screen
-and stacked on a vertical one (with no "Most improved" rows yet, "Most work" takes the whole area
-with every column).
+and stacked on a vertical one. Beside "Most improved", "Most work" keeps rank, name, points, reps
+and kg moved (Echo peak and heart give way to the half width); until anyone has a "Most improved"
+number (before the first set), "Most work" takes the whole area with every column.
 
 Worked out on the server from the results (`api/together-score.js`, tests in
 `api/test/server-together.test.js`), sent in every snapshot, so every screen shows the same

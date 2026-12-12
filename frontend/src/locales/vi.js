@@ -6360,4 +6360,5 @@ export default {
   "vs your best": "so với tốt nhất của bạn",
   "{0} said not now.": "{0} nói để sau.",
   "{0} wants to join from home": "{0} muốn tham gia từ nhà",
+  "Live classes": "Lớp trực tiếp",
 };

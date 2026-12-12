@@ -6360,4 +6360,5 @@ export default {
   "vs your best": "در برابر بهترینت",
   "{0} said not now.": "{0} گفت الان نه.",
   "{0} wants to join from home": "{0} می‌خواهد از خانه بپیوندد",
+  "Live classes": "کلاس‌های زنده",
 }

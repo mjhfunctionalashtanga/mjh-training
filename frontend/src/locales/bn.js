@@ -6473,4 +6473,5 @@ export default {
   "vs your best": "আপনার সেরার তুলনায়",
   "{0} said not now.": "{0} বললেন এখন নয়।",
   "{0} wants to join from home": "{0} বাড়ি থেকে যোগ দিতে চান",
+  "Live classes": "লাইভ ক্লাস",
 }

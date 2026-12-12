@@ -840,8 +840,8 @@ final class TrainerTVTile: UIView {
 /**
  * The leaderboards between sets (owner, 2026-12-11: both): "Most work" (rank, name, points, reps,
  * moved, Echo peak, heart points) and "Most improved" (rank, name, % against their own best, sets).
- * Side by side on a landscape TV, stacked on a vertical one; with no "Most improved" rows, "Most
- * work" alone takes the area with every column. Every word and number comes from the page
+ * Side by side on a landscape TV, stacked on a vertical one. Until someone has a "Most improved"
+ * number (no set yet), "Most work" alone takes the area with every column. Every word and number comes from the page
  * (lib/together.ts tvTogether); this only lays out.
  */
 final class TrainerTVBoard: UIView {
@@ -886,7 +886,8 @@ final class TrainerTVBoard: UIView {
     func apply(title t: String, sub s: String, heads: [String: Any], rows list: [[String: Any]], improved imp: [[String: Any]] = []) {
         title.text = t
         sub.text = s
-        both = !imp.isEmpty
+        // Both boards once someone has a "Most improved" number; until then "Most work" alone, every column.
+        both = imp.contains { !((($0["pct"] as? String) ?? "").isEmpty) }
         work.keys = both ? TrainerTVBoard.workKeysHalf : TrainerTVBoard.workKeys
         work.widths = both ? TrainerTVBoard.workWidthsHalf : TrainerTVBoard.workWidths
         improved.keys = TrainerTVBoard.improvedKeys

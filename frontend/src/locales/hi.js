@@ -6394,4 +6394,5 @@ export default {
   "vs your best": "आपके सबसे अच्छे के मुकाबले",
   "{0} said not now.": "{0} ने कहा अभी नहीं।",
   "{0} wants to join from home": "{0} घर से जुड़ना चाहते हैं",
+  "Live classes": "लाइव क्लास",
 }

@@ -6449,4 +6449,5 @@ export default {
   "vs your best": "مقابل أفضلك",
   "{0} said not now.": "قال {0}: ليس الآن.",
   "{0} wants to join from home": "يريد {0} الانضمام من المنزل",
+  "Live classes": "الحصص المباشرة",
 }

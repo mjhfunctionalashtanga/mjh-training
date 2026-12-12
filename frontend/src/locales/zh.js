@@ -6394,4 +6394,5 @@ export default {
   "vs your best": "对比你的最佳",
   "{0} said not now.": "{0} 说现在不行。",
   "{0} wants to join from home": "{0} 想从家里加入",
+  "Live classes": "直播课",
 }

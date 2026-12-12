@@ -6394,4 +6394,5 @@ export default {
   "vs your best": "내 최고 대비",
   "{0} said not now.": "{0}님이 지금은 안 된다고 했어요.",
   "{0} wants to join from home": "{0}님이 집에서 참여하고 싶어 해요",
+  "Live classes": "라이브 수업",
 }

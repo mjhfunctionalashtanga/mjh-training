@@ -1449,7 +1449,7 @@ function Trainer({ pass, onGateLost }) {
 
       {shownWay === 'group' && (!rot || !!cur) && noLogRow}
       {sess.snap && shownView === 'lift' && <TogetherBoard snap={sess.snap} fmtLoad={kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`} compact />}
-      {(shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel tg={sess} />}
+      {(shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel tg={sess} waiting={!(sess.snap && shownView === 'lift')} />}
 
       {shownWay === 'group' && !rot && <TogetherSetup
         candidates={candidates} picked={picked} onToggle={toggle}

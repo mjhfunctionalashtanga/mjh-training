@@ -6360,4 +6360,5 @@ export default {
   "vs your best": "proti tvému maximu",
   "{0} said not now.": "{0} řekl(a): teď ne.",
   "{0} wants to join from home": "{0} se chce připojit z domova",
+  "Live classes": "Živé lekce",
 }

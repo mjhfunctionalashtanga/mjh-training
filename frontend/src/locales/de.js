@@ -6414,4 +6414,5 @@ export default {
   "vs your best": "gegen deine Bestleistung",
   "{0} said not now.": "{0} hat „nicht jetzt“ gesagt.",
   "{0} wants to join from home": "{0} möchte von zu Hause mitmachen",
+  "Live classes": "Live-Kurse",
 }

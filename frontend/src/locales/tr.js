@@ -6394,4 +6394,5 @@ export default {
   "vs your best": "en iyine karşı",
   "{0} said not now.": "{0} şimdi değil dedi.",
   "{0} wants to join from home": "{0} evden katılmak istiyor",
+  "Live classes": "Canlı dersler",
 }
