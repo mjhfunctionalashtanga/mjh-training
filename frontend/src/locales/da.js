@@ -6335,4 +6335,7 @@ export default {
   "{0} said not now.": "{0} sagde ikke nu.",
   "{0} wants to join from home": "{0} vil være med hjemmefra",
   "Live classes": "Livehold",
+  "Circuit done": "Runden er færdig",
+  "Pick a class in Group to run its clock for everyone.": "Vælg et hold under Gruppe for at køre dets ur for alle.",
+  "next: {0}": "næste: {0}",
 }

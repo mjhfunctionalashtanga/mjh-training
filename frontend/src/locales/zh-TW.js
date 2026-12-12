@@ -6388,4 +6388,7 @@ export default {
   "{0} said not now.": "{0} 說現在不行。",
   "{0} wants to join from home": "{0} 想從家裡加入",
   "Live classes": "直播課",
+  "Circuit done": "循環完成",
+  "Pick a class in Group to run its clock for everyone.": "在群組中選一堂課，為大家開始它的計時。",
+  "next: {0}": "下一個：{0}",
 }

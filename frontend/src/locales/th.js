@@ -6406,4 +6406,7 @@ export default {
   "{0} said not now.": "{0} บอกว่ายังไม่ใช่ตอนนี้",
   "{0} wants to join from home": "{0} อยากเข้าร่วมจากบ้าน",
   "Live classes": "คลาสสด",
+  "Circuit done": "จบเซอร์กิตแล้ว",
+  "Pick a class in Group to run its clock for everyone.": "เลือกคลาสในกลุ่มเพื่อเดินนาฬิกาให้ทุกคน",
+  "next: {0}": "ถัดไป: {0}",
 }

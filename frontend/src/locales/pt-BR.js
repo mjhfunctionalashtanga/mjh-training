@@ -4803,6 +4803,9 @@ export const PT_BR_OVERRIDES = {
   "{0} said not now.": "{0} disse agora não.",
   "{0} wants to join from home": "{0} quer entrar de casa",
   "Live classes": "Aulas ao vivo",
+  "Circuit done": "Circuito concluído",
+  "Pick a class in Group to run its clock for everyone.": "Escolha uma aula em Grupo para rodar o relógio dela para todos.",
+  "next: {0}": "depois: {0}",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

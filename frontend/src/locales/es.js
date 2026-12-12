@@ -6395,4 +6395,7 @@ export default {
   "{0} said not now.": "{0} dijo que ahora no.",
   "{0} wants to join from home": "{0} quiere unirse desde casa",
   "Live classes": "Clases en directo",
+  "Circuit done": "Circuito terminado",
+  "Pick a class in Group to run its clock for everyone.": "Elige una clase en Grupo para poner su reloj para todos.",
+  "next: {0}": "siguiente: {0}",
 }

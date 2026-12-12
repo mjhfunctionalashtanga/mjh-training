@@ -6361,4 +6361,7 @@ export default {
   "{0} said not now.": "{0} nói để sau.",
   "{0} wants to join from home": "{0} muốn tham gia từ nhà",
   "Live classes": "Lớp trực tiếp",
+  "Circuit done": "Xong vòng",
+  "Pick a class in Group to run its clock for everyone.": "Chọn một lớp trong Nhóm để chạy đồng hồ cho mọi người.",
+  "next: {0}": "tiếp: {0}",
 };

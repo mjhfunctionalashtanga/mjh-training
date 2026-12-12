@@ -6392,4 +6392,7 @@ export default {
   "{0} said not now.": "{0} відповів: не зараз.",
   "{0} wants to join from home": "{0} хоче приєднатися з дому",
   "Live classes": "Живі заняття",
+  "Circuit done": "Коло завершено",
+  "Pick a class in Group to run its clock for everyone.": "Виберіть заняття в розділі «Група», щоб запустити його таймер для всіх.",
+  "next: {0}": "далі: {0}",
 }

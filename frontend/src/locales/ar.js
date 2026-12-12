@@ -6450,4 +6450,7 @@ export default {
   "{0} said not now.": "قال {0}: ليس الآن.",
   "{0} wants to join from home": "يريد {0} الانضمام من المنزل",
   "Live classes": "الحصص المباشرة",
+  "Circuit done": "انتهت الدائرة",
+  "Pick a class in Group to run its clock for everyone.": "اختر حصة في المجموعة لتشغيل ساعتها للجميع.",
+  "next: {0}": "التالي: {0}",
 }

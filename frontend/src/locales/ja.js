@@ -6327,4 +6327,7 @@ export default {
   "{0} said not now.": "{0} は「今はだめ」と言いました。",
   "{0} wants to join from home": "{0} が自宅から参加したいそうです",
   "Live classes": "ライブクラス",
+  "Circuit done": "サーキット終了",
+  "Pick a class in Group to run its clock for everyone.": "全員にタイマーを流すには、グループでクラスを選んでください。",
+  "next: {0}": "次：{0}",
 }

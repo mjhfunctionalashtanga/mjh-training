@@ -6360,4 +6360,7 @@ export default {
   "{0} said not now.": "{0} bilang jangan sekarang.",
   "{0} wants to join from home": "{0} ingin ikut dari rumah",
   "Live classes": "Kelas langsung",
+  "Circuit done": "Sirkuit selesai",
+  "Pick a class in Group to run its clock for everyone.": "Pilih kelas di Grup untuk menjalankan jamnya bagi semua.",
+  "next: {0}": "berikutnya: {0}",
 };

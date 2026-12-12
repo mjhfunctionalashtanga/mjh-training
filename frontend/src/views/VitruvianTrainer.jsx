@@ -41,7 +41,8 @@ import {
 } from '../lib/machine-rotation.ts'
 import { Button, Row, Section, Segmented, Stepper, Switch } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
-import { useTogether, TogetherPanel, TogetherTurn, TogetherBoard, TogetherWaiting, TOGETHER_SESSION_CSS } from '../components/TogetherSession.jsx'
+import { useTogether, useClockStep, TogetherPanel, TogetherTurn, TogetherBoard, TogetherWaiting, TogetherClock, TOGETHER_SESSION_CSS } from '../components/TogetherSession.jsx'
+import { clockSegments } from '../lib/together-clock.ts'
 import { tvTogether, resultOf, studioOf, bestSetWork } from '../lib/together.ts'
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
@@ -1049,10 +1050,13 @@ function Trainer({ pass, onGateLost }) {
   // video in phase 2 (docs/dev/partner-session.md). Off: no coach tile, and the strip closes up.
   const coachCamOn = false
   const coachName = sess.snap?.role === 'remote' ? sess.snap.host : String(user?.name || '').trim().split(/\s+/)[0] || t('Coach')
-  const tvTogetherState = useMemo(() => tvTogether(sess.snap, { localLifting: running || countdown !== null, coach: coachCamOn ? coachName : null }, {
+  // The shared clock's step: re-renders at each step's end only, so the TV's words follow it.
+  const clockServerNow = useClockStep(sess.snap, sess.offset)
+  const clockStepKey = sess.snap?.clock ? JSON.stringify([sess.snap.clock.idx, sess.snap.clock.anchor, sess.snap.clock.paused, Math.round(clockServerNow / 1000)]) : ''
+  const tvTogetherState = useMemo(() => tvTogether(sess.snap, { localLifting: running || countdown !== null, coach: coachCamOn ? coachName : null, offset: sess.offset, serverNow: clockServerNow }, {
     t, fmtLoad: kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`, fmtPerCable: kgv => `${fmtWeight(kgv, myUnit)} ${myUnit === 'lb' ? t('lb per cable') : t('kg per cable')}`,
     modeName: m => MODE_NAMES[m] || '', zoneColor: z => ZONE_COLORS[z] ?? null,
-  }), [sess.snap, running || countdown !== null, myUnit, user?.name])
+  }), [sess.snap, running || countdown !== null, myUnit, user?.name, clockStepKey])
   const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart, together: tvTogetherState })
   const overlay = { ...liftView, ...(echoKgText !== null ? { kg: echoKgText } : {}), time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
   useEffect(() => {
@@ -1107,6 +1111,24 @@ function Trainer({ pass, onGateLost }) {
   const isHostSession = sess.snap?.role === 'host'
   useEffect(() => { if (isHostSession) sess.publishStudio(studioNow, clsNow) }, [studioKey, isHostSession, sess.snap?.id, sess.namesKey])
   useEffect(() => { if (isHostSession && (cur || inSet)) sess.followStudio(lifterId) }, [cur?.id, inSet, isHostSession])
+  // The shared clock (phase 1b): the class circuit on the rotation, as steps (lib/circuit.js), for
+  // the host's Start the clock. The clock only follows the circuit: a step ending never changes the
+  // rotation, the lifter or the turn (the direction is circuit to clock, never back).
+  const clockPlan = () => {
+    if (!clsNow || !selPart) return null
+    const rt = (routines || []).find(r => String(r.id) === selClass.id)
+    const slots = (rt?.ex || []).filter(e => e?.sg === selPart.sg)
+    const cfg = cleanCircuit(slots[0]?.sgCircuit)
+    const segs = clockSegments(cfg, slots.map(e => ({ name: nameOf(String(e.id), null), sec: Number(e.sec) || 0 })), t)
+    return segs.length ? { segs, part: classSel.part + 1, parts: selClass.parts.length } : null
+  }
+  // The class or the rotation ended (it was on, now it is not): so does the clock.
+  const hadClass = useRef(false)
+  useEffect(() => {
+    const on = !!clsNow
+    if (hadClass.current && !on && isHostSession && sess.isOwner && sess.snap?.clock) sess.clock('stop')
+    hadClass.current = on
+  }, [!!clsNow, isHostSession])
 
   // ---------------------------------------------------------------------------------------------
   // Voice start and stop (owner, 2026-12-11): a setting, off unless switched on (S.vitVoiceCommands,
@@ -1304,6 +1326,7 @@ function Trainer({ pass, onGateLost }) {
     {/* The live session: whose turn, or "Your turn" for someone at home (words only: Start is theirs). */}
     {sess.snap && shownView === 'lift' && <TogetherWaiting tg={sess} />}
     {sess.snap && shownView === 'lift' && <TogetherTurn snap={sess.snap} />}
+    {sess.snap && shownView === 'lift' && <TogetherClock tg={sess} plan={clockPlan} compact />}
 
     {countdown !== null && <div className="vt-count" data-countdown={countdown}>
       {cur && <div className="vt-count-who">{cur.name}</div>}
@@ -1453,7 +1476,7 @@ function Trainer({ pass, onGateLost }) {
 
       {shownWay === 'group' && (!rot || !!cur) && noLogRow}
       {sess.snap && shownView === 'lift' && <TogetherBoard snap={sess.snap} fmtLoad={kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`} compact />}
-      {(shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel tg={sess} waiting={!(sess.snap && shownView === 'lift')} />}
+      {(shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel tg={sess} waiting={!(sess.snap && shownView === 'lift')} clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />}
 
       {shownWay === 'group' && !rot && <TogetherSetup
         candidates={candidates} picked={picked} onToggle={toggle}

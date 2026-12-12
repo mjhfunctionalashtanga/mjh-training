@@ -6361,4 +6361,7 @@ export default {
   "{0} said not now.": "{0} řekl(a): teď ne.",
   "{0} wants to join from home": "{0} se chce připojit z domova",
   "Live classes": "Živé lekce",
+  "Circuit done": "Okruh hotový",
+  "Pick a class in Group to run its clock for everyone.": "Vyber lekci ve Skupině a spusť její hodiny pro všechny.",
+  "next: {0}": "další: {0}",
 }

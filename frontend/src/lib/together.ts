@@ -8,6 +8,8 @@
 // the screen; the lifter presses Start on their own phone, which runs the full safety flow there.
 // A channel that fails (no answer, a redeploy, 401, the session gone) only stops the channel.
 
+import { tvClock, type Clock, type TvClock } from './together-clock.ts'
+
 // ---------------------------------------------------------------------------------------------
 // The shapes (api/together.js)
 
@@ -30,6 +32,8 @@ export interface Snapshot {
   id: string, rev: number, ended: boolean, expires: number, host: string, role: 'host' | 'remote' | 'waiting' | 'declined', you: string | null,
   code?: string, url?: string, waiting?: Waiting[], people: TogetherPerson[], order: string[], turn: string | null, turnAt: number,
   cls: TogetherClass | null, live: Record<string, TogetherLive>, board: BoardRow[], improved?: ImprovedRow[],
+  /** The shared circuit clock (lib/together-clock.ts), and the server's ms as the answer was written. */
+  clock?: Clock | null, now?: number,
 }
 /** `nameOk`: the host says people at home may see this name (for this session). */
 export interface StudioPerson { ref: string, name: string, status?: string, station?: string, stationIndex?: number, nameOk?: boolean }
@@ -67,6 +71,8 @@ export function togetherApi(api: ApiFn) {
     get: (id: string, since?: number, wait = 0) => api(`${at(id)}${since ? `?since=${since}&wait=${wait}` : ''}`, { timeout: (wait + 10) * 1000 }) as Promise<Snapshot>,
     people: (id: string, body: { studio?: StudioPerson[], order?: string[], cls?: TogetherClass | null }) => post(`${at(id)}/people`, body) as Promise<Snapshot>,
     turn: (id: string, body: { key?: string | null, next?: boolean }) => post(`${at(id)}/turn`, body) as Promise<Snapshot>,
+    /** The host: the shared clock (start with the plan's steps, pause, resume, skip, stop). */
+    clock: (id: string, body: { action: 'start' | 'pause' | 'resume' | 'skip' | 'stop', segs?: unknown[], part?: number, parts?: number }) => post(`${at(id)}/clock`, body) as Promise<Snapshot>,
     /** The host: "Let in" (true) or "Not now" (false) for someone waiting. */
     admit: (id: string, wk: string, admit: boolean) => post(`${at(id)}/admit`, { wk, admit }) as Promise<Snapshot>,
     live: (id: string, key: string | null, live: TogetherLive | null) => post(`${at(id)}/live`, { ...(key ? { key } : {}), live }),
@@ -96,6 +102,8 @@ export function createChannel(o: {
   get: (since: number | undefined, wait: number) => Promise<Snapshot>,
   onSnap: (s: Snapshot) => void,
   onEnd: (why: 'ended' | 'gone') => void,
+  /** Every answer's server time (`now`), changed or not: the clock's offset estimate. */
+  onTime?: (serverNow: number) => void,
   wait?: number,
   setTimer?: (fn: () => void, ms: number) => unknown,
   clearTimer?: (h: unknown) => void,
@@ -116,6 +124,7 @@ export function createChannel(o: {
     p.then(s => {
       if (stopped || mine !== gen) return
       fails = 0
+      if (s && typeof s.now === 'number' && o.onTime) { try { o.onTime(s.now) } catch { /* only an estimate */ } }
       if (s && typeof s.rev === 'number') {
         const changed = s.rev !== rev
         rev = s.rev
@@ -310,6 +319,8 @@ export type TvTileRole = 'lifter' | 'coach' | 'partner'
 export interface TvTile { role: TvTileRole, name: string, note: string }
 export interface TvBoardRow { rank: string, name: string, points: string, reps: string, moved: string, echo: string, heart: string, home: boolean }
 export interface TvImprovedRow { rank: string, name: string, pct: string, sets: string, home: boolean }
+/** Who's where: "Lea", "Station 2 · Bench" (or Vitruvian, Up next, At home). */
+export interface TvWhere { name: string, at: string }
 export interface TvTogether {
   /** lift: a set on this machine (the TV's own panel is the lifter tile); turn: someone at home lifts; board: between sets. */
   view: 'lift' | 'turn' | 'board'
@@ -322,6 +333,10 @@ export interface TvTogether {
   board: TvBoardRow[]
   /** "Most improved": against each person's own best. Landscape shows both side by side, a vertical TV stacks them. */
   improved: TvImprovedRow[]
+  /** The shared circuit clock (the TV counts to `endsAt` by itself), or null. */
+  clock: TvClock | null
+  /** Who's where, from the studio rotation (the host publishes it on every change) and the people at home. */
+  where: TvWhere[]
 }
 
 export interface TvWords {
@@ -334,12 +349,28 @@ export interface TvWords {
   zoneColor: (z: number) => string | null
 }
 
-export function classLine(c: TogetherClass | null, t: TvWords['t']): string {
+/** The class line. With the clock running, its round is the clock's (one source of truth). */
+export function classLine(c: TogetherClass | null, t: TvWords['t'], clock?: TvClock | null): string {
   if (!c) return ''
   const parts = [c.name]
   if (c.parts > 1) parts.push(t('Circuit {0} of {1}', c.part, c.parts))
-  if (c.round > 0) parts.push(t('Round {0} of {1}', c.round, c.rounds))
+  if (clock) { if (clock.round) parts.push(clock.round) } else if (c.round > 0) parts.push(t('Round {0} of {1}', c.round, c.rounds))
   return parts.join(' · ')
+}
+
+/**
+ * Who's where, from what this viewer may see (names already anonymised by the server): the studio
+ * people by the rotation's status and station, then the people at home. Done and gone left out.
+ */
+export function whereRows(s: Snapshot | null, t: TvWords['t']): TvWhere[] {
+  if (!s || isWaiting(s)) return []
+  return s.people.filter(p => !p.gone && p.status !== 'done').map(p => ({
+    name: displayName(p, t),
+    at: p.where === 'remote' ? t('At home')
+      : p.status === 'on' ? 'Vitruvian'
+      : p.station ? t('Station {0} · {1}', (p.stationIndex ?? 0) + 1, p.station)
+      : p.status === 'next' ? t('Up next') : t('Waiting for the machine'),
+  }))
 }
 
 /** "+12 %", "−4 %", "0 %", or "" with no set. */
@@ -365,9 +396,10 @@ export function improvedRows(s: Snapshot | null, w: Pick<TvWords, 't'>): TvImpro
  * for no coach tile: the coach (back) camera is a toggle, off by default (owner, 2026-12-11), and
  * with it off only the lifter camera runs, so the tile is not there and the strip closes up.
  */
-export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach: string | null }, w: TvWords): TvTogether | null {
+export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach: string | null, offset?: { offset: number }, serverNow?: number }, w: TvWords): TvTogether | null {
   if (!s || s.ended || isWaiting(s)) return null
   const { t } = w
+  const clock = s.clock && o.offset && typeof o.serverNow === 'number' ? tvClock(s.clock, o.offset, o.serverNow, t) : null
   const now = lifting(s)
   const remoteNow = now && now.person.where === 'remote' ? now : null
   const view: TvTogether['view'] = o.localLifting ? 'lift' : remoteNow ? 'turn' : 'board'
@@ -393,7 +425,7 @@ export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach
   return {
     view,
     title: view === 'turn' && turn ? t('{0}’s turn', turn.name) : view === 'board' ? t('Leaderboard') : '',
-    sub: [classLine(s.cls, t), view === 'board' && up ? t('Up next: {0}', displayName(up, t)) : ''].filter(Boolean).join(' · '),
+    sub: [classLine(s.cls, t, clock), view === 'board' && up ? t('Up next: {0}', displayName(up, t)) : ''].filter(Boolean).join(' · '),
     turn,
     tiles: [
       ...(view === 'turn' && turn ? [{ role: 'lifter' as const, name: turn.name, note: t('Video comes in the next update') }] : []),
@@ -403,5 +435,7 @@ export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach
     heads: { name: t('Name'), points: t('Points'), reps: t('Reps'), moved: t('Moved'), echo: t('Echo peak'), heart: t('Heart'), work: t('Most work'), improved: t('Most improved'), pct: t('vs your best'), sets: t('Sets') },
     board: boardRows(s, w),
     improved: improvedRows(s, w),
+    clock,
+    where: whereRows(s, t),
   }
 }

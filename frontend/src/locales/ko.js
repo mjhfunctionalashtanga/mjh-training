@@ -6395,4 +6395,7 @@ export default {
   "{0} said not now.": "{0}님이 지금은 안 된다고 했어요.",
   "{0} wants to join from home": "{0}님이 집에서 참여하고 싶어 해요",
   "Live classes": "라이브 수업",
+  "Circuit done": "서킷 끝",
+  "Pick a class in Group to run its clock for everyone.": "모두에게 타이머를 돌리려면 그룹에서 수업을 고르세요.",
+  "next: {0}": "다음: {0}",
 }

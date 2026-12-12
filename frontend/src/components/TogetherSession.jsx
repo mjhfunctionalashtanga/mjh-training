@@ -12,8 +12,9 @@ import { Button, Section, Segmented } from './ui.jsx'
 import QrCanvas from './QrCanvas.jsx'
 import {
   togetherApi, createChannel, createResultQueue, createLiveSender, keyOfRef, personOf, yourTurn, displayName, isWaiting, fmtPct,
-  JOINED_KEY, QUEUE_KEY,
+  whereRows, JOINED_KEY, QUEUE_KEY,
 } from '../lib/together.ts'
+import { createOffset, clockNow, stepEndsAt, fmtClock } from '../lib/together-clock.ts'
 
 /**
  * The host's own "people at home may see this name" answers for ONE session: `{ sid, ok: { ref: true } }`,
@@ -62,10 +63,13 @@ export function useTogether({ api, meId }) {
       return tg.current.result(q.sid, key, q.result)
     },
   })
+  // The server's time on this device, from every answer (the shared clock counts with it).
+  const offset = useRef(null)
+  if (!offset.current) offset.current = createOffset()
   const sender = useRef(null)
   if (!sender.current) sender.current = createLiveSender(x => (x.sid ? tg.current.live(x.sid, x.key, x.live) : Promise.resolve()))
 
-  const take = s => { if (s && typeof s.rev === 'number' && (!snapRef.current || snapRef.current.id !== s.id || s.rev >= snapRef.current.rev)) setSnap(s) }
+  const take = s => { if (s && typeof s.now === 'number') offset.current.sample(s.now); if (s && typeof s.rev === 'number' && (!snapRef.current || snapRef.current.id !== s.id || s.rev >= snapRef.current.rev)) setSnap(s) }
 
   useEffect(() => {
     if (!joined) { setSnap(null); return undefined }
@@ -73,6 +77,7 @@ export function useTogether({ api, meId }) {
     const ch = createChannel({
       get: (since, wait) => tg.current.get(joined.id, since, wait),
       onSnap: take,
+      onTime: n => offset.current.sample(n),
       onEnd: () => { setEnded(true); writeJoined(storeKey, null); queue.current.dropSession(joined.id); if (joined.role === 'host') { writeNames(null); setNames({ sid: '', ok: {} }) } setJoined(null) },
     })
     channel.current = ch
@@ -124,6 +129,15 @@ export function useTogether({ api, meId }) {
     },
     /** When this device's part of the session began: a set's "best before" is from before it. */
     since: joined?.at ?? null,
+    /** This is the phone that started the session (it runs the studio machine and the class). */
+    isOwner: !!joined?.owner,
+    /** The server's time on this device (the clock's countdown). */
+    offset: offset.current,
+    /** The host: the shared clock. `start` takes the plan's steps; then pause, resume, skip, stop. */
+    clock(action, extra = {}) {
+      const s = snapRef.current
+      if (s && s.role === 'host' && !s.ended) tg.current.clock(s.id, { action, ...extra }).then(take, () => {})
+    },
     /** The host: "Let in" or "Not now" for someone waiting. */
     admit(wk, yes) {
       const s = snapRef.current
@@ -241,6 +255,71 @@ export function TogetherBoard({ snap, fmtLoad, compact = false }) {
 }
 
 /**
+ * The clock's step changes (and only then): a re-render at each step's end, for what is drawn from
+ * the step (the TV's words). The seconds tick only in TogetherClock, never here.
+ */
+export function useClockStep(snap, offset) {
+  const [, setN] = useState(0)
+  const clock = snap?.clock
+  const serverNow = offset ? offset.now() : Date.now()
+  const ends = clock ? stepEndsAt(clock, serverNow) : null
+  useEffect(() => {
+    if (ends === null) return undefined
+    const h = setTimeout(() => setN(n => n + 1), Math.max(50, ends - serverNow + 50))
+    return () => clearTimeout(h)
+  }, [ends, clock])
+  return serverNow
+}
+
+/**
+ * The shared clock on a phone: the step's time big, its station and the next, the round; who's
+ * where; and for the host, Start / Pause / Resume / Skip / Stop (inline: nothing covers STOP).
+ * `plan()`: the host's class circuit as steps (null: no class to run a clock for). Counts by itself
+ * once a second from the last clock it had, so a dropped connection keeps counting.
+ */
+export function TogetherClock({ tg, plan = null, compact = false }) {
+  const s = tg.snap
+  const [, tick] = useState(0)
+  const clock = s?.clock
+  useEffect(() => {
+    if (!clock) return undefined
+    const iv = setInterval(() => tick(n => n + 1), 1000)
+    return () => clearInterval(iv)
+  }, [clock])
+  if (!s || s.ended || isWaiting(s)) return null
+  const host = s.role === 'host'
+  const n = clockNow(clock, tg.offset.now())
+  const where = compact ? [] : whereRows(s, t)
+  if (!n && !host) return where.length ? <div className="tg-clock" data-together-where><WhoWhere rows={where} /></div> : null
+  const steps = !n && host && plan ? plan() : null // { segs, part, parts }
+  return <div className={'tg-clock' + (compact ? ' compact' : '')} data-together-clock={n ? (n.done ? 'done' : n.paused ? 'paused' : n.step.k) : 'off'}>
+    {n && (n.done
+      ? <div className="tg-clock-line">{t('Circuit done')}</div>
+      : <>
+        <div className="tg-clock-big" data-clock-time>{n.leftMs !== null ? fmtClock(n.leftMs) : fmtClock(n.intoMs)}</div>
+        <div className="tg-clock-line" data-clock-line>{n.step.name}{n.paused ? ` · ${t('Paused')}` : ''}</div>
+        {n.step.next && <div className="sub" data-clock-next>{t('next: {0}', n.step.next)}</div>}
+      </>)}
+    {host && <div className="vt-row" data-clock-controls>
+      {!n && <Button size="small" variant="primary" disabled={!steps?.segs?.length} onClick={() => tg.clock('start', steps)} data-clock-start>{t('Start the clock')}</Button>}
+      {n && !n.done && (n.paused
+        ? <Button size="small" variant="primary" onClick={() => tg.clock('resume')} data-clock-resume>{t('Resume')}</Button>
+        : <Button size="small" onClick={() => tg.clock('pause')} data-clock-pause>{t('Pause')}</Button>)}
+      {n && !n.done && <Button size="small" onClick={() => tg.clock('skip')} data-clock-skip>{t('Skip')}</Button>}
+      {n && <Button size="small" onClick={() => tg.clock('stop')} data-clock-stop>{t('Stop the clock')}</Button>}
+    </div>}
+    {!n && host && !steps?.segs?.length && <p className="sub">{t('Pick a class in Group to run its clock for everyone.')}</p>}
+    {where.length > 0 && <WhoWhere rows={where} />}
+  </div>
+}
+
+function WhoWhere({ rows }) {
+  return <ul className="tg-where" data-who-where>
+    {rows.map((r, i) => <li key={i}><span className="tg-where-name">{r.name}</span><span className="sub">{r.at}</span></li>)}
+  </ul>
+}
+
+/**
  * The host, on the lift view: who asks to join, with "Let in" and "Not now". Inline, never a sheet:
  * it can come mid-set, and nothing covers STOP.
  */
@@ -273,7 +352,7 @@ export function TogetherTurn({ snap }) {
 
 /** In Group: start a session, join one with a code, or the session you are in. */
 /** `waiting`: show who asks to join here too (off where the lift view already shows it). */
-export function TogetherPanel({ tg, waiting = true }) {
+export function TogetherPanel({ tg, waiting = true, plan = null, clock = true }) {
   const [code, setCode] = useState('')
   const [peek, setPeek] = useState(null)
   const s = tg.snap
@@ -337,6 +416,7 @@ export function TogetherPanel({ tg, waiting = true }) {
       {!host && <p>{t('In {0}’s session.', s.host)}</p>}
       {waiting && <TogetherWaiting tg={tg} />}
       <TogetherTurn snap={s} />
+      {clock && <TogetherClock tg={tg} plan={plan} />}
       {order.length > 0 && <ol className="tg-order" data-together-order>
         {order.map((p, i) => <li key={p.key} className={s.turn === p.key ? 'on' : ''} data-order-key={p.key}>
           <span>{displayName(p, t)}{p.where === 'remote' ? ` · ${t('at home')}` : ''}</span>
@@ -389,6 +469,14 @@ export const TOGETHER_SESSION_CSS = `
 .tg-wait-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
 .tg-wait-name { flex: 1 1 12em; font-size: 18px; font-weight: 700; }
 .tg-names { margin: 8px 0; }
+.tg-clock { border-radius: 16px; padding: 10px 14px; margin: 6px 0 10px; background: var(--card, rgba(127,127,127,.08)); }
+.tg-clock-big { font-size: 48px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.tg-clock.compact .tg-clock-big { font-size: 34px; }
+.tg-clock[data-together-clock="rest"] .tg-clock-big, .tg-clock[data-together-clock="prep"] .tg-clock-big { color: var(--orange, #ff9f0a); }
+.tg-clock-line { font-size: 18px; font-weight: 700; }
+.tg-where { list-style: none; margin: 8px 0 0; padding: 0; }
+.tg-where li { display: flex; gap: 10px; align-items: baseline; min-height: 28px; }
+.tg-where-name { font-weight: 700; min-width: 7em; }
 .tg-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; }
 .tg-name-row > span:first-child { font-weight: 700; min-width: 6em; }
 `

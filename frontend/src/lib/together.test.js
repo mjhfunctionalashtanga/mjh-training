@@ -5,8 +5,9 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
   createChannel, createResultQueue, createLiveSender, resultOf, studioOf, yourTurn, lifting, keyOfRef, tvTogether, classLine, sessionGone,
-  displayName, isWaiting, bestSetWork, fmtPct, improvedRows,
+  displayName, isWaiting, bestSetWork, fmtPct, improvedRows, whereRows,
 } from './together.ts'
+import { createOffset } from './together-clock.ts'
 import { createTvPusher } from './lift-camera.ts'
 
 const SRC = fileURLToPath(new URL('..', import.meta.url))
@@ -197,7 +198,7 @@ describe('the TV payload', () => {
 describe('the together files cannot reach a machine', () => {
   // Beside gate.test.js (no lib/vitruvian import): not the machine hook either, nor the rotation's
   // set functions. What they hear is drawn; what happens on a machine is handed to them.
-  for (const f of ['lib/together.ts', 'components/TogetherSession.jsx', 'views/TogetherJoin.jsx']) {
+  for (const f of ['lib/together.ts', 'lib/together-clock.ts', 'components/TogetherSession.jsx', 'views/TogetherJoin.jsx']) {
     it(f, () => {
       const src = readFileSync(SRC + f, 'utf8')
       const specs = [...src.matchAll(/from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]/g)].map(m => m[1] || m[2])
@@ -253,5 +254,42 @@ describe('round 2: waiting, names, most improved', () => {
     expect(bestSetWork(workouts, '0861', { before, unit: 'lb' })).toBeCloseTo(199.6, 1)
     expect(bestSetWork(workouts, 'none', { before })).toBeNull()
     expect(bestSetWork(null, '0861', { before })).toBeNull()
+  })
+})
+
+describe('phase 1b: the clock on the channel, who is where, the TV', () => {
+  const t = (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => String(a[i]))
+  it('every answer gives its server time, changed or not', async () => {
+    const times = []
+    const answers = [snap({ rev: 1, now: 100 }), snap({ rev: 1, now: 200 })]
+    let stop
+    const ch = createChannel({ get: () => (answers.length ? Promise.resolve(answers.shift()) : new Promise(r => { stop = r })), onSnap: () => {}, onEnd: () => {}, onTime: n => times.push(n) })
+    await flush(); await flush()
+    expect(times).toEqual([100, 200])
+    ch.stop(); stop?.(snap())
+  })
+  it("who's where, from the names this viewer may see", () => {
+    const s = snap({ people: [
+      { key: 's1', name: 'Michael', where: 'studio', status: 'on' },
+      { key: 's2', name: '', num: 2, where: 'studio', status: 'stations', station: 'Bench', stationIndex: 1 },
+      { key: 's3', name: 'Ana', where: 'studio', status: 'next' },
+      { key: 's4', name: 'Bo', where: 'studio', status: 'done' },
+      { key: 'r1', name: 'Lea', where: 'remote' },
+      { key: 'r2', name: 'Gone', where: 'remote', gone: true },
+    ] })
+    expect(whereRows(s, t)).toEqual([
+      { name: 'Michael', at: 'Vitruvian' }, { name: 'Studio lifter 2', at: 'Station 2 · Bench' }, { name: 'Ana', at: 'Up next' }, { name: 'Lea', at: 'At home' },
+    ])
+    expect(whereRows(snap({ role: 'waiting', people: s.people }), t)).toEqual([])
+  })
+  it('the TV gets the clock and the round from it, not from the class line', () => {
+    const clock = { segs: [{ k: 'work', sec: 45, m: 1, r: 1, name: 'Station 2 · Bench', next: 'Station 3 · Row' }], idx: 0, anchor: 1_000_000, paused: null }
+    const off = createOffset({ local: () => 999_000 })
+    off.sample(1_000_000, 999_000)
+    const cls = { name: 'Class 12', part: 2, parts: 3, round: 1, rounds: 3, stations: [] }
+    const tv = tvTogether(snap({ clock, cls }), { localLifting: false, coach: null, offset: off, serverNow: 1_002_000 }, words)
+    expect(tv.clock).toMatchObject({ line: 'Station 2 · Bench', next: 'next: Station 3 · Row', big: '0:43', endsAt: 1_044_000, round: 'Round 2 of 2' })
+    expect(tv.sub).toBe('Class 12 · Circuit 2 of 3 · Round 2 of 2')
+    expect(tvTogether(snap({ cls }), { localLifting: false, coach: null }, words).clock).toBeNull()
   })
 })

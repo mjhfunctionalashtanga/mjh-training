@@ -6395,4 +6395,7 @@ export default {
   "{0} said not now.": "{0} 说现在不行。",
   "{0} wants to join from home": "{0} 想从家里加入",
   "Live classes": "直播课",
+  "Circuit done": "循环完成",
+  "Pick a class in Group to run its clock for everyone.": "在小组中选一堂课，为大家开始它的计时。",
+  "next: {0}": "下一个：{0}",
 }

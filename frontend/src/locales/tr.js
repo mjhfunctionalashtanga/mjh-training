@@ -6395,4 +6395,7 @@ export default {
   "{0} said not now.": "{0} şimdi değil dedi.",
   "{0} wants to join from home": "{0} evden katılmak istiyor",
   "Live classes": "Canlı dersler",
+  "Circuit done": "Devre bitti",
+  "Pick a class in Group to run its clock for everyone.": "Herkes için saatini çalıştırmak üzere Grup'ta bir ders seç.",
+  "next: {0}": "sonra: {0}",
 }

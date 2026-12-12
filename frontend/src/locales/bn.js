@@ -6474,4 +6474,7 @@ export default {
   "{0} said not now.": "{0} বললেন এখন নয়।",
   "{0} wants to join from home": "{0} বাড়ি থেকে যোগ দিতে চান",
   "Live classes": "লাইভ ক্লাস",
+  "Circuit done": "সার্কিট শেষ",
+  "Pick a class in Group to run its clock for everyone.": "সবার জন্য ঘড়ি চালাতে গ্রুপে একটি ক্লাস বেছে নিন।",
+  "next: {0}": "পরের: {0}",
 }

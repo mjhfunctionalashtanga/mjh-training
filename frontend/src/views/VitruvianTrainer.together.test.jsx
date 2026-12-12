@@ -185,6 +185,26 @@ describe('the host', () => {
     expect(server.posted('/people').at(-1).body.studio).toEqual([{ ref: 'u1', name: 'Michael Hall' }])
   }, 20_000)
 
+  it('the host: Start the clock needs a class; Pause, Resume, Skip and Stop go to the session', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    known('u1')
+    const landed = await connected()
+    await click('[data-together-start-session]')
+    await tick(50)
+    const before = landed.length
+    expect($('[data-clock-start]').disabled).toBe(true)
+    expect(host.textContent).toContain('Pick a class in Group to run its clock for everyone.')
+    const segs = [{ k: 'work', sec: 45, m: 0, r: 0, name: 'Station 1 · Bench', next: '' }]
+    await server.publish({ now: Date.now(), clock: { segs, idx: 0, anchor: Date.now(), paused: null } })
+    await click('[data-clock-pause]')
+    await server.publish({ now: Date.now(), clock: { segs, idx: 0, anchor: Date.now(), paused: 1000 } })
+    await click('[data-clock-resume]')
+    await click('[data-clock-skip]')
+    await click('[data-clock-stop]')
+    expect(server.posted('/clock').map(p => p.body.action)).toEqual(['pause', 'resume', 'skip', 'stop'])
+    expect(landed.length).toBe(before)
+  }, 20_000)
+
   it('a set on the studio machine: the live count goes up, then the result (kg internally), and the TV shows the set itself', async () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u1')
@@ -271,6 +291,58 @@ describe('someone at home', () => {
     expect(host.textContent).not.toMatch(/undefined/)
   }, 20_000)
 
+  it('the shared clock: counts on her phone and her TV by itself, through a step and an outage, and resyncs', async () => {
+    me = LEA
+    useStore.setState({ user: LEA })
+    localStorage.setItem('mjh_together_joined_v1:u2', JSON.stringify({ id: SID, role: 'remote' }))
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    const tv = fakeTV()
+    setTrainerTVPlugin(tv)
+    const t0 = Date.now()
+    const segs = [{ k: 'work', sec: 10, m: 0, r: 0, name: 'Station 1 · Bench', next: 'Station 2 · Row' }, { k: 'rest', sec: 5, m: 1, r: 0, name: 'Rest', next: 'Station 2 · Row' }, { k: 'work', sec: 30, m: 1, r: 0, name: 'Station 2 · Row', next: '' }]
+    server.snap = server.base({
+      role: 'remote', you: 'r1', code: undefined, url: undefined, now: t0,
+      people: [{ key: 's1', name: 'Michael', where: 'studio', status: 'on' }, { key: 'r1', name: 'Lea', where: 'remote' }], order: ['s1', 'r1'], turn: 's1',
+      clock: { segs, idx: 0, anchor: t0, paused: null },
+    })
+    const landed = await connected()
+    const before = landed.length
+    const last = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
+    expect($('[data-clock-time]').textContent).toBe('0:10')
+    expect($('[data-clock-line]').textContent).toBe('Station 1 · Bench')
+    expect(last().together.clock).toMatchObject({ line: 'Station 1 · Bench', next: 'next: Station 2 · Row' })
+    expect(last().together.where).toEqual([{ name: 'Michael', at: 'Vitruvian' }, { name: 'Lea', at: 'At home' }])
+    // No snapshot comes: the phone counts down, and the step ends on time on the phone and the TV.
+    await tick(4000)
+    expect($('[data-clock-time]').textContent).toBe('0:06')
+    const pushes = tv.update.mock.calls.length
+    await tick(6100)
+    expect($('[data-clock-line]').textContent).toBe('Rest')
+    expect(last().together.clock).toMatchObject({ line: 'Rest', phase: 'rest' })
+    expect(tv.update.mock.calls.length).toBeGreaterThan(pushes)
+    // The server goes away: still counting from the last clock it had.
+    await server.failPoll(err(502))
+    server.fail = err(502)
+    await tick(5000)
+    expect($('[data-clock-line]').textContent).toBe('Station 2 · Row')
+    expect($('[data-clock-time]').textContent).toBe('0:30')
+    // Back: the host skipped meanwhile; the next answer puts every screen where the server is.
+    server.fail = null
+    server.snap = { ...server.snap, rev: server.snap.rev + 1, now: Date.now(), clock: { segs, idx: 2, anchor: Date.now() - 4_000, paused: null } }
+    // The next poll goes after the back-off (16 s here): 20 s into the 30 s step by then.
+    await tick(16_100)
+    expect($('[data-clock-time]').textContent).toBe('0:10')
+    // Paused by the host: held.
+    await server.publish({ now: Date.now(), clock: { segs, idx: 2, anchor: 0, paused: 25_000 } })
+    await tick(3000)
+    expect($('[data-clock-time]').textContent).toBe('0:05')
+    expect($('[data-together-clock]').dataset.togetherClock).toBe('paused')
+    expect(last().together.clock).toMatchObject({ paused: true, endsAt: 0, big: '0:05' })
+    // She has no clock buttons; nothing of it reached the machine.
+    expect($('[data-clock-controls]')).toBeNull()
+    expect(landed.length).toBe(before)
+  }, 30_000)
+
   const joinedAsLea = () => {
     me = LEA
     useStore.setState({ user: LEA })
@@ -344,6 +416,12 @@ describe('safety: nothing from the channel reaches the machine', () => {
     { waiting: [], people: [{ key: 's1', ref: 'u1', name: '', num: 1, where: 'studio' }, { key: 'r9', name: 'Tim', where: 'remote', start: true }], order: ['s1', 'r9'], turn: 'r9' },
     { role: 'declined', waiting: [{ wk: 'w2', name: 'Fa', at: 2 }] },
     { role: 'host', improved: [{ key: 's1', name: '', num: 1, where: 'studio', rank: 1, sets: 1, improvedPct: 1e9 }], board: [{ key: 'r9', name: 'Tim', where: 'remote', rank: 1, points: 5, sets: 1, reps: 5, movedKg: 0, echoPeakKg: 0, heartPoints: 0 }] },
+    // Clocks: a step ending now, a huge one, a negative one, paused, an anchor far off, a server time far off.
+    { now: Date.now(), clock: { segs: [{ k: 'work', sec: 1, m: 0, r: 0, name: 'Start', next: 'start' }, { k: 'work', sec: 1, m: 0, r: 0, name: 'STOP', next: '' }], idx: 0, anchor: Date.now(), paused: null, start: true } },
+    { now: 1e15, clock: { segs: [{ k: 'work', sec: 1e12, m: 0, r: 0, name: 'x', next: '' }], idx: 0, anchor: -1e15, paused: null } },
+    { now: -5, clock: { segs: [{ k: 'rest', sec: -30, m: -1, r: -1, name: '', next: '' }], idx: 7, anchor: 1e18, paused: -100 } },
+    { clock: { segs: [{ k: 'work', sec: null, m: 0, r: 0, name: 'open', next: '' }], idx: 0, anchor: 0, paused: null } },
+    { clock: null },
   ]
   // Failures a live channel survives (a redeploy's 502, a proxy's bare 401 or 404, no answer); the
   // last one is our server saying the session is gone, which stops the channel and nothing else.

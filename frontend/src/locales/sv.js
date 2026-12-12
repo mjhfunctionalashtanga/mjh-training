@@ -6442,4 +6442,7 @@ export default {
   "{0} said not now.": "{0} sa inte nu.",
   "{0} wants to join from home": "{0} vill vara med hemifrån",
   "Live classes": "Livepass",
+  "Circuit done": "Cirkeln klar",
+  "Pick a class in Group to run its clock for everyone.": "Välj ett pass under Grupp för att köra dess klocka för alla.",
+  "next: {0}": "sedan: {0}",
 }

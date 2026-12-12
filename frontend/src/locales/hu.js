@@ -6398,4 +6398,7 @@ export default {
   "{0} said not now.": "{0} azt mondta: most nem.",
   "{0} wants to join from home": "{0} otthonról csatlakozna",
   "Live classes": "Élő órák",
+  "Circuit done": "A kör kész",
+  "Pick a class in Group to run its clock for everyone.": "Válassz órát a Csoportban, hogy mindenkinek fusson az órája.",
+  "next: {0}": "következő: {0}",
 }

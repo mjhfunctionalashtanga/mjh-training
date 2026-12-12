@@ -6391,4 +6391,7 @@ export default {
   "{0} said not now.": "{0} pasakė: ne dabar.",
   "{0} wants to join from home": "{0} nori prisijungti iš namų",
   "Live classes": "Tiesioginės treniruotės",
+  "Circuit done": "Ratas baigtas",
+  "Pick a class in Group to run its clock for everyone.": "Pasirink treniruotę skiltyje Grupė, kad jos laikrodis eitų visiems.",
+  "next: {0}": "toliau: {0}",
 }

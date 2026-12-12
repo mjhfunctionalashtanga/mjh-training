@@ -97,12 +97,47 @@ circuit (phase 1 shows the circuit, round and station names; phase 1b adds the s
 Whenever someone reaches the Vitruvian station and lifts, they show up big on the TV; the rest of
 the time they are tiles or rows on the leaderboard.
 
-What phase 1 does not do: the trainer's Group circuit has no timer of its own (the host ticks
-stations; the workout's `CircuitPlayer` is the only circuit clock, and it is not in the trainer).
-So phase 1 shares the class's position (circuit, round, stations), not a running clock. **Phase 1b**
-moves the circuit clock into the session: the host publishes `{ startedAt, station sec, rest sec }`
-once per circuit and every screen runs the same countdown from it (the TV already runs its own clock
-from `setStart` the same way); a remote person's station card follows it.
+### The shared clock (phase 1b, built; owner, 2026-12-11)
+
+One clock a session, kept on the server (`api/together.js` `POST …/clock`, `clockPos`; the client's
+twin is `lib/together-clock.ts`):
+
+- **The plan.** The trainer's Group circuit had no timer of its own, so the clock's steps come from
+  the class circuit itself, through the workout's circuit clock (`lib/circuit.js` `stepAt`): get
+  ready, work and rest by the routine's circuit settings, each step named "Station 2 · Bench" with
+  the next one. A reps station on a plain circuit has no length: its step **counts up until the
+  host taps Skip** (`sec: null`). At most 400 steps, 4 hours.
+- **The host** starts it from the session panel or the lift view (inline, never a sheet), and has
+  Pause, Resume, Skip and Stop. It stops by itself when the class or the rotation ends. The clock
+  follows the circuit, never the other way: a step ending changes no rotation, lifter, turn or
+  weight.
+- **One time, the server's.** The server stamps every start, pause and skip with its own clock
+  (`anchor`: server ms when step `idx` began; `paused`: ms into it while held). A device's times
+  are ignored.
+- **Every device counts by itself.** Each answer carries the server's time as it is written
+  (`now`); a device's offset is the largest `now − received` of its last 8 answers (a held long poll
+  only makes that smaller, so it never pulls the estimate wrong). The countdown is worked out
+  locally once a second, in the clock card only; the trainer re-renders at a step's end, not every
+  second. Nothing is sent every second.
+- **The TV** gets the step's words and one end time on its own clock, rounded to the second (so a
+  new offset estimate pushes nothing), and counts down to it by itself: big at the top right of the
+  leaderboard ("0:42", "Station 2 · Bench · next: Station 3 · Row"), and a line at the top of the
+  lift and turn panels. A step ending re-pushes the words.
+- **People at home** see the same card on their phone: the time, the station and the next, and
+  who's where.
+- **Who's where** comes from the studio rotation (the host publishes each person's status and
+  station on every change: on the Vitruvian, at Station 2 · Bench, Up next, Waiting for the
+  machine) and the people at home ("At home"). Built on each device from the names it may see, so
+  "Studio lifter 2" stays a number. On the TV it fills the who's-where lines when the trainer has
+  none of its own (a phone at home).
+- **An outage** changes nothing on a screen: every device keeps counting from the last clock it
+  had; the next answer puts it where the server is (a skip made meanwhile included). A restart of
+  the server keeps the clock with its server times.
+- **Never a machine.** No machine, BLE write or Start comes from the clock; lifters still press
+  Start or say it. The hostile-channel test runs clock snapshots (a step ending now, huge, negative,
+  paused, an anchor or server time far off) idle and mid-set.
+- **One line for everyone**: the clock's step is the class's step. People at home following their
+  own staggered stations is not built (open question).
 
 ## Transport: long poll on our api
 
@@ -370,8 +405,9 @@ log-file=stdout
 1. **Done (this change)**: sessions, join by code or link, roles host and remote, the order and the
    turn, live count, results with an offline queue, the leaderboard, Your turn, the TV's
    multi-view slots with placeholders, `together.json` across restarts.
-2. **1b**: the circuit clock in the session (one countdown on every screen and the TV), station
-   cards for people at home, the host's order editor beyond "move up".
+2. **1b, done**: the shared circuit clock (one countdown on every screen and the TV), the clock
+   card with who's where for people at home. Still open: the host's order editor beyond "move up",
+   per-person staggered stations at home.
 3. **2a**: video to the studio TV: MultiCam on the host phone (front = machine, back = coach),
    remote lifters' machine cameras, the house iPad as a camera device; WebRTC mesh to the host phone
    only, signalling on the session channel, coturn on the VPS; thermal rules.

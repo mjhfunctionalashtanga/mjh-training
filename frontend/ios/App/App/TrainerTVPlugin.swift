@@ -234,6 +234,9 @@ final class TrainerTV: NSObject {
                 ["rank": "2", "name": "Andrea", "points": "35", "reps": "30", "moved": "900 kg", "echo": "", "heart": "8", "home": false],
                 ["rank": "3", "name": "Tim", "points": "22", "reps": "20", "moved": "600 kg", "echo": "", "heart": "", "home": true],
             ],
+            "clock": ["line": "Station 2 · Bench", "next": "next: Station 3 · Row", "phase": "work", "big": "0:42",
+                      "endsAt": Date().timeIntervalSince1970 * 1000 + 42_000, "upFrom": 0, "paused": false, "round": "Round 1 of 3"],
+            "where": [["name": "Lea", "at": "Vitruvian"], ["name": "Studio lifter 2", "at": "Station 2 · Bench"], ["name": "Tim", "at": "At home"]],
             "improved": [
                 ["rank": "1", "name": "Studio lifter 2", "pct": "+12 %", "sets": "4", "home": false],
                 ["rank": "2", "name": "Lea", "pct": "+5 %", "sets": "5", "home": true],
@@ -435,6 +438,13 @@ final class TrainerTVView: UIView {
     private let heartLabel = UILabel()
     /// Group circuit, between turns: who is where, one person a line (the page's `where`).
     private let whereLabel = UILabel()
+    /// The shared circuit clock of a together session (lib/together-clock.ts tvClock): "0:42 · Station 2 ·
+    /// Bench · next: Station 3 · Row". The TV counts to `endsAt` (or up from `upFrom`) by itself.
+    private let circuitLabel = UILabel()
+    private var clockEnds: Double = 0
+    private var clockUp: Double = 0
+    private var clockBig = ""
+    private var clockWords = ""
     /// The cable bars (left cable, right cable) on the canvas's edges, during a set.
     private let cableA = TrainerTVCableBar()
     private let cableB = TrainerTVCableBar()
@@ -470,7 +480,7 @@ final class TrainerTVView: UIView {
         videoBox.addSubview(placeholderLabel)
         canvas.addSubview(panel)
         panel.addSubview(phaseBar)
-        for l in [whoLabel, bigLabel, ofLabel, lineLabel, metaLabel, timeLabel, heartLabel, whereLabel] {
+        for l in [circuitLabel, whoLabel, bigLabel, ofLabel, lineLabel, metaLabel, timeLabel, heartLabel, whereLabel] {
             l.textColor = .white
             l.textAlignment = .center
             l.adjustsFontSizeToFitWidth = true
@@ -487,6 +497,7 @@ final class TrainerTVView: UIView {
         strip.isHidden = true
         board.isHidden = true
         ofLabel.textColor = UIColor(white: 0.75, alpha: 1)
+        circuitLabel.textColor = UIColor(red: 1, green: 0.62, blue: 0.04, alpha: 1)
         metaLabel.textColor = UIColor(white: 0.85, alpha: 1)
         clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
     }
@@ -576,6 +587,21 @@ final class TrainerTVView: UIView {
             cableA.isHidden = true
             cableB.isHidden = true
         }
+        // The shared clock: words now, the time each second in tick().
+        if let c = t?["clock"] as? [String: Any] {
+            clockEnds = (c["endsAt"] as? NSNumber)?.doubleValue ?? 0
+            clockUp = (c["upFrom"] as? NSNumber)?.doubleValue ?? 0
+            clockBig = str(c, "big")
+            clockWords = [str(c, "line"), str(c, "next")].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        } else {
+            clockEnds = 0; clockUp = 0; clockBig = ""; clockWords = ""
+        }
+        // Who's where from the session (people at home have no rotation of their own); the
+        // trainer's own rotation lines win when it sent some.
+        if (whereLabel.text ?? "").isEmpty, let rows = t?["where"] as? [[String: Any]], !rows.isEmpty {
+            whereLabel.text = rows.map { "\(str($0, "name")): \(str($0, "at"))" }.joined(separator: "\n")
+        }
+        tick()
         let list = (t?["tiles"] as? [[String: Any]]) ?? []
         while tiles.count < list.count { let v = TrainerTVTile(); tiles.append(v); strip.addSubview(v) }
         while tiles.count > list.count { tiles.removeLast().removeFromSuperview() }
@@ -598,6 +624,15 @@ final class TrainerTVView: UIView {
     }
 
     private func tick() {
+        // The shared clock (with a together session only): its own time, never the set's.
+        let nowMs = Date().timeIntervalSince1970 * 1000
+        var clockTime = clockBig
+        if clockEnds > 0 { let s = max(0, Int(ceil((clockEnds - nowMs) / 1000))); clockTime = String(format: "%d:%02d", s / 60, s % 60) }
+        else if clockUp > 0 { let s = max(0, Int((nowMs - clockUp) / 1000)); clockTime = String(format: "%d:%02d", s / 60, s % 60) }
+        let had = !(circuitLabel.text ?? "").isEmpty
+        circuitLabel.text = clockWords.isEmpty && clockTime.isEmpty ? nil : [clockTime, clockWords].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        board.setClock(time: clockWords.isEmpty && clockTime.isEmpty ? "" : clockTime, line: clockWords)
+        if had != !(circuitLabel.text ?? "").isEmpty { setNeedsLayout() }
         guard setStart > 0 else { timeLabel.text = nil; return }
         let s = max(0, Int((Date().timeIntervalSince1970 * 1000 - setStart) / 1000))
         timeLabel.text = String(format: "%d:%02d", s / 60, s % 60)
@@ -679,7 +714,7 @@ final class TrainerTVView: UIView {
         let pad = unit * 0.06
         let inner = p.insetBy(dx: pad, dy: pad)
         let rows: [(UILabel, CGFloat, UIFont.Weight)] = [
-            (whoLabel, 0.08, .heavy), (bigLabel, 0.42, .black), (ofLabel, 0.09, .bold), (lineLabel, 0.1, .bold),
+            (circuitLabel, 0.075, .heavy), (whoLabel, 0.08, .heavy), (bigLabel, 0.42, .black), (ofLabel, 0.09, .bold), (lineLabel, 0.1, .bold),
             (metaLabel, 0.075, .semibold), (timeLabel, 0.1, .bold), (heartLabel, heartLabel.tag == 1 ? 0.13 : 0.07, .heavy),
             (whereLabel, 0.06, .semibold),
         ]
@@ -692,7 +727,7 @@ final class TrainerTVView: UIView {
         for (l, size, weight) in rows {
             guard shown.contains(where: { $0.0 === l }) else { l.frame = .zero; continue }
             let fs = unit * size * k
-            l.font = l === bigLabel || l === timeLabel
+            l.font = l === bigLabel || l === timeLabel || l === circuitLabel
                 ? UIFont.monospacedDigitSystemFont(ofSize: fs, weight: weight)
                 : UIFont.systemFont(ofSize: fs, weight: weight)
             l.frame = CGRect(x: inner.minX, y: y, width: inner.width, height: fs * 1.15 * lines(l))
@@ -847,6 +882,9 @@ final class TrainerTVTile: UIView {
 final class TrainerTVBoard: UIView {
     private let title = UILabel()
     private let sub = UILabel()
+    /// The shared circuit clock, big at the top right, and its station line under the title.
+    private let clockTime = UILabel()
+    private let clockLine = UILabel()
     /// One table: its heading, then a header line and one line a person.
     private final class Table {
         let heading = UILabel()
@@ -870,13 +908,16 @@ final class TrainerTVBoard: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         backgroundColor = .black
-        for l in [title, sub, work.heading, improved.heading] {
+        for l in [title, sub, work.heading, improved.heading, clockTime, clockLine] {
             l.textColor = .white
             l.adjustsFontSizeToFitWidth = true
             l.minimumScaleFactor = 0.4
             addSubview(l)
         }
         sub.textColor = UIColor(white: 0.75, alpha: 1)
+        clockTime.textAlignment = .right
+        clockTime.textColor = UIColor(red: 1, green: 0.62, blue: 0.04, alpha: 1)
+        clockLine.textColor = UIColor(red: 1, green: 0.62, blue: 0.04, alpha: 1)
         work.heading.textColor = UIColor(white: 0.85, alpha: 1)
         improved.heading.textColor = UIColor(white: 0.85, alpha: 1)
     }
@@ -901,6 +942,14 @@ final class TrainerTVBoard: UIView {
         improved.heading.isHidden = !both
         work.heading.isHidden = !both
         setNeedsLayout()
+    }
+
+    /// Each second from the TV's tick: the clock's time and words ("" for none).
+    func setClock(time: String, line: String) {
+        let had = !(clockTime.text ?? "").isEmpty || !(clockLine.text ?? "").isEmpty
+        clockTime.text = time.isEmpty ? nil : time
+        clockLine.text = line.isEmpty ? nil : line
+        if had != (!time.isEmpty || !line.isEmpty) { setNeedsLayout() }
     }
 
     private func fill(_ tb: Table, head: [String: Any], list: [[String: Any]]) {
@@ -933,11 +982,18 @@ final class TrainerTVBoard: UIView {
         let b = bounds.insetBy(dx: bounds.width * 0.04, dy: bounds.height * 0.05)
         let portrait = bounds.height > bounds.width
         let unit = min(b.width * (portrait ? 1 : 0.6), b.height * (portrait ? 0.6 : 1))
+        let hasClock = !(clockTime.text ?? "").isEmpty
+        let tw = hasClock ? b.width * 0.3 : 0
         title.font = UIFont.systemFont(ofSize: unit * 0.1, weight: .black)
-        title.frame = CGRect(x: b.minX, y: b.minY, width: b.width, height: unit * 0.12)
+        title.frame = CGRect(x: b.minX, y: b.minY, width: b.width - tw, height: unit * 0.12)
+        clockTime.font = UIFont.monospacedDigitSystemFont(ofSize: unit * 0.16, weight: .black)
+        clockTime.frame = hasClock ? CGRect(x: b.maxX - tw, y: b.minY - unit * 0.02, width: tw, height: unit * 0.18) : .zero
         sub.font = UIFont.systemFont(ofSize: unit * 0.05, weight: .semibold)
-        sub.frame = CGRect(x: b.minX, y: title.frame.maxY, width: b.width, height: (sub.text ?? "").isEmpty ? 0 : unit * 0.07)
-        let top = sub.frame.maxY + unit * 0.03
+        sub.frame = CGRect(x: b.minX, y: title.frame.maxY, width: b.width - tw, height: (sub.text ?? "").isEmpty ? 0 : unit * 0.07)
+        let lineH = (clockLine.text ?? "").isEmpty ? 0 : unit * 0.07
+        clockLine.font = UIFont.systemFont(ofSize: unit * 0.055, weight: .heavy)
+        clockLine.frame = CGRect(x: b.minX, y: max(sub.frame.maxY, clockTime.frame.maxY), width: b.width, height: lineH)
+        let top = clockLine.frame.maxY + unit * 0.03
         let area = CGRect(x: b.minX, y: top, width: b.width, height: max(0, b.maxY - top))
         guard both else { place(work, in: area, unit: unit); return }
         let gap = unit * 0.05

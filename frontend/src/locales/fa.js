@@ -6361,4 +6361,7 @@ export default {
   "{0} said not now.": "{0} گفت الان نه.",
   "{0} wants to join from home": "{0} می‌خواهد از خانه بپیوندد",
   "Live classes": "کلاس‌های زنده",
+  "Circuit done": "مدار تمام شد",
+  "Pick a class in Group to run its clock for everyone.": "یک کلاس در گروه انتخاب کن تا ساعتش برای همه اجرا شود.",
+  "next: {0}": "بعدی: {0}",
 }

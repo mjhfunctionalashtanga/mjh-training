@@ -6399,4 +6399,7 @@ export default {
   "{0} said not now.": "{0} ответил: не сейчас.",
   "{0} wants to join from home": "{0} хочет присоединиться из дома",
   "Live classes": "Живые занятия",
+  "Circuit done": "Круг завершён",
+  "Pick a class in Group to run its clock for everyone.": "Выберите занятие в разделе «Группа», чтобы запустить его таймер для всех.",
+  "next: {0}": "дальше: {0}",
 }
