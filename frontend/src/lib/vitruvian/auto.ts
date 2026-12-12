@@ -30,7 +30,7 @@ export interface AutoState {
 export const AUTO_OFF: AutoState = Object.freeze({ phase: 'off' })
 
 /** What follows a set: its rest, and whether the next turn needs a tap (a different person). */
-export interface AutoNext { restSec: number, tap?: boolean, who?: string | null }
+export interface AutoNext { restSec: number, tap?: boolean, who?: string | null, classNext?: boolean }
 
 export type AutoEvent =
   | { type: 'set-ended', at: number, normal: boolean, next: AutoNext | null }
@@ -47,9 +47,13 @@ export type AutoEvent =
  */
 export const AUTO_MIN_GAP_MS = 2_000
 
-/** Only a set the machine finished and let go of moves the chain on (never STOP, a stall or a fault). */
-export const endedNormally = (r: { reason?: unknown, delivered?: unknown } | null | undefined): boolean =>
-  !!r && r.reason === 'complete' && r.delivered === true
+/**
+ * Only a set that ended on its own with the release delivered moves the chain on: its target
+ * reached ('complete'), or the handles held still with at least one working rep in ('stall', filed
+ * like a normal end). Never STOP ('user'), a fault, a timeout or a lost link.
+ */
+export const endedNormally = (r: { reason?: unknown, delivered?: unknown, working?: unknown } | null | undefined): boolean =>
+  !!r && r.delivered === true && (r.reason === 'complete' || (r.reason === 'stall' && Number(r.working) >= 1))
 
 export function autoStep(s: AutoState, ev: AutoEvent): AutoState {
   switch (ev.type) {

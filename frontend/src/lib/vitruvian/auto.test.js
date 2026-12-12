@@ -50,9 +50,10 @@ describe('the chain', () => {
     expect(autoStep(resting, { type: 'grab' })).toBe(resting)
   })
 
-  it('only a delivered, complete set ends normally', () => {
+  it('a delivered set that ended on its own ends normally (complete, or a stall with a working rep); never STOP or a fault', () => {
     expect(endedNormally({ reason: 'complete', delivered: true })).toBe(true)
-    for (const r of [{ reason: 'complete', delivered: false }, { reason: 'user', delivered: true }, { reason: 'stall', delivered: true }, { reason: 'telemetry-timeout', delivered: true }, null]) {
+    expect(endedNormally({ reason: 'stall', delivered: true, working: 4 })).toBe(true)
+    for (const r of [{ reason: 'complete', delivered: false }, { reason: 'user', delivered: true }, { reason: 'stall', delivered: true, working: 0 }, { reason: 'telemetry-timeout', delivered: true }, { reason: 'status', delivered: true }, { reason: 'disconnect', delivered: false }, null]) {
       expect(endedNormally(r)).toBe(false)
     }
   })

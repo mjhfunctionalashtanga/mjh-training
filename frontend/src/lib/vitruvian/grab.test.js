@@ -61,6 +61,16 @@ describe('the grab detector', () => {
     expect(d.state).toBe('grab')
   })
 
+  it('a learned band from a set started with the handles in hand (60..140) does not hide a lift from rest at 0', () => {
+    const d = createGrabDetector({ bottom: 60, top: 140 })
+    run(d, flat(0, 8))
+    expect(d.state).toBe('rest')
+    // capped by where the handles settled: 0 + 3, grab at 3 + 8 (10 % of 80)
+    expect(d.band).toEqual({ top: 3, grabAt: 11 })
+    run(d, [4, 10, 18, 28, 40, 52, 64], 800)
+    expect(d.state).toBe('grab')
+  })
+
   it('a quick twitch shorter than 200 ms is not a grab', () => {
     const d = createGrabDetector(range)
     const s = run(d, [...flat(0, 8), 12, 1, 0, 0, 0])

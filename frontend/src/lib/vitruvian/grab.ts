@@ -79,7 +79,13 @@ export function createGrabDetector(range: LearnedRange | null = null, opts: Part
   const a: Cable = { pos: null, at: 0, v: 0, risingSince: null }
   const b: Cable = { pos: null, at: 0, v: 0, risingSince: null }
 
-  const bandTop = (): number | null => fixedTop ?? (baseline === null ? null : baseline + k.defaultBandUnits)
+  // A learned band is capped by where the handles were seen settling: a set started with the handles
+  // in hand learns its reps' bottom, which can sit well above where they rest.
+  const bandTop = (): number | null => {
+    const settled = baseline === null ? null : baseline + k.defaultBandUnits
+    if (fixedTop === null) return settled
+    return settled === null ? fixedTop : Math.min(fixedTop, settled)
+  }
 
   const feed = (c: Cable, p: number, at: number): void => {
     if (c.pos === null || at - c.at > k.gapResetMs || at <= c.at) {
@@ -100,8 +106,8 @@ export function createGrabDetector(range: LearnedRange | null = null, opts: Part
     feed(a, posA, at)
     feed(b, posB, at)
     const still = Math.abs(a.v) < k.restSpeedUnitsPerS && Math.abs(b.v) < k.restSpeedUnitsPerS
-    // No learned range: the baseline is the lowest place the handles were seen still.
-    if (!learned && still) {
+    // The baseline is the lowest place the handles were seen still (the band itself without a learned range).
+    if (still) {
       const low = Math.min(posA, posB)
       if (baseline === null || low < baseline) baseline = low
     }

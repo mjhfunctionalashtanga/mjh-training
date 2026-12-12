@@ -575,8 +575,10 @@ function Trainer({ pass, onGateLost }) {
     }
     if (res.logged && !rotRef.current && wayRef.current === 'solo' && (!p || p.who.kind === 'me')) soloAfterSet()
     if (rotRef.current) setRot(x => setFinished(x, { reps: r.working, kgPerCable: r.kgPerCable }))
-    // Group without a rotation never stepped on by itself; with Auto it does, with the same Next set.
-    if (autoNext && !rotRef.current && wayRef.current === 'group') nextCircuit()
+    // Group never stepped on to the next set or circuit by itself; with Auto it does, with the same Next set.
+    if (autoNext && ((!rotRef.current && wayRef.current === 'group') || autoNext.classNext)) nextCircuit()
+    // The band the last set learned is only the lift's yardstick for the same person on the same exercise.
+    lastSetKey.current = `${p?.who?.id ?? meId}|${res.exId}`
     autoDo({ type: 'set-ended', at: Date.now(), normal: endedNormally(r), next: autoNext })
     setLast(res)
   }
@@ -587,6 +589,8 @@ function Trainer({ pass, onGateLost }) {
    * circuit's steps say (classPartRest). Training together: the same person next rests, someone else
    * needs a tap ("Arm for <Name>"), nobody up yet (stations) waits for one.
    */
+  /** Who lifted what in the last set: its learned bottom band is used only for the same again. */
+  const lastSetKey = useRef('')
   const autoNextAfter = (r, res) => {
     const S = useStore.getState().S
     const rtOf = id => (S.routines || []).find(x => String(x?.id) === String(id)) || null
@@ -595,7 +599,14 @@ function Trainer({ pass, onGateLost }) {
     if (r0) {
       const was = onMachine(r0)
       const after = setFinished(r0, { reps: r.working, kgPerCable: r.kgPerCable })
-      if (finished(after)) return null
+      if (finished(after)) {
+        // A class's machine set (a superset's, no stations) done by everyone: the next one, the same
+        // people (nextCircuit), first one first. A circuit with stations waits for its stations and
+        // the host's Next circuit, as before (its last round's stations are ticked after the set).
+        if (!(selClass && circuitId === selClass.id && selPart?.superset && classSel.part + 1 < selClass.parts.length)) return null
+        const first = r0.people[0]
+        return was && first && first.id === was.id ? { restSec: partRest(), classNext: true } : { restSec: 0, tap: true, who: first?.name ?? null, classNext: true }
+      }
       const nxt = onMachine(after)
       if (!nxt) return { restSec: 0, tap: true, who: null }
       if (was && nxt.id === was.id) return { restSec: selClass && circuitId === selClass.id ? partRest() : Number(S.restSec) || 0 }
@@ -997,7 +1008,7 @@ function Trainer({ pass, onGateLost }) {
       const c = clampKgPerCable(r.kgPerCable, now.cap, KG_STEP)
       if (c) { p.kgPerCable = now.unit === 'lb' ? snapToUnit(r.kgPerCable, 'lb', now.cap) : c.kg; clamped = c.clamped }
     }
-    if (r.exerciseId && !now.together) p.exId = r.exerciseId
+    if (r.exerciseId && !now.together) { p.exId = r.exerciseId; cancelAuto() }
     // Undo puts back only what voice changed (a weight alone keeps the exercise and its routine slot).
     const prev = {}
     if ('kgPerCable' in p) prev.kgPerCable = now.val.kgPerCable
@@ -1328,7 +1339,11 @@ function Trainer({ pass, onGateLost }) {
   const liftReady = auto.phase === 'waiting' && connected && !running && countdown === null && (!rot || !!cur)
   useEffect(() => {
     if (!liftReady) return undefined
+    // The last set's learned band only for the same person on the same exercise; else the detector
+    // learns where the handles settle (a band from another move could sit well above the rest).
+    const same = lastSetKey.current === `${lifterId}|${val.exId}`
     return machine.watchForLift({
+      range: same ? undefined : null,
       onGrab: () => { autoDo({ type: 'grab' }); startRef.current?.({ auto: true }) },
       // Ended any other way (STOP, hidden, a disconnect, a set started by hand): so is the chain.
       onEnd: () => cancelAuto(),
@@ -1352,6 +1367,9 @@ function Trainer({ pass, onGateLost }) {
       <div className="vt-auto-big" data-auto-rest={restLeft(auto, autoNow)}>{t('Resting · {0}', fmtRest(restLeft(auto, autoNow)))}</div>
       <Button onClick={() => autoDo({ type: 'skip-rest' })} data-skip-rest>{t('Skip rest')}</Button>
     </>}
+    {(auto.phase === 'waiting' || auto.phase === 'resting') && <div className="vt-auto-what" data-auto-what>
+      {[val.mode === 'echo' ? '' : `${W(val.kgPerCable)} ${perCable}`, MODE_NAMES[val.mode] || '', val.mode === 'echo' ? '' : t('{0} reps', val.reps)].filter(Boolean).join(' · ')}
+    </div>}
     {auto.phase === 'waiting' && <>
       <div className="vt-auto-big" data-lift-to-start>{t('Lift to start')}</div>
       <div className="sub">{t('Rest the handles at the bottom, then lift.')}</div>
@@ -1686,7 +1704,7 @@ function Trainer({ pass, onGateLost }) {
       </Section>}
       {rot && cur && cur.kind === 'member' && memberSlots.length > 0 && <Section title={t('Their plans')}>
         {memberSlots.map(x => <Row key={`${x.rt.id}-${x.i}`} icon="list" title={nameOf(x.e.id)} subtitle={x.rt.name} accessory="chevron"
-          onClick={() => { const v = cleanVitruvianSettings(x.e.vitruvian); patch({ exId: x.e.id, mode: v.mode, reps: v.reps, ...(v.mode === 'echo' ? { echoLevel: v.echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v.eccentricPct) } : { kgPerCable: Math.min(cap, v.kgPerCable) }) }) }} />)}
+          onClick={() => { cancelAuto(); const v = cleanVitruvianSettings(x.e.vitruvian); patch({ exId: x.e.id, mode: v.mode, reps: v.reps, ...(v.mode === 'echo' ? { echoLevel: v.echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v.eccentricPct) } : { kgPerCable: Math.min(cap, v.kgPerCable) }) }) }} />)}
       </Section>}
 
       {shownWay === 'group' && (!rot || !!cur) && noLogRow}
@@ -1804,6 +1822,7 @@ const CSS = `
 .vt-auto-sw { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 15px; font-weight: 600; }
 .vt-auto-row { justify-content: flex-end; }
 .vt-auto { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; border-radius: 20px; padding: 18px 22px; margin: 8px 0 16px; background: color-mix(in srgb, var(--acc) 12%, transparent); }
+.vt-auto-what { font-size: 20px; font-weight: 700; }
 .vt-auto-big { font-size: 44px; font-weight: 800; line-height: 1.1; color: var(--acc); font-variant-numeric: tabular-nums; }
 .vt-auto .vt-start { max-width: 420px; }
 .vt-stop-bar { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 160; padding: 4px; }

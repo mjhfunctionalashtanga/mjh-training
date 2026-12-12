@@ -418,8 +418,9 @@ sees the lift**. Phoenix (read for the idea only, `HandleStateDetector.kt`) does
   bar, a rotation's own row), kept on this device (`mjh_vitruvian_auto_v1`), **on** unless switched
   off. Quick and Just Lift are unchanged, and the workout's machine panel keeps one tap per set.
 - **The chain** (`lib/vitruvian/auto.ts`, a pure reducer: off, resting, tap, waiting). The first set
-  of a run is a Start tap (3-2-1) as before. A set that ended **normally** (reason `complete`, the
-  release delivered; never STOP, a stall or a fault) moves the plan on with the existing stepping
+  of a run is a Start tap (3-2-1) as before. A set that ended **normally** (the release delivered, and
+  reason `complete`, or `stall` with at least one working rep, which is filed like a normal end;
+  never STOP, a fault, a timeout or a lost link) moves the plan on with the existing stepping
   (Solo's `afterSet`, the class and shelf `nextCircuit`; Group without a rotation now steps on too,
   with Auto), then:
   1. **Resting · 0:45** with **Skip rest**, on a wall clock. The rest is the plan's: a class or shelf
@@ -429,7 +430,9 @@ sees the lift**. Phoenix (read for the idea only, `HandleStateDetector.kt`) does
      slot rests as the workout would (`supersetFlow.js` restSecFor): a superset's `sgRest`, else the
      slot's `restSec`, 0 with No timer, else the profile's rest. Never under 2 s
      (`AUTO_MIN_GAP_MS`).
-  2. **Lift to start**, big, with the position line. The machine hook's `watchForLift` runs the
+  2. **Lift to start**, big, with the position line and what the set will carry (weight, mode,
+     reps), shown during the rest too: the set sent on the lift takes the screen's values then.
+     A Solo slot without saved machine settings keeps the weight already on screen. The machine hook's `watchForLift` runs the
      session's idle handle watch (`session.ts` `watchHandles`: the samples both links poll from
      connect on; nothing is written) through the grab detector. Nothing reaches it while a release
      may still land (`releaseBusy`: the release watch after a set, or a release write unanswered),
@@ -440,7 +443,9 @@ sees the lift**. Phoenix (read for the idea only, `HandleStateDetector.kt`) does
   4. The set ends the usual way; then the next step. The end of the plan ends the chain.
 - **Training together.** The rotation moves on as before. The same person next rests and waits for
   the lift; someone else needs a tap, **Arm for <Name>**, before the lift is watched; nobody up yet
-  (stations unfinished) waits for one.
+  (stations unfinished) waits for one. A shelf superset's set everyone has done moves on to the next
+  one by itself (`nextCircuit`, the same people), and its first person arms it. A class circuit with
+  stations still waits for the stations and the host's Next circuit.
 - **It ends** (and never comes back by itself) on STOP, space, Escape or voice "stop" (resting or
   waiting count for voice too), leaving the trainer, Disconnect or a dropped link, the page hidden
   (`bindKeptLifecycle` ends the watch as well), an alarm or a refused start, the switch turned off,
@@ -454,9 +459,13 @@ sees the lift**. Phoenix (read for the idea only, `HandleStateDetector.kt`) does
   the bottom band and slower than 3 units/s for 500 ms (handles already held up when the wait begins
   never trigger). Then **grab**: either cable more than the rise above the band's top while its
   upward speed has stayed at 8 units/s or more for 200 ms. The band is the last set's learned range
-  (`session.lastRange`): its bottom plus 5 % of the range (at least 2 units); the rise is 5 units or
-  10 % of the range, whichever is more. With no learned range, the band is 3 units above the lowest
-  place the handles were seen still. A gap over 1 s between readings starts the speed over.
+  (`session.lastRange`), only when the next set is the same person on the same exercise: its bottom
+  plus 5 % of the range (at least 2 units), capped at 3 units above the lowest place the handles
+  were seen still (a set started with the handles in hand learns its reps' bottom, not the rest);
+  the rise is 5 units or 10 % of the range, whichever is more. Otherwise the band is 3 units above
+  the lowest place the handles were seen still, and the rise 5 units. A "rest" is only "still, at
+  the lowest place seen": handles held still in the air at the start of the wait, with no learned
+  band below them, count as rest, and the next fast pull starts the set. A gap over 1 s between readings starts the speed over.
 
 Tests: `grab.test.js` (rest then a grab, one cable, jitter, a slow drift, held up at the start, a
 twitch, no learned range, a gap), `auto.test.js` (the reducer, every cancel, a tap for another

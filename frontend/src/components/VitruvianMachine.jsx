@@ -589,11 +589,12 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
    * the last set learned). `onEnd(why)` when it ends any other way: STOP, a disconnect, the page
    * hidden, a set starting, the screen left. Returns the quiet way to end it. Never starts a set.
    */
-  const watchForLift = ({ onGrab, onEnd }) => {
+  const watchForLift = ({ onGrab, onEnd, range }) => {
     const s = sessionRef.current
     endLiftWatch('replaced')
     if (!s || !connected || running || countdownRef.current) { onEnd?.('not-ready'); return () => {} }
-    const det = createGrabDetector(s.lastRange)
+    // `range`: the bottom band to use; left out, the last set's (null: learn where the handles settle).
+    const det = createGrabDetector(range === undefined ? s.lastRange : range)
     let done = false
     let off = () => {}
     const mine = {

@@ -3668,7 +3668,8 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect($('[data-class-part]').textContent).toContain('A1 · Round 2 of 2')
     expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
     // The round rest (40 s) after A2 round 1.
-    expect($('[data-auto]').textContent).toMatch(/Resting · 0:[34]\d/)
+    // The round rest (40 s) after A2 round 1; the grab's own pull may be counted a moment earlier.
+    expect($('[data-auto]').textContent).toMatch(/Resting · 0:(39|40)/)
     expect(landed.filter(isProgram).length).toBeGreaterThan(1)
   }, 60_000)
 
@@ -3696,6 +3697,82 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
       expect($('[data-auto]')).toBeNull()
     }, 60_000)
   }
+
+  it('the exercise changed by hand ends it', async () => {
+    const landed = await waiting()
+    const sent = landed.length
+    await click('.vt-ex-row')
+    expect($('[data-auto]')).toBeNull()
+    useUI.setState({ sheets: [] })
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+  }, 60_000)
+
+  it('Solo, a routine: the next set and the next exercise come by themselves, after the slot\'s own rest', async () => {
+    known()
+    useStore.getState().update(s => { s.restSec = 90; s.routines = [{ id: 'r1', name: 'Pull day', ex: [
+      { id: '0861', sets: 2, reps: 3, restSec: 30, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 3 } },
+      { id: '0001', sets: 1, reps: 4, vitruvian: { v: 1, mode: 'oldSchool', kgPerCable: 8, reps: 4 } },
+    ] }] })
+    const landed = await connected()
+    await act(async () => $('[data-solo-pick] button').click())
+    const sh = useUI.getState().sheets.at(-1)
+    const sheetEl = document.createElement('div'); document.body.appendChild(sheetEl)
+    const r = createRoot(sheetEl); roots.push(r)
+    await act(async () => { r.render(sh.render(() => useUI.getState().closeSheet(sh.id))) })
+    await act(async () => sheetEl.querySelector('[data-solo-routine="r1"]').click())
+    await tick(10)
+    expect($('[data-auto-switch]').closest('[data-solo-run]')).not.toBeNull()
+    await liftASet(); await tick(50)
+    expect($('[data-solo-where]').textContent).toContain('Exercise 1 of 2 · Set 2 of 2')
+    expect($('[data-auto]').textContent).toContain('Resting · 0:30')
+    expect($('[data-auto-what]').textContent).toContain('6 kg per cable · Pump · 3 reps')
+    let sent = landed.length
+    await tick(31_000)
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'pump', reps: 3, warmupReps: 3, kgPerCable: 6 }))])
+    for (let k = 0; k < 6; k++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+    await tick(50)
+    expect($('[data-solo-where]').textContent).toContain('Exercise 2 of 2 · Set 1 of 1')
+    // Slot 1's second set rests its own 30 s too; then the next exercise's frame on the lift.
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
+    sent = landed.length
+    await click('[data-skip-rest]')
+    await tick(2600)
+    await settle()
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 3, kgPerCable: 8 }))])
+  }, 90_000)
+
+  it('a class run with people taking turns: once everyone did A1, it moves on to A2 and the first person arms it', async () => {
+    known()
+    useStore.getState().update(s => { s.routines = [shelf] })
+    const landed = await connected()
+    await click('[data-way="group"]')
+    await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
+    await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    await liftASet(); await tick(50)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('tap')
+    await click('[data-auto-arm]')
+    await tick(2600)
+    await settle()
+    await grab()
+    for (let k = 0; k < 6; k++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+    await tick(50)
+    // Everyone did A1 round 1: A2 is loaded by itself, and Me (first) arms it.
+    expect($('[data-class-part]').textContent).toContain('A2 · Round 1 of 2')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('tap')
+    expect($('[data-auto-arm]').textContent).toBe('Arm for Me')
+    const sent = landed.length
+    await click('[data-auto-arm]')
+    await tick(2600)
+    await settle()
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([A2_FRAME])
+  }, 90_000)
 
   it('STOP during the rest ends it too', async () => {
     let landed = await firstSet()
