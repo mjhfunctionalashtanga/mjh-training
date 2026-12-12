@@ -31,9 +31,10 @@ export interface CountParts {
 }
 
 export function countParts(count: RepCount, warmupTarget: number): CountParts {
-  const calibrating = count.warmup < warmupTarget
+  // A working rep counted ends the calibration, whatever the warm-up count says (build 15).
+  const calibrating = count.warmup < warmupTarget && !(count.working > 0)
   const target = typeof count.target === 'number' && count.target > 0 ? count.target : null
-  const formCheck = t('Form check {0}/{1}', Math.min(count.warmup, warmupTarget), warmupTarget)
+  const formCheck = t('Form check {0}/{1}', calibrating ? Math.min(count.warmup, warmupTarget) : warmupTarget, warmupTarget)
   const reps = calibrating ? null : target !== null ? t('Reps {0}/{1}', count.working, target) : t('Reps {0}', count.working)
   return {
     calibrating,

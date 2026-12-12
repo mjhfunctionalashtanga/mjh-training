@@ -439,6 +439,32 @@ describe('auto-stop: timeout, disconnect, background', () => {
   })
 })
 
+// Build 15 (owner, 2026-12-12: "It says form check the whole time, even after 3/3"): the machine's
+// counters move from the calibration into the working reps, and the phase follows them.
+describe('the calibration ends with the machine\'s working reps', () => {
+  it('3/3 warm-up, then working reps: no longer in the warm-up, and a weight change is refused', async () => {
+    const { s } = await running({ kgPerCable: 12 })
+    const seen = []; s.on('reps', r => seen.push([r.warmup, r.working]))
+    for (let w = 1; w <= 3; w++) { s.handleReps(reps24(w, 0)); expect(s.inWarmup).toBe(w < 3) }
+    s.handleReps(reps24(3, 1))
+    s.handleReps(reps24(3, 2))
+    expect(seen).toEqual([[1, 0], [2, 0], [3, 0], [3, 1], [3, 2]])
+    expect(s.inWarmup).toBe(false)
+    await expect(s.changeWeight(13)).rejects.toThrow(/only during the warm-up/)
+    await s.stop('user')
+  })
+  it('a romCount that stops short of 3 still ends the calibration at the first working rep', async () => {
+    const { s } = await running({ kgPerCable: 12 })
+    const seen = []; s.on('reps', r => seen.push([r.warmup, r.working]))
+    s.handleReps(reps24(1, 0))
+    s.handleReps(reps24(2, 0))
+    s.handleReps(reps24(2, 1))
+    expect(seen.at(-1)).toEqual([3, 1])
+    expect(s.inWarmup).toBe(false)
+    await s.stop('user')
+  })
+})
+
 describe('command log', () => {
   it('records every command with lifter and weight, delivered or not', async () => {
     const { t, s } = await running({ kgPerCable: 12 })

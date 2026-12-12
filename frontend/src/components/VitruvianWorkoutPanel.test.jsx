@@ -426,7 +426,7 @@ describe('rep sounds', () => {
     await tick(3100)
     expect(landed[landed.length - 1]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 3, kgPerCable: 5 })))
     const sent = landed.length
-    const counter = () => [$('[data-form-check]').textContent, $('[data-rep-count]')?.textContent ?? '', $('[data-vit-reps]').textContent]
+    const counter = () => [$('[data-form-check]')?.textContent ?? '', $('[data-rep-count]')?.textContent ?? '', $('[data-vit-reps]').textContent]
     const said = () => speak.mock.calls.map(c => c[0])
     expect(counter()).toEqual(['Form check 0/3', '', '0'])
     const walk = [
@@ -434,11 +434,11 @@ describe('rep sounds', () => {
       ['Form check 1/3', '', '1', []],
       ['Form check 2/3', '', '2', []],
       // The 3rd calibration rep is calibration, not working rep 1.
-      ['Form check 3/3', 'Reps 0/4', '0', ['Go!']],
-      ['Form check 3/3', 'Reps 1/4', '1', ['Go!', '1']],
-      ['Form check 3/3', 'Reps 2/4', '2', ['Go!', '1', 'Two more']],
+      ['', 'Reps 0/4', '0', ['Go!']],
+      ['', 'Reps 1/4', '1', ['Go!', '1']],
+      ['', 'Reps 2/4', '2', ['Go!', '1', 'Two more']],
       // "Last one" as rep 4 begins, not after it.
-      ['Form check 3/3', 'Reps 3/4', '3', ['Go!', '1', 'Two more', 'Last one']],
+      ['', 'Reps 3/4', '3', ['Go!', '1', 'Two more', 'Last one']],
     ]
     for (const [fc, rc, big, cues] of walk) {
       await lift(1)

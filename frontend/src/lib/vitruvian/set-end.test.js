@@ -156,7 +156,8 @@ describe('open sets (Just Lift with no limit)', () => {
   it('a machine that counts working reps but never shows calibration: the rest still ends it', async () => {
     const r = await running({ reps: null, open: true })
     for (let n = 1; n <= 5; n++) { for (const p of UP) await r.at(p); await r.at(40); r.t.emitReps(reps24(0, n)); await r.at(0) }
-    expect(r.counts.at(-1)).toMatchObject({ warmup: 0, working: 5 })
+    // A working rep ends the calibration (build 15): the count says so, not "Form check 0/3".
+    expect(r.counts.at(-1)).toMatchObject({ warmup: 3, working: 5 })
     for (let i = 0; i < REST.seconds * 10 + 5; i++) await r.at(0)
     expect(r.released()[0]).toBe(RESET)
     expect(new Set(r.released())).toEqual(new Set([RESET]))

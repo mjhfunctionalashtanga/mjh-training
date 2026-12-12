@@ -183,6 +183,9 @@ interface Pending {
   kgPerCable: number | null
 }
 
+/** Still in the calibration (form check) reps: fewer than the target counted, and no working rep yet. */
+const calibrating = (s: { warmup: number, warmupTarget: number, working: number }): boolean => s.warmup < s.warmupTarget && s.working === 0
+
 interface RunningSet {
   lifterId: string
   plan: SetPlan
@@ -281,7 +284,7 @@ export class VitruvianSession {
   get loadedKg(): number | null { return this.set?.kgPerCable ?? null }
 
   /** Whether the running set is still in its warm-up (when a weight change may be sent). */
-  get inWarmup(): boolean { return !!this.set && this.set.warmup < this.set.warmupTarget }
+  get inWarmup(): boolean { return !!this.set && calibrating(this.set) }
 
   on<K extends keyof SessionEvents>(event: K, cb: SessionEvents[K]): () => void {
     this.listeners[event].add(cb)
@@ -458,7 +461,7 @@ export class VitruvianSession {
     const s = this.set
     if (!s || this._state !== 'running') throw new RangeError('changeWeight: no set is running')
     if (s.kgPerCable === null) throw new RangeError('changeWeight: Echo carries no weight')
-    if (s.warmup >= s.warmupTarget) throw new RangeError('changeWeight: only during the warm-up')
+    if (!calibrating(s)) throw new RangeError('changeWeight: only during the warm-up')
     if (s.changing) throw new RangeError('changeWeight: a change is already being sent')
     const errors = checkLiveStep(s.kgPerCable, kgPerCable, this.limits.maxKgPerCable, this.limits)
     if (errors.length) throw new RangeError(`weight change refused: ${errors.join('; ')}`)
@@ -682,8 +685,10 @@ export class VitruvianSession {
       const downs = r.down >= prev ? r.down - prev : 0xffff - prev + r.down + 1
       for (let i = 0; i < downs; i++) { if (s.warmup < s.warmupTarget) s.warmup++; else s.working++ }
     } else {
-      s.warmup = Math.min(r.romCount, s.warmupTarget)
+      // A working rep counted means the calibration is over, whatever romCount says (build 15: a
+      // romCount that stopped short left "Form check" on while the working reps counted).
       s.working = r.setCount
+      s.warmup = s.working > 0 ? s.warmupTarget : Math.min(r.romCount, s.warmupTarget)
     }
     s.lastReps = r
     if (s.warmup + s.working > before) this.repDone(s)
@@ -746,13 +751,13 @@ export class VitruvianSession {
       if (s.overtime && bottom) { void this.stop('rest'); return }
       // Armed after the calibration reps, or once any working rep was counted (a machine whose
       // calibration count never shows still ends at rest).
-      if (s.warmup >= s.warmupTarget || s.working > 0) {
+      if (!calibrating(s)) {
         s.rest.update(bottom, at)
         if (s.rest.shouldStop) void this.stop('rest')
       }
       return
     }
-    if (s.warmup >= s.warmupTarget) {
+    if (!calibrating(s)) {
       s.stall.update(Math.max(sample.positionA, sample.positionB), at)
       if (s.stall.shouldStop) void this.stop('stall')
     }

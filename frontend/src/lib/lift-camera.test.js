@@ -10,6 +10,8 @@ describe('countParts: the words of the live count (RepCounter, the overlay, the 
     expect(countParts({ warmup: 0, working: 0, target: 10 }, 3)).toMatchObject({ calibrating: true, big: 0, of: 3, line: 'Form check 0/3', reps: null })
     expect(countParts({ warmup: 2, working: 0, target: 10 }, 3).line).toBe('Form check 2/3')
     expect(countParts({ warmup: 3, working: 3, target: 10 }, 3)).toMatchObject({ calibrating: false, big: 3, of: 10, line: 'Reps 3/10', formCheck: 'Form check 3/3' })
+    // Build 15: a warm-up count that stopped short must not keep "Form check" on once working reps count.
+    expect(countParts({ warmup: 2, working: 1, target: 8 }, 3)).toMatchObject({ calibrating: false, big: 1, of: 8, line: 'Reps 1/8', reps: 'Reps 1/8' })
     expect(countParts({ warmup: 3, working: 7, target: 0 }, 3)).toMatchObject({ target: null, of: null, line: 'Reps 7' })
   })
 })

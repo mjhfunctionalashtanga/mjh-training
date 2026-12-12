@@ -221,7 +221,7 @@ describe('a set', () => {
 // bottom (build 7: "the weight went off from the wrong part").
 describe('the live counter: completed reps, from 0', () => {
   const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
-  const line = () => [$('[data-form-check]').textContent, $('[data-rep-count]')?.textContent ?? '']
+  const line = () => [$('[data-form-check]')?.textContent ?? '', $('[data-rep-count]')?.textContent ?? '']
   const up = async () => { for (const p of [0, 35, 70, 105, 140, 105, 70]) { box.pos = p; await tick(110) } }
   // Down to 35: under the 30 % line, so the rep counts; not yet at the bottom.
   const counted = async () => { box.pos = 35; await tick(110) }
@@ -238,7 +238,7 @@ describe('the live counter: completed reps, from 0', () => {
     expect($('.vt-reps-of').textContent).toBe('/ 3')
     for (let w = 1; w <= 3; w++) {
       await up(); await counted()
-      expect(line()[0]).toBe(`Form check ${w}/3`)
+      expect(line()[0]).toBe(w < 3 ? `Form check ${w}/3` : "")
       if (w < 3) {
         expect(line()[1]).toBe('')
         // Before the rep finishes it is not counted yet.
@@ -246,7 +246,9 @@ describe('the live counter: completed reps, from 0', () => {
       await bottom()
     }
     // The 3rd calibration rep is calibration: Reps 0/10, not 1/10.
-    expect(line()).toEqual(['Form check 3/3', 'Reps 0/10'])
+    expect(line()).toEqual(['', 'Reps 0/10'])
+    // The calibration's weight hint goes with it (build 15 kept it on).
+    expect($('[data-vit-trainer], [data-vitruvian-trainer]').textContent).not.toContain('During the calibration reps only')
     expect($('[data-reps]').textContent).toBe('0')
     expect($('.vt-reps-of').textContent).toBe('/ 10')
     for (let n = 1; n <= 10; n++) {
@@ -2619,7 +2621,7 @@ describe('the cable bars', () => {
     expect(bar('a').dataset.tone).toBe('neutral')
     await at(0)
     await rep(); await rep()
-    expect($('[data-count-line]').textContent).toContain('3/3')
+    expect($('[data-count-line]').textContent).toBe('Reps 0/10')
     expect(band().dataset.ticks).toBe('yes')
     expect($('[data-cable-bars]').dataset.calibrated).toBe('yes')
     expect($('[data-cable-bars]').dataset.rangeSource).toBe('trainer')

@@ -209,7 +209,13 @@ counted on the top counter (as Cable does), which put the count, the cue and the
 **The counter** (owner, 2026-12-11) shows completed reps, from 0: "Form check 0/3", 1/3, 2/3, 3/3
 during the calibration reps, then "Reps 0/10" up to "10/10"; an open set shows "Reps 7" with no
 target. The big number is the count of the phase the lifter is in (`RepCounter` in
-`components/VitruvianMachine.jsx`, shared by the trainer and the workout panel).
+`components/VitruvianMachine.jsx`, shared by the trainer and the workout panel). One line at a
+time: the form check while calibrating, then only the reps. **Build 15 kept "Form check 3/3" on**
+beside the reps for the whole set (owner, 2026-12-12: "It says form check the whole time"): the line
+showed both. Now it shows one, and a working rep counted ends the calibration whatever the warm-up
+count says (`session.ts` `calibrating`, `lift-camera.ts` `countParts`), so a machine `romCount` that
+stops short cannot leave it on, nor keep the live weight buttons and their "During the calibration
+reps only" hint.
 
 **Where a set ends** (owner field report, build 7, 2026-12-11: "I felt like the weight went off
 from the wrong part. Like 'last one' gets said as the finished. I found myself always doing one

@@ -146,9 +146,10 @@ export function RepCounter({ count, warmupTarget, numAttr }) {
       <span className="vt-reps-n" {...{ [numAttr || 'data-reps']: true }}>{c.big}</span>
       {c.of !== null && <span className="vt-reps-of">/ {c.of}</span>}
     </div>
+    {/* One line: the form check while calibrating, then the reps only (build 15 kept "Form check 3/3"
+        on beside the reps for the whole set: "It says form check the whole time"). */}
     <div className="sub vt-center vt-count-line" data-count-line>
-      <span data-form-check>{c.formCheck}</span>
-      {c.reps !== null && <>{' · '}<b data-rep-count>{c.reps}</b></>}
+      {c.reps === null ? <span data-form-check>{c.formCheck}</span> : <b data-rep-count>{c.reps}</b>}
     </div>
   </>
 }
