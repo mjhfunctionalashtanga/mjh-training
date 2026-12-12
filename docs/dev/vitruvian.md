@@ -185,7 +185,7 @@ screen's `VitruvianTrainer.test.jsx`):
 | STOP always works, at once | A compact red pill in the bottom-right corner (owner, 2026-12-11: the full-width bar "is using all that real estate"; at least 48 pt high, 96 pt wide), shown from the moment Connect is tapped, while connecting, connected or reconnecting, and during a countdown or a set; a link that drops mid-set keeps it until the next Connect; hidden with no link at all ("STOP doesn't do much anyway. The Vitruvian isn't even connected"). Above the sheets (z 160; while it shows, the sheets, the circuit player and the toast stand above it, and the page keeps room below its last control); it acts on `pointerdown` (`StopButton`), swallows the click after it, and the edge swipe-back never claims it; space and Escape too (keydown captured, a held key stops once, space never clicks a focused button while loaded). It goes through `writeUrgent`: not behind the queue, retried every 20 ms while Chrome says "operation already in progress", queued reads wait for it. A stop during a start is followed by a second release. | "STOP is a priority path" (program write held, sample read hung, strict per-characteristic busy), screen: button, space, Escape |
 | Weight per cable | The protocol's maximum, 100 kg per cable, for everyone; no setting and no per-person cap (owner, 2026-12-11). Refused in `trainerPlan` (`over-max`) and again in `prepareSet` before any frame is encoded; the link refuses a frame over 100 kg again. The + button goes off at 100 kg (220 lb). | "the one ceiling: the protocol maximum" |
 | First set ever on a machine | No limit of its own since 2026-12-11 (it was 5 kg per cable, Echo refused). Who has lifted on which machine is still recorded (`lifters`), guests never. | "a first set on a new machine, by a new person" |
-| Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. "Start set" said aloud (a setting, off by default, "Voice"; also a quick Voice switch beside Start under the camera) goes through the same start and checks, only when connected and idle, and then sends at once with a "Go" cue instead of the 3-2-1 (owner, 2026-12-11: he is in position when he says it). A tap always counts down. With the camera on, Start set sits right under the picture. | screen: countdown, cancel, "voice start and stop" |
+| Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. **Auto** (below, owner 2026-12-12) is the one exception, and only inside a plan after a set that ended normally: the next set's frame waits for the app to see the handles lifted (`grab.ts`), the same safety model as Just Lift; STOP, space, Escape, voice "stop", the page hidden, leaving, Disconnect and any fault end it. STOP, space and Escape cancel it. "Start set" said aloud (a setting, off by default, "Voice"; also a quick Voice switch beside Start under the camera) goes through the same start and checks, only when connected and idle, and then sends at once with a "Go" cue instead of the 3-2-1 (owner, 2026-12-11: he is in position when he says it). A tap always counts down. With the camera on, Start set sits right under the picture. | screen: countdown, cancel, "voice start and stop" |
 | Leaving | Page hidden (tab switch, lock) or the screen left: a set or a countdown stops at once, the link is kept (owner, 2026-12-12; "Staying connected"); 10 minutes hidden, the page frozen or closed, sign-out or Disconnect let it go (`bindKeptLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
 | Echo load | Echo sets its load itself, so the screen shows the machine's measured load (the cable carrying more, `LiveStats.loadKg`, u16/100 kg) big, per cable in the lifter's unit, with the last rep's peak and the set's best (owner, 2026-12-11). The camera overlay and the TV show it in place of the set weight; the TV at most once a second. The set is logged with its peak and mean load while loaded (`SetResult.avgKg`, samples of 0.5 kg or more): in the note, and on the row as `vitLoad: { peak, avg, unit }`. | session: "the measured load"; screen: "Echo: the load the machine measures" |
 | Cable bars | During a set, a thin bar on each side (left cable left, right cable right) of the lift view, the camera picture and the TV, filled from the bottom with how far that cable is out (owner, 2026-12-11: "so you know to stay within the safety reps"). The 3 Form check reps' range is shaded as a band that builds up while it is learned, then is frozen with ticks at its ends; the fill is neutral inside it, green at the top, amber past the top or below the bottom. The band is the machine's own learned range (the 24-byte reps notification's rangeTop/rangeBottom) when it reports one that fits the positions seen; its unit is unverified, so otherwise it is the trainer's own: each cable's travel in the form check (`cable-bars.ts`). Drawn from refs once an animation frame, never a React render per reading; the TV gets it at most every 100 ms (`TrainerTVCableBar`). | `cable-bars.test.js`; screen: "the cable bars" |
@@ -405,6 +405,75 @@ sets only. Guests are never logged in any case (`fileSet`).
 Only for one's own history: coached members and partner-session friends do not have the exercise, so
 the button is not offered while a rotation runs. "Save to a routine…" still names the exercise
 picked on the row (Just Lift does not change it).
+
+## Auto (owner, 2026-12-12)
+
+"It works this way in the official Vitruvian app": in a routine, a class or a shelf workout (Solo
+and Group) the set starts when you lift the handles and ends when you drop them, and the app steps
+through the plan by itself. The firmware does not wait for the handles (a program frame takes effect
+when it is written, the load ramps in over the 3 calibration reps), so **arming waits until the app
+sees the lift**. Phoenix (read for the idea only, `HandleStateDetector.kt`) does the same in its app.
+
+- **The switch.** "Auto" on the set bar beside Next set (Solo's routine bar, the class and shelf
+  bar, a rotation's own row), kept on this device (`mjh_vitruvian_auto_v1`), **on** unless switched
+  off. Quick and Just Lift are unchanged, and the workout's machine panel keeps one tap per set.
+- **The chain** (`lib/vitruvian/auto.ts`, a pure reducer: off, resting, tap, waiting). The first set
+  of a run is a Start tap (3-2-1) as before. A set that ended **normally** (reason `complete`, the
+  release delivered; never STOP, a stall or a fault) moves the plan on with the existing stepping
+  (Solo's `afterSet`, the class and shelf `nextCircuit`; Group without a rotation now steps on too,
+  with Auto), then:
+  1. **Resting · 0:45** with **Skip rest**, on a wall clock. The rest is the plan's: a class or shelf
+     part reads the rest steps that follow it in its circuit (`lib/circuit.js` `stepAt`, the group's
+     `sgRest` as the round rest): the interval rest inside a round, the round rest at its end,
+     `after` at the end of the group; a circuit part with stations rests its `after`. A Solo routine
+     slot rests as the workout would (`supersetFlow.js` restSecFor): a superset's `sgRest`, else the
+     slot's `restSec`, 0 with No timer, else the profile's rest. Never under 2 s
+     (`AUTO_MIN_GAP_MS`).
+  2. **Lift to start**, big, with the position line. The machine hook's `watchForLift` runs the
+     session's idle handle watch (`session.ts` `watchHandles`: the samples both links poll from
+     connect on; nothing is written) through the grab detector. Nothing reaches it while a release
+     may still land (`releaseBusy`: the release watch after a set, or a release write unanswered),
+     so a late `0A 00 00 00` can never meet the next frame.
+  3. **A grab** sends that step's set through the voice-start path (`start({ auto: true })`): the
+     plan check, `prepareSet`, `confirm` and `startSet` all at that moment (no confirmation is held
+     through the wait), no 3-2-1, the "Go" cue.
+  4. The set ends the usual way; then the next step. The end of the plan ends the chain.
+- **Training together.** The rotation moves on as before. The same person next rests and waits for
+  the lift; someone else needs a tap, **Arm for <Name>**, before the lift is watched; nobody up yet
+  (stations unfinished) waits for one.
+- **It ends** (and never comes back by itself) on STOP, space, Escape or voice "stop" (resting or
+  waiting count for voice too), leaving the trainer, Disconnect or a dropped link, the page hidden
+  (`bindKeptLifecycle` ends the watch as well), an alarm or a refused start, the switch turned off,
+  and a plan or exercise changed by hand (Next set, Next exercise, the lists, the way, the Exercise
+  row, Skip or End of a rotation). Weight, reps and mode can be changed while it rests: the set
+  sent on the grab takes what the screen shows then. A Start tap while it waits runs that set with
+  its 3-2-1. The server being away changes nothing (the chain never asks it).
+- **The grab detector** (`lib/vitruvian/grab.ts`, pure). The sample has no velocity, so it is
+  worked out from the positions and their read times (smoothed 50/50). Positions are parseSample
+  units (unknown; ~50 for a metre). The handles must first be seen **at rest**: both cables inside
+  the bottom band and slower than 3 units/s for 500 ms (handles already held up when the wait begins
+  never trigger). Then **grab**: either cable more than the rise above the band's top while its
+  upward speed has stayed at 8 units/s or more for 200 ms. The band is the last set's learned range
+  (`session.lastRange`): its bottom plus 5 % of the range (at least 2 units); the rise is 5 units or
+  10 % of the range, whichever is more. With no learned range, the band is 3 units above the lowest
+  place the handles were seen still. A gap over 1 s between readings starts the speed over.
+
+Tests: `grab.test.js` (rest then a grab, one cable, jitter, a slow drift, held up at the start, a
+twitch, no learned range, a gap), `auto.test.js` (the reducer, every cancel, a tap for another
+person, the rest of each shelf part and a Solo slot, the switch), `session.test.js` "Auto: the idle
+handle watch" (reads while idle and writes nothing; ends on stop, a set, hidden, a disconnect; no
+sample while a release may land; the kept link's hidden; the learned range), and
+`VitruvianTrainer.test.jsx` "Auto" (set end, step, rest, wait, jitter and drift send nothing, the
+grab sends the next step's exact frame; the Go cue; the next set and its round rest; each cancel
+path; voice stop; leaving; hidden and back; a Start tap while waiting; the server away; the switch
+off; Quick unchanged; a rotation that needs "Arm for Guest 1").
+
+**UNVERIFIED on the machine** (every threshold above, in "What is a guess" too): what the positions
+read with the handles resting in their docks, how much they wander unloaded, and how fast a real
+pick-up is in these units. To check with Michael at the machine, at a light weight, before relying
+on it: the handles resting give "Lift to start" and nothing more for a minute; nudging or bumping
+the cables sends nothing; a normal pick-up starts the set within about half a second; picking up
+slowly then pulling starts it on the pull; the rest shown matches the class.
 
 ## Voice
 
@@ -1046,6 +1115,7 @@ with response; the table keeps the read-only layer's view.
 | A 96-byte frame in one write on iPhone | Assumed. The link logs `maximumWriteValueLength` with and without response at connect and refuses to connect if the with-response figure is under 96 | iOS negotiates the MTU itself, and may report a fixed figure for writes with response whatever the MTU, so that guard may never fire; the without-response figure in the log is the one that shows the real MTU. Not seen on his iPhone yet. |
 | Calibration (warm-up) reps | Always 3 | The JS app fixes 3; Cable's web app clamps 1..3. His machine does 3 whatever the frame says (build 5, 2026-12-11): never send anything else. |
 | The mode-profile numbers | Copied as captured | Their meaning is undocumented in both references. |
+| Auto's grab thresholds | Rest: inside the band and under 3 units/s for 500 ms. Grab: over the band by 5 units (or 10 % of the range) with 8 units/s held 200 ms. Band: learned bottom + 5 % (2 units at least), or 3 units over the settled baseline | The position unit is unknown and nobody has watched an unloaded machine's positions while the handles rest or are picked up. Chosen to miss a lift rather than invent one. |
 | Models and firmware | Not checked | Neither reference detects them. Cable says V-Form and Trainer+. |
 
 ## Read-only session 1 (the tablet at the machine)

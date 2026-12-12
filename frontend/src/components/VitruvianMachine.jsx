@@ -20,6 +20,10 @@
 // - The gate is asked again every 30 s and when the page comes back; an answer that says no (or a
 //   401/403) stops, disconnects and calls onGateLost. No answer at all (the server unreachable or
 //   restarting, a 5xx) changes nothing: a set never depends on the server (control.ts gateCheck).
+// - Auto's "Lift to start" (watchForLift, the trainer screen only): an idle handle watch over the
+//   samples the link polls anyway. It sends nothing; on a grab (lib/vitruvian/grab.ts) the caller
+//   runs start() with no 3-2-1, so the plan checks run then. STOP, space, Escape, the page hidden,
+//   a disconnect and leaving the screen end it, and it never comes back by itself.
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
@@ -34,7 +38,7 @@ import {
   repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, FINISH_PHRASE, WARMUP_REPS,
   controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindKeptLifecycle,
   loadTrainerSettings, recordLoadedSet, MAX_KG_PER_CABLE, vitruvianEnabled, bluetoothAvailable, capInUnit,
-  createCableTracker, BAR_COLORS,
+  createCableTracker, BAR_COLORS, createGrabDetector,
 } from '../lib/vitruvian/control.ts'
 
 const GATE_RECHECK_MS = 30_000
@@ -252,8 +256,9 @@ export function RangeBar({ label, fraction }) {
  *   captureKeys   whether space and Escape stop: true (always, the trainer screen), or 'loaded' (only
  *                 while the link is up or a countdown runs; otherwise the keys are the page's)
  *   exclusiveKeys whether those keys stop there too, so nothing else on the page also acts on them
+ *   onStop()      STOP was pressed (button, space, Escape, voice): Auto's chain ends
  */
-export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled, captureKeys = true, exclusiveKeys = false }) {
+export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled, onStop, captureKeys = true, exclusiveKeys = false }) {
   // A link kept from an earlier screen is adopted as it is: connected and idle (lib/vitruvian-kept.js).
   const adopted = useRef(keptSlots.session && keptSlots.link?.connected ? { link: keptSlots.link, session: keptSlots.session, device: keptSlots.device } : null)
   const linkRef = useRef(adopted.current?.link ?? keptSlots.link ?? null)
@@ -262,7 +267,10 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   const sessionOffs = useRef([])
   const countdownRef = useRef(null)
   const cb = useRef({})
-  cb.current = { onGateLost, onFinished, onCancelled }
+  cb.current = { onGateLost, onFinished, onCancelled, onStop }
+  /** Auto's "Lift to start" watch on now: { end(why) }, or null. */
+  const liftWatch = useRef(null)
+  const endLiftWatch = why => { const w = liftWatch.current; liftWatch.current = null; w?.end(why) }
   const [settings, setSettings] = useState(() => loadTrainerSettings())
   const [linkState, setLinkState] = useState(() => adopted.current ? 'connected' : 'idle')
   const [device, setDevice] = useState(() => adopted.current?.device || '')
@@ -298,6 +306,8 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   // STOP: first thing, from anywhere. Cancels a countdown; sends the release whatever the state.
 
   const stop = () => {
+    endLiftWatch('stop')
+    try { cb.current.onStop?.() } catch { /* the screen's own trouble */ }
     if (countdownRef.current) {
       clearInterval(countdownRef.current.timer); countdownRef.current = null; setCountdown(null)
       cb.current.onCancelled?.()
@@ -349,6 +359,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   // Connect, the session, leaving
 
   const dropSession = () => {
+    endLiftWatch('disconnect')
     if (countdownRef.current) { clearInterval(countdownRef.current.timer); countdownRef.current = null }
     setCountdown(null)
     for (const off of sessionOffs.current.splice(0)) off()
@@ -461,13 +472,17 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   }
   useEffect(() => {
     const handler = e => linkEvent.current?.(e)
-    const onHidden = () => { if (countdownRef.current) { clearCountdown(); setCountdown(null); cb.current.onCancelled?.() } }
+    const onHidden = () => {
+      endLiftWatch('hidden')
+      if (countdownRef.current) { clearCountdown(); setCountdown(null); cb.current.onCancelled?.() }
+    }
     keptSlots.handler = handler
     keptSlots.onHidden = onHidden
     if (adopted.current && sessionRef.current) attach(sessionRef.current)
     // Leaving the screen: a countdown never fires, a set is stopped (the release), and the link
     // stays for the next screen (owner, 2026-12-12). Only this screen's listeners go.
     return () => {
+      endLiftWatch('unmount')
       clearCountdown()
       const s = sessionRef.current
       if (s && (s.state === 'running' || s.state === 'starting')) void s.stop('user')
@@ -568,6 +583,36 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     return true
   }
 
+  /**
+   * Auto's "Lift to start": watches the handles while idle (the session's idle handle watch, which
+   * sends nothing) and calls `onGrab()` once they are picked up (grab.ts, against the bottom band
+   * the last set learned). `onEnd(why)` when it ends any other way: STOP, a disconnect, the page
+   * hidden, a set starting, the screen left. Returns the quiet way to end it. Never starts a set.
+   */
+  const watchForLift = ({ onGrab, onEnd }) => {
+    const s = sessionRef.current
+    endLiftWatch('replaced')
+    if (!s || !connected || running || countdownRef.current) { onEnd?.('not-ready'); return () => {} }
+    const det = createGrabDetector(s.lastRange)
+    let done = false
+    let off = () => {}
+    const mine = {
+      end: why => { if (done) return; done = true; off(); onEnd?.(why) },
+    }
+    off = s.watchHandles({
+      sample: (smp, at) => {
+        if (done || det.update(smp.positionA, smp.positionB, at) !== 'grab') return
+        done = true
+        off()
+        if (liftWatch.current === mine) liftWatch.current = null
+        onGrab?.()
+      },
+      end: why => { if (liftWatch.current === mine) liftWatch.current = null; mine.end(why) },
+    })
+    if (!done) liftWatch.current = mine
+    return () => { if (liftWatch.current === mine) liftWatch.current = null; if (!done) { done = true; off() } }
+  }
+
   /** A weight change during the warm-up (the session allows +2.5 kg a step at most). */
   const changeLive = async next => {
     const s = sessionRef.current
@@ -580,7 +625,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   return {
     connected, linkState, device, busy, state, running, alarm, setAlarm, countdown, count, live, loadedKg, inWarmup, warmupTarget,
     problem, setProblem, settings, setSettings, capFor, canStart, cables,
-    connect, disconnect, stop, start, changeLive,
+    connect, disconnect, stop, start, changeLive, watchForLift,
   }
 }
 

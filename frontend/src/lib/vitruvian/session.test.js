@@ -505,3 +505,86 @@ describe('the measured load (Echo shows it; every set carries it)', () => {
     expect(done.at(-1).peakKg).toBe(31)
   })
 })
+
+describe('Auto: the idle handle watch ("Lift to start")', () => {
+  it('while idle it reads the samples and sends nothing; it ends on stop, a disconnect, a set, hidden', async () => {
+    const { t, s } = await ready()
+    const seen = []
+    const ends = []
+    const off = s.watchHandles({ sample: smp => seen.push(smp.positionA), end: w => ends.push(w) })
+    expect(s.watching).toBe(true)
+    t.samples.push(sampleAt(0), sampleAt(3), sampleAt(7))
+    await vi.advanceTimersByTimeAsync(400)
+    expect(seen).toEqual([0, 3, 7])
+    expect(t.writes).toHaveLength(0)
+    off()
+    expect(s.watching).toBe(false)
+
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    await s.stop('user')
+    expect(ends).toEqual(['stop'])
+    expect(s.watching).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(2000)
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    const c = s.prepareSet(plan()); s.confirm(c)
+    await startSet(s, c)
+    expect(ends).toEqual(['stop', 'set'])
+    await s.stop('user')
+    await vi.advanceTimersByTimeAsync(2000)
+
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    s.appBackgrounded()
+    expect(ends).toEqual(['stop', 'set', 'hidden'])
+
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    t.drop()
+    expect(ends).toEqual(['stop', 'set', 'hidden', 'disconnect'])
+    // Not idle: it refuses at once and says why.
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    expect(ends.at(-1)).toBe('disconnect')
+    expect(s.watching).toBe(false)
+  })
+
+  it('nothing reaches the watch while a release may still land after a set', async () => {
+    const { t, s } = await running({ reps: 3, kgPerCable: 10 })
+    await s.stop('complete')
+    // The release watch waits for samples showing the cables let go: still loaded here.
+    expect(s.releaseBusy).toBe(true)
+    const seen = []
+    s.watchHandles({ sample: smp => seen.push(smp) })
+    // A sample still carrying load (8 kg a cable): the release may not have taken yet.
+    const loaded = sampleAt(5); new DataView(loaded.buffer).setUint16(8, 800, true); new DataView(loaded.buffer).setUint16(14, 800, true)
+    s.handleSample(loaded)
+    expect(seen).toHaveLength(0)
+    // Once the samples show the cables let go, the watch reads them.
+    s.handleSample(sampleAt(5))
+    expect(s.releaseBusy).toBe(false)
+    expect(seen).toHaveLength(1)
+    // And nothing but releases (and the soft stop's follow-up) was ever written after the set.
+    expect(t.hexes.slice(2).every(h => h === RESET || h.startsWith('50'))).toBe(true)
+  })
+
+  it('the page hidden (the kept link) ends the watch, and coming back does not start it again', async () => {
+    const { bindKeptLifecycle } = await import('./session.ts')
+    const { s } = await ready()
+    const ends = []
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    const off = bindKeptLifecycle(s, () => {})
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(ends).toEqual(['hidden'])
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(s.watching).toBe(false)
+    off()
+  })
+
+  it('a finished set leaves its learned range for the next "Lift to start"', async () => {
+    const { s } = await running({ reps: 3, kgPerCable: 10 })
+    expect(s.lastRange).toBeNull()
+    for (let i = 0; i < 2; i++) for (const mm of [0, 30, 60, 30, 0]) { s.handleSample(sampleAt(mm)); await vi.advanceTimersByTimeAsync(100) }
+    await s.stop('user')
+    expect(s.lastRange).toEqual({ bottom: 0, top: 60 })
+  })
+})

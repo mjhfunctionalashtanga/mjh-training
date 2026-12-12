@@ -6379,4 +6379,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "Rozpoznávání řeči se zastavilo. Znovu poslouchá…",
   "Paused while the mic button listens.": "Pozastaveno, zatímco poslouchá tlačítko mikrofonu.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Stroj nebyl nalezen. Pokud je připojený k jinému telefonu, požádejte je, ať klepnou na Odpojit.",
+  "Resting · {0}": "Odpočinek · {0}",
+  "Lift to start": "Zvedni a začni",
+  "Rest the handles at the bottom, then lift.": "Nech madla dole, pak zvedni.",
+  "Arm for {0}": "Připravit pro {0}",
+  "Waiting for the next person.": "Čeká se na dalšího.",
 }

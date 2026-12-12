@@ -6379,4 +6379,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "Bộ nhận dạng giọng nói đã dừng. Đang nghe lại…",
   "Paused while the mic button listens.": "Tạm dừng trong khi nút micrô đang nghe.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Không tìm thấy máy. Nếu máy đang kết nối với điện thoại khác, hãy nhờ họ chạm Ngắt kết nối.",
+  "Resting · {0}": "Nghỉ · {0}",
+  "Lift to start": "Nâng lên để bắt đầu",
+  "Rest the handles at the bottom, then lift.": "Để tay cầm nghỉ ở dưới, rồi nâng lên.",
+  "Arm for {0}": "Sẵn sàng cho {0}",
+  "Waiting for the next person.": "Đang chờ người tiếp theo.",
 };

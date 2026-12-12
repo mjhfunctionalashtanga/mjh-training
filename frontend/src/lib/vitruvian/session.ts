@@ -228,6 +228,14 @@ export const RELEASE_CONFIRM_TRIES = 2
 
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 
+/** Why an idle handle watch ended (Auto's "Lift to start", watchHandles). */
+export type HandleWatchEnd = 'stopped' | 'stop' | 'disconnect' | 'set' | 'hidden' | 'shutdown'
+/** One idle handle watch: every sample while idle goes to `sample`; `end` once, when it ends for any reason but its own unwatch. */
+export interface HandleWatcher {
+  sample: (s: Sample, at: number) => void
+  end?: (why: HandleWatchEnd) => void
+}
+
 let nextId = 1
 
 /** Status bits that end a set (STATUS in protocol.ts; Cable-A VitruvianBleManager.kt:1490-1518). */
@@ -252,6 +260,13 @@ export class VitruvianSession {
   private watchdog: ReturnType<typeof setInterval> | null = null
   private unsubs: Array<() => void> = []
   private pushesSamples: boolean
+  /** Auto's idle handle watches (watchHandles): samples while idle, no set loaded. */
+  private watchers = new Set<HandleWatcher>()
+  private watchGen = 0
+  /** Releases written and not yet answered (a resend after a set may still be on its way). */
+  private releasesInFlight = 0
+  /** The range the last set learned from the positions (its bottom band), for the next "Lift to start". */
+  private _lastRange: { bottom: number, top: number } | null = null
   private listeners: { [K in keyof SessionEvents]: Set<SessionEvents[K]> } = {
     state: new Set(), alarm: new Set(), command: new Set(), reps: new Set(), sample: new Set(), live: new Set(), stopped: new Set(), finished: new Set(),
   }
@@ -282,6 +297,55 @@ export class VitruvianSession {
 
   /** The kg per cable on the machine now, or null when no weighted set runs. */
   get loadedKg(): number | null { return this.set?.kgPerCable ?? null }
+
+  /** The range the last finished set learned from the handles (PositionRepCounter.learned), or null. */
+  get lastRange(): { bottom: number, top: number } | null { return this._lastRange }
+
+  /**
+   * A release may still land: the watch after a stop is still checking the cables let go, or a
+   * release write has not been answered. Auto never arms a new set while this holds, so a late
+   * `0A 00 00 00` cannot meet the next frame.
+   */
+  get releaseBusy(): boolean { return this.releaseWatch !== null || this.releasesInFlight > 0 }
+
+  /**
+   * Auto's idle handle watch ("Lift to start"): while idle (connected, no set loaded, nothing
+   * starting) and no release may still land, every sample goes to `w.sample`. Sends nothing. Ends
+   * (with `w.end(why)`) on any stop, a set starting, a disconnect, the page hidden or a shutdown;
+   * the returned function ends it quietly. A transport that does not push samples is polled while
+   * a watch is on. Returns a no-op when the session is not idle.
+   */
+  watchHandles(w: HandleWatcher): () => void {
+    if (this._state !== 'idle' || !this.t.connected) {
+      try { w.end?.(this.t.connected ? 'set' : 'disconnect') } catch { /* the screen's own trouble */ }
+      return () => {}
+    }
+    this.watchers.add(w)
+    if (!this.pushesSamples && this.watchers.size === 1) void this.idlePoll(++this.watchGen)
+    return () => { this.watchers.delete(w) }
+  }
+
+  /** Ends every idle handle watch (each hears why). */
+  endHandleWatch(why: HandleWatchEnd): void {
+    if (!this.watchers.size) return
+    const ws = [...this.watchers]
+    this.watchers.clear()
+    this.watchGen++
+    for (const w of ws) { try { w.end?.(why) } catch { /* the screen's own trouble */ } }
+  }
+
+  /** Whether an idle handle watch is on. */
+  get watching(): boolean { return this.watchers.size > 0 }
+
+  private async idlePoll(gen: number): Promise<void> {
+    while (gen === this.watchGen && this.watchers.size && this._state === 'idle' && this.t.connected) {
+      try {
+        const b = await this.t.readSample()
+        if (b && gen === this.watchGen) this.handleSample(b)
+      } catch { /* a failed read: the next one */ }
+      await sleep(this.pollMs)
+    }
+  }
 
   /** Whether the running set is still in its warm-up (when a weight change may be sent). */
   get inWarmup(): boolean { return !!this.set && calibrating(this.set) }
@@ -339,6 +403,7 @@ export class VitruvianSession {
    * not lost to the disconnect. Never throws. A later connect starts idle: no set ever resumes.
    */
   async shutdown(reason: StopReason): Promise<StopResult | null> {
+    this.endHandleWatch('shutdown')
     let r: StopResult | null = null
     try { if (this.t.connected) r = await this.stop(reason) } catch { /* stop never throws */ }
     try { await this.t.disconnect() } catch { /* already gone */ }
@@ -419,6 +484,8 @@ export class VitruvianSession {
     this.pending.delete(c)
 
     const gen = this.stopGen
+    // A set starting ends any "Lift to start" watch: it has done its job.
+    this.endHandleWatch('set')
     this.setState('starting')
     try {
       if (this.resetBeforeStart) {
@@ -505,6 +572,8 @@ export class VitruvianSession {
     const ended = this.set
     this.set = null
     this.stopWatchdog()
+    // STOP (any stop) ends "Lift to start": nothing arms after it on its own.
+    this.endHandleWatch('stop')
     if (!this.t.connected) {
       this.setState('disconnected')
       this.alarm('release-not-delivered', 'The phone is not connected, so the release command could not be sent. Check the machine by hand.')
@@ -536,7 +605,8 @@ export class VitruvianSession {
    * write that lands counts; after `releaseTimeoutMs` with none, it was not delivered.
    */
   private sendRelease(frame: Uint8Array): Promise<{ delivered: boolean, error?: string }> {
-    return new Promise(resolve => {
+    this.releasesInFlight++
+    return new Promise<{ delivered: boolean, error?: string }>(resolve => {
       let done = false
       let lastError = ''
       let retry: ReturnType<typeof setTimeout> | undefined
@@ -560,7 +630,7 @@ export class VitruvianSession {
       }
       const deadline = setTimeout(() => finish(false, lastError || 'release timed out'), this.releaseTimeoutMs)
       fire()
-    })
+    }).finally(() => { this.releasesInFlight-- })
   }
 
   /**
@@ -621,6 +691,7 @@ export class VitruvianSession {
   }
 
   private finish(s: RunningSet, r: StopResult): void {
+    if (s.counter.learned) this._lastRange = { ...s.counter.learned }
     this.emit('finished', {
       reason: r.reason, delivered: r.delivered, lifterId: s.lifterId, mode: s.mode, kgPerCable: s.kgPerCable,
       warmup: s.warmup, working: s.working, target: s.target, startedAt: s.startedAt, endedAt: this.now(),
@@ -640,6 +711,7 @@ export class VitruvianSession {
    */
   appBackgrounded(): Promise<StopResult> | null {
     this.current = null
+    this.endHandleWatch('hidden')
     if (this._state === 'running' || this._state === 'starting') return this.stop('backgrounded')
     return null
   }
@@ -651,6 +723,7 @@ export class VitruvianSession {
     this.current = null
     this.set = null
     this.stopWatchdog()
+    this.endHandleWatch('disconnect')
     this.setState('disconnected')
     if (wasActive) {
       this.alarm('link-lost-during-set', 'The connection dropped during a set. The release could not be sent. Check the machine by hand before anyone lifts.')
@@ -712,7 +785,14 @@ export class VitruvianSession {
   handleSample(bytes: Uint8Array): void {
     this.checkReleased(bytes)
     const s = this.set
-    if (!s || this._state !== 'running') return
+    if (!s || this._state !== 'running') {
+      // Idle: only an Auto handle watch reads it, and never while a release may still land.
+      if (!s && this.watchers.size && this._state === 'idle' && !this.releaseBusy) {
+        const idle = parseSample(bytes)
+        if (idle) { const at = this.now(); for (const w of [...this.watchers]) { try { w.sample(idle, at) } catch { /* the screen's own trouble */ } } }
+      }
+      return
+    }
     const sample = parseSample(bytes)
     if (!sample) return
     const at = this.now()
@@ -908,6 +988,8 @@ export function bindKeptLifecycle(session: VitruvianSession, onGone: () => void 
     if (doc.visibilityState === 'hidden') {
       // A countdown on the screen never fires while hidden (the screen cancels it here).
       try { onHidden() } catch { /* the screen's own trouble */ }
+      // Auto's "Lift to start" ends too, and is never resumed when the page comes back.
+      session.endHandleWatch('hidden')
       if (session.state === 'running' || session.state === 'starting') void session.stop('backgrounded')
       clear()
       timer = setTimeout(letGo, idleMs)

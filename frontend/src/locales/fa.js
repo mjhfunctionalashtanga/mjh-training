@@ -6379,4 +6379,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "تشخیص گفتار متوقف شد. دوباره گوش می‌دهد…",
   "Paused while the mic button listens.": "تا وقتی دکمه میکروفون گوش می‌دهد متوقف است.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "دستگاهی پیدا نشد. اگر به گوشی دیگری وصل است، از آن‌ها بخواهید قطع اتصال را بزنند.",
+  "Resting · {0}": "استراحت · {0}",
+  "Lift to start": "برای شروع بلند کن",
+  "Rest the handles at the bottom, then lift.": "دسته‌ها را پایین رها کن، بعد بلند کن.",
+  "Arm for {0}": "آماده برای {0}",
+  "Waiting for the next person.": "در انتظار نفر بعدی.",
 }

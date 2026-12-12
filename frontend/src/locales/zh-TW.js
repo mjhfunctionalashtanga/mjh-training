@@ -6406,4 +6406,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "語音辨識已停止，正在重新聆聽…",
   "Paused while the mic button listens.": "麥克風按鈕聆聽時暫停。",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "找不到器材。若它已連到另一支手機，請對方點「中斷連線」。",
+  "Resting · {0}": "休息 · {0}",
+  "Lift to start": "提起即開始",
+  "Rest the handles at the bottom, then lift.": "先把握把放在底部，再提起。",
+  "Arm for {0}": "為 {0} 準備",
+  "Waiting for the next person.": "等待下一位。",
 }

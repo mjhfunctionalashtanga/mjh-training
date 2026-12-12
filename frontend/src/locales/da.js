@@ -6353,4 +6353,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "Talegenkendelsen stoppede. Lytter igen…",
   "Paused while the mic button listens.": "Sat på pause, mens mikrofonknappen lytter.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Ingen maskine fundet. Hvis den er forbundet til en anden telefon, så bed dem trykke på Afbryd.",
+  "Resting · {0}": "Pause · {0}",
+  "Lift to start": "Løft for at starte",
+  "Rest the handles at the bottom, then lift.": "Lad håndtagene hvile i bund, og løft så.",
+  "Arm for {0}": "Klar til {0}",
+  "Waiting for the next person.": "Venter på den næste.",
 }

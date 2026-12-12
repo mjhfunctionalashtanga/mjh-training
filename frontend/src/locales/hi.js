@@ -6413,4 +6413,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "स्पीच रिकग्नाइज़र रुक गया। फिर से सुन रहा है…",
   "Paused while the mic button listens.": "माइक बटन के सुनते समय रुका हुआ।",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "कोई मशीन नहीं मिली। अगर यह किसी दूसरे फ़ोन से जुड़ी है, तो उनसे डिस्कनेक्ट टैप करने को कहें।",
+  "Resting · {0}": "आराम · {0}",
+  "Lift to start": "शुरू करने के लिए उठाएं",
+  "Rest the handles at the bottom, then lift.": "हैंडल नीचे टिका दें, फिर उठाएं।",
+  "Arm for {0}": "{0} के लिए तैयार करें",
+  "Waiting for the next person.": "अगले व्यक्ति का इंतज़ार।",
 }

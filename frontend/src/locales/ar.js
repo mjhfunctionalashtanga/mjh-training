@@ -6468,4 +6468,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "توقف مُتعرِّف الكلام. يستمع مرة أخرى…",
   "Paused while the mic button listens.": "متوقف مؤقتًا بينما يستمع زر الميكروفون.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "لم يُعثر على الجهاز. إذا كان متصلًا بهاتف آخر، فاطلب منهم الضغط على قطع الاتصال.",
+  "Resting · {0}": "استراحة · {0}",
+  "Lift to start": "ارفع للبدء",
+  "Rest the handles at the bottom, then lift.": "أرح المقبضين في الأسفل، ثم ارفع.",
+  "Arm for {0}": "جهّز لـ {0}",
+  "Waiting for the next person.": "بانتظار الشخص التالي.",
 }

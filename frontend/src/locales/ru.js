@@ -6417,4 +6417,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "Распознавание речи остановилось. Снова слушаю…",
   "Paused while the mic button listens.": "Пауза, пока слушает кнопка микрофона.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Тренажёр не найден. Если он подключён к другому телефону, попросите нажать «Отключить».",
+  "Resting · {0}": "Отдых · {0}",
+  "Lift to start": "Подними, чтобы начать",
+  "Rest the handles at the bottom, then lift.": "Оставь рукояти внизу, потом подними.",
+  "Arm for {0}": "Готово для {0}",
+  "Waiting for the next person.": "Ждём следующего.",
 }

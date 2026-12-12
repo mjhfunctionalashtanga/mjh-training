@@ -6409,4 +6409,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "Kalbos atpažinimas sustojo. Vėl klausomasi…",
   "Paused while the mic button listens.": "Pristabdyta, kol klausosi mikrofono mygtukas.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Įrenginys nerastas. Jei jis prijungtas prie kito telefono, paprašykite paliesti Atjungti.",
+  "Resting · {0}": "Poilsis · {0}",
+  "Lift to start": "Pakelk, kad pradėtum",
+  "Rest the handles at the bottom, then lift.": "Palik rankenas apačioje, tada pakelk.",
+  "Arm for {0}": "Paruošti: {0}",
+  "Waiting for the next person.": "Laukiama kito žmogaus.",
 }

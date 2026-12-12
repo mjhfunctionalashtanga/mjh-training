@@ -6492,4 +6492,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "স্পিচ রিকগনাইজার থেমে গেছে। আবার শুনছে…",
   "Paused while the mic button listens.": "মাইক বোতাম শোনার সময় বিরতি।",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "কোনো মেশিন পাওয়া যায়নি। এটি অন্য ফোনে সংযুক্ত থাকলে, তাদের সংযোগ বিচ্ছিন্ন করুন চাপতে বলুন।",
+  "Resting · {0}": "বিশ্রাম · {0}",
+  "Lift to start": "শুরু করতে তুলুন",
+  "Rest the handles at the bottom, then lift.": "হ্যান্ডেল নিচে রাখুন, তারপর তুলুন।",
+  "Arm for {0}": "{0}-এর জন্য প্রস্তুত করুন",
+  "Waiting for the next person.": "পরের জনের অপেক্ষায়।",
 }

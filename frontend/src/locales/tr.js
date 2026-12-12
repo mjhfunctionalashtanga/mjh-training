@@ -6413,4 +6413,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "Konuşma tanıma durdu. Yeniden dinliyor…",
   "Paused while the mic button listens.": "Mikrofon düğmesi dinlerken duraklatıldı.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Makine bulunamadı. Başka bir telefona bağlıysa, Bağlantıyı kes'e dokunmalarını isteyin.",
+  "Resting · {0}": "Dinlenme · {0}",
+  "Lift to start": "Başlamak için kaldır",
+  "Rest the handles at the bottom, then lift.": "Kolları aşağıda dinlendir, sonra kaldır.",
+  "Arm for {0}": "{0} için hazırla",
+  "Waiting for the next person.": "Sıradaki kişi bekleniyor.",
 }

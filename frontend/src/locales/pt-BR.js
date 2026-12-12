@@ -4821,6 +4821,11 @@ export const PT_BR_OVERRIDES = {
   "The speech recogniser stopped. Listening again…": "O reconhecimento de fala parou. Ouvindo de novo…",
   "Paused while the mic button listens.": "Pausado enquanto o botão do microfone ouve.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Nenhuma máquina encontrada. Se ela estiver conectada a outro celular, peça para tocarem em Desconectar.",
+  "Resting · {0}": "Descanso · {0}",
+  "Lift to start": "Levante para começar",
+  "Rest the handles at the bottom, then lift.": "Deixe as alças embaixo e depois levante.",
+  "Arm for {0}": "Preparar para {0}",
+  "Waiting for the next person.": "Esperando a próxima pessoa.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -6413,4 +6413,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "음성 인식이 멈췄습니다. 다시 듣는 중…",
   "Paused while the mic button listens.": "마이크 버튼이 듣는 동안 일시 정지됨.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "기기를 찾을 수 없습니다. 다른 휴대폰에 연결되어 있다면 연결 해제를 눌러 달라고 하세요.",
+  "Resting · {0}": "휴식 · {0}",
+  "Lift to start": "들어 올려 시작",
+  "Rest the handles at the bottom, then lift.": "손잡이를 아래에 내려놓은 뒤 들어 올리세요.",
+  "Arm for {0}": "{0} 준비",
+  "Waiting for the next person.": "다음 사람을 기다리는 중.",
 }

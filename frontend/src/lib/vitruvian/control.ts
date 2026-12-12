@@ -37,6 +37,10 @@ export { parseVoiceCommand, voiceCommandsOf, stopWordsIn, type VoiceCommand } fr
 // What voice start and stop says it is doing (voice-status.ts): the one status line.
 export { voiceCommandStatus, VOICE_TEXT, type VoicePhase, type VoiceStatus } from './voice-status.ts'
 export { classPosition, soloPosition, positionLine } from './position-line.ts'
+// Auto (auto.ts, grab.ts; owner 2026-12-12): the chain through a plan, the plan's rest, and "Lift to
+// start". The grab detector only reads positions; the frame still goes through the hook's start.
+export { autoStep, AUTO_OFF, AUTO_MIN_GAP_MS, endedNormally, restLeft, fmtRest, classPartRest, soloStepRest, readAuto, writeAuto, type AutoState, type AutoEvent, type AutoNext } from './auto.ts'
+export { createGrabDetector, GRAB, type GrabDetector, type GrabState, type LearnedRange } from './grab.ts'
 export { clampKgPerCable }
 // The lifter's unit (units.ts): kg stays inside, lb at the edge, whole pounds, never over a cap.
 export { KG_PER_LB, unitOf, kgToUnit, unitToKg, fmtWeight, capInUnit, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, STEP_IN, LIVE_STEP_IN, MIN_IN, type WeightUnit } from './units.ts'

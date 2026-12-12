@@ -6416,4 +6416,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "A beszédfelismerő leállt. Újra hallgat…",
   "Paused while the mic button listens.": "Szünetel, amíg a mikrofon gomb hallgat.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Nem található gép. Ha egy másik telefonhoz csatlakozik, kérd meg őket, hogy koppintsanak a Leválasztásra.",
+  "Resting · {0}": "Pihenő · {0}",
+  "Lift to start": "Emeld meg az indításhoz",
+  "Rest the handles at the bottom, then lift.": "Tedd le a fogantyúkat, aztán emeld meg.",
+  "Arm for {0}": "Élesítés: {0}",
+  "Waiting for the next person.": "Várakozás a következőre.",
 }

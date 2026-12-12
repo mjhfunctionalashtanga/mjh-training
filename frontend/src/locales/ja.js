@@ -6345,4 +6345,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "音声認識が停止しました。再び聞き取っています…",
   "Paused while the mic button listens.": "マイクボタンが聞き取っている間は一時停止します。",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "マシンが見つかりません。別のスマホに接続されている場合は、その人に「接続解除」をタップしてもらってください。",
+  "Resting · {0}": "休憩 · {0}",
+  "Lift to start": "持ち上げてスタート",
+  "Rest the handles at the bottom, then lift.": "ハンドルを下で休ませてから持ち上げてください。",
+  "Arm for {0}": "{0}の準備",
+  "Waiting for the next person.": "次の人を待っています。",
 }

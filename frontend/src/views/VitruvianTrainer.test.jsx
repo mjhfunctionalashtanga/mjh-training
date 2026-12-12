@@ -1388,7 +1388,7 @@ describe('the Vitruvian only shelf: machine supersets (MJH Training)', () => {
     await click('[aria-label="More weight"]')
     expect($('[data-kg]').textContent).toBe('8.5')
     await liftASet(); await tick(50)
-    await click('[data-next-circuit]')
+    // Auto (on unless switched off) moved on to A2 by itself, with the same Next set a tap does.
     expect($('[data-class-part]').textContent).toContain('A2 · Round 1 of 3')
     expect($('[data-kg]').textContent).toBe('6')
     await click('[data-next-circuit]')
@@ -3575,4 +3575,257 @@ describe("who's where in a group circuit: the TV between turns, the board on the
     await click('[data-start]')
     expect(last().where).not.toMatch(/: (Vitruvian|Station)/)
   }, 20_000)
+})
+
+// Owner, 2026-12-12: Auto, as the official app does it. After a set that ended normally the plan moves
+// on by itself, the plan's rest counts down, then "Lift to start": the next set's frame is sent only once
+// the handles are seen picked up (lib/vitruvian/grab.ts). Default ON. Quick and Just Lift are unchanged.
+describe('Auto: the plan steps on by itself, the set starts when the handles are lifted', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const vit = (mode, reps, kg) => ({ v: 1, mode, reps, kgPerCable: kg })
+  const ss = (sg, name, a, b) => [a, b].map(([id, v]) => ({ id, reps: v.reps, sg, sgName: name, sgCircuit: { mode: 'intervals', work: 50, rest: 15, rounds: 2, after: 45 }, sgRest: 40, vitruvian: v }))
+  const shelf = { id: 'v1', name: 'Vitruvian · Lower · 20 min · 1', ex: ss('a', 'Squat · hinge', ['6544', vit('oldSchool', 3, 7.5)], ['6552', vit('tut', 4, 6)]) }
+  const A2_FRAME = toHex(programFrame({ mode: 'tut', reps: 4, warmupReps: 3, kgPerCable: 6 }))
+  const isProgram = h => h !== RESET && !h.startsWith('50')
+  const hide = async on => {
+    Object.defineProperty(document, 'visibilityState', { value: on ? 'hidden' : 'visible', configurable: true })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  }
+  afterEach(() => { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }) })
+  /** The handles: settled at the bottom, then picked up quickly (a grab), 100 ms a reading. */
+  const grab = async () => {
+    for (let i = 0; i < 8; i++) { box.pos = 0; await tick(110) }
+    for (const p of [4, 10, 18, 28, 40, 52, 64]) { box.pos = p; await tick(110) }
+  }
+  /** Settled, then the handles back to rest. */
+  const settle = async () => { for (let i = 0; i < 10; i++) { box.pos = 0; await tick(110) } }
+  /** Group, the shelf workout, A1 lifted by a Start tap: Auto takes over from there. */
+  async function firstSet() {
+    known()
+    useStore.getState().update(s => { s.routines = [shelf] })
+    const landed = await connected()
+    await click('[data-way="group"]')
+    await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
+    await tick(10)
+    await liftASet()
+    await tick(50)
+    return landed
+  }
+  async function waiting() {
+    const landed = await firstSet()
+    await click('[data-skip-rest]')
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    return landed
+  }
+
+  it('set end, the step moves on, the rest, "Lift to start", and only a grab sends the next frame', async () => {
+    const landed = await firstSet()
+    expect($('[data-class-part]').textContent).toContain('A2 · Round 1 of 2')
+    // The rest after A1 in round 1: the interval rest, 15 s, on a wall clock.
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
+    expect($('[data-auto]').textContent).toContain('Resting · 0:15')
+    expect($('[data-auto-where]').textContent).toContain('A2 · Round 1 of 2')
+    const sent = landed.length
+    await tick(10_000)
+    expect($('[data-auto]').textContent).toMatch(/Resting · 0:0[45]/)
+    await tick(5_500)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-lift-to-start]').textContent).toBe('Lift to start')
+    // Jitter at the bottom: nothing.
+    for (let i = 0; i < 40; i++) { box.pos = i % 2 ? 3 : 0; await tick(110) }
+    // A slow drift up and down: nothing.
+    for (let i = 0; i < 60; i++) { box.pos = i * 0.4; await tick(110) }
+    for (let i = 60; i >= 0; i--) { box.pos = i * 0.4; await tick(110) }
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+    expect($('[data-live]')).toBeNull()
+    // The lift: A2's frame, at once (no 3-2-1), and the set runs.
+    await grab()
+    expect($('[data-countdown]')).toBeNull()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([A2_FRAME])
+    expect($('[data-live]')).not.toBeNull()
+    expect($('[data-auto]')).toBeNull()
+  }, 60_000)
+
+  it('a "Go" plays when the grab sends the set (the voice start\'s cue)', async () => {
+    useStore.getState().update(s => { s.vitRepSounds = 'voice' })
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    try {
+      await waiting()
+      said.mockClear()
+      await grab()
+      expect(said.mock.calls.map(c => c[0])).toContain('Go!')
+    } finally { said.mockRestore() }
+  }, 60_000)
+
+  it('the next set after a grab runs and ends the usual way, and the round rest follows it', async () => {
+    const landed = await waiting()
+    await grab()
+    // A2's set, done the way liftASet does it
+    for (let r = 0; r < 3 + 4; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+    await tick(50)
+    expect($('[data-class-part]').textContent).toContain('A1 · Round 2 of 2')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
+    // The round rest (40 s) after A2 round 1.
+    expect($('[data-auto]').textContent).toMatch(/Resting · 0:[34]\d/)
+    expect(landed.filter(isProgram).length).toBeGreaterThan(1)
+  }, 60_000)
+
+  for (const [name, act0] of [
+    ['the STOP button', () => click('[data-stop]')],
+    ['the space bar', () => key(' ')],
+    ['Escape', () => key('Escape')],
+    ['Cancel on the Auto card', () => click('[data-auto-cancel]')],
+    ['Next set tapped (the plan changed by hand)', () => click('[data-next-circuit]')],
+    ['Disconnect', () => act(async () => [...host.querySelectorAll('button')].find(b => b.textContent === 'Disconnect').click())],
+    ['the page hidden', () => hide(true)],
+    ['the machine dropping the link (an alarm)', async () => { await act(async () => { fake.device.gatt.disconnect() }) }],
+  ]) {
+    it(`${name} ends the chain: a lift afterwards sends nothing`, async () => {
+      const landed = await waiting()
+      const sent = landed.length
+      await act0()
+      await tick(50)
+      if (name === 'the page hidden') await hide(false)
+      await grab()
+      await tick(4000)
+      await grab()
+      expect(landed.slice(sent).filter(isProgram)).toEqual([])
+      expect($('[data-live]')).toBeNull()
+      expect($('[data-auto]')).toBeNull()
+    }, 60_000)
+  }
+
+  it('STOP during the rest ends it too', async () => {
+    let landed = await firstSet()
+    let sent = landed.length
+    await click('[data-stop]')
+    await tick(20_000)
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+    expect($('[data-auto]')).toBeNull()
+  }, 60_000)
+
+  it('voice "stop" ends it while waiting', async () => {
+    const rec = fakeRecognition()
+    globalThis.SpeechRecognition = rec.Rec
+    try {
+      useStore.getState().update(s => { s.vitVoiceCommands = true })
+      const landed = await waiting()
+      const sent = landed.length
+      const r = rec.made.filter(x => x.continuous && !x.aborted).at(-1)
+      await act(async () => { r.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'stop' }], { isFinal: false })] }) })
+      await tick(50)
+      expect($('[data-auto]')).toBeNull()
+      expect(landed.slice(sent)).toContain(RESET)
+      await grab()
+      expect(landed.slice(sent).filter(isProgram)).toEqual([])
+    } finally { delete globalThis.SpeechRecognition; useStore.getState().update(s => { s.vitVoiceCommands = false }) }
+  }, 60_000)
+
+  it('leaving the trainer ends the watch: back again, a lift sends nothing', async () => {
+    const landed = await waiting()
+    const sent = landed.length
+    await act(async () => roots.at(-1).unmount())
+    roots.pop()
+    await grab()
+    expect(keptVitruvian()).not.toBeNull()
+    await mount()
+    expect($('[data-auto]')).toBeNull()
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+  }, 60_000)
+
+  it('the page hidden stops the watch and coming back does not start it again', async () => {
+    const landed = await waiting()
+    const sent = landed.length
+    await hide(true)
+    expect($('[data-auto]')).toBeNull()
+    await hide(false)
+    await settle()
+    await grab()
+    expect($('[data-auto]')).toBeNull()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+  }, 60_000)
+
+  it('a Start tap while it waits still works: the 3-2-1, then that set', async () => {
+    const landed = await waiting()
+    const sent = landed.length
+    await click('[data-start]')
+    expect($('[data-countdown]').getAttribute('data-countdown')).toBe('3')
+    expect($('[data-auto]')).toBeNull()
+    await tick(3100)
+    expect(landed.slice(sent).filter(isProgram)).toEqual([A2_FRAME])
+  }, 60_000)
+
+  it('the server away (a redeploy, no signal) changes nothing: the chain runs and the lift sends the frame', async () => {
+    const landed = await firstSet()
+    const sent = landed.length
+    api.mockRejectedValue(Object.assign(new Error('Failed to fetch'), { status: 0 }))
+    await tick(31_000) // the gate's 30 s re-check meets no answer
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([A2_FRAME])
+  }, 60_000)
+
+  it('the Auto switch: on by default beside Next set, kept off once switched off; off, a set end waits for a tap', async () => {
+    known()
+    useStore.getState().update(s => { s.routines = [shelf] })
+    const landed = await connected()
+    expect($('[data-auto-switch]')).toBeNull() // Solo, no plan: no Auto
+    await click('[data-way="group"]')
+    await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
+    await tick(10)
+    const sw = $('[data-auto-switch]')
+    expect(sw.closest('[data-class-part]')).not.toBeNull()
+    expect(sw.getAttribute('aria-checked') ?? String(sw.checked)).toBe('true')
+    await act(async () => sw.click())
+    await tick(10)
+    expect(localStorage.getItem('mjh_vitruvian_auto_v1')).toBe('0')
+    await liftASet()
+    await tick(50)
+    expect($('[data-auto]')).toBeNull()
+    expect($('[data-class-part]').textContent).toContain('A1 · Round 1 of 2') // no stepping by itself
+    const sent = landed.length
+    await tick(20_000)
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+  }, 60_000)
+
+  it('Quick is unchanged: a set end starts nothing', async () => {
+    known()
+    await connected()
+    await click('[data-way="quick"]')
+    expect($('[data-auto-switch]')).toBeNull()
+    await act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
+    await liftASet()
+    await tick(50)
+    expect($('[data-auto]')).toBeNull()
+  }, 60_000)
+
+  it('turn-taking: the next person is someone else, so the display moves on and only "Arm for <Name>" arms the lift', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    known()
+    const landed = await connected()
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+    await liftASet()
+    await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Guest 1')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('tap')
+    expect($('[data-auto-arm]').textContent).toBe('Arm for Guest 1')
+    const sent = landed.length
+    await tick(20_000)
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+    await click('[data-auto-arm]')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    await settle() // the handles were left up by the lift that did nothing; down to rest first
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
+    expect(host.querySelector('[data-live] .vt-live-who').textContent).toBe('Guest 1')
+  }, 60_000)
 })

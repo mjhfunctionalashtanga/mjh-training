@@ -6423,4 +6423,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "Il riconoscimento vocale si è fermato. Di nuovo in ascolto…",
   "Paused while the mic button listens.": "In pausa mentre ascolta il pulsante del microfono.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Nessuna macchina trovata. Se è collegata a un altro telefono, chiedi di toccare Disconnetti.",
+  "Resting · {0}": "Recupero · {0}",
+  "Lift to start": "Solleva per iniziare",
+  "Rest the handles at the bottom, then lift.": "Lascia le maniglie in basso, poi solleva.",
+  "Arm for {0}": "Pronto per {0}",
+  "Waiting for the next person.": "In attesa della prossima persona.",
 }

@@ -6378,4 +6378,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "Pengenal ucapan berhenti. Mendengarkan lagi…",
   "Paused while the mic button listens.": "Dijeda selagi tombol mikrofon mendengarkan.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Mesin tidak ditemukan. Jika terhubung ke ponsel lain, minta mereka mengetuk Putuskan.",
+  "Resting · {0}": "Istirahat · {0}",
+  "Lift to start": "Angkat untuk mulai",
+  "Rest the handles at the bottom, then lift.": "Istirahatkan pegangan di bawah, lalu angkat.",
+  "Arm for {0}": "Siapkan untuk {0}",
+  "Waiting for the next person.": "Menunggu orang berikutnya.",
 };

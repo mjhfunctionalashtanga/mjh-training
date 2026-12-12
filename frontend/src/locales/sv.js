@@ -6460,4 +6460,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "Taligenkänningen stannade. Lyssnar igen…",
   "Paused while the mic button listens.": "Pausad medan mikrofonknappen lyssnar.",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Ingen maskin hittades. Om den är ansluten till en annan telefon, be dem trycka på Koppla från.",
+  "Resting · {0}": "Vila · {0}",
+  "Lift to start": "Lyft för att starta",
+  "Rest the handles at the bottom, then lift.": "Låt handtagen vila nere, lyft sedan.",
+  "Arm for {0}": "Redo för {0}",
+  "Waiting for the next person.": "Väntar på nästa person.",
 }

@@ -6424,4 +6424,9 @@ export default {
   "The speech recogniser stopped. Listening again…": "ตัวรู้จำเสียงพูดหยุดทำงาน กำลังฟังอีกครั้ง…",
   "Paused while the mic button listens.": "หยุดชั่วคราวขณะปุ่มไมค์กำลังฟัง",
   "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "ไม่พบเครื่อง หากเชื่อมต่อกับโทรศัพท์เครื่องอื่นอยู่ ให้เขากดตัดการเชื่อมต่อ",
+  "Resting · {0}": "พัก · {0}",
+  "Lift to start": "ยกเพื่อเริ่ม",
+  "Rest the handles at the bottom, then lift.": "วางที่จับไว้ด้านล่าง แล้วยกขึ้น",
+  "Arm for {0}": "เตรียมสำหรับ {0}",
+  "Waiting for the next person.": "รอคนถัดไป",
 }
