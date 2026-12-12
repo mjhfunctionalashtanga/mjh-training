@@ -4576,6 +4576,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Zvolna. Zkus to znovu za pár minut.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Cviky, plány a zvuky, které sdíleli lidé na tvém serveru, a cesta, jak sdílet ty svoje.",
   "Form check": "Kontrola techniky",
+  "Form check, {0}": "Kontrola techniky, {0}",
   "Form checks": "Kontroly techniky",
   "From {0}, taken {1}": "Od {0}, převzato {1}",
   "Get": "Vzít",

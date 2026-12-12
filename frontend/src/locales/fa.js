@@ -4577,6 +4577,7 @@ export default {
   "Easy there. Try again in a few minutes.": "آرام‌تر. چند دقیقه دیگر دوباره امتحان کن.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "تمرین‌ها، برنامه‌ها و صداهایی که آدم‌های سرورت به اشتراک گذاشته‌اند، و راهی برای اشتراک‌گذاری مال خودت.",
   "Form check": "بررسی فرم",
+  "Form check, {0}": "بررسی فرم، {0}",
   "Form checks": "بررسی‌های فرم",
   "From {0}, taken {1}": "از {0}، برداشته‌شده در {1}",
   "Get": "بگیر",

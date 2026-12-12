@@ -4610,6 +4610,7 @@ export default {
   "Easy there. Try again in a few minutes.": "천천히요. 몇 분 뒤에 다시 해 보세요.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "내 서버 사람들이 공유한 운동, 계획, 소리, 그리고 내 것을 공유하는 방법.",
   "Form check": "자세 체크",
+  "Form check, {0}": "자세 체크, {0}",
   "Form checks": "자세 체크",
   "From {0}, taken {1}": "{0}에서, {1}에 가져옴",
   "Get": "받기",

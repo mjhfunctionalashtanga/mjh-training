@@ -4566,6 +4566,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Rolig nu. Prøv igen om et par minutter.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Øvelser, planer og lyde, som folk på din server har delt, og en måde at dele dine på.",
   "Form check": "Teknik-tjek",
+  "Form check, {0}": "Teknik-tjek, {0}",
   "Form checks": "Teknik-tjek",
   "From {0}, taken {1}": "Fra {0}, hentet {1}",
   "Get": "Hent",

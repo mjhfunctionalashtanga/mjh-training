@@ -4610,6 +4610,7 @@ export default {
   "Easy there. Try again in a few minutes.": "आराम से। कुछ मिनट बाद फिर कोशिश करें।",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "आपके सर्वर के लोगों के शेयर किए व्यायाम, प्लान और आवाज़ें, और अपनी चीज़ें शेयर करने का तरीका।",
   "Form check": "फ़ॉर्म चेक",
+  "Form check, {0}": "फ़ॉर्म चेक, {0}",
   "Form checks": "फ़ॉर्म चेक",
   "From {0}, taken {1}": "{0} से, {1} को लिया",
   "Get": "लें",

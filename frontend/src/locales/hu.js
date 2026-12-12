@@ -4613,6 +4613,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Csak lazán. Próbáld újra pár perc múlva.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Gyakorlatok, tervek és hangok, amiket a szervered tagjai megosztottak, és egy mód, hogy a tieidet is megoszd.",
   "Form check": "Technika-ellenőrzés",
+  "Form check, {0}": "Technika-ellenőrzés, {0}",
   "Form checks": "Technika-ellenőrzések",
   "From {0}, taken {1}": "Innen: {0}, átvéve: {1}",
   "Get": "Kérem",

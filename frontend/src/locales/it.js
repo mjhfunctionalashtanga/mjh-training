@@ -4620,6 +4620,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Piano piano. Riprova tra qualche minuto.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Esercizi, piani e suoni condivisi dalle persone del tuo server, e un modo per condividere i tuoi.",
   "Form check": "Controllo tecnica",
+  "Form check, {0}": "Controllo tecnica, {0}",
   "Form checks": "Controlli tecnica",
   "From {0}, taken {1}": "Da {0}, preso {1}",
   "Get": "Prendi",

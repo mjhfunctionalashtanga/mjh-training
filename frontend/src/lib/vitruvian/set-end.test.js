@@ -78,7 +78,8 @@ describe('the walk: calibration 1..3, working 1..N, the count and the cue after 
         }
       }
       expect(seen).toEqual(['1/0', '2/0', '3/0', '3/1', '3/2', '3/3', '3/4', '3/5', '3/6', '3/7', '3/8', '3/9', '3/10'])
-      expect(said).toEqual(['Go!', 1, 2, 3, 4, 5, 6, 7, 'Two more', 'Last one'])
+      // (the start phrase "Form check, 3" is the machine hook's, at the start; here the reps' cues)
+      expect(said).toEqual([2, 1, 'Go!', 1, 2, 3, 4, 5, 6, 7, 'Two more', 'Last one'])
       // The 10th is counted with the handles on the way down: still loaded.
       expect(r.s.state).toBe('running')
       expect(r.released()).toEqual([])

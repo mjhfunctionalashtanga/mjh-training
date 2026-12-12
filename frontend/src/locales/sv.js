@@ -4657,6 +4657,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Lugn i stormen. Försök igen om några minuter.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Övningar, planer och ljud som folk på din server har delat, och ett sätt att dela dina.",
   "Form check": "Teknikkoll",
+  "Form check, {0}": "Teknikkoll, {0}",
   "Form checks": "Teknikkollar",
   "From {0}, taken {1}": "Från {0}, hämtad {1}",
   "Get": "Hämta",

@@ -4576,6 +4576,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Từ từ thôi. Thử lại sau vài phút nhé.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Bài tập, kế hoạch và âm thanh mà mọi người trên máy chủ của bạn đã chia sẻ, và cách để chia sẻ của bạn.",
   "Form check": "Kiểm tra kỹ thuật",
+  "Form check, {0}": "Kiểm tra kỹ thuật, {0}",
   "Form checks": "Kiểm tra kỹ thuật",
   "From {0}, taken {1}": "Từ {0}, đã lấy {1}",
   "Get": "Lấy",

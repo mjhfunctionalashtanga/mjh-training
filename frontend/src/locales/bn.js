@@ -4689,6 +4689,7 @@ export default {
   "Easy there. Try again in a few minutes.": "একটু ধীরে। কয়েক মিনিট পরে আবার চেষ্টা করুন।",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "আপনার সার্ভারের লোকেরা যে ব্যায়াম, প্ল্যান আর শব্দ শেয়ার করেছে, আর আপনারগুলো শেয়ার করার উপায়।",
   "Form check": "ফর্ম চেক",
+  "Form check, {0}": "ফর্ম চেক, {0}",
   "Form checks": "ফর্ম চেক",
   "From {0}, taken {1}": "{0} থেকে, নেওয়া হয়েছে {1}",
   "Get": "নিন",

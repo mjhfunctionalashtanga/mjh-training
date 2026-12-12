@@ -10,13 +10,17 @@
 // come then, while the lifter starts it. Owner field report (build 7, 2026-12-11): "'last one' gets
 // said as the finished. I found myself always doing one more." "One more" after rep 9 of 10 was
 // heard during rep 10 and taken as "one more after this". So:
-// Voice: calibration reps are not counted aloud; "Go!" when the working reps start; then the working
-// count; after rep N-2 "Two more", after rep N-1 "Last one" (said as the last rep begins); the last
+// Voice (owner, 2026-12-12, build 19: "it would be great if it said 'Form check: 3', then 2, then 1,
+// then when it started it said 'Go' and started the count"): "Form check, 3" as the set starts (every
+// path: after a tap's 3-2-1, a voice start, Auto's grab; `startPhrase`), then the calibration reps
+// left, "2" after the first and "1" after the second; "Go!" when the working reps start (after the
+// third); then the working count; after rep N-2 "Two more", after rep N-1 "Last one" (said as the last rep begins); the last
 // rep itself says nothing, and "Done" comes only when the set has ended and the load was released
 // (the machine hook's finish cue). Target 10: 1..7 as numbers, 8 "Two more", 9 "Last one", then
 // "Done" at the release. Target 3: "Go!", 1 "Two more", 2 "Last one", "Done". Target 2: "Go!",
 // 1 "Last one", "Done". Target 1: "Last one" instead of "Go!", then "Done".
-// Tones: a soft low beep on a calibration rep, a short beep on a working rep, the distinct last-rep
+// Tones: a soft low beep on a calibration rep (the last one gives way to the start tone, GO_TONES,
+// where Voice says "Go!"), a short beep on a working rep, the distinct last-rep
 // sound as the last rep BEGINS (after rep N-1, or at the start of the working reps when the target
 // is 1), nothing on the last rep itself, and the finish sound at the release.
 // No target (an open set: null): numbers only, no countdown, no last rep.
@@ -36,7 +40,7 @@ export interface RepCount { warmup: number, working: number, target?: number | n
 
 /** One thing that happened between two counts. */
 export type RepEvent =
-  | { kind: 'warmup', n: number }
+  | { kind: 'warmup', n: number, of?: number }
   | { kind: 'go', target: number | null }
   | { kind: 'rep', n: number, target: number | null }
 
@@ -53,7 +57,7 @@ export function repEvents(prev: RepCount | null, next: RepCount, warmupTarget: n
   const target = Number.isFinite(t) && t > 0 ? Math.floor(t) : null
   const wt = Math.max(0, Math.floor(warmupTarget || 0))
   if (nw < pw || nk < pk) return out
-  for (let n = pw + 1; n <= nw; n++) out.push({ kind: 'warmup', n })
+  for (let n = pw + 1; n <= nw; n++) out.push({ kind: 'warmup', n, ...(wt > 0 ? { of: wt } : {}) })
   // The warm-up just completed (or, with no warm-up, the first working rep came)
   if (wt > 0 ? pw < wt && nw >= wt : pk === 0 && nk > 0) out.push({ kind: 'go', target })
   for (let n = pk + 1; n <= nk; n++) out.push({ kind: 'rep', n, target })
@@ -66,10 +70,16 @@ export type Tone = [number, number, number, number]
 /** The distinct sound that says "this is the last rep", played as it begins. */
 export const LAST_REP_TONES: readonly Tone[] = Object.freeze([[1319, 0.1, 0, 0.35], [1760, 0.18, 0.12, 0.35]] as Tone[])
 
+/** The start tone where Voice says "Go!": the working reps begin. */
+export const GO_TONES: readonly Tone[] = Object.freeze([[784, 0.1, 0, 0.3], [1047, 0.16, 0.12, 0.35]] as Tone[])
+/** A voice start or Auto's grab took the set, with Tones: two soft low beeps, the form check begins. */
+export const FORM_CHECK_TONES: readonly Tone[] = Object.freeze([[523, 0.09, 0, 0.12], [523, 0.09, 0.15, 0.12]] as Tone[])
+
 /** What to play for an event with Tones; null for nothing. */
 export function toneFor(e: RepEvent): Tone[] | null {
-  if (e.kind === 'warmup') return [[523, 0.09, 0, 0.12]]
-  if (e.kind === 'go') return e.target === 1 ? [...LAST_REP_TONES] : null
+  // The last calibration rep: the start tone (the 'go' event right after it) takes its place.
+  if (e.kind === 'warmup') return e.of != null && e.n >= e.of ? null : [[523, 0.09, 0, 0.12]]
+  if (e.kind === 'go') return e.target === 1 ? [...LAST_REP_TONES] : [...GO_TONES]
   if (e.target != null) {
     // The last rep is done: the finish sound comes at the release (the machine hook).
     if (e.n >= e.target) return null
@@ -85,8 +95,10 @@ export const FINISH_TONES: readonly Tone[] = Object.freeze([[880, 0.14, 0.3, 0.3
  * What to say for an event with Voice: an English phrase to put through t() (`text`), or a
  * number to say as is (`n`); null for nothing.
  */
-export function phraseFor(e: RepEvent, target: number | null = null): { text: string } | { n: number } | null {
-  if (e.kind === 'warmup') return null
+export type Phrase = { text: string, args?: (string | number)[] } | { n: number }
+export function phraseFor(e: RepEvent, target: number | null = null): Phrase | null {
+  // The calibration reps left: "2", "1"; the last one says nothing ("Go!" follows at once).
+  if (e.kind === 'warmup') return e.of != null && e.n < e.of ? { n: e.of - e.n } : null
   if (e.kind === 'go') return (e.target ?? target) === 1 ? { text: 'Last one' } : { text: 'Go!' }
   if (e.target == null) return { n: e.n }
   const left = e.target - e.n
@@ -97,8 +109,18 @@ export function phraseFor(e: RepEvent, target: number | null = null): { text: st
   return { n: e.n }
 }
 
+/**
+ * Said with Voice as the set starts (the frame went out): "Form check, 3" while there are calibration
+ * reps, else nothing here (the 'go' event says "Go!" with the first working rep).
+ */
+export const FORM_CHECK_PHRASE = 'Form check, {0}'
+export function startPhrase(warmupTarget: number): Phrase | null {
+  const wt = Math.max(0, Math.floor(warmupTarget || 0))
+  return wt > 0 ? { text: FORM_CHECK_PHRASE, args: [wt] } : null
+}
+
 /** Said when a set ended as it should and the release reached the machine. */
 export const FINISH_PHRASE = 'Done'
 
 /** The phrases Voice may say, for the locale packs (each goes through t()). */
-export const PHRASES: readonly string[] = Object.freeze(['Go!', 'Last one', 'Two more', 'Done'])
+export const PHRASES: readonly string[] = Object.freeze(['Go!', 'Last one', 'Two more', 'Done', FORM_CHECK_PHRASE])

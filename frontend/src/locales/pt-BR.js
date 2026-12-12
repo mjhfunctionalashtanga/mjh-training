@@ -4547,6 +4547,7 @@ export const PT_BR_OVERRIDES = {
   "Save to a routine…": "Salvar em uma rotina…",
   "Save to a routine": "Salvar em uma rotina",
   "Form check {0}/{1}": "Verificação de técnica {0}/{1}",
+  "Form check, {0}": "Verificação de técnica, {0}",
   "Reps {0}/{1}": "Repetições {0}/{1}",
   "Reps {0}": "Repetições {0}",
   "No limit": "Sem limite",

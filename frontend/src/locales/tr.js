@@ -4610,6 +4610,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Yavaş ol. Birkaç dakika sonra tekrar dene.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Sunucundaki insanların paylaştığı egzersizler, planlar ve sesler, bir de seninkileri paylaşmanın yolu.",
   "Form check": "Form kontrolü",
+  "Form check, {0}": "Form kontrolü, {0}",
   "Form checks": "Form kontrolleri",
   "From {0}, taken {1}": "{0} kaynaklı, alındı: {1}",
   "Get": "Al",

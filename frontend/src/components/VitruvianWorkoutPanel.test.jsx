@@ -431,20 +431,23 @@ describe('rep sounds', () => {
     expect($('[data-vit-live]')).toBeNull()
   }
 
-  it('Tones by default: started in the Start tap; 3 soft warm-up beeps, 2 rep beeps, the two-note last-rep sound as rep 4 begins, the finish at the release', async () => {
+  it('Tones by default: started in the Start tap; 2 soft calibration beeps, the start tone where Voice says Go, 2 rep beeps, the two-note last-rep sound as rep 4 begins, the finish at the release; never a word', async () => {
     await runSet(null)
     expect(unlock).toHaveBeenCalled()
     const freqs = ours()
-    expect(freqs.filter(f => f === 523)).toHaveLength(3)
-    expect(freqs.filter(f => f === 1047)).toHaveLength(2)
+    // a tap: no start beep (its 3-2-1 said it); calibration 1 and 2 soft, the 3rd gives way to the start tone
+    expect(freqs.slice(0, 4)).toEqual([523, 523, 784, 1047])
+    expect(freqs.filter(f => f === 523)).toHaveLength(2)
+    expect(freqs.filter(f => f === 784)).toHaveLength(1)
+    expect(freqs.filter(f => f === 1047)).toHaveLength(3) // the start tone's second note, 2 rep beeps
     expect(freqs.filter(f => f === 1319 || f === 1760)).toHaveLength(2)
     expect(freqs.slice(-3)).toEqual([880, 1175, 1568])
     expect(speak).not.toHaveBeenCalled()
   }, 30_000)
 
-  it('Voice: Go, the count, Two more, Last one, Done; never a tone', async () => {
+  it('Voice: Form check 3, 2, 1, Go, the count, Two more, Last one, Done; never a tone', async () => {
     await runSet('voice')
-    expect(speak.mock.calls.map(c => c[0])).toEqual(['Go!', '1', 'Two more', 'Last one', 'Done'])
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['Form check, 3', '2', '1', 'Go!', '1', 'Two more', 'Last one', 'Done'])
     expect(speak.mock.calls.every(c => c[1].queue === false)).toBe(true)
     expect(ours()).toEqual([])
   }, 30_000)
@@ -466,16 +469,19 @@ describe('rep sounds', () => {
     const counter = () => [$('[data-form-check]')?.textContent ?? '', $('[data-rep-count]')?.textContent ?? '', $('[data-vit-reps]').textContent]
     const said = () => speak.mock.calls.map(c => c[0])
     expect(counter()).toEqual(['Form check 0/3', '', '0'])
+    // the set went out: "Form check, 3" (owner, 2026-12-12, build 19)
+    expect(said()).toEqual(['Form check, 3'])
+    const F = 'Form check, 3'
     const walk = [
       // after rep:  form check, reps, big number, said so far
-      ['Form check 1/3', '', '1', []],
-      ['Form check 2/3', '', '2', []],
+      ['Form check 1/3', '', '1', [F, '2']],
+      ['Form check 2/3', '', '2', [F, '2', '1']],
       // The 3rd calibration rep is calibration, not working rep 1.
-      ['', 'Reps 0/4', '0', ['Go!']],
-      ['', 'Reps 1/4', '1', ['Go!', '1']],
-      ['', 'Reps 2/4', '2', ['Go!', '1', 'Two more']],
+      ['', 'Reps 0/4', '0', [F, '2', '1', 'Go!']],
+      ['', 'Reps 1/4', '1', [F, '2', '1', 'Go!', '1']],
+      ['', 'Reps 2/4', '2', [F, '2', '1', 'Go!', '1', 'Two more']],
       // "Last one" as rep 4 begins, not after it.
-      ['', 'Reps 3/4', '3', ['Go!', '1', 'Two more', 'Last one']],
+      ['', 'Reps 3/4', '3', [F, '2', '1', 'Go!', '1', 'Two more', 'Last one']],
     ]
     for (const [fc, rc, big, cues] of walk) {
       await lift(1)
@@ -489,7 +495,7 @@ describe('rep sounds', () => {
     // Rep 4 says nothing itself; "Done" comes with the release.
     expect($('[data-vit-live]')).toBeNull()
     expect(landed.slice(sent)).toEqual(['0a000000'])
-    expect(said()).toEqual(['Go!', '1', 'Two more', 'Last one', 'Done'])
+    expect(said()).toEqual([F, '2', '1', 'Go!', '1', 'Two more', 'Last one', 'Done'])
     expect(entries()[0].sets[0]).toMatchObject({ r: 4, done: true })
   }, 30_000)
 

@@ -4630,6 +4630,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Langsam. Versuch es in ein paar Minuten nochmal.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Übungen, Pläne und Töne, die Leute auf deinem Server geteilt haben, und ein Weg, deine zu teilen.",
   "Form check": "Technik-Check",
+  "Form check, {0}": "Technik-Check, {0}",
   "Form checks": "Technik-Checks",
   "From {0}, taken {1}": "Von {0}, übernommen {1}",
   "Get": "Holen",

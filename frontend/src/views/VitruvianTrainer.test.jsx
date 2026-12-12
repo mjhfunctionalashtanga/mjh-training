@@ -703,15 +703,32 @@ describe('voice start and stop (a setting, off by default)', () => {
     expect(landed[2]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 })))
   })
 
-  it('a voice start says "Go" in the rep sounds chosen (Voice: the word)', async () => {
+  // Owner, 2026-12-12 (build 19): "Form check, 3" as the set starts, then 2, 1, "Go!" and the count.
+  it('a voice start says "Form check, 3" with Voice, never "Go" before the calibration reps', async () => {
     known(); commandsOn()
     useStore.getState().update(s => { s.vitRepSounds = 'voice' })
     const speech = await import('../lib/speech.js')
     const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
     await connected()
     await hear('start set')
-    expect(said.mock.calls.map(c => c[0])).toContain('Go!')
+    expect(said.mock.calls.map(c => c[0]).filter(w => w !== 'start set')).toEqual(['Form check, 3'])
     said.mockRestore()
+  })
+
+  it.each(['tones', 'off'])('a voice start with %s says no word ("Form check" and "Go" are Voice only)', async mode => {
+    {
+      known(); commandsOn()
+      useStore.getState().update(s => { s.vitRepSounds = mode })
+      const speech = await import('../lib/speech.js')
+      const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+      const landed = await connected()
+      await hear('start set')
+      await tick(50)
+      expect(landed).toHaveLength(3)
+      const words = said.mock.calls.map(c => c[0])
+      expect(words.some(w => /Form check|Go/.test(String(w))), mode).toBe(false)
+      said.mockRestore()
+    }
   })
 
   it('voice start on a first set on a machine: Echo goes too (no first-set rule since 2026-12-11)', async () => {
@@ -3818,7 +3835,7 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect($('[data-auto]')).toBeNull()
   }, 60_000)
 
-  it('a "Go" plays when the grab sends the set (the voice start\'s cue)', async () => {
+  it('"Form check, 3" is said when the grab sends the set (Voice), then 2, 1, Go and the count', async () => {
     useStore.getState().update(s => { s.vitRepSounds = 'voice' })
     const speech = await import('../lib/speech.js')
     const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
@@ -3826,7 +3843,9 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
       await waiting()
       said.mockClear()
       await grab()
-      expect(said.mock.calls.map(c => c[0])).toContain('Go!')
+      expect(said.mock.calls.map(c => c[0])).toEqual(['Form check, 3'])
+      for (let r = 0; r < 3 + 1; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+      expect(said.mock.calls.map(c => c[0]).slice(0, 4)).toEqual(['Form check, 3', '2', '1', 'Go!'])
     } finally { said.mockRestore() }
   }, 60_000)
 

@@ -39,7 +39,7 @@ import { keptSlots, keptChanged, forgetVitruvian } from '../lib/vitruvian-kept.j
 import { useStore } from '../store/useStore.js'
 import { Button } from './ui.jsx'
 import {
-  repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, FINISH_PHRASE, WARMUP_REPS,
+  repEvents, toneFor, phraseFor, startPhrase, repSoundsOf, FINISH_TONES, FINISH_PHRASE, FORM_CHECK_TONES, WARMUP_REPS,
   controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindKeptLifecycle,
   loadTrainerSettings, recordLoadedSet, MAX_KG_PER_CABLE, vitruvianEnabled, bluetoothAvailable, capInUnit,
   safetyAccepted, rememberSafety,
@@ -72,7 +72,8 @@ function sayCue(p) {
   try {
     const S = useStore.getState().S
     const en = englishOnly()
-    const text = 'n' in p ? String(p.n) : en ? p.text : t(p.text)
+    const args = p.args || []
+    const text = 'n' in p ? String(p.n) : en ? args.reduce((s, a, i) => s.replaceAll(`{${i}}`, String(a)), p.text) : t(p.text, ...args)
     void speak(text, { ...voiceOpts(S), queue: false, ...(en ? { lang: 'en-US' } : {}) })
   } catch { /* a cue never gets in the way of a set */ }
 }
@@ -80,9 +81,6 @@ const playTones = tones => { for (const [f, d, w, peak] of tones) beep(true, f, 
 const soundsNow = () => { try { return repSoundsOf(useStore.getState().S) } catch { return 'off' } }
 /** Set ends that get the finish sound (the safety stops have their own alarm). `rest`: an open set's end. */
 const FINISH_REASONS = new Set(['complete', 'user', 'stall', 'rest'])
-/** A voice start's "Go": two rising tones, or the word (rep-cues.ts PHRASES has it, so every locale says it). */
-const GO_TONES = [[784, 0.1, 0, 0.3], [1047, 0.16, 0.12, 0.35]]
-const GO_PHRASE = 'Go!'
 /**
  * Whether a hardware keyboard is likely, so the STOP bar may name its keys ("Space or Esc"): a
  * browser with a fine pointer, never the phone apps. The keys work everywhere either way.
@@ -425,11 +423,14 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
       else { const p = phraseFor(e, c.target); if (p) sayCue(p) }
     }
   }
-  // "Go" as a voice start sends the set (no 3-2-1 to hear): a tone or the word, by the rep sounds.
-  const goCue = () => {
+  // The set just went out (owner, 2026-12-12, build 19): Voice says "Form check, 3" on every path (a
+  // tap's 3-2-1 is silent, so nothing is said twice); the calibration reps then count down "2", "1"
+  // and "Go!" starts the working count (repCue). Tones: a voice start or Auto's grab gets two soft
+  // beeps to say the machine took it (a tap had its 3-2-1); the start tone comes where "Go!" falls.
+  const startCue = (warmup, tapped) => {
     const mode = soundsNow()
-    if (mode === 'tones') playTones(GO_TONES)
-    else if (mode === 'voice') sayCue({ text: GO_PHRASE })
+    if (mode === 'voice') { const p = startPhrase(warmup); if (p) sayCue(p) }
+    else if (mode === 'tones' && !tapped) playTones(FORM_CHECK_TONES)
   }
   // "Done" and the finish sound: only once the set ended and the release reached the machine.
   const finishCue = r => {
@@ -595,6 +596,7 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
         setProblem(t('The set was cancelled.')); cb.current.onCancelled?.(); return
       }
       if (!s.confirm(c)) { setProblem(t('The set was cancelled.')); cb.current.onCancelled?.(); return }
+      startCue(c.warmupReps ?? WARMUP_REPS, withCountdown)
       setCount({ warmup: 0, working: 0, target: c.reps, source: 'position' })
       cueRef.current = { prev: { warmup: 0, working: 0, target: c.reps }, warmup: c.warmupReps ?? WARMUP_REPS, target: c.reps }
       setWarmupTarget(c.warmupReps ?? WARMUP_REPS)
@@ -607,9 +609,10 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
       }, e => { setProblem(e?.message || String(e)); cb.current.onCancelled?.() })
     }
     // Voice "start set" (owner, 2026-12-11: "I don't think I need the countdown when I say start
-    // set"): he is in position when he says it, so it starts now, with a short "Go" so he knows the
-    // machine took it. Every check above has run; only the 3-2-1 is skipped. A tap keeps its 3-2-1.
-    if (!withCountdown) { goCue(); go(); return true }
+    // set"): he is in position when he says it, so it starts now; the start cue ("Form check, 3", or
+    // two soft beeps with Tones) says the machine took it. Every check above has run; only the 3-2-1
+    // is skipped. A tap keeps its 3-2-1.
+    if (!withCountdown) { go(); return true }
     let n = COUNTDOWN_FROM
     setCountdown(n)
     const timer = setInterval(() => {

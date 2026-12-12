@@ -4603,6 +4603,7 @@ export default {
   "Easy there. Try again in a few minutes.": "慢慢來。過幾分鐘再試吧。",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "你伺服器上的大家分享的動作、計畫和提示音，你也可以分享自己的。",
   "Form check": "動作檢查",
+  "Form check, {0}": "動作檢查，{0}",
   "Form checks": "動作檢查",
   "From {0}, taken {1}": "來自 {0}，領取於 {1}",
   "Get": "領取",

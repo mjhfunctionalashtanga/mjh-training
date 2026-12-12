@@ -4608,6 +4608,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Ramiau. Pabandykite po kelių minučių.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Pratimai, planai ir garsai, kuriais pasidalino jūsų serverio žmonės, ir galimybė pasidalinti savais.",
   "Form check": "Technikos patikra",
+  "Form check, {0}": "Technikos patikra, {0}",
   "Form checks": "Technikos patikros",
   "From {0}, taken {1}": "Iš {0}, paimta {1}",
   "Get": "Gauti",

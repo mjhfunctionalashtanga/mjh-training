@@ -4561,6 +4561,7 @@ export default {
   "Easy there. Try again in a few minutes.": "少し落ち着いて。数分後にもう一度お試しください。",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "サーバーの仲間が共有した種目、プラン、サウンドを見られます。自分のものを共有することもできます。",
   "Form check": "フォームチェック",
+  "Form check, {0}": "フォームチェック、{0}",
   "Form checks": "フォームチェック",
   "From {0}, taken {1}": "{0}より、撮影日 {1}",
   "Get": "入手",

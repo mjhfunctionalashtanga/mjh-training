@@ -4621,6 +4621,7 @@ export default {
   "Easy there. Try again in a few minutes.": "ใจเย็นๆ ลองใหม่อีกไม่กี่นาทีนะ",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "ท่าออกกำลังกาย แผน และเสียงที่คนบนเซิร์ฟเวอร์ของคุณแชร์ไว้ พร้อมทางแชร์ของคุณเอง",
   "Form check": "เช็กฟอร์ม",
+  "Form check, {0}": "เช็กฟอร์ม {0}",
   "Form checks": "เช็กฟอร์ม",
   "From {0}, taken {1}": "จาก {0} รับมาเมื่อ {1}",
   "Get": "รับ",

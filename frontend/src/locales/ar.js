@@ -4665,6 +4665,7 @@ export default {
   "Easy there. Try again in a few minutes.": "على مهلك. حاول مجددًا بعد بضع دقائق.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "تمارين وخطط وأصوات شاركها الناس على خادمك، وطريقة لمشاركة ما لديك.",
   "Form check": "فحص الأداء",
+  "Form check, {0}": "فحص الأداء، {0}",
   "Form checks": "فحوص الأداء",
   "From {0}, taken {1}": "من {0}، أُخذ {1}",
   "Get": "خذه",

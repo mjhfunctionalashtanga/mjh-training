@@ -4610,6 +4610,7 @@ export default {
   "Easy there. Try again in a few minutes.": "慢点来。过几分钟再试吧。",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "你服务器上的大家分享的动作、计划和提示音，你也可以分享自己的。",
   "Form check": "动作检查",
+  "Form check, {0}": "动作检查，{0}",
   "Form checks": "动作检查",
   "From {0}, taken {1}": "来自 {0}，领取于 {1}",
   "Get": "领取",

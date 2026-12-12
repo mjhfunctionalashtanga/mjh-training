@@ -4607,6 +4607,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Спокійно. Спробуй знову за кілька хвилин.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Вправи, плани й звуки, якими поділилися люди на твоєму сервері, і спосіб поділитися своїми.",
   "Form check": "Перевірка техніки",
+  "Form check, {0}": "Перевірка техніки, {0}",
   "Form checks": "Перевірки техніки",
   "From {0}, taken {1}": "Від {0}, взято {1}",
   "Get": "Взяти",

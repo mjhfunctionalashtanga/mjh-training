@@ -32,7 +32,7 @@ import { cleanVitruvianSettings, type VitruvianSettings } from './settings-shape
 import { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise } from './just-lift.ts'
 
 // Rep sounds (pure: what to play or say for a rep; the hook plays it). No machine access.
-export { repEvents, toneFor, phraseFor, repSoundsOf, REP_SOUNDS, FINISH_TONES, FINISH_PHRASE, type RepSounds } from './rep-cues.ts'
+export { repEvents, toneFor, phraseFor, repSoundsOf, REP_SOUNDS, FINISH_TONES, FINISH_PHRASE, startPhrase, FORM_CHECK_TONES, GO_TONES, type RepSounds } from './rep-cues.ts'
 // Voice entry (voice-entry.ts): a transcript as a weight and/or an exercise; the weight then through
 // clampKgPerCable (safety.ts). Fills in the idle screen only; nothing here can start a set.
 export { parseVoiceEntry, voiceLangFor, voiceRecognitionLang, type VoiceEntry } from './voice-entry.ts'

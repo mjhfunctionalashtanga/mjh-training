@@ -4576,6 +4576,7 @@ export default {
   "Easy there. Try again in a few minutes.": "Santai dulu. Coba lagi beberapa menit lagi.",
   "Exercises, plans and sounds people on your server shared, and a way to share yours.": "Latihan, rencana, dan suara yang dibagikan orang-orang di servermu, plus cara membagikan punyamu.",
   "Form check": "Cek teknik",
+  "Form check, {0}": "Cek teknik, {0}",
   "Form checks": "Cek teknik",
   "From {0}, taken {1}": "Dari {0}, diambil {1}",
   "Get": "Ambil",
