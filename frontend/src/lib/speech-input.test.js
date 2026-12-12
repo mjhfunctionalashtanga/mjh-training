@@ -358,6 +358,14 @@ describe('the Swift plugin: says why, and logs every change', () => {
     expect(swift).toMatch(/CAPPluginMethod\(name: "openSettings"/)
     expect((swift.match(/SpeechInputPlugin\.log\./g) || []).length).toBeGreaterThanOrEqual(12)
   })
+  // Seen on the iOS 26.5 simulator with both permissions granted: supportsOnDeviceRecognition true, then
+  // every task ended at once with kLSRErrorDomain 300 "Failed to initialize recognizer"; five of those
+  // and it stopped, over and over ("Not listening right now"). Now it moves to Apple's service, once.
+  it('an on-device recogniser that will not start (kLSRErrorDomain 300) moves to Apple\'s service and says so', () => {
+    expect(swift).toMatch(/ns\.domain == "kLSRErrorDomain" && ns\.code == 300 && request\?\.requiresOnDeviceRecognition == true \{\s*SpeechInputPlugin\.onDeviceBroken = true\s*onDevice = false/)
+    expect(swift).toMatch(/notifyListeners\("state", data: \["listening": true, "onDevice": false\]\)\s*newUtterance\(\)/)
+    expect(swift).toMatch(/supportsOnDeviceRecognition && !SpeechInputPlugin\.onDeviceBroken \{ req\.requiresOnDeviceRecognition = true \}/)
+  })
   it('falls back to en-US on the phone for any English before Apple\'s service', () => {
     expect(swift).toMatch(/hasPrefix\("en"\), let us = SFSpeechRecognizer\(locale: Locale\(identifier: "en-US"\)\), us\.supportsOnDeviceRecognition/)
   })

@@ -98,6 +98,12 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
     private var quickErrors = 0
     private var onDevice = false
     private var utteranceStarted = Date()
+    /// The phone said it recognises the language itself, but its recogniser would not start
+    /// (kLSRErrorDomain 300 "Failed to initialize recognizer": the on-device model missing or not yet
+    /// downloaded; seen on the iOS 26.5 simulator, which has no speech asset at all. Whether builds 13/14 hit
+    /// this on the phone is not known yet: the code on the status line will say).
+    /// For the rest of this run of the app it listens through Apple's service instead, and says so.
+    static private var onDeviceBroken = false
     private var lastErrorCode = ""
 
     override public func load() {
@@ -113,7 +119,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func available(_ call: CAPPluginCall) {
         let r = pickRecognizer(lang: call.getString("lang") ?? "en-US")
-        call.resolve(["available": r?.isAvailable ?? false, "onDevice": r?.supportsOnDeviceRecognition ?? false])
+        call.resolve(["available": r?.isAvailable ?? false, "onDevice": (r?.supportsOnDeviceRecognition ?? false) && !SpeechInputPlugin.onDeviceBroken])
     }
 
     /// What iOS has decided, asking nothing: the page says what is missing before a start fails.
@@ -267,7 +273,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
             throw StartError(code: "no-on-device", message: "This iPhone cannot recognise \(r.locale.identifier) on the phone")
         }
         recognizer = r
-        onDevice = r.supportsOnDeviceRecognition
+        onDevice = r.supportsOnDeviceRecognition && !SpeechInputPlugin.onDeviceBroken
         SpeechInputPlugin.log.info("recogniser \(r.locale.identifier, privacy: .public) onDevice=\(r.supportsOnDeviceRecognition)")
         self.continuous = continuous
         self.silenceMs = silenceMs
@@ -339,7 +345,7 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
         request?.endAudio()
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = true
-        if recognizer.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
+        if recognizer.supportsOnDeviceRecognition && !SpeechInputPlugin.onDeviceBroken { req.requiresOnDeviceRecognition = true }
         request = req
         box.set(req)
         lastText = ""
@@ -376,6 +382,15 @@ public class SpeechInputPlugin: CAPPlugin, CAPBridgedPlugin {
             SpeechInputPlugin.log.info("task ended: \(code, privacy: .public) \(ns.localizedDescription, privacy: .public) quiet=\(quiet)")
             if !lastText.isEmpty && !sentFinal { notifyListeners("result", data: ["text": lastText, "final": true]); sentFinal = true }
             if continuous && quiet { quickErrors = 0; newUtterance(); return }
+            // The on-device recogniser would not start: once, over to Apple's service, on the same microphone.
+            if ns.domain == "kLSRErrorDomain" && ns.code == 300 && request?.requiresOnDeviceRecognition == true {
+                SpeechInputPlugin.onDeviceBroken = true
+                onDevice = false
+                SpeechInputPlugin.log.error("on-device recogniser failed to initialise; listening through Apple's service")
+                notifyListeners("state", data: ["listening": true, "onDevice": false])
+                newUtterance()
+                return
+            }
             quickErrors += 1
             if continuous && quickErrors < 5 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(300 * quickErrors)) { [weak self] in

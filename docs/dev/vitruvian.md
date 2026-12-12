@@ -475,7 +475,16 @@ music, or be between two listens; never count on it to stop a set.
   decide while it is pending, fatal ends say why, and non-fatal ones show their code. Which failure his
   phone hits is not known from here: the plugin now logs every state change with `os.Logger`
   (subsystem `yoga.mjh.training`, category `SpeechInput`; Console.app with the phone attached) and the
-  code on screen says it. The mic button takes the recogniser
+  code on screen says it.
+- **What the simulator showed** (iOS 26.5, both permissions granted, arm64 build): the session records,
+  the microphone gives 48 kHz 1 ch, the engine starts and the plugin says it listens, then every
+  recognition task ends at once with `kLSRErrorDomain 300` "Failed to initialize recognizer"
+  (`localspeechrecognition`: "No asset found with name: com.apple.siri.asr.assistant"), five in a row,
+  and it ends: the same "Not listening right now" his phone showed, now with "(task 300)" beside it.
+  `supportsOnDeviceRecognition` says true all the same. So on the first 300 with on-device required,
+  the plugin moves to Apple's service for the rest of the app's run (`onDeviceBroken`) and the line says
+  Apple hears it. On the simulator that fails the same way (it has no speech asset at all), so it could
+  not be heard working there; the phone's code will say whether it is this. The mic button takes the recogniser
   over while it is used, then gives it back.
 - iPhone audio: as for the mic above. The session mixes with the music the whole time it listens (a
   set included), the rep cues play in it without the duck, and it is let go when listening stops.
