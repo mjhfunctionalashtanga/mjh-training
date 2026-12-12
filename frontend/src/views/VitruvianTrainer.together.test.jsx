@@ -131,12 +131,13 @@ describe('the host', () => {
     const last = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
     // Between sets: the leaderboard, the coach tile, Lea's tile.
     expect(last().together).toMatchObject({ view: 'board', title: 'Leaderboard', sub: 'Up next: Lea' })
-    expect(last().together.tiles.map(x => [x.role, x.name])).toEqual([['coach', 'Michael'], ['partner', 'Lea']])
+    // The coach camera is off by default: no coach tile, only Lea's.
+    expect(last().together.tiles.map(x => [x.role, x.name])).toEqual([['partner', 'Lea']])
     expect(last().together.board[0]).toMatchObject({ rank: '1', name: 'Lea', points: '21', moved: '240 kg', home: true })
     // Lea lifts at home: her turn big on the TV, from the channel, with the lifter tile's placeholder.
     await server.publish({ live: { r1: { phase: 'working', reps: 4, of: 10, kgPerCable: 12.5, mode: 'oldSchool', bpm: 141, zone: 4 } } })
     expect(last().together).toMatchObject({ view: 'turn', title: 'Lea’s turn', turn: { name: 'Lea', big: '4', of: '/ 10', kg: '12.5 kg per cable · Old School', heart: { text: '♥ 141', color: '#ff9f0a' } } })
-    expect(last().together.tiles.map(x => x.role)).toEqual(['lifter', 'coach'])
+    expect(last().together.tiles.map(x => x.role)).toEqual(['lifter'])
     // The same snapshot again pushes nothing new to the TV.
     const n = tv.update.mock.calls.length
     await server.publish({})

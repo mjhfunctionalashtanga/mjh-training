@@ -1045,7 +1045,11 @@ function Trainer({ pass, onGateLost }) {
   } : null
   const sessionLiveKey = JSON.stringify(sessionLive)
   useEffect(() => { sess.pushLive(lifterId, sessionLive) }, [sessionLiveKey, lifterId, sess.snap?.id])
-  const tvTogetherState = useMemo(() => tvTogether(sess.snap, { localLifting: running || countdown !== null, coach: sess.snap?.role === 'remote' ? sess.snap.host : String(user?.name || '').trim().split(/\s+/)[0] || t('Coach') }, {
+  // The coach tile goes with the coach (back) camera: a toggle, off by default, built with the
+  // video in phase 2 (docs/dev/partner-session.md). Off: no coach tile, and the strip closes up.
+  const coachCamOn = false
+  const coachName = sess.snap?.role === 'remote' ? sess.snap.host : String(user?.name || '').trim().split(/\s+/)[0] || t('Coach')
+  const tvTogetherState = useMemo(() => tvTogether(sess.snap, { localLifting: running || countdown !== null, coach: coachCamOn ? coachName : null }, {
     t, fmtLoad: kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`, fmtPerCable: kgv => `${fmtWeight(kgv, myUnit)} ${myUnit === 'lb' ? t('lb per cable') : t('kg per cable')}`,
     modeName: m => MODE_NAMES[m] || '', zoneColor: z => ZONE_COLORS[z] ?? null,
   }), [sess.snap, running || countdown !== null, myUnit, user?.name])

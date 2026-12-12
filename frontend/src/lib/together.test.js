@@ -154,7 +154,12 @@ describe('what a snapshot says', () => {
 describe('the TV payload', () => {
   const people = [{ key: 's1', ref: 'u1', name: 'Michael', where: 'studio' }, { key: 'r1', name: 'Lea', where: 'remote' }, { key: 'r2', name: 'Tim', where: 'remote' }, { key: 'r3', name: 'Old', where: 'remote', gone: true }]
   const board = [{ key: 'r1', name: 'Lea', where: 'remote', rank: 1, points: 21, sets: 1, reps: 8, movedKg: 240, echoPeakKg: 42, heartPoints: 6 }]
-  it('between sets: the leaderboard, the coach tile always, the people at home as tiles', () => {
+  it('the coach tile goes with the coach camera: none (off, the default), the strip is only the people at home', () => {
+    const tv = tvTogether(snap({ people, turn: 'r1', board }), { localLifting: false, coach: null }, words)
+    expect(tv.tiles.map(x => x.role)).toEqual(['partner', 'partner'])
+    expect(tvTogether(snap({ people: [] }), { localLifting: false, coach: null }, words).tiles).toEqual([])
+  })
+  it('between sets: the leaderboard, the coach tile (coach camera on), the people at home as tiles', () => {
     const tv = tvTogether(snap({ people, turn: 'r1', board }), { localLifting: false, coach: 'Michael' }, words)
     expect(tv).toMatchObject({ view: 'board', title: 'Leaderboard', sub: 'Up next: Lea', turn: null })
     expect(tv.tiles).toEqual([{ role: 'coach', name: 'Michael', note: 'Coach' }, { role: 'partner', name: 'Lea', note: 'Up next' }, { role: 'partner', name: 'Tim', note: 'At home' }])

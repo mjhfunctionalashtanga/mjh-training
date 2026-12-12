@@ -227,11 +227,14 @@ pushes nothing (`createTvPusher`). Slots, by role, not by camera:
   at home lifting: their name ("Lea's turn"), count, weight and mode, heart in its zone colour, from
   the channel, and their tile's placeholder where the video goes. Never the host phone's camera
   under a remote person's name.
-- **The coach tile, always there** (the house iPad's camera or the coach's phone, or the second
-  camera of the lifter's own device, below).
+- **The coach tile, optional** (the coach camera: the back camera of the host's phone, the house
+  iPad's camera, or the coach's phone, below). It is there only when a coach camera is on; absent,
+  the strip closes up around the tiles that are left, and with no tile at all the strip goes and the
+  main area takes the whole screen. Phase 1 has no coach camera, so no coach tile
+  (`tvTogether(..., { coach: null })`).
 - **People at home as tiles**: name and a short note (their live reps, Up next, At home).
 - **Between sets: the leaderboard** in the main area, with the class line and who is up next.
-- **Landscape TV**: the strip of tiles is a column on the right (20 %). **Vertical TV** (the
+- **Landscape TV**: the strip of tiles (when there is one) is a column on the right (20 %). **Vertical TV** (the
   existing Rotate left / right): the strip is a row along the bottom (17 %), everything stacked.
 
 Phase 1 fills every tile with a placeholder figure and the name; phase 2 only puts pictures in the
@@ -246,6 +249,15 @@ Michael props the phone facing him; the default machine camera, as the trainer's
 defaults to `facing: 'user'`), the **back camera on the coach**. Either may be swapped: the machine
 camera is whichever the lifter picked. Both go to the TV at once: the machine tile big, the coach
 tile in the strip.
+
+**The coach camera is a toggle, off by default** (owner, 2026-12-11: "the back camera can be
+toggleable"). It sits in the camera panel next to Back camera and Record, and changes **between sets
+only** (greyed during a countdown or a set, like the other camera controls: starting or stopping a
+capture session mid-set is not worth the risk to the BLE timing). Off: only the front (lifter) camera
+runs, an ordinary `AVCaptureSession`, no MultiCam, so the phone carries less; the TV has no coach
+tile from this phone (the strip closes up), or shows the house iPad's coach tile if one has joined.
+On: MultiCam as below, where the device supports it (on a phone without it, the toggle says the
+coach tile needs a second device).
 
 - **Devices.** `AVCaptureMultiCamSession.isMultiCamSupported` decides, checked at run time: iPhone
   XS / XR and later, iPad Pro (2018 on) and other iPads with an A12 or newer that report it. Without

@@ -302,7 +302,8 @@ export function lifting(s: Snapshot | null): { person: TogetherPerson, live: Tog
 // ---------------------------------------------------------------------------------------------
 // The TV (lib/lift-camera.ts TvState.together; TrainerTVPlugin.swift). Strings only: the native
 // side lays out the slots and decides nothing. Multi-view from the start: the lifter big, the coach
-// tile always there, the people at home as tiles; stacked on a vertical TV. Phase 1 has no video:
+// tile when the coach camera is on (optional: absent, the strip closes up), the people at home as
+// tiles; stacked on a vertical TV. Phase 1 has no video:
 // each tile is a placeholder that phase 2 fills with a picture.
 
 export type TvTileRole = 'lifter' | 'coach' | 'partner'
@@ -360,9 +361,11 @@ export function improvedRows(s: Snapshot | null, w: Pick<TvWords, 't'>): TvImpro
 
 /**
  * The TV's together part, or null with no session. `localLifting`: a countdown or a set runs on this
- * device's machine (the TV's own panel then shows it big). `coach`: the coach tile's name.
+ * device's machine (the TV's own panel then shows it big). `coach`: the coach tile's name, or null
+ * for no coach tile: the coach (back) camera is a toggle, off by default (owner, 2026-12-11), and
+ * with it off only the lifter camera runs, so the tile is not there and the strip closes up.
  */
-export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach: string }, w: TvWords): TvTogether | null {
+export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach: string | null }, w: TvWords): TvTogether | null {
   if (!s || s.ended || isWaiting(s)) return null
   const { t } = w
   const now = lifting(s)
@@ -394,7 +397,7 @@ export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach
     turn,
     tiles: [
       ...(view === 'turn' && turn ? [{ role: 'lifter' as const, name: turn.name, note: t('Video comes in the next update') }] : []),
-      { role: 'coach', name: o.coach, note: t('Coach') },
+      ...(o.coach ? [{ role: 'coach' as const, name: o.coach, note: t('Coach') }] : []),
       ...homeTiles,
     ],
     heads: { name: t('Name'), points: t('Points'), reps: t('Reps'), moved: t('Moved'), echo: t('Echo peak'), heart: t('Heart'), work: t('Most work'), improved: t('Most improved'), pct: t('vs your best'), sets: t('Sets') },
