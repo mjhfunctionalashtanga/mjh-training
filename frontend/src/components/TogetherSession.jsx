@@ -8,12 +8,16 @@
 // and Start stays the lifter's own tap on their own phone.
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../lib/i18n.js'
-import { Button, Section } from './ui.jsx'
+import { Button, Section, Segmented } from './ui.jsx'
 import QrCanvas from './QrCanvas.jsx'
 import {
-  togetherApi, createChannel, createResultQueue, createLiveSender, keyOfRef, personOf, yourTurn,
+  togetherApi, createChannel, createResultQueue, createLiveSender, keyOfRef, personOf, yourTurn, displayName, isWaiting, fmtPct,
   JOINED_KEY, QUEUE_KEY,
 } from '../lib/together.ts'
+
+/** The host's own "people at home may see this name" answers, per studio person (the rotation's id), kept on this device. */
+export const NAMES_KEY = 'mjh_together_names_v1'
+const readNames = () => { try { const v = JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } }
 
 const readJoined = key => { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v && typeof v.id === 'string' ? v : null } catch { return null } }
 const writeJoined = (key, v) => { try { if (v) localStorage.setItem(key, JSON.stringify(v)); else localStorage.removeItem(key) } catch { /* this visit only */ } }
@@ -32,6 +36,7 @@ export function useTogether({ api, meId }) {
   const [snap, setSnap] = useState(null)
   const [ended, setEnded] = useState(false)
   const [problem, setProblem] = useState('')
+  const [names, setNames] = useState(readNames)
   const snapRef = useRef(null)
   snapRef.current = snap
   const joinedRef = useRef(joined)
@@ -86,21 +91,46 @@ export function useTogether({ api, meId }) {
     /** Start a session here, as the host. */
     async start() {
       setProblem('')
-      try { const s = await tg.current.create(); enter({ id: s.id, role: 'host', owner: true }); setSnap(s) } catch (e) { setProblem(words(e)) }
+      try { const s = await tg.current.create(); enter({ id: s.id, role: 'host', owner: true, at: Date.now() }); setSnap(s) } catch (e) { setProblem(words(e)) }
     },
     /** What a code is (whose session), without joining. */
     async preview(code) {
       setProblem('')
       try { return await tg.current.join(cleanCode(code)) } catch (e) { setProblem(words(e)); return null }
     },
+    /** Asks to join (the host lets them in); the channel runs meanwhile and shows when they are in. */
     async join(code) {
       setProblem('')
       try {
         const r = await tg.current.join(cleanCode(code), true)
-        enter({ id: r.id, role: r.self ? 'host' : 'remote' })
+        enter({ id: r.id, role: r.self ? 'host' : 'remote', at: Date.now(), code: cleanCode(code) })
+        channel.current?.poke()
         return true
       } catch (e) { setProblem(words(e)); return false }
     },
+    /** After "Not now": ask again with the same code. */
+    async askAgain() {
+      const j = joinedRef.current
+      if (!j?.code) return false
+      setProblem('')
+      try { await tg.current.join(j.code, true); channel.current?.poke(); return true } catch (e) { setProblem(words(e)); return false }
+    },
+    /** When this device's part of the session began: a set's "best before" is from before it. */
+    since: joined?.at ?? null,
+    /** The host: "Let in" or "Not now" for someone waiting. */
+    admit(wk, yes) {
+      const s = snapRef.current
+      if (s && s.role === 'host') tg.current.admit(s.id, wk, yes).then(take, () => {})
+    },
+    /** The host's own yes for showing a studio person's name to people at home (kept on this device). */
+    nameOk: ref => names[ref] === true,
+    setNameOk(ref, on) {
+      const next = { ...readNames() }
+      if (on) next[ref] = true; else delete next[ref]
+      try { localStorage.setItem(NAMES_KEY, JSON.stringify(next)) } catch { /* this visit only */ }
+      setNames(next)
+    },
+    namesKey: JSON.stringify(names),
     /** The host ends it; someone at home leaves it. Either way this device is out. */
     async leave() {
       const j = joined
@@ -116,10 +146,11 @@ export function useTogether({ api, meId }) {
       const s = snapRef.current
       // Only the phone that started it runs the studio machine; the host's other devices only show.
       if (!s || s.role !== 'host' || s.ended || !joinedRef.current?.owner) return
-      const k = JSON.stringify([s.id, studio, cls])
+      const withNames = studio.map(p => (names[p.ref] === true ? { ...p, nameOk: true } : p))
+      const k = JSON.stringify([s.id, withNames, cls])
       if (k === lastStudio.current) return
       lastStudio.current = k
-      tg.current.people(s.id, { studio, cls }).then(take, () => { lastStudio.current = '' })
+      tg.current.people(s.id, { studio: withNames, cls }).then(take, () => { lastStudio.current = '' })
     },
     /** The host: the turn follows the studio machine, unless someone at home has it. */
     followStudio(ref) {
@@ -140,7 +171,7 @@ export function useTogether({ api, meId }) {
     /** The live count of a set on this device's machine (`ref`: the lifter, for the host). */
     pushLive(ref, live) {
       const s = snapRef.current
-      if (!s || s.ended) return
+      if (!s || s.ended || isWaiting(s)) return
       const key = s.role === 'host' ? keyOfRef(s, ref) : null
       if (s.role === 'host' && !key) return
       sender.current.push({ sid: s.id, key, live })
@@ -148,7 +179,7 @@ export function useTogether({ api, meId }) {
     /** A finished set on this device's machine: queued, sent, sent again until the session has it. */
     addResult(ref, result) {
       const j = joinedRef.current
-      if (!j || snapRef.current?.ended) return
+      if (!j || snapRef.current?.ended || isWaiting(snapRef.current)) return
       const host = j.role === 'host'
       // Only the phone that started it files studio sets (the host's other devices run no machine).
       if (host && !j.owner) return
@@ -157,17 +188,35 @@ export function useTogether({ api, meId }) {
   }
 }
 
-/** The leaderboard: points, reps, load moved, the best Echo peak, heart points. */
+/**
+ * The two boards, side by side as tabs (owner, 2026-12-11: "both"): "Most work" (points, reps, load
+ * moved, the best Echo peak, heart points) and "Most improved" (each person against their own best).
+ */
 export function TogetherBoard({ snap, fmtLoad, compact = false }) {
+  const [tab, setTab] = useState('work')
   const rows = snap?.board || []
-  if (!rows.length) return null
-  return <div className={'tg-board' + (compact ? ' compact' : '')} data-together-board>
+  if (!rows.length || isWaiting(snap)) return null
+  const imp = snap.improved || []
+  return <div className={'tg-board' + (compact ? ' compact' : '')} data-together-board={tab}>
+    <div className="tg-tabs" data-board-tabs>
+      <Segmented options={[{ value: 'work', label: t('Most work') }, { value: 'improved', label: t('Most improved') }]} value={tab} onChange={setTab} />
+    </div>
+    {tab === 'improved' ? <>
+      <div className="tg-irow tg-bhead"><span>#</span><span>{t('Name')}</span><span>{t('vs your best')}</span><span>{t('Sets')}</span></div>
+      {imp.map(r => <div key={r.key} className={'tg-irow' + (snap.you === r.key ? ' you' : '')} data-improved-key={r.key}>
+        <span>{r.improvedPct === null ? '' : r.rank}</span>
+        <span className="tg-bname">{displayName(r, t)}{r.where === 'remote' ? <span className="tg-home"> · {t('at home')}</span> : null}</span>
+        <span className="tg-pts" data-pct>{fmtPct(r.improvedPct)}</span>
+        <span>{r.sets || ''}</span>
+      </div>)}
+      <p className="sub tg-how">{t('Your best set this session against your own best before it (your first set, when there is none). 0 % is as good as your best.')}</p>
+    </> : <>
     <div className="tg-brow tg-bhead">
       <span>#</span><span>{t('Name')}</span><span>{t('Points')}</span><span>{t('Reps')}</span><span>{t('Moved')}</span><span>{t('Echo peak')}</span><span>{t('Heart')}</span>
     </div>
     {rows.map(r => <div key={r.key} className={'tg-brow' + (snap.you === r.key ? ' you' : '')} data-board-key={r.key}>
       <span>{r.rank}</span>
-      <span className="tg-bname">{r.name}{r.where === 'remote' ? <span className="tg-home"> · {t('at home')}</span> : null}</span>
+      <span className="tg-bname">{displayName(r, t)}{r.where === 'remote' ? <span className="tg-home"> · {t('at home')}</span> : null}</span>
       <span className="tg-pts" data-points>{r.points}</span>
       <span>{r.reps}</span>
       <span>{r.movedKg ? fmtLoad(r.movedKg) : ''}</span>
@@ -175,6 +224,23 @@ export function TogetherBoard({ snap, fmtLoad, compact = false }) {
       <span>{r.heartPoints || ''}</span>
     </div>)}
     <p className="sub tg-how">{t('1 point a rep, 1 per 100 kg moved, 1 per 10 kg of an Echo peak, and each minute lifting scores its heart zone (1 to 5).')}</p>
+    </>}
+  </div>
+}
+
+/**
+ * The host, on the lift view: who asks to join, with "Let in" and "Not now". Inline, never a sheet:
+ * it can come mid-set, and nothing covers STOP.
+ */
+export function TogetherWaiting({ tg }) {
+  const s = tg.snap
+  if (!s || s.role !== 'host' || s.ended || !s.waiting?.length) return null
+  return <div className="tg-wait" role="status" data-together-waiting>
+    {s.waiting.map(w => <div key={w.wk} className="tg-wait-row" data-waiting-wk={w.wk}>
+      <span className="tg-wait-name">{t('{0} wants to join from home', w.name)}</span>
+      <Button size="small" variant="primary" onClick={() => tg.admit(w.wk, true)} data-together-admit={w.wk}>{t('Let in')}</Button>
+      <Button size="small" onClick={() => tg.admit(w.wk, false)} data-together-decline={w.wk}>{t('Not now')}</Button>
+    </div>)}
   </div>
 }
 
@@ -183,14 +249,14 @@ export function TogetherBoard({ snap, fmtLoad, compact = false }) {
  * themselves), or whose turn it is. Inline, never a sheet: nothing covers STOP.
  */
 export function TogetherTurn({ snap }) {
-  if (!snap || snap.ended) return null
+  if (!snap || snap.ended || isWaiting(snap)) return null
   if (yourTurn(snap)) return <div className="tg-turn mine" role="status" data-your-turn>
     <div className="tg-turn-big">{t('Your turn')}</div>
     <div className="sub">{t('Press Start when you are ready.')}</div>
   </div>
   const who = personOf(snap, snap.turn)
   if (!who) return null
-  return <div className="tg-turn" data-turn={who.key}>{who.where === 'remote' ? t('{0}’s turn, at home', who.name) : t('{0}’s turn', who.name)}</div>
+  return <div className="tg-turn" data-turn={who.key}>{who.where === 'remote' ? t('{0}’s turn, at home', displayName(who, t)) : t('{0}’s turn', displayName(who, t))}</div>
 }
 
 /** In Group: start a session, join one with a code, or the session you are in. */
@@ -226,7 +292,24 @@ export function TogetherPanel({ tg }) {
     </div>
   </Section>
   if (!s) return <Section title={t('Live session')}><div className="vt-pad"><p className="sub">{t('Loading…')}</p></div></Section>
+  if (s.role === 'waiting') return <Section title={t('Live session')}>
+    <div className="vt-pad" data-together-session="waiting">
+      <p style={{ fontSize: 20 }}>{t('Waiting for {0} to let you in.', s.host)}</p>
+      <Button size="small" onClick={() => tg.leave()} data-together-leave>{t('Cancel')}</Button>
+    </div>
+  </Section>
+  if (s.role === 'declined') return <Section title={t('Live session')}>
+    <div className="vt-pad" data-together-session="declined">
+      <p style={{ fontSize: 20 }}>{t('{0} said not now.', s.host)}</p>
+      <div className="vt-row">
+        <Button size="small" variant="primary" onClick={() => tg.askAgain()} data-together-ask-again>{t('Ask again')}</Button>
+        <Button size="small" onClick={() => tg.leave()} data-together-leave>{t('OK')}</Button>
+      </div>
+      {tg.problem && <p className="vt-problem" role="status" data-together-problem>{tg.problem}</p>}
+    </div>
+  </Section>
   const host = s.role === 'host'
+  const studio = host ? s.people.filter(p => p.where === 'studio' && !p.gone && p.ref) : []
   const order = s.order.map(k => personOf(s, k)).filter(Boolean)
   const move = i => { const keys = s.order.slice(); [keys[i - 1], keys[i]] = [keys[i], keys[i - 1]]; tg.order(keys) }
   return <Section title={t('Live session')}>
@@ -242,10 +325,22 @@ export function TogetherPanel({ tg }) {
       <TogetherTurn snap={s} />
       {order.length > 0 && <ol className="tg-order" data-together-order>
         {order.map((p, i) => <li key={p.key} className={s.turn === p.key ? 'on' : ''} data-order-key={p.key}>
-          <span>{p.name}{p.where === 'remote' ? ` · ${t('at home')}` : ''}</span>
+          <span>{displayName(p, t)}{p.where === 'remote' ? ` · ${t('at home')}` : ''}</span>
           {host && i > 0 && <Button size="small" icon="chevronUp" aria-label={t('Move up')} onClick={() => move(i)} data-order-up={p.key} />}
         </li>)}
       </ol>}
+      {host && studio.length > 0 && <div className="tg-names" data-together-names>
+        <p className="sub">{t('People at home see a studio first name only when that person agreed, in their own settings or by you here. Otherwise: Studio lifter and a number.')}</p>
+        {studio.map(p => {
+          const mine = tg.nameOk(p.ref)
+          const theirs = p.nameShown && !mine
+          return <div key={p.key} className="tg-name-row" data-name-row={p.ref}>
+            <span>{p.name}</span>
+            <span className="sub" data-name-shown={p.nameShown ? '1' : '0'}>{p.nameShown ? t('Name shown at home') : t('Studio lifter {0} at home', p.num || '')}</span>
+            {!theirs && <Button size="small" onClick={() => tg.setNameOk(p.ref, !mine)} data-name-toggle={p.ref}>{mine ? t('Hide name') : t('They agreed')}</Button>}
+          </div>
+        })}
+      </div>}
       <div className="vt-row">
         {host && <Button size="small" onClick={() => tg.turn({ next: true })} data-together-next>{t('Next turn')}</Button>}
         <Button size="small" onClick={() => tg.leave()} data-together-leave>{host ? t('End session') : t('Leave')}</Button>
@@ -272,4 +367,14 @@ export const TOGETHER_SESSION_CSS = `
 .tg-home { font-weight: 400; opacity: .7; }
 .tg-pts { font-weight: 800; }
 .tg-how { margin-top: 6px; }
+.tg-tabs { margin-bottom: 6px; }
+.tg-irow { display: grid; grid-template-columns: 2em 2fr 1fr .7fr; gap: 6px; align-items: center; padding: 6px 0; font-size: 17px; font-variant-numeric: tabular-nums; }
+.tg-board.compact .tg-irow { font-size: 15px; }
+.tg-irow.you { color: var(--acc); font-weight: 800; }
+.tg-wait { border-radius: 16px; padding: 10px 12px; margin: 6px 0 10px; background: var(--card, rgba(127,127,127,.12)); }
+.tg-wait-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
+.tg-wait-name { flex: 1 1 12em; font-size: 18px; font-weight: 700; }
+.tg-names { margin: 8px 0; }
+.tg-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; }
+.tg-name-row > span:first-child { font-weight: 700; min-width: 6em; }
 `

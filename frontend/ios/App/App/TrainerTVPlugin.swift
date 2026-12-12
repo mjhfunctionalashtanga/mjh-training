@@ -227,11 +227,17 @@ final class TrainerTV: NSObject {
                 ["role": "partner", "name": "Tim", "note": "At home"],
                 ["role": "partner", "name": "Sam", "note": "Up next"],
             ],
-            "heads": ["name": "Name", "points": "Points", "reps": "Reps", "moved": "Moved", "echo": "Echo peak", "heart": "Heart"],
+            "heads": ["name": "Name", "points": "Points", "reps": "Reps", "moved": "Moved", "echo": "Echo peak", "heart": "Heart",
+                      "work": "Most work", "improved": "Most improved", "pct": "vs your best", "sets": "Sets"],
             "board": [
                 ["rank": "1", "name": "Lea", "points": "41", "reps": "28", "moved": "1 240 kg", "echo": "42 kg", "heart": "12", "home": true],
                 ["rank": "2", "name": "Andrea", "points": "35", "reps": "30", "moved": "900 kg", "echo": "", "heart": "8", "home": false],
                 ["rank": "3", "name": "Tim", "points": "22", "reps": "20", "moved": "600 kg", "echo": "", "heart": "", "home": true],
+            ],
+            "improved": [
+                ["rank": "1", "name": "Studio lifter 2", "pct": "+12 %", "sets": "4", "home": false],
+                ["rank": "2", "name": "Lea", "pct": "+5 %", "sets": "5", "home": true],
+                ["rank": "3", "name": "Tim", "pct": "0 %", "sets": "3", "home": true],
             ],
         ]
     }
@@ -578,7 +584,7 @@ final class TrainerTVView: UIView {
         for v in tiles { v.isHidden = v.role == "lifter" }
         strip.isHidden = togetherView.isEmpty || !tiles.contains { !$0.isHidden }
         board.isHidden = togetherView != "board"
-        if togetherView == "board" { board.apply(title: str(t, "title"), sub: str(t, "sub"), heads: t?["heads"] as? [String: Any] ?? [:], rows: t?["board"] as? [[String: Any]] ?? []) }
+        if togetherView == "board" { board.apply(title: str(t, "title"), sub: str(t, "sub"), heads: t?["heads"] as? [String: Any] ?? [:], rows: t?["board"] as? [[String: Any]] ?? [], improved: t?["improved"] as? [[String: Any]] ?? []) }
         if togetherView == "turn" { placeholderNote = list.first { ($0["role"] as? String) == "lifter" }?["note"] as? String ?? "" } else { placeholderNote = "" }
     }
 
@@ -832,79 +838,135 @@ final class TrainerTVTile: UIView {
 }
 
 /**
- * The leaderboard between sets: a title, the class line or who is up next, then one row a person
- * (rank, name, points, reps, moved, Echo peak, heart points), sized to the area so it reads across a
- * room. Every word and number comes from the page (lib/together.ts tvTogether); this only lays out.
+ * The leaderboards between sets (owner, 2026-12-11: both): "Most work" (rank, name, points, reps,
+ * moved, Echo peak, heart points) and "Most improved" (rank, name, % against their own best, sets).
+ * Side by side on a landscape TV, stacked on a vertical one; with no "Most improved" rows, "Most
+ * work" alone takes the area with every column. Every word and number comes from the page
+ * (lib/together.ts tvTogether); this only lays out.
  */
 final class TrainerTVBoard: UIView {
     private let title = UILabel()
     private let sub = UILabel()
-    private var rows: [[UILabel]] = []
-    private static let keys = ["rank", "name", "points", "reps", "moved", "echo", "heart"]
-    private static let widths: [CGFloat] = [0.07, 0.3, 0.13, 0.1, 0.16, 0.14, 0.1]
+    /// One table: its heading, then a header line and one line a person.
+    private final class Table {
+        let heading = UILabel()
+        var rows: [[UILabel]] = []
+        var keys: [String] = []
+        var widths: [CGFloat] = []
+        var accent = 2
+    }
+    private let work = Table()
+    private let improved = Table()
+    private var both = false
+    private static let workKeys = ["rank", "name", "points", "reps", "moved", "echo", "heart"]
+    private static let workWidths: [CGFloat] = [0.07, 0.3, 0.13, 0.1, 0.16, 0.14, 0.1]
+    /// Half the width beside "Most improved": the Echo peak and heart columns give way.
+    private static let workKeysHalf = ["rank", "name", "points", "reps", "moved"]
+    private static let workWidthsHalf: [CGFloat] = [0.1, 0.4, 0.18, 0.14, 0.18]
+    private static let improvedKeys = ["rank", "name", "pct", "sets"]
+    private static let improvedWidths: [CGFloat] = [0.1, 0.46, 0.26, 0.18]
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         backgroundColor = .black
-        for l in [title, sub] {
+        for l in [title, sub, work.heading, improved.heading] {
             l.textColor = .white
             l.adjustsFontSizeToFitWidth = true
             l.minimumScaleFactor = 0.4
             addSubview(l)
         }
         sub.textColor = UIColor(white: 0.75, alpha: 1)
+        work.heading.textColor = UIColor(white: 0.85, alpha: 1)
+        improved.heading.textColor = UIColor(white: 0.85, alpha: 1)
     }
 
     required init?(coder: NSCoder) { fatalError("not from a storyboard") }
 
-    func apply(title t: String, sub s: String, heads: [String: Any], rows list: [[String: Any]]) {
+    func apply(title t: String, sub s: String, heads: [String: Any], rows list: [[String: Any]], improved imp: [[String: Any]] = []) {
         title.text = t
         sub.text = s
-        for r in rows { for l in r { l.removeFromSuperview() } }
-        rows = []
-        let line = { (d: [String: Any], head: Bool) -> [UILabel] in
-            TrainerTVBoard.keys.enumerated().map { i, k in
+        both = !imp.isEmpty
+        work.keys = both ? TrainerTVBoard.workKeysHalf : TrainerTVBoard.workKeys
+        work.widths = both ? TrainerTVBoard.workWidthsHalf : TrainerTVBoard.workWidths
+        improved.keys = TrainerTVBoard.improvedKeys
+        improved.widths = TrainerTVBoard.improvedWidths
+        work.heading.text = both ? heads["work"] as? String ?? "" : ""
+        improved.heading.text = both ? heads["improved"] as? String ?? "" : ""
+        var h = heads
+        h["rank"] = "#"
+        fill(work, head: h, list: list)
+        fill(improved, head: h, list: both ? imp : [])
+        improved.heading.isHidden = !both
+        work.heading.isHidden = !both
+        setNeedsLayout()
+    }
+
+    private func fill(_ tb: Table, head: [String: Any], list: [[String: Any]]) {
+        for r in tb.rows { for l in r { l.removeFromSuperview() } }
+        tb.rows = []
+        guard !list.isEmpty else { return }
+        let line = { (d: [String: Any], isHead: Bool) -> [UILabel] in
+            tb.keys.enumerated().map { i, k in
                 let l = UILabel()
                 l.text = d[k] as? String ?? ""
-                l.textColor = head ? UIColor(white: 0.6, alpha: 1) : (i == 2 ? UIColor(red: 48 / 255, green: 209 / 255, blue: 88 / 255, alpha: 1) : .white)
+                l.textColor = isHead ? UIColor(white: 0.6, alpha: 1) : (i == tb.accent ? UIColor(red: 48 / 255, green: 209 / 255, blue: 88 / 255, alpha: 1) : .white)
                 l.textAlignment = i == 1 ? .left : .right
                 l.adjustsFontSizeToFitWidth = true
                 l.minimumScaleFactor = 0.4
-                l.tag = head ? 1 : 0
+                l.tag = isHead ? 1 : 0
                 self.addSubview(l)
                 return l
             }
         }
-        var h = heads
-        h["rank"] = "#"
-        rows.append(line(h, true))
+        tb.rows.append(line(head, true))
         for d in list.prefix(12) {
             var r = d
             if (d["home"] as? Bool) == true, let n = d["name"] as? String { r["name"] = n + "  ⌂" }
-            rows.append(line(r, false))
+            tb.rows.append(line(r, false))
         }
-        setNeedsLayout()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         let b = bounds.insetBy(dx: bounds.width * 0.04, dy: bounds.height * 0.05)
-        let unit = min(b.width * 0.6, b.height)
+        let portrait = bounds.height > bounds.width
+        let unit = min(b.width * (portrait ? 1 : 0.6), b.height * (portrait ? 0.6 : 1))
         title.font = UIFont.systemFont(ofSize: unit * 0.1, weight: .black)
         title.frame = CGRect(x: b.minX, y: b.minY, width: b.width, height: unit * 0.12)
         sub.font = UIFont.systemFont(ofSize: unit * 0.05, weight: .semibold)
         sub.frame = CGRect(x: b.minX, y: title.frame.maxY, width: b.width, height: (sub.text ?? "").isEmpty ? 0 : unit * 0.07)
         let top = sub.frame.maxY + unit * 0.03
-        let n = CGFloat(max(1, rows.count))
-        let rh = min(unit * 0.11, (b.maxY - top) / n)
-        for (j, r) in rows.enumerated() {
-            var x = b.minX
+        let area = CGRect(x: b.minX, y: top, width: b.width, height: max(0, b.maxY - top))
+        guard both else { place(work, in: area, unit: unit); return }
+        let gap = unit * 0.05
+        if portrait {
+            let half = (area.height - gap) / 2
+            place(work, in: CGRect(x: area.minX, y: area.minY, width: area.width, height: half), unit: unit)
+            place(improved, in: CGRect(x: area.minX, y: area.minY + half + gap, width: area.width, height: half), unit: unit)
+        } else {
+            let half = (area.width - gap) / 2
+            place(work, in: CGRect(x: area.minX, y: area.minY, width: half, height: area.height), unit: unit)
+            place(improved, in: CGRect(x: area.minX + half + gap, y: area.minY, width: half, height: area.height), unit: unit)
+        }
+    }
+
+    private func place(_ tb: Table, in a: CGRect, unit: CGFloat) {
+        var y = a.minY
+        if !tb.heading.isHidden {
+            tb.heading.font = UIFont.systemFont(ofSize: unit * 0.06, weight: .heavy)
+            tb.heading.frame = CGRect(x: a.minX, y: y, width: a.width, height: unit * 0.08)
+            y += unit * 0.09
+        }
+        let n = CGFloat(max(1, tb.rows.count))
+        let rh = min(unit * 0.11, max(0, a.maxY - y) / n)
+        for (j, r) in tb.rows.enumerated() {
+            var x = a.minX
             for (i, l) in r.enumerated() {
-                let w = b.width * TrainerTVBoard.widths[i]
+                let w = a.width * tb.widths[i]
                 l.font = l.tag == 1 ? UIFont.systemFont(ofSize: rh * 0.42, weight: .semibold)
-                    : UIFont.monospacedDigitSystemFont(ofSize: rh * 0.62, weight: i == 1 || i == 2 ? .heavy : .bold)
-                l.frame = CGRect(x: x, y: top + CGFloat(j) * rh, width: w - 8, height: rh)
+                    : UIFont.monospacedDigitSystemFont(ofSize: rh * 0.62, weight: i == 1 || i == tb.accent ? .heavy : .bold)
+                l.frame = CGRect(x: x, y: y + CGFloat(j) * rh, width: w - 8, height: rh)
                 x += w
             }
         }

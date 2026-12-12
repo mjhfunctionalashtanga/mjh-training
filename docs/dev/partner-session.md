@@ -62,8 +62,8 @@ session) and every kind of failed poll (502, 401, 404, offline), idle and mid-se
   live count and results. Shown by first name; their key is opaque, the host's own reference (the
   rotation id) stays in the host's answer only.
 - **Remote lifter**: someone at home with an MJH Training account, signed in on their own phone.
-  Joins with the code (the host gives it to them: that is the invite). Posts their own live count
-  and results, for themselves only. At most 4.
+  Asks to join with the code (the host gives it to them: that is the invite), and **waits until the
+  host lets them in** (below). Posts their own live count and results, for themselves only. At most 4.
 - **Camera** (phase 2): a device that only sends a picture (the house iPad facing the machine or
   the coach). Signed in as the host. No machine, no posts beyond signalling.
 - **Display** (phase 2): a device that only shows (a second TV, a tablet). Signed in as the host.
@@ -137,7 +137,38 @@ count grows past about 30, switch the snapshot to SSE over `fetch` streaming (th
 `X-Accel-Buffering: no` and a comment line every 15 s; nginx then needs nothing). WebSocket only if
 a phase brings its own (LiveKit, below), on its own path.
 
+**Joining needs the host** (owner, 2026-12-11). The code alone lets nobody in:
+
+- The joiner's tap asks (`POST /api/together/join {code, confirm}` answers `waiting: true`). Their
+  phone shows "Waiting for Michael to let you in." Their snapshot then has `role: waiting`, the
+  host's first name and nothing else: no people, order, boards, turn, class or live counts.
+- The host's lift view shows "Lea wants to join from home" with **Let in** and **Not now**, inline
+  (never a sheet: it can come mid-set, and nothing covers STOP). `POST …/admit {wk, admit}`; the
+  request key `wk` is opaque, like a person's key.
+- Until let in, a person is in no list, board, order, TV or anyone else's answer. "Not now" shows
+  "Michael said not now." with **Ask again**; the joiner may also cancel. At most 8 waiting.
+- The long poll wakes the joiner when the host answers.
+
+**Names** (owner, 2026-12-11). People at home see a studio person's first name only with consent:
+
+- the person's own switch, **"Show my first name in live classes"** in Settings (off by default;
+  `POST /api/me/live-name`, `liveName` on the account), or
+- the host's yes on their behalf, for this session: "They agreed" on the session panel, kept on the
+  host's device per rotation id and sent with the studio people (`nameOk`). The host never writes
+  into the member's account.
+
+Otherwise people at home see **"Studio lifter 2"**: the server sends an empty name and a number
+kept for the session (`num`). Worked out per viewer on every answer, boards and TV included, so a
+switch turned off mid-class takes effect on the next answer. The host's own name always shows; the
+studio (the host's devices) sees every name; people at home always show by first name to everyone
+(joining is their consent).
+
 ## Leaderboard
+
+**Two boards, side by side** (owner, 2026-12-11: "both"): **Most work** (below) and **Most
+improved**. On the phone they are two tabs; on the TV they stand side by side on a landscape screen
+and stacked on a vertical one (with no "Most improved" rows yet, "Most work" takes the whole area
+with every column).
 
 Worked out on the server from the results (`api/together-score.js`, tests in
 `api/test/server-together.test.js`), sent in every snapshot, so every screen shows the same
@@ -155,10 +186,18 @@ A person's points are the sum, rounded at the end; ties share a rank. The column
 moved, the best Echo peak, heart points. Weights are kg on the wire and in the file; each screen
 shows its own unit. The line under the board says how points are made, in one sentence.
 
-**Another board exists on an unmerged branch** (`mjh-leaderboard`: a board on partner sessions at
-`#/board/<code>` that scores each set against the person's own best and never shows raw weight).
-This session's board follows this brief (raw load, Echo peaks, heart points) and shares no code or
-names with it. One of the two should win before both ship (open question below).
+**Most improved** scores each set against the lifter's own best: reps × kg of the set against
+`best`, their best set of that exercise before the session (reps × the logged weight, warm-ups and
+undone sets out), worked out **on the lifter's own phone from their own history** and sent with the
+result. Their best set this session is the number: +12 % is 12 % past their best, 0 % equals it.
+Without a best (a new exercise, a studio person whose history is not on the host's phone, a guest,
+reps-only Echo), the yardstick is their own first set of that exercise this session. The host's
+phone never looks a studio person's best up in its own history: only the lifter's own phone does,
+for its own sets. Nulls (no set yet) go last; ties share a rank.
+
+This is a minimal port of the improvement view on the unmerged `mjh-leaderboard` branch
+(`#/board/<code>`, `personScore` and `bestSetWork`); nothing of that branch is merged, and **it can be
+retired**.
 
 ## Results and the queue
 
@@ -292,7 +331,9 @@ log-file=stdout
   they send is ignored). Budgets per account: `together.host` 30/h, `together.join` 60/h (wrong
   codes also back off per address and account), `together.host.update` 1800/h, `together.live`
   7200/h, `together.result` 900/h.
-- **Audit**: create, join, leave and end, with the session id only (never the code). Sets and live
+- **Approval and names**: see "Joining needs the host" and "Names" above. Budget `me.liveName` 60/h.
+- **Audit**: create, ask, join (let in), decline, leave and end, with the session id only (never the
+  code); `user.liveName.on` / `.off`. Sets and live
   counts are not audited (one per rep would flood the log).
 - **Kept**: until the session ends or expires (3 h), then dropped from `together.json`. Each
   person's own sets live in their own history, as always.

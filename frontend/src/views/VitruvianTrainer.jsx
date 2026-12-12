@@ -41,8 +41,8 @@ import {
 } from '../lib/machine-rotation.ts'
 import { Button, Row, Section, Segmented, Stepper, Switch } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
-import { useTogether, TogetherPanel, TogetherTurn, TogetherBoard, TOGETHER_SESSION_CSS } from '../components/TogetherSession.jsx'
-import { tvTogether, resultOf, studioOf } from '../lib/together.ts'
+import { useTogether, TogetherPanel, TogetherTurn, TogetherBoard, TogetherWaiting, TOGETHER_SESSION_CSS } from '../components/TogetherSession.jsx'
+import { tvTogether, resultOf, studioOf, bestSetWork } from '../lib/together.ts'
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
 import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
@@ -529,7 +529,14 @@ function Trainer({ pass, onGateLost }) {
     if (AUTO_LOG.has(r.reason) && r.working >= 1) {
       try {
         const h = heartRef.current
-        sess.addResult(p?.who?.id ?? meId, resultOf(r, { id: p?.workoutId || newId(), bpm: h?.live ? h.bpm : null, zone: h?.live ? h.zone : null }))
+        // "Most improved": the exercise, and the best before the session only for your OWN set, from
+        // your own history (never this device's history for someone else's set: they get the
+        // first-set yardstick instead).
+        const own = !p || p.who?.kind === 'me'
+        const exId = res.exId && !isJustLift(res.exId) ? res.exId : null
+        const S0 = useStore.getState().S
+        const best = own && exId && sess.since ? bestSetWork(S0.workouts, exId, { before: sess.since, unit: S0.unit }) : null
+        sess.addResult(p?.who?.id ?? meId, resultOf(r, { id: p?.workoutId || newId(), bpm: h?.live ? h.bpm : null, zone: h?.live ? h.zone : null, exId, best }))
       } catch { /* the session is an extra */ }
     }
     if (res.logged && !rotRef.current && wayRef.current === 'solo' && (!p || p.who.kind === 'me')) soloAfterSet()
@@ -1094,7 +1101,7 @@ function Trainer({ pass, onGateLost }) {
   } : null
   const studioKey = JSON.stringify([studioNow, clsNow])
   const isHostSession = sess.snap?.role === 'host'
-  useEffect(() => { if (isHostSession) sess.publishStudio(studioNow, clsNow) }, [studioKey, isHostSession, sess.snap?.id])
+  useEffect(() => { if (isHostSession) sess.publishStudio(studioNow, clsNow) }, [studioKey, isHostSession, sess.snap?.id, sess.namesKey])
   useEffect(() => { if (isHostSession && (cur || inSet)) sess.followStudio(lifterId) }, [cur?.id, inSet, isHostSession])
 
   // ---------------------------------------------------------------------------------------------
@@ -1291,6 +1298,7 @@ function Trainer({ pass, onGateLost }) {
     {lines.map(l => <div key={l.id} className={'vt-line ' + l.kind} role="status" data-line={l.kind}>{l.text}</div>)}
     {waiting > 0 && <div className="vt-line warn" data-waiting-count={waiting}>{t('{0} sets waiting to be saved', waiting)}</div>}
     {/* The live session: whose turn, or "Your turn" for someone at home (words only: Start is theirs). */}
+    {sess.snap && shownView === 'lift' && <TogetherWaiting tg={sess} />}
     {sess.snap && shownView === 'lift' && <TogetherTurn snap={sess.snap} />}
 
     {countdown !== null && <div className="vt-count" data-countdown={countdown}>

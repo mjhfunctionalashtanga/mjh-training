@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
   createChannel, createResultQueue, createLiveSender, resultOf, studioOf, yourTurn, lifting, keyOfRef, tvTogether, classLine, sessionGone,
+  displayName, isWaiting, bestSetWork, fmtPct, improvedRows,
 } from './together.ts'
 import { createTvPusher } from './lift-camera.ts'
 
@@ -199,4 +200,53 @@ describe('the together files cannot reach a machine', () => {
       expect(src).not.toMatch(/\b(startSet|setStarted|setFinished|changeLive|prepareSet|useVitruvianMachine|navigator\.bluetooth)\b|machine\.(start|stop)|\bconfirm\(/)
     })
   }
+})
+
+describe('round 2: waiting, names, most improved', () => {
+  const t = (x, ...a) => x.replace(/\{(\d)\}/g, (_, i) => String(a[i]))
+  it('a name, or "Studio lifter N" where people at home may not see it', () => {
+    expect(displayName({ name: 'Lea' }, t)).toBe('Lea')
+    expect(displayName({ name: '', num: 3 }, t)).toBe('Studio lifter 3')
+    expect(displayName({ name: '' }, t)).toBe('Studio lifter')
+    expect(displayName(null, t)).toBe('')
+  })
+  it('someone waiting or told "not now" sees no TV part, no turn', () => {
+    for (const role of ['waiting', 'declined']) {
+      const s = snap({ role, turn: 'r1', you: 'r1' })
+      expect(isWaiting(s)).toBe(true)
+      expect(yourTurn(s)).toBe(false)
+      expect(tvTogether(s, { localLifting: false, coach: 'M' }, words)).toBeNull()
+    }
+  })
+  it('the TV carries both boards, the hidden names as numbers', () => {
+    const s = snap({
+      people: [{ key: 's1', name: '', num: 1, where: 'studio' }], order: ['s1'], turn: 's1',
+      board: [{ key: 's1', name: '', num: 1, where: 'studio', rank: 1, points: 5, sets: 1, reps: 5, movedKg: 0, echoPeakKg: 0, heartPoints: 0 }],
+      improved: [{ key: 's1', name: '', num: 1, where: 'studio', rank: 1, sets: 1, improvedPct: -4 }, { key: 'r1', name: 'Lea', where: 'remote', rank: 2, sets: 0, improvedPct: null }],
+    })
+    const tv = tvTogether(s, { localLifting: false, coach: 'M' }, words)
+    expect(tv.board[0].name).toBe('Studio lifter 1')
+    expect(tv.sub).toContain('Up next: Studio lifter 1')
+    expect(tv.improved).toEqual([{ rank: '1', name: 'Studio lifter 1', pct: '−4 %', sets: '1', home: false }, { rank: '', name: 'Lea', pct: '', sets: '0', home: true }])
+    expect(improvedRows(null, words)).toEqual([])
+    expect([fmtPct(12), fmtPct(0), fmtPct(null)]).toEqual(['+12 %', '0 %', ''])
+  })
+  it('a result carries the exercise, and a best only with it', () => {
+    const r = { mode: 'oldSchool', kgPerCable: 20, working: 10, startedAt: 0, endedAt: 30000, target: 10 }
+    expect(resultOf(r, { id: 'a', exId: '0861', best: 380.04 })).toMatchObject({ exId: '0861', best: 380 })
+    expect(resultOf(r, { id: 'a', best: 380 })).not.toHaveProperty('best')
+    expect(resultOf(r, { id: 'a', exId: '0861', best: 0 })).not.toHaveProperty('best')
+  })
+  it('the best set before the session, from your own history', () => {
+    const before = new Date(2026, 11, 11, 18, 0).getTime()
+    const workouts = [
+      { d: '2026-12-01', start: before - 9e8, entries: [{ id: '0861', sets: [{ r: 10, w: 40, done: true }, { r: 12, w: 40, done: true, warmup: true }, { r: 20, w: 40, done: false }] }] },
+      { d: '2026-12-11', start: before + 1000, entries: [{ id: '0861', sets: [{ r: 30, w: 40, done: true }] }] },
+      { d: '2026-12-05', entries: [{ id: '0861', sets: [{ r: 11, w: 40, done: true }] }, { id: 'other', sets: [{ r: 50, w: 50, done: true }] }] },
+    ]
+    expect(bestSetWork(workouts, '0861', { before })).toBe(440)
+    expect(bestSetWork(workouts, '0861', { before, unit: 'lb' })).toBeCloseTo(199.6, 1)
+    expect(bestSetWork(workouts, 'none', { before })).toBeNull()
+    expect(bestSetWork(null, '0861', { before })).toBeNull()
+  })
 })

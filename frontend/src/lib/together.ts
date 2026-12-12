@@ -12,17 +12,36 @@
 // The shapes (api/together.js)
 
 export type Where = 'studio' | 'remote'
-export interface TogetherPerson { key: string, name: string, where: Where, status?: string, station?: string, stationIndex?: number, gone?: boolean, ref?: string }
+/**
+ * `name` is empty for a studio person whose name people at home may not see (no consent): `num` is
+ * then their number this session, shown as "Studio lifter 2" (displayName). `nameShown`: the host's
+ * answer only, whether people at home see it.
+ */
+export interface TogetherPerson { key: string, name: string, where: Where, num?: number, status?: string, station?: string, stationIndex?: number, gone?: boolean, ref?: string, nameShown?: boolean }
 export interface TogetherLive { phase: 'countdown' | 'calibrating' | 'working', reps: number, of?: number, warmup?: boolean, kgPerCable?: number, mode?: string, bpm?: number, zone?: number }
-export interface TogetherResult { id: string, at: number, reps: number, loadKg?: number, mode: string, echoPeakKg?: number, bpm?: number, zone?: number, sec?: number }
-export interface BoardRow { key: string, name: string, where: Where, rank: number, points: number, sets: number, reps: number, movedKg: number, echoPeakKg: number, heartPoints: number }
+/** `exId` and `best` (the lifter's own best set of it before the session, reps × kg) feed "Most improved". */
+export interface TogetherResult { id: string, at: number, reps: number, loadKg?: number, mode: string, echoPeakKg?: number, bpm?: number, zone?: number, sec?: number, exId?: string, best?: number }
+export interface BoardRow { key: string, name: string, where: Where, num?: number, rank: number, points: number, sets: number, reps: number, movedKg: number, echoPeakKg: number, heartPoints: number }
+export interface ImprovedRow { key: string, name: string, where: Where, num?: number, rank: number, sets: number, improvedPct: number | null }
+export interface Waiting { wk: string, name: string, at: number }
 export interface TogetherClass { name: string, part: number, parts: number, round: number, rounds: number, stations: string[] }
+/** `waiting`: asked to join, the host has not answered; `declined`: the host said "Not now". */
 export interface Snapshot {
-  id: string, rev: number, ended: boolean, expires: number, host: string, role: 'host' | 'remote', you: string | null,
-  code?: string, url?: string, people: TogetherPerson[], order: string[], turn: string | null, turnAt: number,
-  cls: TogetherClass | null, live: Record<string, TogetherLive>, board: BoardRow[],
+  id: string, rev: number, ended: boolean, expires: number, host: string, role: 'host' | 'remote' | 'waiting' | 'declined', you: string | null,
+  code?: string, url?: string, waiting?: Waiting[], people: TogetherPerson[], order: string[], turn: string | null, turnAt: number,
+  cls: TogetherClass | null, live: Record<string, TogetherLive>, board: BoardRow[], improved?: ImprovedRow[],
 }
-export interface StudioPerson { ref: string, name: string, status?: string, station?: string, stationIndex?: number }
+/** `nameOk`: the host says people at home may see this name (for this session). */
+export interface StudioPerson { ref: string, name: string, status?: string, station?: string, stationIndex?: number, nameOk?: boolean }
+
+/** A person's name as shown: their first name, or "Studio lifter N" when people at home may not see it. */
+export function displayName(p: { name?: string, num?: number } | null | undefined, t: (s: string, ...a: Array<string | number>) => string): string {
+  if (!p) return ''
+  if (p.name) return p.name
+  return p.num ? t('Studio lifter {0}', p.num) : t('Studio lifter')
+}
+/** A person still waiting for the host, or told "not now": nothing of the class is theirs to see. */
+export const isWaiting = (s: Snapshot | null): boolean => !!s && (s.role === 'waiting' || s.role === 'declined')
 
 type ApiFn = (path: string, opts?: { method?: string, body?: string, timeout?: number }) => Promise<unknown>
 
@@ -43,11 +62,13 @@ export function togetherApi(api: ApiFn) {
   const post = (p: string, body: unknown) => api(p, { method: 'POST', body: JSON.stringify(body ?? {}) })
   return {
     create: () => post('/api/together/sessions', {}) as Promise<Snapshot>,
-    join: (code: string, confirm = false) => post('/api/together/join', { code, ...(confirm ? { confirm: true } : {}) }) as Promise<{ ok: boolean, joined: boolean, self?: boolean, id?: string, you?: string, host: string, expires: number }>,
+    join: (code: string, confirm = false) => post('/api/together/join', { code, ...(confirm ? { confirm: true } : {}) }) as Promise<{ ok: boolean, joined: boolean, waiting?: boolean, self?: boolean, id?: string, you?: string, host: string, expires: number }>,
     /** The snapshot; with `since`, held up to `wait` seconds until it changes. */
     get: (id: string, since?: number, wait = 0) => api(`${at(id)}${since ? `?since=${since}&wait=${wait}` : ''}`, { timeout: (wait + 10) * 1000 }) as Promise<Snapshot>,
     people: (id: string, body: { studio?: StudioPerson[], order?: string[], cls?: TogetherClass | null }) => post(`${at(id)}/people`, body) as Promise<Snapshot>,
     turn: (id: string, body: { key?: string | null, next?: boolean }) => post(`${at(id)}/turn`, body) as Promise<Snapshot>,
+    /** The host: "Let in" (true) or "Not now" (false) for someone waiting. */
+    admit: (id: string, wk: string, admit: boolean) => post(`${at(id)}/admit`, { wk, admit }) as Promise<Snapshot>,
     live: (id: string, key: string | null, live: TogetherLive | null) => post(`${at(id)}/live`, { ...(key ? { key } : {}), live }),
     result: (id: string, key: string | null, result: TogetherResult) => post(`${at(id)}/results`, { ...(key ? { key } : {}), result }),
     leave: (id: string) => post(`${at(id)}/leave`, {}),
@@ -65,7 +86,7 @@ const codeOf = (e: unknown): string => String((e as { data?: { code?: unknown } 
  */
 export const sessionGone = (e: unknown): boolean => ['no-session', 'ended'].includes(codeOf(e))
 /** Our server's words for a result it will never take. Anything else: keep it and send it again. */
-const NEVER = new Set(['no-session', 'ended', 'not-yours', 'bad-result', 'full', 'not-host'])
+const NEVER = new Set(['no-session', 'ended', 'not-yours', 'bad-result', 'full', 'not-host', 'waiting'])
 
 // ---------------------------------------------------------------------------------------------
 // The channel: one long poll after another. Never touches anything but the snapshot it hands on.
@@ -195,8 +216,12 @@ export function createLiveSender<T>(send: (l: T) => Promise<unknown>) {
 /** A plain finished set, as the trainer has it (the machine's result; no import of its type). */
 export interface PlainSet { mode: string, kgPerCable: number | null, working: number, startedAt: number, endedAt: number, peakKg?: number, avgKg?: number, target?: number | null }
 
-/** One finished set as a result for the session: load in kg for both cables (Echo: the measured mean). */
-export function resultOf(r: PlainSet, o: { id: string, bpm?: number | null, zone?: number | null }): TogetherResult {
+/**
+ * One finished set as a result for the session: load in kg for both cables (Echo: the measured mean).
+ * `exId` and `best` for "Most improved": `best` only for the lifter's OWN set on their own device,
+ * from their own history (bestSetWork); never the host's history for someone else's set.
+ */
+export function resultOf(r: PlainSet, o: { id: string, bpm?: number | null, zone?: number | null, exId?: string | null, best?: number | null }): TogetherResult {
   const echo = r.mode === 'echo' && r.kgPerCable === null
   const perCable = echo ? Number(r.avgKg) || 0 : Number(r.kgPerCable) || 0
   const sec = r.endedAt > r.startedAt ? Math.round((r.endedAt - r.startedAt) / 1000) : 0
@@ -207,7 +232,40 @@ export function resultOf(r: PlainSet, o: { id: string, bpm?: number | null, zone
     ...(echo && Number(r.peakKg) > 0 ? { echoPeakKg: Math.round(Number(r.peakKg) * 2 * 100) / 100 } : {}),
     ...(o.bpm ? { bpm: o.bpm } : {}), ...(o.zone ? { zone: o.zone } : {}),
     ...(sec ? { sec: Math.min(900, sec) } : {}),
+    ...(o.exId ? { exId: String(o.exId) } : {}),
+    ...(o.exId && typeof o.best === 'number' && o.best > 0 ? { best: Math.round(o.best * 10) / 10 } : {}),
   }
+}
+
+const LB = 0.45359237
+const dayOf = (ms: number): string => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+/**
+ * The person's best set of `exId` before `before` (ms: the session's start, so a set already filed
+ * this session never measures itself), from their own history (`S.workouts`): reps × kg, the logged
+ * weight as it stands (both cables for a Vitruvian set), lb converted. Warm-ups and undone rows do
+ * not count. Null: none. Ported from mjh-leaderboard's lib/leaderboard.ts bestSetWork.
+ */
+export function bestSetWork(workouts: unknown, exId: string, o: { before: number, unit?: string }): number | null {
+  if (!Array.isArray(workouts) || !exId) return null
+  const beforeDay = dayOf(o.before)
+  let best: number | null = null
+  for (const w of workouts as Array<Record<string, unknown> | null>) {
+    if (!w || typeof w !== 'object') continue
+    const ts = typeof w.start === 'number' ? w.start : typeof w.end === 'number' ? w.end : null
+    if (ts !== null ? ts >= o.before : !(typeof w.d === 'string' && w.d < beforeDay)) continue
+    for (const e of (Array.isArray(w.entries) ? w.entries : []) as Array<Record<string, unknown> | null>) {
+      if (!e || String(e.id) !== String(exId) || !Array.isArray(e.sets)) continue
+      for (const st of e.sets as Array<Record<string, unknown> | null>) {
+        if (!st || st.done !== true || st.warmup === true || st.phase === 'warmup') continue
+        const reps = Number(st.r)
+        const raw = Number(st.w)
+        if (!(reps > 0) || !(raw > 0)) continue
+        const work = reps * (o.unit === 'lb' ? raw * LB : raw)
+        if (best === null || work > best) best = Math.round(work * 10) / 10
+      }
+    }
+  }
+  return best
 }
 
 /** The rotation board (lib/machine-rotation.ts board()) as the studio people for the session. */
@@ -250,6 +308,7 @@ export function lifting(s: Snapshot | null): { person: TogetherPerson, live: Tog
 export type TvTileRole = 'lifter' | 'coach' | 'partner'
 export interface TvTile { role: TvTileRole, name: string, note: string }
 export interface TvBoardRow { rank: string, name: string, points: string, reps: string, moved: string, echo: string, heart: string, home: boolean }
+export interface TvImprovedRow { rank: string, name: string, pct: string, sets: string, home: boolean }
 export interface TvTogether {
   /** lift: a set on this machine (the TV's own panel is the lifter tile); turn: someone at home lifts; board: between sets. */
   view: 'lift' | 'turn' | 'board'
@@ -257,8 +316,11 @@ export interface TvTogether {
   sub: string
   turn: { name: string, big: string, of: string, line: string, kg: string, heart: { text: string, color: string | null } | null } | null
   tiles: TvTile[]
-  heads: { name: string, points: string, reps: string, moved: string, echo: string, heart: string }
+  heads: { name: string, points: string, reps: string, moved: string, echo: string, heart: string, work: string, improved: string, pct: string, sets: string }
+  /** "Most work": the points board. */
   board: TvBoardRow[]
+  /** "Most improved": against each person's own best. Landscape shows both side by side, a vertical TV stacks them. */
+  improved: TvImprovedRow[]
 }
 
 export interface TvWords {
@@ -279,11 +341,20 @@ export function classLine(c: TogetherClass | null, t: TvWords['t']): string {
   return parts.join(' · ')
 }
 
-export function boardRows(s: Snapshot | null, w: Pick<TvWords, 'fmtLoad'>): TvBoardRow[] {
+/** "+12 %", "−4 %", "0 %", or "" with no set. */
+export const fmtPct = (p: number | null | undefined): string => (typeof p !== 'number' ? '' : p > 0 ? `+${p} %` : p < 0 ? `−${-p} %` : '0 %')
+
+export function boardRows(s: Snapshot | null, w: Pick<TvWords, 'fmtLoad' | 't'>): TvBoardRow[] {
   return (s?.board || []).map(r => ({
-    rank: String(r.rank), name: r.name, points: String(r.points), reps: String(r.reps),
+    rank: String(r.rank), name: displayName(r, w.t), points: String(r.points), reps: String(r.reps),
     moved: r.movedKg ? w.fmtLoad(r.movedKg) : '', echo: r.echoPeakKg ? w.fmtLoad(r.echoPeakKg) : '',
     heart: r.heartPoints ? String(r.heartPoints) : '', home: r.where === 'remote',
+  }))
+}
+
+export function improvedRows(s: Snapshot | null, w: Pick<TvWords, 't'>): TvImprovedRow[] {
+  return (s?.improved || []).map(r => ({
+    rank: r.improvedPct === null ? '' : String(r.rank), name: displayName(r, w.t), pct: fmtPct(r.improvedPct), sets: String(r.sets), home: r.where === 'remote',
   }))
 }
 
@@ -292,7 +363,7 @@ export function boardRows(s: Snapshot | null, w: Pick<TvWords, 'fmtLoad'>): TvBo
  * device's machine (the TV's own panel then shows it big). `coach`: the coach tile's name.
  */
 export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach: string }, w: TvWords): TvTogether | null {
-  if (!s || s.ended) return null
+  if (!s || s.ended || isWaiting(s)) return null
   const { t } = w
   const now = lifting(s)
   const remoteNow = now && now.person.where === 'remote' ? now : null
@@ -301,14 +372,14 @@ export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach
   const big = view === 'turn' ? remoteNow?.person.key : null
   const homeTiles: TvTile[] = s.people.filter(p => p.where === 'remote' && !p.gone && p.key !== big).map(p => {
     const l = s.live[p.key]
-    return { role: 'partner', name: p.name, note: l ? t('Reps {0}', l.reps) : s.turn === p.key ? t('Up next') : t('At home') }
+    return { role: 'partner', name: displayName(p, t), note: l ? t('Reps {0}', l.reps) : s.turn === p.key ? t('Up next') : t('At home') }
   })
   let turn: TvTogether['turn'] = null
   if (remoteNow && view === 'turn') {
     const l = remoteNow.live
     const color = l.zone ? w.zoneColor(l.zone) : null
     turn = {
-      name: remoteNow.person.name,
+      name: displayName(remoteNow.person, t),
       big: String(l.reps),
       of: l.of ? `/ ${l.of}` : '',
       line: l.phase === 'countdown' ? t('Get ready') : l.warmup ? t('Form check') : t('Reps'),
@@ -319,14 +390,15 @@ export function tvTogether(s: Snapshot | null, o: { localLifting: boolean, coach
   return {
     view,
     title: view === 'turn' && turn ? t('{0}’s turn', turn.name) : view === 'board' ? t('Leaderboard') : '',
-    sub: [classLine(s.cls, t), view === 'board' && up ? t('Up next: {0}', up.name) : ''].filter(Boolean).join(' · '),
+    sub: [classLine(s.cls, t), view === 'board' && up ? t('Up next: {0}', displayName(up, t)) : ''].filter(Boolean).join(' · '),
     turn,
     tiles: [
       ...(view === 'turn' && turn ? [{ role: 'lifter' as const, name: turn.name, note: t('Video comes in the next update') }] : []),
       { role: 'coach', name: o.coach, note: t('Coach') },
       ...homeTiles,
     ],
-    heads: { name: t('Name'), points: t('Points'), reps: t('Reps'), moved: t('Moved'), echo: t('Echo peak'), heart: t('Heart') },
+    heads: { name: t('Name'), points: t('Points'), reps: t('Reps'), moved: t('Moved'), echo: t('Echo peak'), heart: t('Heart'), work: t('Most work'), improved: t('Most improved'), pct: t('vs your best'), sets: t('Sets') },
     board: boardRows(s, w),
+    improved: improvedRows(s, w),
   }
 }
