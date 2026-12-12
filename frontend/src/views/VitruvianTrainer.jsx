@@ -4,15 +4,16 @@
 //
 // Imports the control door, control.ts, and nothing else from the folder (gate.test.js); the link,
 // the session, the countdown, STOP and the leaving rules live in the machine hook it shares with the
-// workout's panel (components/VitruvianMachine.jsx). Shown only when ALL hold: the build flag, Web Bluetooth, and a
-// fresh /api/me answer saying admin or "May use the Vitruvian" (asked again every 30 s and whenever
-// the page comes back; a server that answers no stops the set, disconnects and empties the screen,
-// one that cannot be reached changes nothing). No Bluetooth is touched before Connect.
+// workout's panel (components/VitruvianMachine.jsx). Shown when the build flag is on and there is
+// Web Bluetooth (or the iPhone plugin): open to everyone using the app, with or without a server
+// account (owner, 2026-12-12), after the one-time safety notes. The server never ends a set: on a
+// paired account /api/me is asked again every 30 s only for what you may do for others. No
+// Bluetooth is touched before Connect.
 //
 // Who may do what (decided by the pass, control.ts): an admin has coach mode
-// (members from GET /api/trainer/tv/members, sets saved into their history); anyone the gate lets
-// in may train together: people let in to the studio with the live session's code (one code, from
-// their own phone), or guests. Partner
+// (members from GET /api/trainer/tv/members, sets saved into their history); an admin or "May use
+// the Vitruvian" files sets for people let in to the studio with the live session's code (one code,
+// from their own phone); anyone may train with guests on this phone. The live session needs an account. Partner
 // and group sessions rotate the ONE machine (lib/machine-rotation.ts, components/VitruvianTogether.jsx);
 // every set still goes through the full safety flow below. No per-person weight caps (owner,
 // 2026-12-11): the one ceiling is the protocol's 100 kg per cable.
@@ -48,7 +49,7 @@ import { clockSegments } from '../lib/together-clock.ts'
 import { tvTogether, resultOf, studioOf, bestSetWork } from '../lib/together.ts'
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
-import { useVitruvianPass, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
 import { LiftCamera, useTrainerTV, useRecordAudio } from '../components/LiftCamera.jsx'
 import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView, ZONE_COLORS } from '../lib/lift-camera.ts'
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
@@ -144,11 +145,22 @@ function TrainerSettingsSheet({ view, bus }) {
   </div>
 }
 
-/** The gate: renders nothing until the server says so, and nothing ever otherwise. */
+/**
+ * The gate: nothing without the build flag and Bluetooth; then the one-time safety notes until "I
+ * understand" (owner, 2026-12-12: open to everyone using the app); then the trainer.
+ */
 export default function VitruvianTrainer() {
-  const [pass, setPass] = useVitruvianPass()
+  const [pass] = useVitruvianPass()
+  const [safe, acceptSafety] = useVitruvianSafety()
   if (!pass) return null
-  return <Trainer pass={pass} onGateLost={() => setPass(null)} />
+  if (!safe) return <div className="narrow vt" data-vitruvian-trainer-safety>
+    <div className="hdr vt-hdr">
+      <button type="button" className="iconbtn" data-exit data-back="/home" onClick={() => nav('/home')} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
+      <h1 style={{ margin: 0 }}>{t('Vitruvian trainer')}</h1>
+    </div>
+    <SafetyNotes onAccept={acceptSafety} />
+  </div>
+  return <Trainer pass={pass} />
 }
 
 const secs = ms => (Math.round(ms / 100) / 10).toFixed(1)
@@ -201,12 +213,10 @@ function slotSettings(routines, exId) {
   return null
 }
 
-function Trainer({ pass, onGateLost }) {
+function Trainer({ pass }) {
   const update = useStore(s => s.update)
   const routines = useStore(s => s.S.routines)
   const toast = msg => { try { useUI.getState().toast(msg) } catch { /* no toast host */ } }
-  const coach = useMemo(() => coachTools(pass, api), [pass])
-  const partnerApi = useMemo(() => partnerTools(pass, api), [pass])
   // Your own set, when nobody else is training.
   const [exId, setExId] = useState(DEFAULT_EXERCISE_ID)
   const [mode, setMode] = useState('oldSchool')
@@ -265,7 +275,6 @@ function Trainer({ pass, onGateLost }) {
   const manual = fn => (...args) => { cancelAuto(); return fn?.(...args) }
   const machine = useVitruvianMachine({
     pass,
-    onGateLost,
     onFinished: r => onFinished(r),
     // A set that was armed or starting and did not run: the rotation does not count it.
     onCancelled: () => { cancelAuto(); if (rotRef.current) setRot(x => setCancelled(x)) },
@@ -273,6 +282,11 @@ function Trainer({ pass, onGateLost }) {
     onStop: () => cancelAuto(),
   })
   const { connected, linkState, device, busy, running, alarm, setAlarm, countdown, count, live, loadedKg, problem, setProblem, connect, disconnect, stop, changeLive } = machine
+  // Acting for others (owner, 2026-12-12): coach mode for an admin, logging for people in a live
+  // session for an admin or "May use the Vitruvian"; null for anyone else. Drawn again when a
+  // paired account's re-check changes the role (machine.roleKey); the set itself never depends on it.
+  const coach = useMemo(() => coachTools(pass, api), [pass, machine.roleKey])
+  const partnerApi = useMemo(() => partnerTools(pass, api), [pass, machine.roleKey])
 
   const user = useStore(s => s.user)
   const repSounds = useStore(s => repSoundsOf(s.S))
@@ -1543,7 +1557,7 @@ function Trainer({ pass, onGateLost }) {
         the connection line; the class, the exercise and the weights come after. Not during a set or
         its countdown: those keep their own view. */}
     {peopleFirst && <div style={{ display: 'contents' }} data-people-first>
-      <TogetherPanel tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />
+      <TogetherPanel account={!!user} tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />
       {!rot && togetherSetup}
     </div>}
     {/* The live session: whose turn, or "Your turn" for someone at home (words only: Start is theirs). */}
@@ -1709,7 +1723,7 @@ function Trainer({ pass, onGateLost }) {
 
       {shownWay === 'group' && (!rot || !!cur) && noLogRow}
       {sess.snap && shownView === 'lift' && <TogetherBoard snap={sess.snap} fmtLoad={kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`} compact />}
-      {!peopleFirst && (shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel tg={sess} waiting={!(sess.snap && shownView === 'lift')} clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />}
+      {!peopleFirst && (shownWay === 'group' || sess.joined || sess.ended) && <TogetherPanel account={!!user} tg={sess} waiting={!(sess.snap && shownView === 'lift')} clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />}
 
       {!peopleFirst && shownWay === 'group' && !rot && togetherSetup}
 

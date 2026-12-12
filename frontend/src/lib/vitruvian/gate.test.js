@@ -7,9 +7,9 @@
 //      components/VitruvianMachine.jsx         -> control.ts        (the machine hook both use: the only way to a session)
 //      components/VitruvianWorkoutPanel.jsx    -> control.ts        (the machine panel inside a workout)
 //      lib/plan-share.js                       -> settings-shape.ts (pure data: the shared settings on a routine slot)
-//    Every screen checks vitruvianEnabled() and a fresh /api/me answer first (screen tests): the
-//    test screen wants admin; the trainer and the panel want admin OR "May use the Vitruvian"
-//    (user.vitruvian === true, set only by an admin, POST /api/admin/user/vitruvian).
+//    Every screen checks vitruvianEnabled() first (screen tests): the read-only test screen also
+//    wants a fresh /api/me saying admin; the trainer and the panel are open to everyone with the flag
+//    and Bluetooth (owner, 2026-12-12), after the one-time safety notes.
 // 2. Which source files may name the frame builders that LOAD the machine (programFrame,
 //    echoFrame) or the init preset: FRAME_FILES below, nothing else (tests aside).
 // 3. Nothing outside lib/vitruvian but components/VitruvianMachine.jsx (the hook) can start a set: no
@@ -18,15 +18,14 @@
 // 4. The doors (readonly.ts, control.ts) export no frame builder, no session class and no raw
 //    transport factory; settings-shape.ts imports nothing at all.
 // 5. App.jsx loads each screen lazily and only in a VITE_VITRUVIAN=1 build with Web Bluetooth: the
-//    read-only test screen for an admin only, the trainer for an admin or a person with the flag;
-//    Settings.jsx shows the trainer entry the same way without importing the folder.
-// 6. Who may do what is the pass's, from a FRESH /api/me (never the cached store user), and fails
-//    closed: the flag alone trains, nothing else; a flag later removed ends the pass; a non-admin
-//    pass has no coach tools (no tv/members, no member logging), no cap setting (15 kg per cable at
-//    most) and the 5 kg first set per person on each machine. Partner sessions need a pass too.
-//    These are tested below and in control-session.test.js ("who may do what"); the screen side
-//    (a member renders, a stale cached flag renders nothing, no coach or cap controls for a
-//    non-admin) in views/VitruvianTrainer.test.jsx.
+//    read-only test screen for an admin only, the trainer for everyone, signed in or not;
+//    Settings.jsx and Home.jsx show the trainer entry the same way without importing the folder.
+// 6. Training is everyone's; ACTING FOR OTHERS is the pass's, from a FRESH /api/me (never the cached
+//    store user), and fails closed: coach mode (tv/members, member logging) for an admin only,
+//    logging for people in a live session for an admin or "May use the Vitruvian" (only `true`
+//    counts); with no account, no answer or neither flag, none of it. The server's answer later
+//    moves that role and never ends a set. Tested below and in control-session.test.js ("who may do
+//    what"); the screen side in views/VitruvianTrainer.test.jsx.
 // 7. The join screen (also the old partner links), the rotation helper and the together components import nothing from
 //    the folder: joining a session or planning a rotation can never reach a machine.
 import { describe, it, expect, vi, afterEach } from 'vitest'
@@ -131,12 +130,12 @@ describe('Vitruvian gate', () => {
 
   it('a session from the control door needs the pass its gate made', async () => {
     const { createTrainerSession, openControlLink } = await import('./control.ts')
-    expect(() => createTrainerSession(null, {})).toThrow(/admins/)
-    expect(() => createTrainerSession({ control: true }, {})).toThrow(/admins/)
-    expect(() => openControlLink({ admin: true }, {})).toThrow(/admins/)
+    expect(() => createTrainerSession(null, {})).toThrow(/gate/)
+    expect(() => createTrainerSession({ control: true }, {})).toThrow(/gate/)
+    expect(() => openControlLink({ admin: true }, {})).toThrow(/gate/)
   })
 
-  it('App.jsx loads both screens lazily, only in a VITE_VITRUVIAN=1 build with Web Bluetooth: the test screen for admins, the trainer for admins or the flag', () => {
+  it('App.jsx loads both screens lazily, only in a VITE_VITRUVIAN=1 build with Web Bluetooth: the test screen for admins, the trainer for everyone', () => {
     const src = readFileSync(join(SRC, 'App.jsx'), 'utf8')
     for (const [name, path] of [['VitruvianTest', '/vitruvian-test'], ['VitruvianTrainer', '/vitruvian']]) {
       const lines = src.split('\n').filter(l => l.includes(`views/${name}.jsx`))
@@ -145,15 +144,21 @@ describe('Vitruvian gate', () => {
     }
     // the read-only test screen: admins only
     expect(src).toMatch(/\{VitruvianTest && user\?\.admin && webBluetooth\(\) && <Route path="\/vitruvian-test"/)
-    // the trainer: an admin, or the "May use the Vitruvian" flag
-    expect(src).toMatch(/\{VitruvianTrainer && \(user\?\.admin \|\| user\?\.vitruvian\) && webBluetooth\(\) && <Route path="\/vitruvian"/)
+    // the trainer: everyone, signed in or not (owner, 2026-12-12)
+    expect(src).toMatch(/\{VitruvianTrainer && webBluetooth\(\) && <Route path="\/vitruvian"/)
+    // the kept link is let go on signing out or another account, never because a flag changed
+    expect(src).not.toMatch(/vitMay/)
   })
 
-  it('the Settings entry shows only for the build flag, an admin or the Vitruvian flag, and Web Bluetooth, and just navigates', () => {
+  it('the Settings and Home entries show for the build flag and Bluetooth, for everyone, and just navigate', () => {
     const src = readFileSync(join(SRC, 'views/Settings.jsx'), 'utf8')
     const lines = src.split('\n').filter(l => l.includes("nav('/vitruvian')"))
     expect(lines.length).toBeGreaterThan(0)
-    for (const l of lines) expect(l).toMatch(/import\.meta\.env\.VITE_VITRUVIAN === '1' && \(user\.admin \|\| user\.vitruvian\) && webBluetooth\(\) &&/)
+    for (const l of lines) expect(l).toMatch(/import\.meta\.env\.VITE_VITRUVIAN === '1' && webBluetooth\(\) &&/)
+    const home = readFileSync(join(SRC, 'views/Home.jsx'), 'utf8')
+    expect(home).toMatch(/const vitruvianHere = \(\) => import\.meta\.env\.VITE_VITRUVIAN === '1' &&/)
+    expect(home).toMatch(/\{vitruvianHere\(\) && \(/)
+    expect(specsOf(home).filter(x => /vitruvian\//i.test(x))).toEqual([])
   })
 
   it('the join screen, the rotation helper and the together components import nothing from the folder', () => {
@@ -171,17 +176,27 @@ describe('Vitruvian gate', () => {
     expect(await readOnlyGate(async () => ({ user: { id: 'u1', admin: true } }))).not.toBe(null)
   })
 
-  it('the trainer gate: the flag trains, nothing else does, and only true counts', async () => {
+  it('the trainer gate: everyone trains (no account, no answer, no flag); acting for others needs admin or the flag, and only true counts', async () => {
     buildWithBluetooth()
-    const { controlGate, passIsAdmin, coachTools } = await import('./control.ts')
+    const { controlGate, passIsAdmin, passRole, coachTools, partnerTools } = await import('./control.ts')
     const member = await controlGate(async () => ({ user: { id: 'u1', vitruvian: true } }))
-    expect(member).not.toBe(null)
+    expect(passRole(member)).toBe('member')
     expect(passIsAdmin(member)).toBe(false)
-    for (const me of [{ user: { id: 'u1' } }, { user: { id: 'u1', vitruvian: 'true' } }, { user: { id: 'u1', vitruvian: 1 } }, { user: null }, null]) {
-      expect(await controlGate(async () => me), JSON.stringify(me)).toBe(null)
-    }
-    expect(await controlGate(async () => { throw new Error('offline') })).toBe(null)
-    // a non-admin pass: no coach mode
     expect(coachTools(member, async () => ({}))).toBe(null)
+    expect(partnerTools(member, async () => ({}))).not.toBe(null)
+    for (const me of [{ user: { id: 'u1' } }, { user: { id: 'u1', vitruvian: 'true' } }, { user: { id: 'u1', vitruvian: 1 } }, { user: { id: 'u1', admin: 'true' } }, { user: null }, null]) {
+      const pass = await controlGate(async () => me)
+      expect(pass, JSON.stringify(me)).not.toBe(null)
+      expect(passRole(pass), JSON.stringify(me)).toBe('open')
+      expect(coachTools(pass, async () => ({}))).toBe(null)
+      expect(partnerTools(pass, async () => ({}))).toBe(null)
+    }
+    expect(passRole(await controlGate(async () => { throw new Error('offline') }))).toBe('open')
+    // an unpaired phone: the server is never asked
+    expect(passRole(await controlGate(null))).toBe('open')
+    // the flag off: nothing, for anyone
+    vi.stubEnv('VITE_VITRUVIAN', '0')
+    expect(await controlGate(async () => ({ user: { id: 'u1', admin: true } }))).toBe(null)
+    expect(await controlGate(null)).toBe(null)
   })
 })

@@ -42,8 +42,8 @@ import { useKeptVitruvian } from '../lib/vitruvian-kept.js'
 import { isOn } from '../lib/modules.js'
 import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
 
-// The same gate as App.jsx's /vitruvian route (flag, admin or allowed, Bluetooth here).
-const vitruvianHere = user => import.meta.env.VITE_VITRUVIAN === '1' && !!(user?.admin || user?.vitruvian) &&
+// The same gate as App.jsx's /vitruvian route: the flag and Bluetooth here, for everyone (owner, 2026-12-12).
+const vitruvianHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
   ((typeof navigator !== 'undefined' && !!navigator.bluetooth) || (import.meta.env.VITE_MOBILE === '1' && globalThis.Capacitor?.getPlatform?.() === 'ios'))
 
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
@@ -259,8 +259,8 @@ export default function Home() {
     <SeasonDeco spot="home-advent" />
 
     {/* MJH Training fork: one tap to the Vitruvian trainer (docs/dev/vitruvian.md), shown exactly
-        when App.jsx mounts its route: the flag, an admin or someone allowed, and Bluetooth. */}
-    {vitruvianHere(user) && (
+        when App.jsx mounts its route: the flag and Bluetooth, signed in or not. */}
+    {vitruvianHere() && (
       <div className="card tap-host">
         <CardHead icon="dumbbell" tint="var(--acc)" title={t('Vitruvian trainer')} open={{ onClick: () => nav('/vitruvian') }}
           sub={vitKept ? <span data-vitruvian-kept><span className="vt-kept-dot" aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--green, #30d158)', marginInlineEnd: 6 }} />{t('Connected')}{vitKept.device ? ` · ${vitKept.device}` : ''}</span> : undefined}

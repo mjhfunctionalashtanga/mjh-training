@@ -92,7 +92,8 @@ describe('picking the iPhone link', () => {
     const link = openControlLink(pass, { plugin: ble })
     expect(link).toBeInstanceOf(CapacitorControlTransport)
     expect(ble.scan).not.toHaveBeenCalled()
-    expect(await controlGate(async () => ({ user: { admin: false } }))).toBeNull()
+    // open to everyone (2026-12-12): no account needed, the server not asked
+    expect(await controlGate(null)).not.toBeNull()
   })
 
   it('bytes cross the bridge as base64', () => {

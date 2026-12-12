@@ -4839,6 +4839,16 @@ export const PT_BR_OVERRIDES = {
   "Rest the handles at the bottom, then lift.": "Deixe as alças embaixo e depois levante.",
   "Arm for {0}": "Preparar para {0}",
   "Waiting for the next person.": "Esperando a próxima pessoa.",
+  "Before you connect": "Antes de conectar",
+  "Start light.": "Comece leve.",
+  "STOP is the red button, Space or Esc, or say “stop”. The machine also lets go if you hold still.": "STOP é o botão vermelho, Espaço ou Esc, ou diga “stop”. A máquina também solta se você ficar parado.",
+  "Leaving the screen releases the weight.": "Sair da tela libera o peso.",
+  "Keep clear of the cables and check the anchor before each set.": "Fique longe dos cabos e confira a ancoragem antes de cada série.",
+  "MJH Training isn’t made by or affiliated with Vitruvian. Use at your own risk.": "O MJH Training não é feito pela Vitruvian nem afiliado à Vitruvian. Use por sua conta e risco.",
+  "I understand": "Entendi",
+  "Read the safety notes first.": "Leia primeiro as notas de segurança.",
+  "Needs an account": "Precisa de uma conta",
+  "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "Uma sessão ao vivo roda em um servidor. Conecte o app a um em Ajustes para iniciar ou entrar em uma. As pessoas neste celular podem treinar juntas sem isso.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

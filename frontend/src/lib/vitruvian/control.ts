@@ -2,16 +2,19 @@
 // imports this file and nothing else from the folder (gate.test.js).
 //
 // It exports no frame builder and no session class. A session comes only from createTrainerSession,
-// which needs the pass controlGate() made (flag + Web Bluetooth or the iPhone plugin + a FRESH
-// /api/me answer saying admin, or "May use the Vitruvian") and a connected control link made with the
-// same pass. The session then refuses anything over the limits built here before a frame is encoded,
-// and the link refuses any frame over the protocol's maximum again.
+// which needs the pass controlGate() made (the build flag + Web Bluetooth or the iPhone plugin; open
+// to everyone since 2026-12-12, behind the one-time safety notes the screens show before the first
+// Connect) and a connected control link made with the same pass. The session then refuses anything
+// over the limits built here before a frame is encoded, and the link refuses any frame over the
+// protocol's maximum again.
 //
-// What the pass allows depends on who the fresh answer said this is (kept here, never on the pass
-// object, so nothing can edit it):
-//   admin             coach mode (tv/members, logging into a member's history), partner and group
-//                     sessions;
-//   "May use" only    partner and group sessions with friends who join (or guests); no coach mode.
+// What the pass allows FOR OTHER PEOPLE comes from a fresh /api/me (kept here, never on the pass
+// object, so nothing can edit it), and only that:
+//   admin             coach mode (tv/members, logging into a member's history), logging for people
+//                     in a live session;
+//   "May use" only    logging for people in a live session; no coach mode;
+//   anyone else       (no account, an unpaired phone, a user without either flag) their own sets and
+//                     people on this phone (guests, a rotation); nothing filed into anyone's history.
 // No per-person weight caps for anyone (owner, 2026-12-11: "that cap and all caps like that go
 // away"): the one ceiling is the protocol's own, MAX_KG_PER_CABLE.
 import { vitruvianEnabled } from './flag.ts'
@@ -97,84 +100,109 @@ export function bluetoothAvailable(): boolean {
 
 /** Proof that the control gate passed. Only controlGate() makes one; what it allows is kept here, not on it. */
 export interface ControlPass { readonly control: true }
-type Role = 'admin' | 'member'
-const passes = new WeakMap<object, Role>()
+/**
+ * What a pass allows beyond your own sets (owner, 2026-12-12: the trainer is open to everyone):
+ *   'admin'   coach mode (members, logging into their history) and logging for people in a live session;
+ *   'member'  "May use the Vitruvian" (an admin's switch): logging for people in a live session;
+ *   'open'    everyone else, with or without a server account: your own sets, people on this phone.
+ */
+export type PassRole = 'admin' | 'member' | 'open'
+const passes = new WeakMap<object, PassRole>()
 
-/** Who a FRESH /api/me answer says this is: 'admin', 'member' (May use the Vitruvian), or null. */
-async function freshRole(fetchMe: () => Promise<unknown>): Promise<Role | null> {
-  let me: unknown
-  try { me = await fetchMe() } catch { return null }
-  return roleOf(me)
-}
-function roleOf(me: unknown): Role | null {
+/** Who a /api/me answer says this is: 'admin', 'member' (May use the Vitruvian), or 'open'. */
+function roleOf(me: unknown): PassRole {
   const user = (me as { user?: { admin?: unknown, vitruvian?: unknown } } | null | undefined)?.user
-  if (!user || typeof user !== 'object') return null
+  if (!user || typeof user !== 'object') return 'open'
   if (user.admin === true) return 'admin'
   if (user.vitruvian === true) return 'member'
-  return null
+  return 'open'
 }
 
 /**
- * The screen's gate, all three or nothing: the build flag, Web Bluetooth, and a FRESH /api/me answer
- * saying `admin === true` or `vitruvian === true` ("May use the Vitruvian", set by an admin). The
- * cached user is never asked. Fails closed: any error, a missing answer, either value anything but
- * `true` is null. Touches no Bluetooth.
+ * The screen's gate: the build flag and Bluetooth (Web Bluetooth or the iPhone plugin), nothing
+ * else (owner, 2026-12-12: open to everyone using the app, behind the one-time safety notes the
+ * screen shows before the first Connect). `fetchMe` (a FRESH /api/me, never the cached user) only
+ * decides what the pass allows FOR OTHER PEOPLE; null (no server account: an unpaired phone) or any
+ * error, no answer or a user without either flag is an 'open' pass. Only `true` counts. Touches no
+ * Bluetooth.
  */
-export async function controlGate(fetchMe: () => Promise<unknown>): Promise<ControlPass | null> {
+export async function controlGate(fetchMe: (() => Promise<unknown>) | null): Promise<ControlPass | null> {
   if (!vitruvianEnabled() || !bluetoothAvailable()) return null
-  const role = await freshRole(fetchMe)
-  if (!role) return null
+  let role: PassRole = 'open'
+  if (fetchMe) { try { role = roleOf(await fetchMe()) } catch { role = 'open' } }
   if (!vitruvianEnabled() || !bluetoothAvailable()) return null
   const pass: ControlPass = Object.freeze({ control: true as const })
   passes.set(pass, role)
   return pass
 }
 
-/** Whether this pass was made for an admin (the cap, coach mode). False for anything else. */
+/** What this pass allows for others now ('admin', 'member', 'open'), or null for no pass at all. */
+export function passRole(pass: ControlPass | null): PassRole | null {
+  return pass ? passes.get(pass) ?? null : null
+}
+/** Whether this pass was made for an admin (coach mode). False for anything else. */
 export function passIsAdmin(pass: ControlPass | null): boolean {
-  return !!pass && passes.get(pass) === 'admin'
+  return passRole(pass) === 'admin'
+}
+/** Whether this pass may file sets into other people's histories (admin or "May use the Vitruvian"). */
+export function passActsForOthers(pass: ControlPass | null): boolean {
+  const r = passRole(pass)
+  return r === 'admin' || r === 'member'
 }
 
 /**
- * What a re-check of /api/me says while the screen is open:
- *   'holds'   a fresh answer that still allows what the pass was made for (an admin pass needs
- *             `admin` still; a member pass needs either);
- *   'lost'    the server ANSWERED and said no: a user without the flag, or 401/403 (the session
- *             ended; tokens are signed with a key kept in the data folder, so a restart does not
- *             end them). The screen stops, unloads and disconnects;
- *   'unknown' no answer worth reading: the network, a timeout, a 5xx or a proxy's page (a server
- *             being redeployed), Cloudflare Access at the edge. Nothing changes; asked again later.
- * Owner, 2026-12-11: a redeploy mid-set ended his set ("the server cut off and the device
- * stopped"): an unreachable server counted as a lost gate. BLE control is local; the server only
- * stores data, so it being away must never touch a set. The FIRST gate (controlGate) still needs a
- * fresh yes.
+ * The re-check of /api/me while a screen is open (paired accounts only; an unpaired phone is never
+ * asked). It NEVER ends a set or the link (owner, 2026-12-12): BLE control is local, and the server
+ * only keeps the history. It only moves what the pass allows for others:
+ *   'same'     the answer gives the role the pass has;
+ *   'changed'  the server ANSWERED with another one: the flag given or taken away, or a 401/403 from
+ *              openGym (the account revoked or deleted; the pass drops to 'open'). The screen draws
+ *              again (no coach tools, no logging for others); your own sets go on, and the store
+ *              stops syncing to that server by itself;
+ *   'unknown'  no answer worth reading: the network, a timeout, a 5xx or a proxy's page (a server
+ *              being redeployed), Cloudflare Access at the edge. Nothing changes; asked again later.
+ *   'none'     not a pass this gate made: nothing to check.
  */
-export type GateCheck = 'holds' | 'lost' | 'unknown'
+export type GateCheck = 'same' | 'changed' | 'unknown' | 'none'
 export async function gateCheck(pass: ControlPass | null, fetchMe: () => Promise<unknown>): Promise<GateCheck> {
-  if (!pass || !passes.has(pass) || !vitruvianEnabled()) return 'lost'
-  let me: unknown
-  try { me = await fetchMe() } catch (e) { return refusedByServer(e) ? 'lost' : 'unknown' }
-  const role = roleOf(me)
-  if (!role) return 'lost'
-  return passes.get(pass) === 'admin' ? (role === 'admin' ? 'holds' : 'lost') : 'holds'
+  if (!pass || !passes.has(pass)) return 'none'
+  let next: PassRole
+  try { next = roleOf(await fetchMe()) } catch (e) {
+    if (!refusedByServer(e)) return 'unknown'
+    next = 'open'
+  }
+  if (!passes.has(pass)) return 'none'
+  if (passes.get(pass) === next) return 'same'
+  passes.set(pass, next)
+  return 'changed'
 }
 /** A 401 or 403 from openGym itself (not Cloudflare Access at the edge): the server said no. */
 function refusedByServer(e: unknown): boolean {
   const x = e as { status?: unknown, code?: unknown } | null | undefined
   return !!x && (x.status === 401 || x.status === 403) && x.code !== 'cf-access'
 }
-/** gateCheck as a yes/no: true only for 'holds' (an unknown answer is not a yes). */
-export async function gateStillHolds(pass: ControlPass | null, fetchMe: () => Promise<unknown>): Promise<boolean> {
-  return (await gateCheck(pass, fetchMe)) === 'holds'
+
+/**
+ * The one-time safety notes (owner, 2026-12-12): shown before the first Connect on this device, on
+ * the trainer and in a workout's machine panel alike; "I understand" is kept on the device
+ * (SAFETY_KEY) and, on a synced profile, as `S.vitSafetyAt` (when it was accepted), so another
+ * device of the same account does not ask again. Connect is refused until then.
+ */
+export const SAFETY_KEY = 'mjh_vitruvian_safety_v1'
+export function safetyAccepted(S?: { vitSafetyAt?: unknown } | null): boolean {
+  if (typeof S?.vitSafetyAt === 'number' && S.vitSafetyAt > 0) return true
+  try { return localStorage.getItem(SAFETY_KEY) === '1' } catch { return false }
+}
+/** Keeps "I understand" on this device. The caller also writes `S.vitSafetyAt` into the profile. */
+export function rememberSafety(): void {
+  try { localStorage.setItem(SAFETY_KEY, '1') } catch { /* the profile's copy still holds it */ }
 }
 
 const needPass = (pass: ControlPass | null): void => {
-  if (!pass || !passes.has(pass)) throw new Error('Vitruvian: machine control is for admins and people allowed to use the Vitruvian, in a Vitruvian build only')
+  if (!pass || !passes.has(pass)) throw new Error('Vitruvian: machine control needs the trainer\'s gate, in a Vitruvian build only')
 }
-const needAdmin = (pass: ControlPass | null): void => {
-  needPass(pass)
-  if (!passIsAdmin(pass)) throw new Error('Vitruvian: for admins only')
-}
+/** Refused at call time too, so a role taken away mid-screen counts at once. */
+const refusedForOthers = () => Promise.reject(Object.assign(new Error('Vitruvian: not allowed to log for others'), { status: 403, code: 'not-allowed' }))
 
 // ---------------------------------------------------------------------------------------------
 // Which machines and people have run a loaded set (this browser's localStorage). A cap stored by an
@@ -327,22 +355,23 @@ export function coachTools(pass: ControlPass | null, api: Api): null | {
 } {
   if (!pass || !passIsAdmin(pass)) return null
   return {
-    members: today => api(`/api/trainer/tv/members?today=${encodeURIComponent(today)}`),
-    log: (memberId, workout) => api('/api/trainer/member/workouts', { method: 'POST', body: JSON.stringify({ memberId, workout }) }),
+    members: today => (passIsAdmin(pass) ? api(`/api/trainer/tv/members?today=${encodeURIComponent(today)}`) : refusedForOthers()),
+    log: (memberId, workout) => (passIsAdmin(pass) ? api('/api/trainer/member/workouts', { method: 'POST', body: JSON.stringify({ memberId, workout }) }) : refusedForOthers()),
   }
 }
 
 /**
  * Saving the set of someone let in to the STUDIO with the live session's code (one code for the studio
- * and home, owner 2026-12-11; this was the old partner session's write), for anyone the gate let in:
+ * and home, owner 2026-12-11; this was the old partner session's write), for an admin or "May use the
+ * Vitruvian" (acting for others; owner, 2026-12-12), null for anyone else:
  * POST /api/together/sessions/{sid}/workouts. The server takes it only from the session's host, only
  * for a person who joined in the studio, only into that person's own history.
  */
 export function partnerTools(pass: ControlPass | null, api: Api): null | {
   log: (sid: string, uid: string, workout: RemoteWorkout) => Promise<unknown>
 } {
-  if (!pass || !passes.has(pass)) return null
+  if (!passActsForOthers(pass)) return null
   return {
-    log: (sid, uid, workout) => api(`/api/together/sessions/${encodeURIComponent(sid)}/workouts`, { method: 'POST', body: JSON.stringify({ uid, workout }) }),
+    log: (sid, uid, workout) => !passActsForOthers(pass) ? refusedForOthers() : api(`/api/together/sessions/${encodeURIComponent(sid)}/workouts`, { method: 'POST', body: JSON.stringify({ uid, workout }) }),
   }
 }

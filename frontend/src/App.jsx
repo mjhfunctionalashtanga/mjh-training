@@ -130,9 +130,9 @@ const Tour = lazy(loadTour)
 // with Web Bluetooth, and the screen itself asks /api/me again and renders nothing unless the
 // server says admin. Loaded lazily, so nobody else ever runs its code.
 const VitruvianTest = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => import('./views/VitruvianTest.jsx')) : null
-// The Vitruvian trainer (docs/dev/vitruvian.md), gated the same way: flag, an admin or someone an admin
-// let use the Vitruvian, Web Bluetooth (or the iPhone app), and a fresh /api/me answer inside the
-// screen. Reached from Settings, Account.
+// The Vitruvian trainer (docs/dev/vitruvian.md): the flag and Web Bluetooth (or the iPhone app), for
+// everyone using the app, with or without a server account (owner, 2026-12-12); the screen shows the
+// one-time safety notes before the first Connect. Reached from Home and Settings.
 const VitruvianTrainer = import.meta.env.VITE_VITRUVIAN === '1' ? lazy(() => import('./views/VitruvianTrainer.jsx')) : null
 // Joining a live session, here in the studio or from home (#/together/<code>, and the old #/partner/<code>
 // links; docs/dev/partner-session.md "One code"): any
@@ -299,14 +299,13 @@ function Shell() {
     syncPushSubscription().catch(() => {})
   }, [user?.id, ready])
   // Signed out (or the account changed): a Vitruvian link kept between screens is let go (lib/vitruvian-kept.js).
-  // So does losing the trainer (the admin or "May use the Vitruvian" taken away) while not on its screen.
+  // The flags no longer matter here (owner, 2026-12-12: the trainer is open to everyone).
   const vitUser = useRef(user?.id ?? null)
-  const vitMay = !!(user?.admin || user?.vitruvian)
   useEffect(() => {
     const now = user?.id ?? null
-    if (vitUser.current !== now || !vitMay) void letGoVitruvian('user')
+    if (vitUser.current !== now) void letGoVitruvian('user')
     vitUser.current = now
-  }, [user?.id, vitMay])
+  }, [user?.id])
   // Opened from a device-link QR code (#95): once boot knows who is here, the sheet that redeems
   // it opens by itself — over the sign-in screen, or over the app for a guest or a signed-in
   // browser. Once per visit; closed, the code stays for the sign-in screen's own button.
@@ -476,10 +475,10 @@ function Shell() {
       <Route path="/admin" element={user?.admin ? <Admin /> : ready ? <Navigate to="/home" replace /> : null} />
       {/* The dashboard decides for itself once the config is in, so a deep link survives the boot. */}
       {VitruvianTest && user?.admin && webBluetooth() && <Route path="/vitruvian-test" element={<Suspense fallback={null}><VitruvianTest /></Suspense>} />}
-      {VitruvianTrainer && (user?.admin || user?.vitruvian) && webBluetooth() && <Route path="/vitruvian" element={<Suspense fallback={null}><VitruvianTrainer /></Suspense>} />}
+      {VitruvianTrainer && webBluetooth() && <Route path="/vitruvian" element={<Suspense fallback={null}><VitruvianTrainer /></Suspense>} />}
       {/* The old partner-session links (one code since 2026-12-11): the same join, "here in the studio" picked. */}
-      {user && <Route path="/partner/:code" element={<Suspense fallback={null}><TogetherJoin defaultWhere="studio" canTrain={!!(VitruvianTrainer && (user?.admin || user?.vitruvian) && webBluetooth())} /></Suspense>} />}
-      {user && <Route path="/together/:code" element={<Suspense fallback={null}><TogetherJoin canTrain={!!(VitruvianTrainer && (user?.admin || user?.vitruvian) && webBluetooth())} /></Suspense>} />}
+      {user && <Route path="/partner/:code" element={<Suspense fallback={null}><TogetherJoin defaultWhere="studio" canTrain={!!(VitruvianTrainer && webBluetooth())} /></Suspense>} />}
+      {user && <Route path="/together/:code" element={<Suspense fallback={null}><TogetherJoin canTrain={!!(VitruvianTrainer && webBluetooth())} /></Suspense>} />}
       {user && <Route path="/trainer" element={<Trainer />} />}
       {user && <Route path="/trainer/m/:id" element={<Trainer />} />}
       {/* A trainer's invite link opened while signed in: a friendly note, nothing else. */}

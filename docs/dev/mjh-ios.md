@@ -190,15 +190,19 @@ pack downloader is off (see "Known limits").
 
 ## Vitruvian trainer (Bluetooth)
 
-The iPhone app carries the admin Vitruvian trainer (docs/dev/vitruvian.md, "iPhone"). WKWebView
+The iPhone app carries the Vitruvian trainer (docs/dev/vitruvian.md, "iPhone"). WKWebView
 has no Web Bluetooth, so a fork-only Capacitor plugin, `VitruvianBLE`
 (`App/VitruvianBLEPlugin.swift`, CoreBluetooth), moves the bytes; the page builds and checks every
 frame. It is registered in `MainViewController.capacitorDidLoad`.
 
 - **The flag.** Only `mjh-ios.yml`'s "Phone build" step sets `VITE_VITRUVIAN=1`. For a phone build on
   the Mac: `VITE_VITRUVIAN=1 npm run build:mobile`. Without it the trainer is not in the bundle.
-- **Who sees it.** The same gate as in Chrome: the flag, and a fresh `/api/me` saying the user may
-  (admin). The Settings row and the route show in the iPhone app too.
+- **Who sees it.** Everyone (owner, 2026-12-12, from build 18): the flag and the plugin, with or
+  without a server account ("Use on this device" included), behind a one-time safety screen before
+  the first Connect. The card is on Home. A fresh `/api/me` (paired phones only) decides only acting
+  for others: coach mode for an admin, logging for people in a live session for an admin or "May use
+  the Vitruvian" (docs/dev/vitruvian.md, "Who may use it"). Unpaired, sets go into the log on the
+  phone, and the live session says "Needs an account".
 - **Permissions.** No new entitlement and no new key: `NSBluetoothAlwaysUsageDescription` (and the
   old `NSBluetoothPeripheralUsageDescription`) were already there for the Garmin; their text now
   names the Vitruvian trainer too. iOS asks on the first scan, not at launch.
@@ -215,7 +219,7 @@ Run it by hand (`workflow_dispatch` only), on `mjh`. It runs on `macos-26` and d
 1. Reads `MJH.xcconfig` and writes the ids to the run summary.
 2. `npm ci`, then `npm run build:mobile` (Vite mobile build, the 180 px media, `cap sync`, which
    runs `pod install`), with three tries like `ios.yml`. This step sets `VITE_VITRUVIAN=1` (as its
-   `env`), so the archive carries the admin Vitruvian trainer ("Vitruvian trainer" below).
+   `env`), so the archive carries the Vitruvian trainer ("Vitruvian trainer" below).
    `build:mobile` itself is upstream's and stays without it.
 3. Adds the targets, each behind a checkbox: `add-watch-app.rb`, `add-widgets.rb` and
    `add-garmin.rb` (on by default); `add-asset-downloader.rb` (off by default: no packs exist for

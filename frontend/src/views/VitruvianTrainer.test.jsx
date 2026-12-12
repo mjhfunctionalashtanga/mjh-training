@@ -89,6 +89,8 @@ beforeEach(() => {
   api.mockReset()
   api.mockResolvedValue(ADMIN)
   localStorage.clear()
+  // The one-time safety notes were accepted (their own tests clear this).
+  localStorage.setItem('mjh_vitruvian_safety_v1', '1')
   useStore.setState({ user: ADMIN.user })
   useStore.getState().update(s => { s.workouts = []; s.routines = []; s.active = null })
   useUI.setState({ sheets: [] })
@@ -103,16 +105,50 @@ afterEach(async () => {
 })
 
 describe('the gate', () => {
-  it('flag off, a non-admin, or no Web Bluetooth: nothing, and no Bluetooth', async () => {
+  it('flag off or no Web Bluetooth: nothing, and no Bluetooth; a user without either flag gets the trainer (2026-12-12)', async () => {
     vi.stubEnv('VITE_VITRUVIAN', '0')
     expect((await mount()).innerHTML).toBe('')
     vi.stubEnv('VITE_VITRUVIAN', '1')
-    api.mockResolvedValue({ user: { id: 'u2', admin: false } })
-    expect((await mount()).innerHTML).toBe('')
     api.mockResolvedValue(ADMIN)
     setBluetooth(undefined)
     expect((await mount()).innerHTML).toBe('')
     expect(fake.bluetooth.requestDevice).not.toHaveBeenCalled()
+    setBluetooth(fake.bluetooth)
+    api.mockResolvedValue({ user: { id: 'u2', admin: false } })
+    await mount()
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
+    expect(fake.bluetooth.requestDevice).not.toHaveBeenCalled()
+  })
+
+  it('the one-time safety notes come before the first Connect; "I understand" is kept on the device and the profile', async () => {
+    localStorage.removeItem('mjh_vitruvian_safety_v1')
+    await mount()
+    expect($('[data-vitruvian-trainer]')).toBeNull()
+    expect($('[data-vitruvian-safety]')).not.toBeNull()
+    expect($('[data-connect]')).toBeNull()
+    for (const line of ['Start light.', 'STOP is the red button, Space or Esc, or say “stop”.', 'Leaving the screen releases the weight.', 'check the anchor', 'MJH Training isn’t made by or affiliated with Vitruvian. Use at your own risk.']) {
+      expect(host.textContent).toContain(line)
+    }
+    expect($('[data-exit]')).not.toBeNull()
+    await click('[data-vitruvian-safety-ok]')
+    expect($('[data-vitruvian-safety]')).toBeNull()
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
+    expect(localStorage.getItem('mjh_vitruvian_safety_v1')).toBe('1')
+    expect(typeof useStore.getState().S.vitSafetyAt).toBe('number')
+    expect(fake.bluetooth.requestDevice).not.toHaveBeenCalled()
+    // once only: the next visit goes straight in
+    await act(async () => roots.pop().unmount())
+    await mount()
+    expect($('[data-vitruvian-safety]')).toBeNull()
+    expect($('[data-connect]')).not.toBeNull()
+  })
+
+  it('accepted on another device of the same account (the synced profile): not asked again here', async () => {
+    localStorage.removeItem('mjh_vitruvian_safety_v1')
+    useStore.getState().update(s => { s.vitSafetyAt = 1765500000000 })
+    await mount()
+    expect($('[data-vitruvian-safety]')).toBeNull()
+    expect($('[data-connect]')).not.toBeNull()
   })
 
   it('an admin sees the screen, no STOP before a link, and nothing is touched before Connect', async () => {
@@ -915,24 +951,63 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
   })
 
-  it('without the flag nothing renders; a stale cached flag is not trusted', async () => {
+  it('no flag, no answer, or no account at all: the trainer for your own sets, no coach mode, no logging for others', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    // a stale cached flag is not trusted for acting for others: the fresh answer says neither
     useStore.setState({ user: { id: 'u2', name: 'Andrea', vitruvian: true } })
     api.mockResolvedValue({ user: { id: 'u2', name: 'Andrea' } })
-    expect((await mount()).innerHTML).toBe('')
+    await mount()
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
+    expect($('[data-load-members]')).toBeNull()
+    // a signed-in person may still start a live session (the people in it log their own sets)
+    expect($('[data-together-start-session]')).not.toBeNull()
+    await act(async () => roots.pop().unmount())
     api.mockRejectedValue(new Error('offline'))
-    expect((await mount()).innerHTML).toBe('')
+    await mount()
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
     expect(fake.bluetooth.requestDevice).not.toHaveBeenCalled()
   })
 
-  it('the flag removed while training: stop, disconnect, nothing left', async () => {
+  it('an unpaired phone (no account): the server is never asked, the set goes into the history on this device, the live session needs an account', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    useStore.setState({ user: null })
+    api.mockClear()
+    api.mockImplementation(async () => { throw Object.assign(new Error('This phone is not connected to a server.'), { code: 'not-paired', status: 0 }) })
+    await mount()
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
+    expect($('[data-together-needs-account]')).not.toBeNull()
+    expect(host.textContent).toContain('Needs an account')
+    expect($('[data-together-start-session]')).toBeNull()
+    expect($('[data-load-members]')).toBeNull()
+    await act(async () => roots.pop().unmount())
+    localStorage.removeItem('mjh_vitruvian_way_v1') // Solo, as the other set tests
+    await connected()
+    await tick(61_000)
+    expect(api.mock.calls.some(([path]) => path === '/api/me')).toBe(false)
+    await click('[data-start]')
+    await tick(3100)
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let r = 0; r < 3 + target; r++) {
+      for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+    }
+    await tick(4000)
+    expect($('[data-live]')).toBeNull()
+    expect(own()).toHaveLength(1)
+  }, 60_000)
+
+  it('the flag removed while training: the set runs on, the link stays; only acting for others goes', async () => {
     api.mockResolvedValue(MEMBER)
+    useStore.setState({ user: MEMBER.user })
     const landed = await connected()
     await click('[data-start]')
     await tick(3100)
+    const n = landed.length
     api.mockResolvedValue({ user: { id: 'u2', name: 'Andrea Person' } })
     await tick(30_100)
-    expect(landed[landed.length - 1]).toBe(RESET)
-    expect(host.innerHTML).toBe('')
+    expect(landed.slice(n)).not.toContain(RESET)
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
+    expect($('[data-live]')).not.toBeNull()
   })
 
   it('a member\'s first set on a machine is not capped either', async () => {
@@ -1513,20 +1588,35 @@ describe('leaving', () => {
     expect(keptVitruvian()).not.toBeNull()
   })
 
-  it('losing the admin answer stops, disconnects and empties the screen', async () => {
+  it('losing the admin answer mid-set (2026-12-12): the set runs on, the link and the screen stay; coach mode goes', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     const landed = await connected()
+    expect($('[data-load-members]')).not.toBeNull()
     await click('[data-start]')
     await tick(3100)
+    const n = landed.length
     api.mockResolvedValue({ user: { id: 'u1', admin: false } })
     await tick(30_100)
-    expect(landed[landed.length - 1]).toBe(RESET)
-    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
-    expect(host.innerHTML).toBe('')
-    expect(keptVitruvian()).toBeNull()
+    expect(landed.slice(n)).not.toContain(RESET)
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
+    expect($('[data-live]')).not.toBeNull()
+    expect(keptVitruvian()).not.toBeNull()
+    expect($('[data-load-members]')).toBeNull()
+  })
+
+  it('losing the admin answer during the countdown: the countdown still runs to its set', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(1000)
+    api.mockResolvedValue({ user: { id: 'u1', admin: false } })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await tick(2200)
+    expect(landed[2]).not.toBe(RESET)
+    expect($('[data-live]')).not.toBeNull()
   })
 
   for (const [name, leave] of [
-    ['losing the admin answer', async () => { api.mockResolvedValue({ user: { id: 'u1', admin: false } }); await act(async () => { document.dispatchEvent(new Event('visibilitychange')) }); await tick(50); expect(host.innerHTML).toBe('') }],
     ['leaving the screen', async () => { await act(async () => roots.pop().unmount()) }],
     ['the page hidden', async () => { await hide(true) }],
   ]) {
@@ -2496,15 +2586,20 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
     }, 60_000)
   }
 
-  it('the server answering no again (a 401) still stops, disconnects and empties the screen', async () => {
+  it('the server answering no (a 401: the account revoked or deleted) never stops the set or drops the link (2026-12-12)', async () => {
     const landed = await connected()
     await click('[data-start]')
     await tick(3100)
+    const n = landed.length
     api.mockImplementation(async () => { throw Object.assign(new Error('not signed in'), { status: 401, data: {} }) })
     await tick(30_100)
-    expect(landed[landed.length - 1]).toBe(RESET)
-    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
-    expect(host.innerHTML).toBe('')
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await tick(30_100)
+    expect(landed.slice(n)).not.toContain(RESET)
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
+    expect($('[data-live]')).not.toBeNull()
+    expect($('[data-load-members]')).toBeNull()
   })
 
   it('a member\'s set that meets a 502 waits, is kept on the device, and is sent again with the same id', async () => {

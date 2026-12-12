@@ -73,6 +73,8 @@ beforeEach(() => {
   _resetHintQuiet()
   vi.useFakeTimers()
   localStorage.clear()
+  // The one-time safety notes were accepted (their own tests clear this).
+  localStorage.setItem('mjh_vitruvian_safety_v1', '1')
   useUI.getState().stopRest()
   useUI.setState({ sheets: [], toastMsg: '', timer: null, work: null, swipeHint: null })
   useCircuit.getState().reset()
@@ -115,15 +117,45 @@ describe('when the panel shows', () => {
     expect(fake.bluetooth.requestDevice).not.toHaveBeenCalled()
   })
 
-  it('the gate fails (not admin, not allowed, or no answer): the workout as before, no panel', async () => {
+  it('open to everyone (2026-12-12): no flag, no answer or no account at all still gets the panel; no Bluetooth: nothing', async () => {
     session(plain())
     api.mockImplementation(async path => (path === '/api/me' ? { user: { id: 'u2', admin: false } } : {}))
     await mount()
-    expect($('[data-vitruvian-workout]')).toBeNull()
+    expect($('[data-vitruvian-workout]')).not.toBeNull()
     await act(async () => root.unmount()); root = null
     api.mockImplementation(async path => { if (path === '/api/me') throw new Error('offline'); return {} })
     await mount()
+    expect($('[data-vitruvian-workout]')).not.toBeNull()
+    await act(async () => root.unmount()); root = null
+    // an unpaired phone: the server is never asked
+    api.mockClear()
+    useStore.setState({ user: null })
+    await mount()
+    expect($('[data-vitruvian-workout]')).not.toBeNull()
+    await connect()
+    expect(fake.bluetooth.requestDevice).toHaveBeenCalled()
+    await tick(31_000)
+    expect(api.mock.calls.some(([p]) => p === '/api/me')).toBe(false)
+    await act(async () => root.unmount()); root = null
+    setBluetooth(undefined)
+    await mount()
     expect($('[data-vitruvian-workout]')).toBeNull()
+  })
+
+  it('the one-time safety notes come first, as the panel\'s card: no Connect until "I understand"', async () => {
+    localStorage.removeItem('mjh_vitruvian_safety_v1')
+    useStore.getState().update(s => { delete s.vitSafetyAt })
+    session(plain())
+    await mount()
+    expect($('[data-vit-panel-safety]')).not.toBeNull()
+    expect($('[data-vit-connect]')).toBeNull()
+    expect(document.body.textContent).toContain('Use at your own risk')
+    expect(fake.bluetooth.requestDevice).not.toHaveBeenCalled()
+    await click('[data-vitruvian-safety-ok]')
+    expect($('[data-vit-panel-safety]')).toBeNull()
+    expect(localStorage.getItem('mjh_vitruvian_safety_v1')).toBe('1')
+    expect(typeof useStore.getState().S.vitSafetyAt).toBe('number')
+    expect(await connect()).not.toHaveLength(0)
   })
 
   it('a member with "May use the Vitruvian" gets it; no cap line (no per-person caps since 2026-12-11)', async () => {

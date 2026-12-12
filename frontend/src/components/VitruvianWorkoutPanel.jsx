@@ -7,8 +7,9 @@
 // timer, or the circuit / EMOM / interval clock, moves on exactly as a tap would move it.
 //
 // Loaded by views/Workout.jsx lazily, only in a VITE_VITRUVIAN=1 build, only while the workout has
-// such a slot. Renders nothing unless the trainer's gate passes (flag, Web Bluetooth or the iPhone
-// plugin, a FRESH /api/me saying admin or "May use the Vitruvian"), asked again as the trainer asks.
+// such a slot. Renders nothing unless the trainer's gate passes (the flag, Web Bluetooth or the iPhone
+// plugin; open to everyone since 2026-12-12), and shows the one-time safety notes as its card until
+// "I understand". Your own sets only, so the server's answer changes nothing here.
 // Every set goes through the machine hook (components/VitruvianMachine.jsx) and so through the
 // control door's limits: the protocol's 100 kg per cable (no per-person caps), the live-change
 // limits, the status bits, telemetry loss, hidden page and leaving.
@@ -28,7 +29,7 @@ import { exerciseNameText } from '../lib/format.js'
 import { exOr } from '../lib/exercises.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { Button, Stepper } from './ui.jsx'
-import { useVitruvianPass, useVitruvianMachine, RepCounter, StopButton, alarmText, fmtKg } from './VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RepCounter, StopButton, alarmText, fmtKg } from './VitruvianMachine.jsx'
 import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT, unitOf, unitToKg, fmtWeight, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN } from '../lib/vitruvian/control.ts'
 
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
@@ -103,14 +104,16 @@ export function fillCircuitSet(spot, { kg, r, vit, sec }) {
   return ok
 }
 
-/** The gate first: nothing at all until the server says so. */
+/** The gate first (the build flag and Bluetooth), then the one-time safety notes as the panel's card. */
 export default function VitruvianWorkoutPanel({ onFill }) {
-  const [pass, setPass] = useVitruvianPass()
+  const [pass] = useVitruvianPass()
+  const [safe, acceptSafety] = useVitruvianSafety()
   if (!pass) return null
-  return <MachineDock pass={pass} onGateLost={() => setPass(null)} onFill={onFill} />
+  if (!safe) return <div className="card" data-vit-panel-safety><SafetyNotes compact onAccept={acceptSafety} /></div>
+  return <MachineDock pass={pass} onFill={onFill} />
 }
 
-function MachineDock({ pass, onGateLost, onFill }) {
+function MachineDock({ pass, onFill }) {
   const active = useStore(s => s.S.active)
   const user = useStore(s => s.user)
   const run = useCircuit(s => s.run)
@@ -138,7 +141,6 @@ function MachineDock({ pass, onGateLost, onFill }) {
 
   const machine = useVitruvianMachine({
     pass,
-    onGateLost,
     onFinished: r => {
       const p = pendingRef.current
       pendingRef.current = null

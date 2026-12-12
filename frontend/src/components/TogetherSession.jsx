@@ -382,11 +382,20 @@ export function joinConsent(where, hostName) {
 
 /** In Group: start a session, join one with a code, or the session you are in. */
 /** `waiting`: show who asks to join here too (off where the lift view already shows it). */
-export function TogetherPanel({ tg, waiting = true, plan = null, clock = true }) {
+/** `account`: false with no server account (an unpaired phone): "Needs an account" instead. */
+export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true }) {
   const [code, setCode] = useState('')
   const [peek, setPeek] = useState(null)
   const [where, setWhere] = useState(null)
   const s = tg.snap
+  // A live session lives on a server (owner, 2026-12-12): with no account (an unpaired phone) it
+  // says so; people on this phone still train together without it.
+  if (!account && !tg.joined && !tg.ended) return <Section title={t('Live session')}>
+    <div className="vt-pad" data-together-needs-account>
+      <p><b>{t('Needs an account')}</b></p>
+      <p className="sub">{t('A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.')}</p>
+    </div>
+  </Section>
   if (tg.ended) return <Section title={t('Live session')}>
     <div className="vt-pad" data-together-ended>
       <p>{t('The session has ended.')}</p>

@@ -15,16 +15,19 @@
 //   button while loaded).
 // - The screen left, or the page hidden: a set or a countdown stops at once (the release), and the
 //   link is KEPT (owner, 2026-12-12: "stay connected until I tap Disconnect"; lib/vitruvian-kept.js).
-//   It is let go on Disconnect, the gate lost, 10 minutes hidden, the app closed, or signing out. The
+//   It is let go on Disconnect, 10 minutes hidden, the app closed, or signing out. The
 //   next screen adopts it idle: nothing resumes. Nothing ever reconnects by itself.
-// - The gate is asked again every 30 s and when the page comes back; an answer that says no (or a
-//   401/403) stops, disconnects and calls onGateLost. No answer at all (the server unreachable or
-//   restarting, a 5xx) changes nothing: a set never depends on the server (control.ts gateCheck).
+// - The one-time safety notes (SafetyNotes below) come before the first Connect: connect() refuses
+//   until "I understand" was tapped on this device or on the synced profile.
+// - The server never ends a set or the link (owner, 2026-12-12: the trainer is open to everyone). On
+//   a paired account /api/me is asked again every 30 s and when the page comes back only to move what
+//   the pass allows for others (coach mode, logging for people in a live session): a changed answer
+//   calls onRoleChange. An unpaired phone is never asked (control.ts gateCheck).
 // - Auto's "Lift to start" (watchForLift, the trainer screen only): an idle handle watch over the
 //   samples the link polls anyway. It sends nothing; on a grab (lib/vitruvian/grab.ts) the caller
 //   runs start() with no 3-2-1, so the plan checks run then. STOP, space, Escape, the page hidden,
 //   a disconnect and leaving the screen end it, and it never comes back by itself.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
 import { useWakeLock } from '../lib/wakelock.js'
@@ -34,10 +37,12 @@ import { MOBILE } from '../lib/mobile.js'
 import { countParts } from '../lib/lift-camera.ts'
 import { keptSlots, keptChanged, forgetVitruvian } from '../lib/vitruvian-kept.js'
 import { useStore } from '../store/useStore.js'
+import { Button } from './ui.jsx'
 import {
   repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, FINISH_PHRASE, WARMUP_REPS,
   controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindKeptLifecycle,
   loadTrainerSettings, recordLoadedSet, MAX_KG_PER_CABLE, vitruvianEnabled, bluetoothAvailable, capInUnit,
+  safetyAccepted, rememberSafety,
   createCableTracker, BAR_COLORS, createGrabDetector,
 } from '../lib/vitruvian/control.ts'
 
@@ -161,16 +166,52 @@ export function RepCounter({ count, warmupTarget, numAttr }) {
   </>
 }
 
-/** The gate's pass, asked once on mount: null until (and unless) the server says so. */
+/**
+ * The gate's pass, made once on mount: the build flag and Bluetooth (open to everyone since
+ * 2026-12-12). A paired account's fresh /api/me only says what the pass allows for others; with no
+ * account (an unpaired phone, a guest) the server is not asked at all.
+ */
 export function useVitruvianPass(enabled = true) {
   const [pass, setPass] = useState(null)
   useEffect(() => {
     if (!enabled || !vitruvianEnabled() || !bluetoothAvailable()) return
     let live = true
-    controlGate(() => api('/api/me')).then(p => { if (live) setPass(p) }, () => {})
+    const account = !!useStore.getState().user
+    controlGate(account ? () => api('/api/me') : null).then(p => { if (live) setPass(p) }, () => {})
     return () => { live = false }
   }, [enabled])
   return [pass, setPass]
+}
+
+/** Whether the one-time safety notes were accepted (this device, or the synced profile), and accept(). */
+export function useVitruvianSafety() {
+  const at = useStore(s => s.S?.vitSafetyAt)
+  const [, redraw] = useReducer(x => x + 1, 0)
+  const accepted = safetyAccepted({ vitSafetyAt: at })
+  const accept = () => {
+    rememberSafety()
+    try { useStore.getState().update(st => { st.vitSafetyAt = Date.now() }) } catch { /* kept on the device */ }
+    redraw()
+  }
+  return [accepted, accept]
+}
+
+/**
+ * The one-time safety notes (owner, 2026-12-12), before the first Connect: on the trainer screen as
+ * the page, in a workout's machine panel as its card. `compact`: the panel's card.
+ */
+export function SafetyNotes({ onAccept, compact = false }) {
+  return <div className={compact ? 'vt-safety vt-safety-compact' : 'vt-safety'} data-vitruvian-safety style={{ padding: compact ? 12 : 16, maxWidth: 560, margin: compact ? 0 : '0 auto' }}>
+    <h2 style={{ fontSize: compact ? 17 : 22, margin: '0 0 10px' }}>{t('Before you connect')}</h2>
+    <ul style={{ paddingInlineStart: 20, margin: '0 0 12px', lineHeight: 1.45 }}>
+      <li>{t('Start light.')}</li>
+      <li>{t('STOP is the red button, Space or Esc, or say “stop”. The machine also lets go if you hold still.')}</li>
+      <li>{t('Leaving the screen releases the weight.')}</li>
+      <li>{t('Keep clear of the cables and check the anchor before each set.')}</li>
+    </ul>
+    <p className="sub" style={{ margin: '0 0 14px' }}>{t('MJH Training isn’t made by or affiliated with Vitruvian. Use at your own risk.')}</p>
+    <Button variant="primary" style={{ width: '100%' }} onClick={onAccept} data-vitruvian-safety-ok>{t('I understand')}</Button>
+  </div>
 }
 
 /**
@@ -250,7 +291,7 @@ export function RangeBar({ label, fraction }) {
 /**
  * The machine. `opts`:
  *   pass          the gate's pass (control.ts controlGate)
- *   onGateLost()  the re-check failed: the set was stopped and the link closed
+ *   onRoleChange() a paired account's re-check changed what the pass allows for others (never the set)
  *   onFinished(r) a set ended (session SetResult); the caller files it
  *   onCancelled() a set that was armed or starting did not run (STOP in the countdown, a drop, a refused start)
  *   captureKeys   whether space and Escape stop: true (always, the trainer screen), or 'loaded' (only
@@ -258,7 +299,7 @@ export function RangeBar({ label, fraction }) {
  *   exclusiveKeys whether those keys stop there too, so nothing else on the page also acts on them
  *   onStop()      STOP was pressed (button, space, Escape, voice): Auto's chain ends
  */
-export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled, onStop, captureKeys = true, exclusiveKeys = false }) {
+export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelled, onStop, captureKeys = true, exclusiveKeys = false }) {
   // A link kept from an earlier screen is adopted as it is: connected and idle (lib/vitruvian-kept.js).
   const adopted = useRef(keptSlots.session && keptSlots.link?.connected ? { link: keptSlots.link, session: keptSlots.session, device: keptSlots.device } : null)
   const linkRef = useRef(adopted.current?.link ?? keptSlots.link ?? null)
@@ -267,7 +308,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   const sessionOffs = useRef([])
   const countdownRef = useRef(null)
   const cb = useRef({})
-  cb.current = { onGateLost, onFinished, onCancelled, onStop }
+  cb.current = { onRoleChange, onFinished, onCancelled, onStop }
   /** Auto's "Lift to start" watch on now: { end(why) }, or null. */
   const liftWatch = useRef(null)
   const endLiftWatch = why => { const w = liftWatch.current; liftWatch.current = null; w?.end(why) }
@@ -400,6 +441,8 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
 
   const connect = async () => {
     if (busy || connected) return
+    // The one-time safety notes first (the screens show them in place of Connect until accepted).
+    if (!safetyAccepted(useStore.getState().S)) { setProblem(t('Read the safety notes first.')); return }
     setBusy(true)
     setProblem('')
     try {
@@ -492,21 +535,19 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     }
   }, [])
 
-  // The gate, asked again: every 30 s, and when the page comes back. Only a server that ANSWERS no
-  // ends it; one that cannot be reached (a redeploy, no signal in the gym) changes nothing, and
-  // never touches a set: the machine is driven from here, the server only keeps the history.
+  // What the pass allows for others, asked again on a paired account: every 30 s, and when the page
+  // comes back. It never ends a set or the link (owner, 2026-12-12): the machine is driven from
+  // here, the server only keeps the history. An unpaired phone is never asked.
+  const [roleKey, bumpRole] = useReducer(x => x + 1, 0)
   useEffect(() => {
     let live = true
     const check = async () => {
+      if (!useStore.getState().user) return
       let said = 'unknown'
       try { said = await gateCheck(pass, () => api('/api/me')) } catch { /* unknown: asked again later */ }
-      if (said !== 'lost' || !live) return
-      clearCountdown()
-      sessionRef.current?.cancelConfirmation()
-      forgetVitruvian()
-      if (sessionRef.current) await sessionRef.current.shutdown('gate-lost')
-      else await linkRef.current?.disconnect()
-      cb.current.onGateLost?.()
+      if (said !== 'changed' || !live) return
+      bumpRole()
+      cb.current.onRoleChange?.()
     }
     const iv = setInterval(check, GATE_RECHECK_MS)
     const onVis = () => { if (document.visibilityState === 'visible') void check() }
@@ -626,7 +667,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   return {
     connected, linkState, device, busy, state, running, alarm, setAlarm, countdown, count, live, loadedKg, inWarmup, warmupTarget,
     problem, setProblem, settings, setSettings, capFor, canStart, cables,
-    connect, disconnect, stop, start, changeLive, watchForLift,
+    connect, disconnect, stop, start, changeLive, watchForLift, roleKey,
   }
 }
 

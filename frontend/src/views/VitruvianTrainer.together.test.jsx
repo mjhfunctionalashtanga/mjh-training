@@ -94,6 +94,8 @@ beforeEach(() => {
   api.mockReset()
   api.mockImplementation((path, opts) => (String(path).startsWith('/api/together') ? server.handle(path, opts) : Promise.resolve({ user: me })))
   localStorage.clear()
+  // The one-time safety notes were accepted (their own tests clear this).
+  localStorage.setItem('mjh_vitruvian_safety_v1', '1')
   useStore.setState({ user: HOST })
   useStore.getState().update(s => { s.workouts = []; s.routines = []; s.active = null; s.unit = 'kg' })
   useUI.setState({ sheets: [] })

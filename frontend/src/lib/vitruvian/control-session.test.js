@@ -5,8 +5,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { fakeBluetooth } from './fake-bluetooth.test-helper.js'
 import {
-  controlGate, gateStillHolds, gateCheck, openControlLink, createTrainerSession, trainerPlan, loadTrainerSettings, recordLoadedSet,
-  deviceHasRun, lifterHasRun, bindControlLifecycle, passIsAdmin, coachTools, partnerTools,
+  controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, loadTrainerSettings, recordLoadedSet,
+  deviceHasRun, lifterHasRun, bindControlLifecycle, passIsAdmin, passRole, coachTools, partnerTools,
   MAX_KG_PER_CABLE, SETTINGS_KEY,
 } from './control.ts'
 import { controlWriteProblem, ControlWriteRefusedError } from './control-transport.ts'
@@ -338,7 +338,7 @@ describe('reps', () => {
   })
 })
 
-describe('leaving: page hidden or closed, Bluetooth drop, lost admin gate; no resume', () => {
+describe('leaving: page hidden or closed, Bluetooth drop; the server never ends a set; no resume', () => {
   const hide = () => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }
   afterEach(() => { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }) })
 
@@ -391,38 +391,47 @@ describe('leaving: page hidden or closed, Bluetooth drop, lost admin gate; no re
     expect(again.loadedKg).toBeNull()
   })
 
-  it('the admin gate is asked again: a non-admin, an error or a forged pass all count as lost', async () => {
+  it('the re-check never ends a set (owner, 2026-12-12): it only moves what the pass allows for others', async () => {
     const t = await trainer()
-    expect(await gateStillHolds(t.pass, async () => ADMIN)).toBe(true)
-    expect(await gateStillHolds(t.pass, async () => ({ user: { admin: false } }))).toBe(false)
-    expect(await gateStillHolds(t.pass, async () => { throw new Error('offline') })).toBe(false)
-    expect(await gateStillHolds({ control: true }, async () => ADMIN)).toBe(false)
-    // Only a server that ANSWERS no loses it; no answer (a redeploy, no signal) is unknown and changes nothing.
-    expect(await gateCheck(t.pass, async () => ADMIN)).toBe('holds')
-    expect(await gateCheck(t.pass, async () => ({ user: { admin: false } }))).toBe('lost')
-    expect(await gateCheck(t.pass, async () => { throw Object.assign(new Error('x'), { status: 401 }) })).toBe('lost')
-    expect(await gateCheck(t.pass, async () => { throw Object.assign(new Error('x'), { status: 403 }) })).toBe('lost')
-    expect(await gateCheck({ control: true }, async () => ADMIN)).toBe('lost')
+    expect(await gateCheck(t.pass, async () => ADMIN)).toBe('same')
+    // no answer worth reading (a redeploy, no signal): nothing changes, the role stays
     for (const e of [new TypeError('Load failed'), { status: 502 }, { status: 503 }, { status: 504 }, { status: 500 }, { code: 'timeout' }, { status: 200, code: 'bad-response' }, { status: 401, code: 'cf-access' }]) {
       expect(await gateCheck(t.pass, async () => { throw Object.assign(new Error('x'), e) }), JSON.stringify(e)).toBe('unknown')
     }
-    // what the screen then does: shutdown('gate-lost') = stop, then disconnect
+    expect(passIsAdmin(t.pass)).toBe(true)
+    // the server ANSWERS mid-set: admin taken away, then a 401 (the account revoked): the set runs on
     await go(t)
-    const r = await t.s.shutdown('gate-lost')
-    expect(r).toEqual({ delivered: true, reason: 'gate-lost' })
-    expect(t.landed()[t.landed().length - 1]).toBe(RESET)
-    expect(t.link.connected).toBe(false)
+    const before = t.landed().length
+    expect(await gateCheck(t.pass, async () => ({ user: { admin: false } }))).toBe('changed')
+    expect(passIsAdmin(t.pass)).toBe(false)
+    expect(coachTools(t.pass, async () => ({}))).toBeNull()
+    expect(await gateCheck(t.pass, async () => { throw Object.assign(new Error('x'), { status: 401 }) })).toBe('same')
+    expect(await gateCheck(t.pass, async () => { throw Object.assign(new Error('x'), { status: 403 }) })).toBe('same')
+    expect(t.s.state).toBe('running')
+    expect(t.link.connected).toBe(true)
+    expect(t.landed().length).toBe(before)
+    // the pass still drives the machine
+    expect(() => createTrainerSession(t.pass, t.link)).not.toThrow()
+    // a forged pass is not one
+    expect(await gateCheck({ control: true }, async () => ADMIN)).toBe('none')
+    expect(await gateCheck(null, async () => ADMIN)).toBe('none')
   })
 })
 
 describe('the door', () => {
-  it('needs the flag, Web Bluetooth and a fresh admin answer; no pass, no link, no session', async () => {
+  it('needs the flag and Web Bluetooth, nothing else (open to everyone, 2026-12-12); no pass, no link, no session', async () => {
     const fake = fakeBluetooth()
     setBluetooth(fake.bluetooth)
-    expect(await controlGate(async () => ({ user: { admin: false } }))).toBeNull()
-    expect(await controlGate(async () => { throw new Error('x') })).toBeNull()
-    expect(() => openControlLink(null, {})).toThrow(/admins/)
-    expect(() => openControlLink({ control: true }, {})).toThrow(/admins/)
+    // anyone: a user without flags, no answer at all, an unpaired phone (no fetch)
+    expect(await controlGate(async () => ({ user: { admin: false } }))).not.toBeNull()
+    expect(await controlGate(async () => { throw new Error('x') })).not.toBeNull()
+    const me = vi.fn(async () => ADMIN)
+    const open = await controlGate(null)
+    expect(open).not.toBeNull()
+    expect(me).not.toHaveBeenCalled()
+    expect(() => openControlLink(open, { bluetooth: fake.bluetooth })).not.toThrow()
+    expect(() => openControlLink(null, {})).toThrow(/gate/)
+    expect(() => openControlLink({ control: true }, {})).toThrow(/gate/)
     vi.stubEnv('VITE_VITRUVIAN', '0')
     expect(await controlGate(async () => ADMIN)).toBeNull()
     vi.stubEnv('VITE_VITRUVIAN', '1')
@@ -440,41 +449,60 @@ describe('the door', () => {
   })
 })
 
-describe('who may do what: admin, "May use the Vitruvian", neither', () => {
-  it('a member with the flag gets a pass; without it, or with anything but true, nothing', async () => {
+describe('who may do what: everyone trains; admin and "May use the Vitruvian" act for others', () => {
+  it('every pass trains; what it allows for others comes from the answer, and only true counts', async () => {
     setBluetooth(fakeBluetooth().bluetooth)
-    const pass = await controlGate(async () => MEMBER)
-    expect(pass).not.toBeNull()
-    expect(passIsAdmin(pass)).toBe(false)
-    expect(await controlGate(async () => ({ user: { id: 'u9', admin: false } }))).toBeNull()
-    expect(await controlGate(async () => ({ user: { id: 'u9', vitruvian: 'true' } }))).toBeNull()
-    expect(await controlGate(async () => ({ user: { id: 'u9', vitruvian: 1 } }))).toBeNull()
-    expect(await controlGate(async () => ({ vitruvian: true }))).toBeNull()
+    expect(passRole(await controlGate(async () => ADMIN))).toBe('admin')
+    expect(passRole(await controlGate(async () => MEMBER))).toBe('member')
+    for (const me of [{ user: { id: 'u9', admin: false } }, { user: { id: 'u9', vitruvian: 'true' } }, { user: { id: 'u9', vitruvian: 1 } }, { vitruvian: true }, { user: null }, null]) {
+      const pass = await controlGate(async () => me)
+      expect(pass, JSON.stringify(me)).not.toBeNull()
+      expect(passRole(pass), JSON.stringify(me)).toBe('open')
+      expect(passIsAdmin(pass)).toBe(false)
+    }
+    expect(passRole(await controlGate(null))).toBe('open')
+    expect(passRole(await controlGate(async () => { throw Object.assign(new Error('x'), { status: 401 }) }))).toBe('open')
   })
 
-  it('the flag taken away, or an admin demoted to flag-only, counts as lost', async () => {
+  it('the flag taken away, or an admin demoted to flag-only, changes the role and nothing else; given back, it comes back', async () => {
     setBluetooth(fakeBluetooth().bluetooth)
     const member = await controlGate(async () => MEMBER)
-    expect(await gateStillHolds(member, async () => MEMBER)).toBe(true)
-    expect(await gateStillHolds(member, async () => ({ user: { id: 'u9', admin: false } }))).toBe(false)
+    expect(await gateCheck(member, async () => MEMBER)).toBe('same')
+    expect(await gateCheck(member, async () => ({ user: { id: 'u9', admin: false } }))).toBe('changed')
+    expect(passRole(member)).toBe('open')
+    expect(partnerTools(member, async () => ({}))).toBeNull()
+    expect(await gateCheck(member, async () => MEMBER)).toBe('changed')
+    expect(passRole(member)).toBe('member')
     const admin = await controlGate(async () => ADMIN)
-    expect(await gateStillHolds(admin, async () => MEMBER)).toBe(false)
+    expect(await gateCheck(admin, async () => MEMBER)).toBe('changed')
+    expect(passRole(admin)).toBe('member')
+    expect(coachTools(admin, async () => ({}))).toBeNull()
   })
 
-  it('a non-admin cannot reach coach mode; their ceiling is the same protocol maximum as an admin', async () => {
+  it('acting for others: coach mode for an admin only, live-session logging for an admin or the flag, neither for an open pass', async () => {
     const t = await trainer({ me: MEMBER, lifter: 'u9' })
     expect(coachTools(t.pass, async () => ({}))).toBeNull()
     expect(t.s.limits.maxKgPerCable).toBe(100)
     const own = { lifterId: 'u9', lifterName: 'Ana' }
     expect(trainerPlan(choice({ ...own, kgPerCable: 40 })).plan.kgPerCable).toBe(40)
     expect(() => t.s.prepareSet({ ...own, mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 100.5 })).toThrow(/over the 100 kg/)
-    // partner sessions are theirs to host
     expect(partnerTools(t.pass, async () => ({}))).not.toBeNull()
-    // an admin's pass reaches both
     const admin = await controlGate(async () => ADMIN)
     expect(coachTools(admin, async () => ({}))).not.toBeNull()
+    expect(partnerTools(admin, async () => ({}))).not.toBeNull()
+    const open = await controlGate(async () => ({ user: { id: 'u5' } }))
+    expect(coachTools(open, async () => ({}))).toBeNull()
+    expect(partnerTools(open, async () => ({}))).toBeNull()
     expect(coachTools({ control: true }, async () => ({}))).toBeNull()
     expect(partnerTools({ control: true }, async () => ({}))).toBeNull()
+    // tools handed out before the role was taken away refuse at call time, and never reach the server
+    const api = vi.fn(async () => ({ ok: true }))
+    const tools = coachTools(admin, api)
+    const partner = partnerTools(admin, api)
+    await gateCheck(admin, async () => ({ user: { id: 'u1' } }))
+    await expect(tools.log('m1', {})).rejects.toMatchObject({ status: 403, code: 'not-allowed' })
+    await expect(partner.log('ts_1', 'u2', {})).rejects.toMatchObject({ status: 403, code: 'not-allowed' })
+    expect(api).not.toHaveBeenCalled()
   })
 })
 
