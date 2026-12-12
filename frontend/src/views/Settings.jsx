@@ -23,7 +23,7 @@ import { effortOf, warmupEffortOn } from '../lib/history.js'
 import NewExDefaultsSheet, { newExLine } from '../components/NewExDefaultsSheet.jsx'
 import WarmupRampSheet, { rampLine } from '../components/WarmupRampSheet.jsx'
 import { languageOptions } from '../components/LanguageChip.jsx'
-import { figureOf } from '../lib/exercises.js'
+import { figureOf, NO_EXERCISE_MEDIA } from '../lib/exercises.js'
 import { unlock, chime, playOnSilentSupported, vibrateSupported, appleTouchDevice } from '../lib/sound.js'
 import { REST_SOUND_IDS, restSoundOf } from '../lib/rest-sounds.js'
 import { setSlot, slotChoice, slotSound, toneFor, kindChoice, setKindSound, soundsOf, REST_KINDS } from '../lib/user-sounds.js'
@@ -784,7 +784,9 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         </Row>
         {/* Store apps: how sharp the animations are, from packs this device downloads. Per device,
             never synced: the profile is not touched (components/Animations.jsx). */}
-        <AnimationQualityRow />
+        {/* MJH Training ships without the built-in animations (NO_EXERCISE_MEDIA): no quality to choose.
+            The row above stays: it sizes your own photos and videos in a workout too. */}
+        {!NO_EXERCISE_MEDIA && <AnimationQualityRow />}
       </Section>
       {/* A workout left running (lib/forgotten-workout.js): the phone apps ask and end it, and tell the watches. */}
       {MOBILE && <ForgottenRows mobile />}
@@ -1169,7 +1171,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {/* Which figure the exercise animations show where both exist (about 940 exercises; the
             rest are drawn once). Only the picture changes: the exercise and its id stay the same,
             so nothing logged is touched, on this device or any other. */}
-        <Row icon="figureStrength" iconTint="var(--teal)" title={t('Exercise drawings')}
+        {/* Not in a build without the media (MJH Training, NO_EXERCISE_MEDIA): there are no drawings. */}
+        {!NO_EXERCISE_MEDIA && <Row icon="figureStrength" iconTint="var(--teal)" title={t('Exercise drawings')}
           subtitle={t('Where an exercise is drawn on both figures. Your workouts stay exactly as they are.')}>
           <Segmented
             className="seg-inline"
@@ -1177,7 +1180,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
             value={figureOf(S)}
             onChange={v => update(s => { s.exFigure = v })}
           />
-        </Row>
+        </Row>}
       </Section>
       {/* Halloween and whatever comes after it (lib/seasonal.js), on a page of their own. */}
       {on('seasonal') && <Section>
@@ -1420,8 +1423,11 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         <a href={PRIVACY_URL} target="_blank" rel="noopener"><span>{t('Privacy policy')}</span></a> · <a href={SUPPORT_URL} target="_blank" rel="noopener"><span>{t('Support')}</span></a><br />
         {/* Attribution the media licence asks for word for word (agreement §8c), so it is not translated.
             The spans keep each link's words above its neighbours' 44 px tap targets (index.css). */}
+        {/* A build without the media (MJH Training, NO_EXERCISE_MEDIA) carries none of them, so no credit. */}
+        {!NO_EXERCISE_MEDIA && <>
         Exercise media © Aliaksandr Makatserchyk, <a href="https://gymvisual.com/" target="_blank" rel="noopener"><span>Gym visual</span></a>, gymvisual.com.
         Media licensed for use in openGym only; see <a href="https://github.com/DuarteSantos8/openGym/blob/main/NOTICE.md" target="_blank" rel="noopener"><span>NOTICE.md</span></a>
+        </>}
       </div>
     </>,
 

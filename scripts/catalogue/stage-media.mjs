@@ -16,6 +16,16 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const out = path.resolve(process.argv[2] || 'frontend/dist')
+
+// MJH Training ships without the media (frontend/src/lib/exercise-media-off.js: VITE_NO_EXERCISE_MEDIA=1,
+// or VITE_VITRUVIAN=1, which only the fork's own builds set). Nothing is copied, and a folder a
+// previous build left in the output goes, so it cannot ride along into the app.
+const { exerciseMediaOff } = await import(new URL('../../frontend/src/lib/exercise-media-off.js', import.meta.url).href)
+if (exerciseMediaOff(process.env)) {
+  fs.rmSync(path.join(out, 'exercise-media'), { recursive: true, force: true })
+  console.log(`media: none (a build without the exercise media) -> ${path.relative(ROOT, out) || out}`)
+  process.exit(0)
+}
 const media = path.join(ROOT, 'catalogue/media')
 const appDir = process.env.APP_MEDIA_DIR
 const clipExt = process.env.VITE_CLIP_EXT === 'webp' ? '.webp' : '.mp4'

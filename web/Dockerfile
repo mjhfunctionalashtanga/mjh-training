@@ -27,7 +27,17 @@ ARG APP_BUILD=""
 # MJH fork: 1 builds the hidden admin-only Vitruvian read-only test screen into the bundle
 # (docs/dev/vitruvian.md); the runtime admin check is what keeps it from everyone else.
 ARG VITE_VITRUVIAN=""
-RUN APP_BUILD="$APP_BUILD" VITE_VITRUVIAN="$VITE_VITRUVIAN" npm run build
+# MJH fork: 1 builds without the Gym visual exercise media (frontend/src/lib/exercise-media-off.js);
+# VITE_VITRUVIAN=1 implies it unless this is 0. Empty for openGym: the media ship as before.
+ARG VITE_NO_EXERCISE_MEDIA=""
+RUN APP_BUILD="$APP_BUILD" VITE_VITRUVIAN="$VITE_VITRUVIAN" VITE_NO_EXERCISE_MEDIA="$VITE_NO_EXERCISE_MEDIA" npm run build
+# The exercise stills and animations, 180 px, licensed from Gym visual for openGym only: see
+# catalogue/media/NOTICE.md. They go into dist/ here, in the build stage, so a build without them
+# never has them in any layer of the image it ships (a later `rm` would leave them in a layer).
+COPY catalogue/media/ /app/catalogue-media/
+RUN if VITE_VITRUVIAN="$VITE_VITRUVIAN" VITE_NO_EXERCISE_MEDIA="$VITE_NO_EXERCISE_MEDIA" node -e "import('./src/lib/exercise-media-off.js').then(m => process.exit(m.exerciseMediaOff(process.env) ? 0 : 1))"; \
+    then echo "no exercise media in this build"; \
+    else mkdir -p dist/exercise-media && cp -R /app/catalogue-media/. dist/exercise-media/; fi
 
 # nginx/nginx-unprivileged, not nginxinc/: upstream moved its Docker Hub repository in October 2026
 # (nginxinc/docker-nginx-unprivileged#428) and stopped pushing to the old name at 1.31.7, so
@@ -91,10 +101,9 @@ RUN sed -i 's/\r$//' /docker-entrypoint.d/05-check-base-path.sh
 COPY --chmod=755 web/30-listen-on-ipv6.sh /docker-entrypoint.d/
 RUN sed -i 's/\r$//' /docker-entrypoint.d/30-listen-on-ipv6.sh
 USER 101
+# The app, and the exercise media (dist/exercise-media, added in the build stage above, unless the
+# build is one without them); they ship inside the image, nothing is downloaded at start-up.
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
-# The exercise stills and animations, 180 px, licensed from Gym visual for openGym only: see
-# catalogue/media/NOTICE.md. They ship inside the image; nothing is downloaded at start-up.
-COPY catalogue/media/ /usr/share/nginx/html/exercise-media/
 
 # Set Default ENVs for nginx
 ENV NGINX_PORT=80

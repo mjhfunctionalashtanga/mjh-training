@@ -74,8 +74,10 @@ GOT=$(plist "$APP" CFBundleIdentifier)
 [ "$GOT" = "$BUNDLE_ID" ] || die "the archive's app is $GOT, MJH.xcconfig says $BUNDLE_ID (rebuild in CI after changing it)"
 echo "app: $GOT $(plist "$APP" CFBundleShortVersionString) ($(plist "$APP" CFBundleVersion)), \"$(plist "$APP" CFBundleDisplayName)\""
 [ ! -f "$ARCHIVE/ci-commit.txt" ] || echo "built in CI from commit $(cat "$ARCHIVE/ci-commit.txt")"
-MEDIA=$(find "$APP/public/exercise-media" -type f 2>/dev/null | wc -l | tr -d ' ')
-echo "exercise media in the app: $MEDIA files (the repo's 180 px set)"
+# MJH Training ships without the Gym visual exercise media (NOTICE.md; frontend/src/lib/exercise-media-off.js).
+MEDIA=$(find "$APP" \( -path '*exercise-media*' -o -iname '*.mp4' -o \( -iname '*.webp' -path '*/public/*' \) \) -type f 2>/dev/null | wc -l | tr -d ' ')
+[ "$MEDIA" = 0 ] || { echo "the app carries $MEDIA exercise media files: MJH Training ships without them (build with VITE_VITRUVIAN=1 or VITE_NO_EXERCISE_MEDIA=1)" >&2; exit 1; }
+echo "exercise media in the app: none"
 
 # Every bundle in the app: the app itself last, the ones inside it first (signing order).
 BUNDLES=()

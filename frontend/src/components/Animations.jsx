@@ -7,7 +7,7 @@ import { t } from '../lib/i18n.js'
 import { MOBILE } from '../lib/mobile.js'
 import { getChannel } from '../lib/channel.js'
 import { platformNow } from '../lib/platform-now.js'
-import { gifSrc, figureOf } from '../lib/exercises.js'
+import { gifSrc, figureOf, NO_EXERCISE_MEDIA } from '../lib/exercises.js'
 import { fmtMB } from '../lib/media-limits.js'
 import { BUILTIN_PX, packId, parsePackId, wantedQuality, clipSources } from '../lib/anim-quality.js'
 import { subscribe, getState, installedBases, deviceInfo, refresh, ensureWanted, writePrefs, download, remove, downloadBytes, diagnose, offeredQualities, targetPack, ALL_PACKS, offerFor, networkInfo } from '../lib/anim-packs.js'
@@ -24,7 +24,9 @@ export const useAnimPacks = () => useSyncExternalStore(subscribe, getState, getS
  */
 export function useAnimSources(ex, figure) {
   const packs = useAnimPacks()
-  const builtin = ex?.gif ? gifSrc(ex, figure) : null
+  const builtin = ex?.gif ? gifSrc(ex, figure) || null : null
+  // MJH Training: a build without the media has no animation from anywhere, a pack included.
+  if (NO_EXERCISE_MEDIA) return { still: false, sources: [] }
   if (!MOBILE) return { still: false, sources: builtin ? [builtin] : [] }
   const choice = packs.available ? packs.prefs.choice : (packs.prefs.choice === 'still' ? 'still' : 'builtin')
   return clipSources({ ex, figure, choice, device: deviceInfo(), installed: installedBases(packs), builtin })
