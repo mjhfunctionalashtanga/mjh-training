@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { boundPort } from './helpers.mjs';
 import { setPoints, leaderboard, improvedPct, improvedBoard } from '../together-score.js';
+import { clockPos, cleanSegs } from '../together.js';
 
 const API = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECRET = crypto.randomBytes(32).toString('hex');
@@ -412,4 +413,63 @@ test('approval: full at 4 from home, and who waits or was told "not now" survive
   assert.equal((await h2.call('u_fa', 'POST', S(id) + '/leave', {})).status, 200);
   assert.equal((await h2.call('u_host', 'POST', S(id) + '/admit', { wk: host.waiting[0].wk, admit: true })).status, 200);
   assert.equal((await h2.call('u_tim', 'GET', S(id))).body.role, 'remote');
+});
+
+test('the shared clock: the host starts, pauses, resumes, skips and stops it; the server stamps the time', async t => {
+  const h = await start(t);
+  const { id, code } = (await h.call('u_host', 'POST', '/api/together/sessions', {})).body;
+  await letIn(h.call, 'u_host', 'u_lea', code, id);
+  const segs = [{ k: 'prep', sec: 10, m: 0, r: 0, name: 'Get ready', next: 'Station 1 · Bench' },
+    { k: 'work', sec: 45, m: 0, r: 0, name: 'Station 1 · Bench', next: 'Station 2 · Row' },
+    { k: 'work', sec: null, m: 1, r: 0, name: 'Station 2 · Row', next: '' }];
+  // Only the host, and only a real plan.
+  assert.equal((await h.call('u_lea', 'POST', S(id) + '/clock', { action: 'start', segs })).status, 403);
+  for (const bad of [[], [{ k: 'jump', sec: 5 }], [{ k: 'work', sec: -1 }], [{ k: 'work', sec: 99999 }], Array(401).fill({ k: 'work', sec: 1 }), Array(5).fill({ k: 'work', sec: 3600 })]) {
+    assert.equal((await h.call('u_host', 'POST', S(id) + '/clock', { action: 'start', segs: bad })).body.code, 'bad-clock');
+  }
+  assert.equal((await h.call('u_host', 'POST', S(id) + '/clock', { action: 'pause' })).body.code, 'no-clock');
+  const before = Date.now();
+  // A time the device sends is ignored: the server's own clock starts it.
+  const started = (await h.call('u_host', 'POST', S(id) + '/clock', { action: 'start', segs, anchor: 1, part: 2, parts: 3 })).body;
+  assert.ok(started.clock.anchor >= before && started.clock.anchor <= Date.now());
+  assert.deepEqual([started.clock.idx, started.clock.paused, started.clock.part, started.clock.parts, started.clock.segs.length], [0, null, 2, 3, 3]);
+  assert.ok(Math.abs(started.now - Date.now()) < 1000);
+  // People at home get the same clock and the server's time; nobody waiting gets either.
+  const lea = (await h.call('u_lea', 'GET', S(id))).body;
+  assert.deepEqual(lea.clock, started.clock);
+  await h.call('u_tim', 'POST', '/api/together/join', { code, confirm: true });
+  const tim = (await h.call('u_tim', 'GET', S(id))).body;
+  assert.equal(tim.clock, undefined);
+  assert.equal(tim.now, undefined);
+  // Pause holds the place; resume goes on from it; skip moves to the next step.
+  const paused = (await h.call('u_host', 'POST', S(id) + '/clock', { action: 'pause' })).body.clock;
+  assert.equal(paused.idx, 0);
+  assert.ok(paused.paused >= 0 && paused.paused < 5000);
+  const resumed = (await h.call('u_host', 'POST', S(id) + '/clock', { action: 'resume' })).body.clock;
+  assert.equal(resumed.paused, null);
+  const skipped = (await h.call('u_host', 'POST', S(id) + '/clock', { action: 'skip' })).body.clock;
+  assert.equal(skipped.idx, 1);
+  // A restart keeps the clock and its server times.
+  h.child.kill('SIGKILL');
+  const h2 = await boot(t, h.dataDir);
+  const back = (await h2.call('u_lea', 'GET', S(id))).body.clock;
+  assert.deepEqual([back.idx, back.anchor], [1, skipped.anchor]);
+  assert.equal((await h2.call('u_host', 'POST', S(id) + '/clock', { action: 'stop' })).body.clock, null);
+  assert.equal((await h2.call('u_host', 'POST', S(id) + '/clock', { action: 'wind' })).body.code, 'bad-clock');
+});
+
+test('the clock walk, by itself: fixed steps hand over at their end, an open one counts up, pause holds', () => {
+  const segs = cleanSegs([{ k: 'work', sec: 10 }, { k: 'rest', sec: 5 }, { k: 'work', sec: null }, { k: 'rest', sec: 3 }]);
+  assert.equal(segs[0].name, '');
+  const c = { segs, idx: 0, anchor: 1000, paused: null };
+  assert.deepEqual(clockPos(c, 1000), { i: 0, into: 0, done: false });
+  assert.deepEqual(clockPos(c, 11000), { i: 1, into: 0, done: false });
+  assert.deepEqual(clockPos(c, 15999), { i: 1, into: 4999, done: false });
+  // The open step: still there an hour later.
+  assert.deepEqual(clockPos(c, 1000 + 3600000), { i: 2, into: 3600000 - 15000, done: false });
+  // The last step ends: done.
+  assert.deepEqual(clockPos({ ...c, idx: 3 }, 3999), { i: 3, into: 2999, done: false });
+  assert.deepEqual(clockPos({ ...c, idx: 3 }, 4000), { i: 4, into: 0, done: true });
+  assert.deepEqual(clockPos({ ...c, paused: 12000 }, 99e9), { i: 1, into: 2000, done: false });
+  assert.deepEqual(clockPos(c, 0), { i: 0, into: 0, done: false }, 'a time before the start is the start');
 });

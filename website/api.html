@@ -337,7 +337,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.6</span>
-    <span>215 endpoints</span>
+    <span>216 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -3313,6 +3313,79 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow rrow">
     <span class="r-code s4">404</span>
     <span class="p-desc"><code>no-session</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc"><code>rate-limited</code> (with <code>retryAfter</code>).</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-togetherSessionClock">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/together/sessions/{id}/clock</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Together session: the shared circuit clock (the host)</span>
+  </summary>
+  <div class="ep-body">
+<p><code>{action: 'start', segs, part?, parts?}</code> starts it from the plan's steps (<code>segs</code>: 1 to 400 of <code>{k: prep|work|rest, sec (1 to 3600, or null: counts up until Skip), m, r, name, next}</code>, 4 h in all); <code>pause</code>, <code>resume</code>, <code>skip</code> (to the next step) and <code>stop</code>. Every time in it is the server's own: each device works out the countdown from <code>anchor</code>, <code>idx</code> and <code>paused</code> with its offset from the snapshot's <code>now</code>, so nothing is sent every second. Display only: no machine reads it. Budget <code>together.host.update</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Query parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">action<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;start&quot; | &quot;pause&quot; | &quot;resume&quot; | &quot;skip&quot; | &quot;stop&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">segs</span>
+    <span class="p-type"><a href="#schema-TogetherClockStep">TogetherClockStep</a>[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">part</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">parts</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The snapshot (TogetherSession).<span class="r-sig"><a href="#schema-TogetherSession">TogetherSession</a></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-clock</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc"><code>not-host</code>, <code>ended</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc"><code>no-session</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>no-clock</code> (pause, resume or skip with no clock).</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">429</span>
@@ -9287,6 +9360,49 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
        grows it over time.</p>
     <div class="eps">
 
+<details class="ep sch" id="schema-TogetherClockStep">
+  <summary>
+    <span class="sch-name"><code>TogetherClockStep</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">k</span>
+    <span class="p-type">&quot;prep&quot; | &quot;work&quot; | &quot;rest&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">sec</span>
+    <span class="p-type">integer | null</span>
+    <span class="p-desc">Null for a step that counts up until Skip.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">m</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">The station's index.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">r</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">The round</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">next</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
 <details class="ep sch" id="schema-TogetherSession">
   <summary>
     <span class="sch-name"><code>TogetherSession</code></span>
@@ -9540,6 +9656,16 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-name">improved[].improvedPct</span>
     <span class="p-type">integer | null</span>
     <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">clock</span>
+    <span class="p-type">object | null</span>
+    <span class="p-desc">The shared circuit clock, or null. The step now: walk from <code>idx</code>, <code>anchor</code> (server ms when step <code>idx</code> began) or <code>paused</code> (ms into step <code>idx</code> while paused).</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">now</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">The server's time (ms) as the answer was written; not for someone waiting.</span>
   </div>
 </div>
   </div>

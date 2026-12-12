@@ -41,9 +41,10 @@ import { leaderboard, improvedBoard } from './together-score.js';
 
 export const TOGETHER = Object.freeze({
   ttlMs: 3 * 3600000, codeLength: 6, maxRemote: 4, maxStudio: 6, maxResults: 120, waitMaxSec: 25, liveStaleMs: 30000, maxPending: 8,
+  maxSegs: 400, maxSegSec: 3600, maxClockSec: 4 * 3600,
 });
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const TOGETHER_PATH = /^\/api\/together\/sessions\/(ts_[A-Za-z0-9_-]{16})(\/people|\/turn|\/admit|\/live|\/results|\/leave|\/end)?$/;
+export const TOGETHER_PATH = /^\/api\/together\/sessions\/(ts_[A-Za-z0-9_-]{16})(\/people|\/turn|\/admit|\/clock|\/live|\/results|\/leave|\/end)?$/;
 const MODES = new Set(['oldSchool', 'pump', 'tut', 'tutBeast', 'eccentricOnly', 'echo', 'justLift']);
 const PHASES = new Set(['countdown', 'calibrating', 'working']);
 const STATUS = new Set(['on', 'next', 'stations', 'rest', 'done']);
@@ -56,6 +57,41 @@ const bounded = (v, lo, hi, { int = false } = {}) => {
   if (!Number.isFinite(n) || n < lo || n > hi) return null;
   return int ? Math.round(n) : Math.round(n * 100) / 100;
 };
+
+// ---------------------------------------------------------------------------------------------
+// The shared circuit clock (phase 1b, docs/dev/partner-session.md "The shared clock"). The host
+// sends the plan's steps once and then only Start / Pause / Resume / Skip / Stop; the server stamps
+// every time with its own clock. Each device works out the countdown from it (frontend
+// lib/together-clock.ts clockAt, the same walk as below), so nothing is sent every second.
+// A step with no length (`sec: null`, a reps station on an open circuit) counts up until Skip.
+// DISPLAY ONLY: no machine reads this.
+const SEG_KINDS = new Set(['prep', 'work', 'rest']);
+/** The plan's steps as kept, or null when they are not a plan. */
+export function cleanSegs(v) {
+  if (!Array.isArray(v) || !v.length || v.length > TOGETHER.maxSegs) return null;
+  const out = [];
+  let total = 0;
+  for (const x of v) {
+    if (!x || typeof x !== 'object' || !SEG_KINDS.has(x.k)) return null;
+    const sec = x.sec === null ? null : bounded(x.sec, 1, TOGETHER.maxSegSec, { int: true });
+    if (sec === null && x.sec !== null) return null;
+    total += sec || 0;
+    out.push({ k: x.k, sec, m: bounded(x.m, 0, 40, { int: true }) ?? 0, r: bounded(x.r, 0, 99, { int: true }) ?? 0, name: text(x.name), next: text(x.next) });
+  }
+  return total <= TOGETHER.maxClockSec ? out : null;
+}
+/** Where the clock is at `t` (ms): the step and how far into it. Past the last step: done. */
+export function clockPos(c, t) {
+  let i = c.idx;
+  let into = c.paused !== null ? c.paused : Math.max(0, t - c.anchor);
+  while (i < c.segs.length) {
+    const sec = c.segs[i].sec;
+    if (sec === null || into < sec * 1000) return { i, into, done: false };
+    into -= sec * 1000;
+    i += 1;
+  }
+  return { i: c.segs.length, into: 0, done: true };
+}
 
 /** One finished set as kept, or null when it is not one. Load in kg (both cables), kg internally. */
 export function cleanResult(r) {
@@ -119,6 +155,7 @@ export function togetherRoutes({
     id: s.id, code: s.code, hostId: s.hostId, created: s.created, expires: s.expires, ended: s.ended, rev: s.rev, seq: s.seq,
     remote: [...s.remote.entries()], people: s.people, order: s.order, turn: s.turn, turnAt: s.turnAt, cls: s.cls,
     results: [...s.results.entries()], pending: [...s.pending.entries()], declined: [...s.declined], studioSeq: s.studioSeq,
+    clock: s.clock || null,
   });
   // The revision jumps on a restart: live counts moved it on without a save, and a device that saw
   // a higher one must still see the next answer as new.
@@ -127,6 +164,8 @@ export function togetherRoutes({
     // Files from before host approval have neither: nobody waits.
     pending: new Map(Array.isArray(d.pending) ? d.pending : []), declined: new Set(Array.isArray(d.declined) ? d.declined : []),
     studioSeq: Number(d.studioSeq) || (d.people || []).filter(p => p?.where === 'studio').length,
+    // The clock keeps its server times: a restart mid-circuit picks up where the clock is.
+    clock: d.clock && Array.isArray(d.clock.segs) ? d.clock : null,
   });
   try {
     const kept = store.load();
@@ -206,6 +245,8 @@ export function togetherRoutes({
       ...(isHost ? { code: s.code, url: `${origin}/#/together/${s.code}`, waiting: [...s.pending.values()].map(w => ({ wk: w.wk, name: w.name, at: w.at })) } : {}),
       people, order: s.order.slice(), turn: s.turn, turnAt: s.turnAt, cls: s.cls, live: liveView(s),
       board: leaderboard(people, s.results), improved: improvedBoard(people, s.results),
+      // The clock, and this server's time as the answer is written (each device's offset estimate).
+      clock: s.clock ? { ...s.clock, segs: s.clock.segs.slice() } : null, now: now(),
     };
   };
   const keyOf = (s, prefix) => { s.seq += 1; return prefix + s.seq; };
@@ -367,6 +408,35 @@ export function togetherRoutes({
       else if (body.key === null) s.turn = null;
       else if (typeof body.key === 'string' && s.order.includes(body.key)) { if (s.turn !== body.key) { s.turn = body.key; s.turnAt = now(); } }
       else return json(res, 400, { error: 'no such person in the order', code: 'bad-key' });
+      bump(s);
+      json(res, 200, view(s, 'host'));
+    },
+
+    'POST /api/together/sessions/{id}/clock': async (req, res) => {
+      const m = member(req, res, { hostOnly: true }); if (!m) return;
+      const { s, user } = m;
+      if (!live(s)) return json(res, 403, { error: 'the session has ended', code: 'ended' });
+      const wait = budgets.take('together.host.update', user.id);
+      if (wait) return tooMany(res, wait);
+      const body = await readBody(req);
+      const t = now();
+      const c = s.clock;
+      if (body.action === 'start') {
+        const segs = cleanSegs(body.segs);
+        if (!segs) return json(res, 400, { error: 'segs: 1 to 400 steps of prep, work or rest, each 1 to 3600 s or null, 4 h in all', code: 'bad-clock' });
+        s.clock = {
+          segs, idx: 0, anchor: t, paused: null,
+          part: bounded(body.part, 0, 20, { int: true }) ?? 0, parts: bounded(body.parts, 0, 20, { int: true }) ?? 0,
+        };
+      } else if (body.action === 'stop') {
+        s.clock = null;
+      } else if (['pause', 'resume', 'skip'].includes(body.action)) {
+        if (!c) return json(res, 409, { error: 'the clock is not running', code: 'no-clock' });
+        const pos = clockPos(c, t);
+        if (body.action === 'pause' && c.paused === null && !pos.done) { c.idx = pos.i; c.paused = pos.into; c.anchor = t - pos.into; }
+        if (body.action === 'resume' && c.paused !== null) { c.anchor = t - c.paused; c.paused = null; }
+        if (body.action === 'skip' && !pos.done) { c.idx = pos.i + 1; c.anchor = t; if (c.paused !== null) c.paused = 0; }
+      } else return json(res, 400, { error: 'action: start, pause, resume, skip or stop', code: 'bad-clock' });
       bump(s);
       json(res, 200, view(s, 'host'));
     },

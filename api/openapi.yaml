@@ -7342,6 +7342,68 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/together/sessions/{id}/clock:
+    post:
+      tags: [data]
+      operationId: togetherSessionClock
+      summary: 'Together session: the shared circuit clock (the host)'
+      description: >-
+        `{action: 'start', segs, part?, parts?}` starts it from the plan's steps (`segs`: 1 to 400 of
+        `{k: prep|work|rest, sec (1 to 3600, or null: counts up until Skip), m, r, name, next}`, 4 h in
+        all); `pause`, `resume`, `skip` (to the next step) and `stop`. Every time in it is the server's
+        own: each device works out the countdown from `anchor`, `idx` and `paused` with its offset from
+        the snapshot's `now`, so nothing is sent every second. Display only: no machine reads it.
+        Budget `together.host.update`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [start, pause, resume, skip, stop] }
+                segs: { type: array, items: { $ref: '#/components/schemas/TogetherClockStep' } }
+                part: { type: integer }
+                parts: { type: integer }
+      responses:
+        '200':
+          description: The snapshot (TogetherSession).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TogetherSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400':
+          description: '`bad-clock`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: '`not-host`, `ended`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`no-session`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: '`no-clock` (pause, resume or skip with no clock).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate-limited` (with `retryAfter`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/together/sessions/{id}/admit:
     post:
       tags: [data]
@@ -7727,6 +7789,15 @@ components:
           example: { error: "that code is wrong, used or expired", code: "link-invalid" }
 
   schemas:
+    TogetherClockStep:
+      type: object
+      properties:
+        k: { type: string, enum: [prep, work, rest] }
+        sec: { type: [integer, 'null'], description: Null for a step that counts up until Skip. }
+        m: { type: integer, description: The station's index. }
+        r: { type: integer, description: The round, from 0. }
+        name: { type: string, example: Station 2 · Bench }
+        next: { type: string, example: Station 3 · Row }
     TogetherSession:
       type: object
       description: A together session as one person sees it (docs/dev/partner-session.md).
@@ -7805,6 +7876,19 @@ components:
               rank: { type: integer }
               sets: { type: integer }
               improvedPct: { type: [integer, 'null'] }
+        clock:
+          type: [object, 'null']
+          description: >-
+            The shared circuit clock, or null. The step now: walk from `idx`, `anchor` (server ms when
+            step `idx` began) or `paused` (ms into step `idx` while paused).
+          properties:
+            segs: { type: array, items: { $ref: '#/components/schemas/TogetherClockStep' } }
+            idx: { type: integer }
+            anchor: { type: integer }
+            paused: { type: [integer, 'null'] }
+            part: { type: integer }
+            parts: { type: integer }
+        now: { type: integer, description: The server's time (ms) as the answer was written; not for someone waiting. }
     IntegrationEvent:
       type: string
       enum: [workout.started, workout.finished, workout.pr, weighin.logged]
