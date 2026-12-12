@@ -286,6 +286,8 @@ export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCa
             <b data-overlay-reps>{overlay.big}</b>{overlay.of ? <span className="lc-of">{overlay.of}</span> : null}
             {overlay.time ? <span className="lc-time" data-overlay-time>{overlay.time}</span> : null}
           </div>
+          {/* Where the run is ("A1 · Round 2 of 3 · Side 1"), during the countdown and the set. */}
+          {overlay.where ? <div className="lc-where" data-overlay-where>{overlay.where}</div> : null}
           <div className="lc-line" data-overlay-line>{overlay.line}</div>
           {/* The heart: live "♥ 142" big in its zone's colour; the watch's last set small and
               untinted, so nobody takes it for live; nothing without a source. */}
@@ -318,6 +320,7 @@ const LC_CSS = `
 .lc-over .btn { pointer-events: auto; }
 .lc-top { display: flex; justify-content: space-between; padding: 10px 12px; }
 .lc-who { font-size: 22px; font-weight: 800; }
+.lc-where { font-size: 22px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 .lc-rec { background: #ff3b30; color: #fff; border-radius: 8px; padding: 2px 8px; font-weight: 800; font-size: 14px; text-shadow: none; }
 .lc-bottom { padding: 10px 14px 12px; background: linear-gradient(transparent, rgba(0,0,0,.65)); }
 .lc-count { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }

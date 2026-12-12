@@ -69,7 +69,7 @@ import {
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, nameLift, workoutOf, stillUnnamed, parseVoiceEntry, clampKgPerCable,
   unitOf, unitToKg, fmtWeight, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
-  parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang, voiceCommandStatus,
+  parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang, voiceCommandStatus, classPosition, soloPosition, positionLine,
 } from '../lib/vitruvian/control.ts'
 
 /** "Save to a routine…": the routines that contain the current exercise; one tap saves there. */
@@ -1031,6 +1031,15 @@ function Trainer({ pass, onGateLost }) {
   const whereText = rot && rot.pattern === 'group' && !running && countdown === null
     ? whoIsWhere(rot).filter(w => w.at !== 'done').map(w => `${w.name}: ${w.at === 'machine' ? 'Vitruvian' : w.at === 'station' ? t('Station {0} · {1}', w.station + 1, nameOf(rot.stations[w.station].id, null)) : t('Waiting for the machine')}`).join('\n')
     : ''
+  // Where the run is (owner, 2026-12-12: "The next set when I start doesn't show what the round or row
+  // or position is"): the set bar's position, kept on during the countdown and the set, on the lift
+  // view, the camera overlay and the TV (lib/vitruvian/position-line.ts). Between sets the bar says it.
+  const runPos = rot ? (selClass && circuitId === selClass.id ? classPosition(selClass, classSel.part) : '')
+    : shownWay === 'group' && selClass ? classPosition(selClass, classSel.part)
+      : shownWay === 'solo' && solo?.shelf && selClass?.id === solo.routineId ? classPosition(selClass, classSel.part)
+        : shownWay === 'solo' && soloRt && !solo.shelf ? soloPosition(solo, soloRt.steps) : ''
+  const inSetNow = running || countdown !== null
+  const runLine = inSetNow && (runPos || (shownWay !== 'quick' && val.exId)) ? positionLine(runPos, shownWay !== 'quick' && val.exId ? nameOf(val.exId) : '') : ''
   const liftView = {
     big: countdown !== null ? String(countdown) : String(parts.big),
     of: countdown === null && parts.of !== null ? `/ ${parts.of}` : '',
@@ -1041,7 +1050,8 @@ function Trainer({ pass, onGateLost }) {
     phase,
     color: PHASE_COLORS[phase],
     heart: heart ? { text: heart.text, color: heart.color, live: heart.live } : null,
-    where: whereText,
+    // Between turns, who is where (a group circuit); during the countdown and the set, where the run is.
+    where: whereText || runLine,
   }
   // The camera shows only in the lift view (the same rule as shownView, below).
   const liftShown = !!(rot || running || countdown !== null || way !== 'group' || !classes.length || view === 'lift')
@@ -1071,7 +1081,7 @@ function Trainer({ pass, onGateLost }) {
     modeName: m => MODE_NAMES[m] || '', zoneColor: z => ZONE_COLORS[z] ?? null,
   }), [sess.snap, running || countdown !== null, myUnit, user?.name, clockStepKey])
   const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart, together: tvTogetherState })
-  const overlay = { ...liftView, ...(echoKgText !== null ? { kg: echoKgText } : {}), time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
+  const overlay = { ...liftView, where: runLine, ...(echoKgText !== null ? { kg: echoKgText } : {}), time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
   useEffect(() => {
     const push = tv.pushCables
     if (!running || !tv.available) { push(null); return undefined }
@@ -1396,6 +1406,7 @@ function Trainer({ pass, onGateLost }) {
 
     {countdown !== null && <div className="vt-count" data-countdown={countdown}>
       {cur && <div className="vt-count-who">{cur.name}</div>}
+      {runLine && <div className="vt-run-where" data-count-where>{runLine}</div>}
       <div className="vt-count-n">{countdown}</div>
       <Button onClick={cancelCountdown} data-cancel>{t('Cancel')}</Button>
     </div>}
@@ -1425,6 +1436,7 @@ function Trainer({ pass, onGateLost }) {
     {running ? <div className="vt-live" data-live>
       <CableBars cables={machine.cables} className="vt-live-cables" />
       {cur && <div className="vt-live-who">{cur.name}</div>}
+      {runLine && <div className="vt-run-where" data-live-where>{runLine}</div>}
       <RepCounter count={count} warmupTarget={machine.warmupTarget} numAttr="data-reps" />
       <div className="sub vt-center">
         {count.source === 'machine' ? t('counted by the machine') : t('counted from the handles')}
@@ -1608,6 +1620,7 @@ const CSS = `
 .vt-count { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: color-mix(in srgb, var(--bg, #000) 88%, transparent); }
 .vt-count-n { font-size: 160px; font-weight: 800; color: var(--acc); line-height: 1; font-variant-numeric: tabular-nums; }
 .vt-count-who, .vt-live-who { font-size: 44px; font-weight: 800; text-align: center; }
+.vt-run-where { font-size: 26px; font-weight: 800; line-height: 1.2; text-align: center; color: var(--acc); overflow-wrap: anywhere; }
 .vt-live { position: relative; border-radius: 20px; padding: 18px 22px; margin: 8px 0 16px; background: var(--card, rgba(127,127,127,.08)); }
 .vt-reps { display: flex; justify-content: center; align-items: baseline; gap: 10px; }
 .vt-reps-n { font-size: 112px; font-weight: 800; line-height: 1; color: var(--acc); font-variant-numeric: tabular-nums; }

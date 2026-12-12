@@ -1796,6 +1796,72 @@ describe('the camera mirror and the TV', () => {
     expect(tv.camera).toHaveBeenLastCalledWith(expect.objectContaining({ on: false }))
   }, 20_000)
 
+  // Owner, 2026-12-12: "The next set when I start doesn't show what the round or row or position is".
+  // The bar's position stays on through the countdown and the set: the lift view, the overlay, the TV.
+  const shelfRoutine = () => {
+    const ss = (sg, name, a, b) => [a, b].map(([id, vit]) => ({ id, reps: vit.reps, sg, sgName: name, sgCircuit: { mode: 'intervals', work: 50, rest: 15, rounds: 3 }, vitruvian: vit }))
+    return { id: 'v1', name: 'Vitruvian · Push · 20 min · 1', ex: [
+      ...ss('a', 'Chest + shoulders', ['0861', { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 5 }], ['0868', { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 5 }]),
+    ] }
+  }
+  const pickShelf = async name => {
+    await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes(name)).click())
+    await tick(10)
+  }
+  const checkInSet = async (want, tv) => {
+    await click('[data-start]')
+    expect($('[data-count-where]').textContent).toContain(want)
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    expect($('[data-live-where]').textContent).toContain(want)
+    expect($('[data-overlay-where]').textContent).toContain(want)
+    expect(tv.update.mock.calls.at(-1)[0].where).toContain(want)
+    await click('[data-stop]')
+  }
+  for (const way of ['group', 'solo']) {
+    it(`${way}, a Vitruvian only shelf workout: "A1 · Round 1 of 3" through the countdown and the set, on screen, overlay and TV`, async () => {
+      known()
+      const tv = fakeTV({ connected: true })
+      setTrainerTVPlugin(tv)
+      useStore.getState().update(s => { s.routines = [shelfRoutine(), { id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 2, reps: 8 }] }] })
+      await connected()
+      await click(`[data-way="${way}"]`)
+      if (way === 'group') await pickShelf('Vitruvian · Push')
+      else {
+        // Solo's shelf: the routine sheet's Vitruvian only list.
+        useUI.setState({ sheets: [] })
+        await act(async () => $('[data-solo-pick] button').click())
+        const sh = useUI.getState().sheets.at(-1)
+        const sheetHost = document.createElement('div'); document.body.appendChild(sheetHost)
+        const r = createRoot(sheetHost); roots.push(r)
+        await act(async () => r.render(sh.render(() => useUI.getState().closeSheet(sh.id))))
+        await act(async () => sheetHost.querySelector('[data-solo-filter="vitruvian"]').click())
+        await act(async () => sheetHost.querySelector('[data-solo-routine="v1"]').click())
+        await tick(10)
+      }
+      expect($('[data-class-part]').textContent).toContain('A1 · Round 1 of 3')
+      await click('[data-camera]')
+      await checkInSet('A1 · Round 1 of 3', tv)
+    }, 20_000)
+  }
+  it('group, a class of two circuits: "Circuit 1 of 2" through the set', async () => {
+    known()
+    const tv = fakeTV({ connected: true })
+    setTrainerTVPlugin(tv)
+    useStore.getState().update(s => { s.routines = [{ id: 'k1', name: 'Class 001 · Lower · Studio', ex: [
+      { id: '0861', reps: 8, sg: 'g', sgName: 'Strength', sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3 }, vitruvian: { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 5 } },
+      { id: '0001', reps: 10, sg: 'g', sgName: 'Strength', sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3 } },
+      { id: '0868', reps: 8, sg: 'h', sgName: 'Pull', sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3 }, vitruvian: { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 5 } },
+      { id: '0001', reps: 10, sg: 'h', sgName: 'Pull', sgCircuit: { mode: 'intervals', work: 45, rest: 15, rounds: 3 } },
+    ] }] })
+    await connected()
+    await click('[data-way="group"]')
+    await pickShelf('Class 001')
+    expect($('[data-class-part]').textContent).toContain('Circuit 1 of 2')
+    await click('[data-camera]')
+    await checkInSet('Circuit 1 of 2', tv)
+  }, 20_000)
+
   it('with a TV the camera is the TV’s: the page lets go of its own; Record goes natively, saved after the set', async () => {
     known()
     const tv = fakeTV({ connected: true })
@@ -2697,6 +2763,25 @@ describe('Quick · Solo · Group', () => {
     expect($('[data-way="quick"]').getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('Solo, a routine: "Exercise 1 of 2 · Set 1 of 2" stays on through the countdown and the set', async () => {
+    known()
+    useStore.getState().update(s => { s.routines = [{ id: 'r1', name: 'Pull day', ex: [
+      { id: '0861', sets: 2, reps: 8, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 8 } },
+      { id: '0001', sets: 3, reps: 12 },
+      { id: '0868', sets: 1, reps: 6 },
+    ] }] })
+    await connected()
+    await act(async () => $('[data-solo-pick] button').click())
+    await renderSheet()
+    await act(async () => sheetHost.querySelector('[data-solo-routine="r1"]').click())
+    await tick(10)
+    await click('[data-start]')
+    expect($('[data-count-where]').textContent).toContain('Exercise 1 of 2 · Set 1 of 2')
+    await tick(3100)
+    expect($('[data-live-where]').textContent).toContain('Exercise 1 of 2 · Set 1 of 2')
+    await click('[data-stop]')
+  }, 20_000)
+
   it('Quick: no exercise, Start set is Just Lift, logged as "Vitruvian lift"', async () => {
     known()
     await connected()
@@ -3382,8 +3467,8 @@ describe("who's where in a group circuit: the TV between turns, the board on the
     expect(lines[1]).toMatch(/: Station 1 · /)
     const guestRow = [...host.querySelectorAll('[data-board-row]')].find(r => r.getAttribute('data-board-row') !== 'u1')
     expect(guestRow.querySelector('.vt-bstat').textContent).toMatch(/^Station 1 · /)
-    // during a set: nothing of it on the TV
+    // during a set: nothing of who is where on the TV (the set's own position line instead)
     await click('[data-start]')
-    expect(last().where).toBe('')
+    expect(last().where).not.toMatch(/: (Vitruvian|Station)/)
   }, 20_000)
 })

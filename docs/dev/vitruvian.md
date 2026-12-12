@@ -369,6 +369,17 @@ and nothing is logged twice; PRs, 1RM and history are worked out from the rows, 
 new exercise). Earlier Quick sets of the visit are under **Unnamed lifts (n)**. Your own sets are
 written on this device (the outbox is only for other people's), so it works offline.
 
+**Where you are, during the set** (owner, 2026-12-12: "The next set when I start doesn't show what
+the round or row or position is"). The set bar ("A1 · Round 1 of 3 · Side 1", "Circuit 2 of 3", Solo's
+"Exercise 1 of 2 · Set 1 of 2") sits with the idle view, so build 15 lost it the moment Start was
+tapped. Now one line (`lib/vitruvian/position-line.ts` `classPosition`, `soloPosition`,
+`positionLine`: the position, then the exercise, without "Cable") shows big over the 3-2-1 and the
+live count (`data-count-where`, `data-live-where`), on the camera overlay (`data-overlay-where`) and
+on the TV in `where` (empty there during a set before; between turns it is still who is where). A
+class or shelf workout in Group or Solo, and a Solo routine; Quick has none. Tests:
+`position-line.test.js`; screen: "the camera mirror and the TV" (shelf in Group and Solo, a class of
+two circuits), "Quick · Solo · Group" (a Solo routine).
+
 **Who's where** (owner, 2026-12-11). In a group circuit each person not on the machine is at the
 first of this round's stations they have not ticked (`machine-rotation.ts` `stationNow`, `whoIsWhere`).
 Between turns the TV lists everyone, one a line ("Ann: Station 2 · Bench", "Ben: Vitruvian", or
