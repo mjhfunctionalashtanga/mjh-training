@@ -201,8 +201,12 @@ export function rememberSafety(): void {
 const needPass = (pass: ControlPass | null): void => {
   if (!pass || !passes.has(pass)) throw new Error('Vitruvian: machine control needs the trainer\'s gate, in a Vitruvian build only')
 }
-/** Refused at call time too, so a role taken away mid-screen counts at once. */
-const refusedForOthers = () => Promise.reject(Object.assign(new Error('Vitruvian: not allowed to log for others'), { status: 403, code: 'not-allowed' }))
+/**
+ * Refused at call time too, so a role taken away mid-screen counts at once. No HTTP status: the
+ * screen's outbox reads it as "not now" (logOutcome 'retry'), so a set queued for someone else is
+ * kept and goes again with the same id once the role is back, never dropped.
+ */
+const refusedForOthers = () => Promise.reject(Object.assign(new Error('Vitruvian: not allowed to log for others right now'), { status: 0, code: 'role' }))
 
 // ---------------------------------------------------------------------------------------------
 // Which machines and people have run a loaded set (this browser's localStorage). A cap stored by an

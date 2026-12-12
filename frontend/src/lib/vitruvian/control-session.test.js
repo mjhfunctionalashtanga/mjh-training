@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { fakeBluetooth } from './fake-bluetooth.test-helper.js'
 import {
   controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, loadTrainerSettings, recordLoadedSet,
-  deviceHasRun, lifterHasRun, bindControlLifecycle, passIsAdmin, passRole, coachTools, partnerTools,
+  deviceHasRun, lifterHasRun, bindControlLifecycle, passIsAdmin, passRole, coachTools, partnerTools, logOutcome,
   MAX_KG_PER_CABLE, SETTINGS_KEY,
 } from './control.ts'
 import { controlWriteProblem, ControlWriteRefusedError } from './control-transport.ts'
@@ -500,9 +500,14 @@ describe('who may do what: everyone trains; admin and "May use the Vitruvian" ac
     const tools = coachTools(admin, api)
     const partner = partnerTools(admin, api)
     await gateCheck(admin, async () => ({ user: { id: 'u1' } }))
-    await expect(tools.log('m1', {})).rejects.toMatchObject({ status: 403, code: 'not-allowed' })
-    await expect(partner.log('ts_1', 'u2', {})).rejects.toMatchObject({ status: 403, code: 'not-allowed' })
+    const refused = await tools.log('m1', {}).catch(e => e)
+    expect(refused).toMatchObject({ status: 0, code: 'role' })
+    await expect(partner.log('ts_1', 'u2', {})).rejects.toMatchObject({ status: 0, code: 'role' })
     expect(api).not.toHaveBeenCalled()
+    // the outbox keeps such a set and tries again (never dropped); the role back, the same tools send
+    expect(logOutcome(refused).kind).toBe('retry')
+    await gateCheck(admin, async () => ADMIN)
+    await expect(tools.log('m1', {})).resolves.toEqual({ ok: true })
   })
 })
 

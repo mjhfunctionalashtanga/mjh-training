@@ -154,6 +154,7 @@ export default function VitruvianTrainer() {
   const [safe, acceptSafety] = useVitruvianSafety()
   if (!pass) return null
   if (!safe) return <div className="narrow vt" data-vitruvian-trainer-safety>
+    <style>{CSS}</style>
     <div className="hdr vt-hdr">
       <button type="button" className="iconbtn" data-exit data-back="/home" onClick={() => nav('/home')} aria-label={t('Back')}><Icon name="chevronLeft" /></button>
       <h1 style={{ margin: 0 }}>{t('Vitruvian trainer')}</h1>
@@ -484,11 +485,22 @@ function Trainer({ pass }) {
       else localStorage.removeItem(outboxKey)
     } catch { /* kept in memory only */ }
   }
-  /** How an outbox item is sent, from what is kept of it. Null when this pass cannot send it. */
-  const senderOf = sv => sv.kind === 'member' && coach ? () => coach.log(sv.personId, sv.workout)
+  /**
+   * How an outbox item is sent, from what is kept of it; null for an item that is sent nowhere (an old
+   * partner session's `ps_` id). The tools are read when it is SENT (refs): a set queued for someone
+   * else is never dropped because the role is missing for now (the first /api/me unanswered, or the
+   * flag taken away or a 401 since, 2026-12-12); it waits, kept on the device, and goes with the same
+   * id once the role is back.
+   */
+  const coachRef = useRef(coach)
+  coachRef.current = coach
+  const partnerRef = useRef(partnerApi)
+  partnerRef.current = partnerApi
+  const notNow = () => Promise.reject(Object.assign(new Error('Not allowed to log for others right now'), { status: 0, code: 'role' }))
+  const senderOf = sv => sv.kind === 'member' ? () => (coachRef.current ? coachRef.current.log(sv.personId, sv.workout) : notNow())
     // Someone let in to the studio (one code, owner 2026-12-11): through the live session it was saved
     // for. An item kept from before (an old partner session's `ps_` id) is not sent anywhere.
-    : sv.kind === 'partner' && partnerApi && typeof sv.sid === 'string' && sv.sid.startsWith('ts_') ? () => partnerApi.log(sv.sid, sv.personId, sv.workout)
+    : sv.kind === 'partner' && typeof sv.sid === 'string' && sv.sid.startsWith('ts_') ? () => (partnerRef.current ? partnerRef.current.log(sv.sid, sv.personId, sv.workout) : notNow())
     : null
 
   /** Sends one item to someone else's history; what happens on each answer is logOutcome's. */
@@ -532,7 +544,9 @@ function Trainer({ pass }) {
   }, [])
 
   const sendFor = (who, workout, own, ownRes = null) => {
-    const sv = who.kind === 'member' && coach ? { kind: 'member', personId: who.id, name: who.name, workout, ownRes }
+    // A coached member is only ever on the machine through coach mode: their set always waits for
+    // the coach role (even if a re-check just took it away), never dropped.
+    const sv = who.kind === 'member' ? { kind: 'member', personId: who.id, name: who.name, workout, ownRes }
       : who.kind === 'partner' && partnerApi && sessRef.current ? { kind: 'partner', personId: who.id, name: who.name, sid: sessRef.current, workout }
       : null
     const send = sv ? senderOf(sv) : null

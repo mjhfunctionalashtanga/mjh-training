@@ -993,6 +993,7 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     await tick(4000)
     expect($('[data-live]')).toBeNull()
     expect(own()).toHaveLength(1)
+    expect(api).not.toHaveBeenCalled()
   }, 60_000)
 
   it('the flag removed while training: the set runs on, the link stays; only acting for others goes', async () => {
@@ -1537,6 +1538,28 @@ describe('training together on one machine', () => {
     // never a save onto the host's routines while others train
     expect(host.textContent).not.toContain('Save to a routine')
   }, 40_000)
+
+  it('an unpaired phone (no account, 2026-12-12): Group with a guest on this phone works, and the server is never asked for anything', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    useStore.setState({ user: null })
+    api.mockClear()
+    api.mockImplementation(async () => { throw Object.assign(new Error('This phone is not connected to a server.'), { code: 'not-paired', status: 0 }) })
+    await connected()
+    expect($('[data-together-needs-account]')).not.toBeNull()
+    await click('[data-person="me"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+    await liftASet()
+    await tick(50)
+    expect(own()).toHaveLength(1)
+    expect($('[data-on-now]').textContent).toBe('On now: Guest 1')
+    await liftASet()
+    await tick(50)
+    expect(own()).toHaveLength(1)
+    await tick(61_000)
+    expect(api).not.toHaveBeenCalled()
+  }, 60_000)
 })
 
 // Owner, 2026-12-12: leaving the trainer kept disconnecting the machine. Now the link stays until
@@ -2650,6 +2673,56 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
     expect(posted).toHaveLength(1)
     expect(posted[0]).toMatchObject({ memberId: 'm1', workout: { id: 'vt_kept' } })
     expect(localStorage.getItem('mjh_vitruvian_outbox_v1:u1')).toBeNull()
+  })
+
+  it('a kept set when the trainer opens with the server away (2026-12-12: the screen opens anyway): it waits, is not lost, and goes with the same id once the server answers', async () => {
+    const posted = []
+    let down = true
+    api.mockImplementation(async (path, opts) => {
+      if (down) throw new TypeError('Load failed')
+      if (path === '/api/me') return ADMIN
+      if (path === '/api/trainer/member/workouts') { posted.push(JSON.parse(opts.body)); return { ok: true } }
+      return {}
+    })
+    localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'member', personId: 'm1', name: 'Andrea', workout: { id: 'vt_kept', entries: [] } }]))
+    await mount()
+    expect($('[data-vitruvian-trainer]')).not.toBeNull()
+    await tick(5100)
+    expect(posted).toHaveLength(0)
+    // something else on the screen saves the outbox meanwhile: the kept set is still there
+    expect(JSON.parse(localStorage.getItem('mjh_vitruvian_outbox_v1:u1'))).toHaveLength(1)
+    down = false
+    await tick(30_100) // the re-check gives the admin role back
+    await tick(35_000) // and the outbox goes again
+    expect(posted).toHaveLength(1)
+    expect(posted[0]).toMatchObject({ memberId: 'm1', workout: { id: 'vt_kept' } })
+    expect(localStorage.getItem('mjh_vitruvian_outbox_v1:u1')).toBeNull()
+  })
+
+  it('a 401 while a member\'s set waits: the set is kept, not dropped, and goes when the role is back', async () => {
+    const posted = []
+    let mode = 'down'
+    api.mockImplementation(async (path, opts) => {
+      if (mode === '401') throw Object.assign(new Error('not signed in'), { status: 401, data: {} })
+      if (path === '/api/me') return ADMIN
+      if (mode === 'down') throw Object.assign(new Error('Bad Gateway'), { status: 502, data: {} })
+      if (path === '/api/trainer/member/workouts') { posted.push(JSON.parse(opts.body)); return { ok: true } }
+      return {}
+    })
+    localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'member', personId: 'm1', name: 'Andrea', workout: { id: 'vt_kept', entries: [] } }]))
+    await mount()
+    await tick(5100)
+    mode = '401'
+    await tick(30_100) // the re-check: the role drops
+    await tick(35_000)
+    expect(posted).toHaveLength(0)
+    expect(JSON.parse(localStorage.getItem('mjh_vitruvian_outbox_v1:u1'))).toHaveLength(1)
+    expect(host.textContent).not.toContain('Not saved for Andrea')
+    mode = 'up'
+    await tick(30_100)
+    await tick(35_000)
+    expect(posted).toHaveLength(1)
+    expect(posted[0]).toMatchObject({ workout: { id: 'vt_kept' } })
   })
 })
 
