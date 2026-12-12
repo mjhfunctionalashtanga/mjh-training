@@ -16,7 +16,7 @@
 // away"): the one ceiling is the protocol's own, MAX_KG_PER_CABLE.
 import { vitruvianEnabled } from './flag.ts'
 import { MODE_LABELS, ECHO_LEVELS, PROTOCOL_LIMITS, type EchoLevel, type Mode } from './protocol.ts'
-import { createVitruvianSession, bindControlLifecycle, type VitruvianSession, type SetResult, type Alarm, type LiveStats, type StopReason } from './session.ts'
+import { createVitruvianSession, bindControlLifecycle, bindKeptLifecycle, HIDDEN_IDLE_MS, type VitruvianSession, type SetResult, type Alarm, type LiveStats, type StopReason } from './session.ts'
 import { webBluetoothControlTransport, type WebBluetoothControlTransport } from './control-transport.ts'
 import { capacitorBleTransport, nativeVitruvianBle, type CapacitorControlTransport, type VitruvianBlePlugin } from './capacitor-transport.ts'
 import { navigatorBluetooth, type BluetoothLike, type LinkEvent } from './transport.ts'
@@ -42,7 +42,7 @@ export { clampKgPerCable }
 export { KG_PER_LB, unitOf, kgToUnit, unitToKg, fmtWeight, capInUnit, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, STEP_IN, LIVE_STEP_IN, MIN_IN, type WeightUnit } from './units.ts'
 // Just Lift (just-lift.ts): a set with no exercise picked, filed under the profile's own "Vitruvian lift".
 export { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise }
-export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }
+export { vitruvianEnabled, MODE_LABELS, ECHO_LEVELS, bindControlLifecycle, bindKeptLifecycle, HIDDEN_IDLE_MS, setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, cleanVitruvianSettings, DEFAULT_EXERCISE_ID }
 export { echoLoadOf, markEchoLoad, type EchoLoad } from './log-set.ts'
 export { createCableTracker, cablesForTv, BAR_COLORS, type CableView, type CableTracker } from './cable-bars.ts'
 // Naming a Quick set afterwards (name-lift.ts): the logged row moves to the exercise picked.

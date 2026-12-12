@@ -29,3 +29,14 @@ export function ensureWebStorage(g = globalThis) {
 }
 
 ensureWebStorage()
+
+// The Vitruvian link kept between screens (lib/vitruvian-kept.js) is module state: each test starts
+// with none, as a fresh app would (the fakes it held belong to the test before).
+import { afterEach as afterEachTest } from 'vitest'
+import { keptSlots, forgetVitruvian } from './lib/vitruvian-kept.js'
+afterEachTest(() => {
+  forgetVitruvian()
+  keptSlots.link = null
+  keptSlots.handler = null
+  keptSlots.onHidden = null
+})

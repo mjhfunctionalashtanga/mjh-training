@@ -6378,4 +6378,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "Tạm dừng khi ứng dụng ở chế độ nền. Đang nghe lại…",
   "The speech recogniser stopped. Listening again…": "Bộ nhận dạng giọng nói đã dừng. Đang nghe lại…",
   "Paused while the mic button listens.": "Tạm dừng trong khi nút micrô đang nghe.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Không tìm thấy máy. Nếu máy đang kết nối với điện thoại khác, hãy nhờ họ chạm Ngắt kết nối.",
 };

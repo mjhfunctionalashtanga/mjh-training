@@ -6377,4 +6377,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "Dijeda saat aplikasi di latar belakang. Mendengarkan lagi…",
   "The speech recogniser stopped. Listening again…": "Pengenal ucapan berhenti. Mendengarkan lagi…",
   "Paused while the mic button listens.": "Dijeda selagi tombol mikrofon mendengarkan.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Mesin tidak ditemukan. Jika terhubung ke ponsel lain, minta mereka mengetuk Putuskan.",
 };

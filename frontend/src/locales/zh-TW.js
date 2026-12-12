@@ -6405,4 +6405,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "App 在背景時已暫停，正在重新聆聽…",
   "The speech recogniser stopped. Listening again…": "語音辨識已停止，正在重新聆聽…",
   "Paused while the mic button listens.": "麥克風按鈕聆聽時暫停。",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "找不到器材。若它已連到另一支手機，請對方點「中斷連線」。",
 }

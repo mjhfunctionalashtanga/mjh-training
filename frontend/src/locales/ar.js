@@ -6467,4 +6467,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "توقف مؤقتًا بينما كان التطبيق في الخلفية. يستمع مرة أخرى…",
   "The speech recogniser stopped. Listening again…": "توقف مُتعرِّف الكلام. يستمع مرة أخرى…",
   "Paused while the mic button listens.": "متوقف مؤقتًا بينما يستمع زر الميكروفون.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "لم يُعثر على الجهاز. إذا كان متصلًا بهاتف آخر، فاطلب منهم الضغط على قطع الاتصال.",
 }

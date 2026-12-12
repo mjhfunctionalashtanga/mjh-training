@@ -240,7 +240,8 @@ export class CapacitorControlTransport implements VitruvianTransport {
       if (!mine() || !this.up) return
       const why = e?.reason === 'backgrounded'
         ? `the app left the screen${e.stopSent ? ' (release sent first)' : ''}`
-        : 'the machine or the phone closed the link'
+        : e?.reason === 'idle' ? 'the app was in the background for 10 minutes with no set'
+          : 'the machine or the phone closed the link'
       this.lost(why)
     }))
     this.handles.push(this.ble.addListener('log', e => {

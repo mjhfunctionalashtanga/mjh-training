@@ -23,6 +23,7 @@ const { useUI } = await import('../store/useUI.js')
 const { default: VitruvianTrainer } = await import('./VitruvianTrainer.jsx')
 const { setNav } = await import('../lib/nav.js')
 const { setTrainerTVPlugin } = await import('../lib/trainer-tv.ts')
+const { keptVitruvian } = await import('../lib/vitruvian-kept.js')
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const RESET = '0a000000'
@@ -1463,22 +1464,53 @@ describe('training together on one machine', () => {
   }, 40_000)
 })
 
+// Owner, 2026-12-12: leaving the trainer kept disconnecting the machine. Now the link stays until
+// Disconnect (lib/vitruvian-kept.js); a set or a countdown still stops at once, and 10 minutes hidden,
+// the gate lost or Disconnect let it go, for real, so the next phone can connect.
 describe('leaving', () => {
-  it('page hidden: stop sent, then disconnected; back on the page it is not connected and nothing resumes', async () => {
+  const hide = async on => {
+    Object.defineProperty(document, 'visibilityState', { value: on ? 'hidden' : 'visible', configurable: true })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  }
+  afterEach(() => { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }) })
+
+  it('page hidden mid-set: the release at once, the link kept; back on the page it is connected and nothing resumes', async () => {
     const landed = await connected()
     await click('[data-start]')
     await tick(3100)
-    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
-    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await hide(true)
     await tick(50)
     expect(landed[landed.length - 1]).toBe(RESET)
-    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
-    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
+    await hide(false)
     const n = landed.length
     await tick(2000)
     expect(landed.length).toBe(n)
-    expect($('[data-connect]')).not.toBeNull()
+    expect($('[data-connect]')).toBeNull()
     expect($('[data-live]')).toBeNull()
+  })
+
+  it('10 minutes hidden: the link is let go', async () => {
+    await connected()
+    await hide(true)
+    await tick(9 * 60_000)
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
+    await tick(60_000 + 100)
+    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+    expect(keptVitruvian()).toBeNull()
+    await hide(false)
+    await tick(10)
+    expect($('[data-connect]')).not.toBeNull()
+  })
+
+  it('shown again before the 10 minutes: the link stays', async () => {
+    await connected()
+    await hide(true)
+    await tick(5 * 60_000)
+    await hide(false)
+    await tick(10 * 60_000)
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
+    expect(keptVitruvian()).not.toBeNull()
   })
 
   it('losing the admin answer stops, disconnects and empties the screen', async () => {
@@ -1490,11 +1522,13 @@ describe('leaving', () => {
     expect(landed[landed.length - 1]).toBe(RESET)
     expect(fake.device.gatt.disconnect).toHaveBeenCalled()
     expect(host.innerHTML).toBe('')
+    expect(keptVitruvian()).toBeNull()
   })
 
   for (const [name, leave] of [
     ['losing the admin answer', async () => { api.mockResolvedValue({ user: { id: 'u1', admin: false } }); await act(async () => { document.dispatchEvent(new Event('visibilitychange')) }); await tick(50); expect(host.innerHTML).toBe('') }],
     ['leaving the screen', async () => { await act(async () => roots.pop().unmount()) }],
+    ['the page hidden', async () => { await hide(true) }],
   ]) {
     it(`${name} during the countdown: the countdown never fires`, async () => {
       const landed = await connected()
@@ -1506,12 +1540,49 @@ describe('leaving', () => {
     })
   }
 
-  it('leaving the screen stops and disconnects', async () => {
+  it('leaving idle keeps the link; coming back shows it connected, with no new connect', async () => {
     const landed = await connected()
+    const n = landed.length
+    const asked = fake.bluetooth.requestDevice.mock.calls.length
+    await act(async () => roots.pop().unmount())
+    await tick(50)
+    expect(landed.length).toBe(n)
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
+    expect(keptVitruvian()).toMatchObject({ device: 'Vee_TEST1' })
+    await mount()
+    expect($('[data-connect]')).toBeNull()
+    expect(host.textContent).toContain('Connected')
+    expect(host.textContent).toContain('Vee_TEST1')
+    expect(fake.bluetooth.requestDevice.mock.calls.length).toBe(asked)
+    // and it works: a set on the kept link
+    await click('[data-start]')
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    await click('[data-stop]')
+    expect(landed[landed.length - 1]).toBe(RESET)
+  }, 20_000)
+
+  it('leaving mid-set: the release first, and the link kept', async () => {
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
     await act(async () => roots.pop().unmount())
     await tick(50)
     expect(landed[landed.length - 1]).toBe(RESET)
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
+    expect(keptVitruvian()).not.toBeNull()
+  })
+
+  it('Disconnect lets go of it for real, and nothing reconnects by itself', async () => {
+    await connected()
+    const asked = fake.bluetooth.requestDevice.mock.calls.length
+    await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent === 'Disconnect').click())
+    await tick(50)
     expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+    expect(keptVitruvian()).toBeNull()
+    expect($('[data-connect]')).not.toBeNull()
+    await tick(60_000)
+    expect(fake.bluetooth.requestDevice.mock.calls.length).toBe(asked)
   })
 })
 
@@ -2465,7 +2536,7 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
 // Any real crash under the trainer (caught by the route's ErrorBoundary) unmounts it: letting go is
 // the safe direction then, and it stays so. A network error is not a crash (above).
 describe('a crash during a set', () => {
-  it('the ErrorBoundary replaces the screen: STOP is sent and the machine disconnected', async () => {
+  it('the ErrorBoundary replaces the screen: STOP is sent; the link is kept, as on leaving (owner, 2026-12-12)', async () => {
     const { default: ErrorBoundary } = await import('../components/ErrorBoundary.jsx')
     const boom = { on: false }
     function Bomb() { if (boom.on) throw new Error('render bug'); return null }
@@ -2489,7 +2560,7 @@ describe('a crash during a set', () => {
     err.mockRestore()
     expect($('[data-vitruvian-trainer]')).toBeNull()
     expect(landed[landed.length - 1]).toBe(RESET)
-    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
   })
 })
 

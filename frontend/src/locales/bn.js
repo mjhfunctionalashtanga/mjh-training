@@ -6491,4 +6491,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "অ্যাপ পটভূমিতে থাকায় বিরতি। আবার শুনছে…",
   "The speech recogniser stopped. Listening again…": "স্পিচ রিকগনাইজার থেমে গেছে। আবার শুনছে…",
   "Paused while the mic button listens.": "মাইক বোতাম শোনার সময় বিরতি।",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "কোনো মেশিন পাওয়া যায়নি। এটি অন্য ফোনে সংযুক্ত থাকলে, তাদের সংযোগ বিচ্ছিন্ন করুন চাপতে বলুন।",
 }

@@ -6412,4 +6412,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "앱이 백그라운드에 있는 동안 일시 정지됨. 다시 듣는 중…",
   "The speech recogniser stopped. Listening again…": "음성 인식이 멈췄습니다. 다시 듣는 중…",
   "Paused while the mic button listens.": "마이크 버튼이 듣는 동안 일시 정지됨.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "기기를 찾을 수 없습니다. 다른 휴대폰에 연결되어 있다면 연결 해제를 눌러 달라고 하세요.",
 }

@@ -13,8 +13,10 @@
 // - STOP (stop()) cancels a countdown and sends the release whatever the state. While keys are
 //   captured, the space bar and Escape stop too (keydown captured, space never clicks a focused
 //   button while loaded).
-// - The page hidden, frozen or closed, or the screen left: stop when the link is up, then
-//   disconnect. A reconnect makes a new session: idle, nothing resumes.
+// - The screen left, or the page hidden: a set or a countdown stops at once (the release), and the
+//   link is KEPT (owner, 2026-12-12: "stay connected until I tap Disconnect"; lib/vitruvian-kept.js).
+//   It is let go on Disconnect, the gate lost, 10 minutes hidden, the app closed, or signing out. The
+//   next screen adopts it idle: nothing resumes. Nothing ever reconnects by itself.
 // - The gate is asked again every 30 s and when the page comes back; an answer that says no (or a
 //   401/403) stops, disconnects and calls onGateLost. No answer at all (the server unreachable or
 //   restarting, a 5xx) changes nothing: a set never depends on the server (control.ts gateCheck).
@@ -26,10 +28,11 @@ import { beep, unlock } from '../lib/sound.js'
 import { speak, voiceOpts, speechLang, voiceSpeaks } from '../lib/speech.js'
 import { MOBILE } from '../lib/mobile.js'
 import { countParts } from '../lib/lift-camera.ts'
+import { keptSlots, keptChanged, forgetVitruvian } from '../lib/vitruvian-kept.js'
 import { useStore } from '../store/useStore.js'
 import {
   repEvents, toneFor, phraseFor, repSoundsOf, FINISH_TONES, FINISH_PHRASE, WARMUP_REPS,
-  controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindControlLifecycle,
+  controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindKeptLifecycle,
   loadTrainerSettings, recordLoadedSet, MAX_KG_PER_CABLE, vitruvianEnabled, bluetoothAvailable, capInUnit,
   createCableTracker, BAR_COLORS,
 } from '../lib/vitruvian/control.ts'
@@ -251,16 +254,20 @@ export function RangeBar({ label, fraction }) {
  *   exclusiveKeys whether those keys stop there too, so nothing else on the page also acts on them
  */
 export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled, captureKeys = true, exclusiveKeys = false }) {
-  const linkRef = useRef(null)
-  const sessionRef = useRef(null)
+  // A link kept from an earlier screen is adopted as it is: connected and idle (lib/vitruvian-kept.js).
+  const adopted = useRef(keptSlots.session && keptSlots.link?.connected ? { link: keptSlots.link, session: keptSlots.session, device: keptSlots.device } : null)
+  const linkRef = useRef(adopted.current?.link ?? keptSlots.link ?? null)
+  const sessionRef = useRef(adopted.current?.session ?? null)
+  /** This screen's listeners on the session, taken off when it goes (the session stays). */
+  const sessionOffs = useRef([])
   const countdownRef = useRef(null)
   const cb = useRef({})
   cb.current = { onGateLost, onFinished, onCancelled }
   const [settings, setSettings] = useState(() => loadTrainerSettings())
-  const [linkState, setLinkState] = useState('idle')
-  const [device, setDevice] = useState('')
+  const [linkState, setLinkState] = useState(() => adopted.current ? 'connected' : 'idle')
+  const [device, setDevice] = useState(() => adopted.current?.device || '')
   const [busy, setBusy] = useState(false)
-  const [state, setState] = useState('disconnected')
+  const [state, setState] = useState(() => adopted.current?.session.state || 'disconnected')
   const [alarm, setAlarm] = useState(null)
   const [countdown, setCountdown] = useState(null)
   const [count, setCount] = useState({ warmup: 0, working: 0, target: 0, source: 'position' })
@@ -344,6 +351,8 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
   const dropSession = () => {
     if (countdownRef.current) { clearInterval(countdownRef.current.timer); countdownRef.current = null }
     setCountdown(null)
+    for (const off of sessionOffs.current.splice(0)) off()
+    if (keptSlots.session && keptSlots.session === sessionRef.current) forgetVitruvian()
     sessionRef.current = null
     setState('disconnected')
     setLive(null)
@@ -385,53 +394,88 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     try {
       setSettings(loadTrainerSettings())
       if (!linkRef.current) {
+        // The link's events go to whichever screen holds it now (keptSlots.handler), and a link that
+        // drops with no screen is forgotten all the same.
         linkRef.current = openControlLink(pass, {
           onEvent: e => {
-            if (e.kind === 'state') setLinkState(e.state)
-            if (e.kind === 'device') setDevice(e.name)
-            if (e.kind === 'state' && e.state === 'disconnected') dropSession()
+            if (e.kind === 'device') keptSlots.device = e.name
+            if (e.kind === 'state' && e.state === 'disconnected' && !keptSlots.handler) forgetVitruvian()
+            keptSlots.handler?.(e)
           },
         })
+        keptSlots.link = linkRef.current
       }
       await linkRef.current.connect()
       const s = createTrainerSession(pass, linkRef.current)
-      s.on('state', setState)
-      s.on('alarm', a => setAlarm(a))
-      s.on('reps', r => {
-        setCount(r); repCue(r)
-        // The form check is over: the bars' band is frozen (the machine's own range, when it fits).
-        if (r.range) cableTracker.current.machineRange(r.range.top, r.range.bottom)
-        if (r.warmup >= (cueRef.current.warmup ?? WARMUP_REPS)) { cableTracker.current.formCheckDone(); tellCables(cableTracker.current.view()) }
-      })
-      s.on('sample', smp => { if (smp) tellCables(cableTracker.current.sample(smp.positionA, smp.positionB)) })
-      s.on('live', l => { setLive(l); setLoadedKg(l.kgPerCable) })
-      s.on('finished', r => { finishCue(r); cb.current.onFinished?.(r) })
+      attach(s)
       sessionRef.current = s
+      keptSlots.session = s
+      keptSlots.unbindLife?.()
+      keptSlots.unbindLife = bindKeptLifecycle(s, () => forgetVitruvian(), { onHidden: () => keptSlots.onHidden?.() })
+      keptChanged()
       setState(s.state)
       setLinkState('connected')
       // workoutmachineappfree's connect sequence: 0A 00 00 00, 50 ms, the init preset.
       await s.initialize()
     } catch (e) {
-      setProblem(e?.message || String(e))
+      const msg = e?.message || String(e)
+      // The machine takes one phone at a time: one that is someone else's does not show up here.
+      setProblem(/no Vitruvian found/i.test(msg) ? t('No machine found. If it is connected to another phone, ask them to tap Disconnect.') : msg)
     } finally { setBusy(false) }
   }
 
+  /** This screen's listeners on a session (a new one, or one kept from an earlier screen). */
+  function attach(s) {
+    for (const off of sessionOffs.current.splice(0)) off()
+    const offs = sessionOffs.current
+    offs.push(s.on('state', setState))
+    offs.push(s.on('alarm', a => setAlarm(a)))
+    offs.push(s.on('reps', r => {
+        setCount(r); repCue(r)
+        // The form check is over: the bars' band is frozen (the machine's own range, when it fits).
+        if (r.range) cableTracker.current.machineRange(r.range.top, r.range.bottom)
+        if (r.warmup >= (cueRef.current.warmup ?? WARMUP_REPS)) { cableTracker.current.formCheckDone(); tellCables(cableTracker.current.view()) }
+    }))
+    offs.push(s.on('sample', smp => { if (smp) tellCables(cableTracker.current.sample(smp.positionA, smp.positionB)) }))
+    offs.push(s.on('live', l => { setLive(l); setLoadedKg(l.kgPerCable) }))
+    offs.push(s.on('finished', r => { finishCue(r); cb.current.onFinished?.(r) }))
+  }
+
+  /** Disconnect (a tap): the release, then the link really closed (the plugin cancels the
+   *  connection), so the next phone can connect at once. Nothing reconnects by itself after it. */
   const disconnect = async () => {
     const s = sessionRef.current
+    forgetVitruvian()
     if (s) await s.shutdown('user')
     else await linkRef.current?.disconnect()
     dropSession()
   }
 
-  // Page hidden, frozen or closed: stop when the link is up, then disconnect (session rule).
-  useEffect(() => {
-    if (!connected) return
-    return bindControlLifecycle(sessionRef.current, () => dropSession())
-  }, [connected])
-
-  // Leaving the screen: the same, and a countdown in progress never fires.
+  // This screen holds the kept link: its events, and the page hidden cancels a countdown here.
   const clearCountdown = () => { if (countdownRef.current) { clearInterval(countdownRef.current.timer); countdownRef.current = null } }
-  useEffect(() => () => { clearCountdown(); void (sessionRef.current ? sessionRef.current.shutdown('user') : linkRef.current?.disconnect()) }, [])
+  const linkEvent = useRef(null)
+  linkEvent.current = e => {
+    if (e.kind === 'state') setLinkState(e.state)
+    if (e.kind === 'device') setDevice(e.name)
+    if (e.kind === 'state' && e.state === 'disconnected') dropSession()
+  }
+  useEffect(() => {
+    const handler = e => linkEvent.current?.(e)
+    const onHidden = () => { if (countdownRef.current) { clearCountdown(); setCountdown(null); cb.current.onCancelled?.() } }
+    keptSlots.handler = handler
+    keptSlots.onHidden = onHidden
+    if (adopted.current && sessionRef.current) attach(sessionRef.current)
+    // Leaving the screen: a countdown never fires, a set is stopped (the release), and the link
+    // stays for the next screen (owner, 2026-12-12). Only this screen's listeners go.
+    return () => {
+      clearCountdown()
+      const s = sessionRef.current
+      if (s && (s.state === 'running' || s.state === 'starting')) void s.stop('user')
+      for (const off of sessionOffs.current.splice(0)) off()
+      if (keptSlots.handler === handler) keptSlots.handler = null
+      if (keptSlots.onHidden === onHidden) keptSlots.onHidden = null
+    }
+  }, [])
 
   // The gate, asked again: every 30 s, and when the page comes back. Only a server that ANSWERS no
   // ends it; one that cannot be reached (a redeploy, no signal in the gym) changes nothing, and
@@ -444,6 +488,7 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
       if (said !== 'lost' || !live) return
       clearCountdown()
       sessionRef.current?.cancelConfirmation()
+      forgetVitruvian()
       if (sessionRef.current) await sessionRef.current.shutdown('gate-lost')
       else await linkRef.current?.disconnect()
       cb.current.onGateLost?.()

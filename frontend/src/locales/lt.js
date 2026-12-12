@@ -6408,4 +6408,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "Pristabdyta, kol programa buvo fone. Vėl klausomasi…",
   "The speech recogniser stopped. Listening again…": "Kalbos atpažinimas sustojo. Vėl klausomasi…",
   "Paused while the mic button listens.": "Pristabdyta, kol klausosi mikrofono mygtukas.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Įrenginys nerastas. Jei jis prijungtas prie kito telefono, paprašykite paliesti Atjungti.",
 }

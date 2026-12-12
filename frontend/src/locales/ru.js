@@ -6416,4 +6416,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "Пауза, пока приложение было в фоне. Снова слушаю…",
   "The speech recogniser stopped. Listening again…": "Распознавание речи остановилось. Снова слушаю…",
   "Paused while the mic button listens.": "Пауза, пока слушает кнопка микрофона.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Тренажёр не найден. Если он подключён к другому телефону, попросите нажать «Отключить».",
 }

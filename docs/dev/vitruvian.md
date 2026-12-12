@@ -733,6 +733,39 @@ screen: stop, then disconnect; a reconnect starts idle. Tested in
 `components/VitruvianWorkoutPanel.test.jsx`. Partner and group rotation stay on the trainer screen
 for now; the panel files only for the signed-in person.
 
+## Staying connected (owner, 2026-12-12)
+
+"Stay connected until I tap Disconnect, so I can browse the app and come back." People share one
+machine by taking turns from their own phones: one connects and lifts, taps **Disconnect**, the next
+connects. So:
+
+- **Leaving the trainer** (or the workout's machine panel) keeps the link. A set or a countdown is
+  stopped first (the release), as before; only the disconnect is gone. The link and its session live
+  in `lib/vitruvian-kept.js` (opaque objects, nothing imported from this folder); the next screen that
+  uses the machine hook adopts them idle, with no reconnect. Home's Vitruvian card says "Connected ·
+  <device>" with a green dot while it is kept; one tap goes back.
+- **Let go only** on Disconnect, the gate answering no (`gateCheck` 'lost'; an unreachable server
+  changes nothing), signing out or changing account (`App.jsx`), the page closed or frozen (the app
+  killed), or **10 minutes hidden** (`session.ts` `bindKeptLifecycle`, `HIDDEN_IDLE_MS`). The page
+  hidden stops a set and cancels a countdown at once and starts the 10 minutes; shown again, they are
+  cleared.
+- **iPhone**: the plugin still writes the armed release and drops the link when the app resigns
+  active or goes to the background mid-set. With no set loaded it now keeps the link in the background
+  (`idleBackgroundLimit`, 10 minutes, reason `idle`), and on coming back after longer it drops it
+  before the page sees it. If iOS suspends the app before the timer fires, the link is held until the
+  app comes back or iOS drops it: **tap Disconnect when handing over**.
+- **Disconnect** releases, then cancels the peripheral connection in the plugin
+  (`cancelPeripheralConnection`; on the web `gatt.disconnect()`), so another phone can connect at once.
+- **Nothing reconnects by itself.** There is no automatic reconnect anywhere (the "reconnecting" link
+  state only keeps STOP on screen); a connect is always a tap.
+- A connect that finds no machine says "No machine found. If it is connected to another phone, ask
+  them to tap Disconnect." (a machine held by another phone does not advertise, so it cannot be told
+  apart from one that is off).
+
+Tests: `VitruvianTrainer.test.jsx` "leaving" (hidden mid-set, 10 minutes hidden, shown before, the
+gate, the countdown, leaving idle and coming back with no new connect, leaving mid-set, Disconnect),
+`VitruvianWorkoutPanel.test.jsx`, `vitruvian-kept.test.js`.
+
 ## iPhone (the MJH Training app)
 
 WKWebView has no Web Bluetooth, so the iPhone app reaches the machine through its own Capacitor
@@ -754,8 +787,8 @@ characteristic UUIDs as `protocol.ts`, and holds no frame bytes.
 | `write({ value, urgent })` | The command characteristic `6e400002-…`, **with response**. One GATT operation at a time, 2 s each at most. `urgent`: the STOP lane; drops every queued write and is handed to CoreBluetooth at once, ahead of queued writes (a frame CoreBluetooth already has goes out first). Each response is matched to its own write by a token, so a late answer after a timeout never completes the next write. |
 | `read({ uuid })` | The sample or the property characteristic only. `{ value }`. |
 | `setStopOnBackground({ value })` | The release the plugin writes by itself if the app leaves the screen; `null` disarms. |
-| `disconnect()` | Drops the link. |
-| events | `notify { uuid, value }`, `disconnected { reason, stopSent }` (`peripheral`, `app`, `backgrounded`, `failed`), `log { message }`. |
+| `disconnect()` | Drops the link: `cancelPeripheralConnection`, so the machine is free for another phone at once. |
+| events | `notify { uuid, value }`, `disconnected { reason, stopSent }` (`peripheral`, `app`, `backgrounded`, `idle`, `failed`), `log { message }`. |
 
 The queue, the STOP lane, the 2 s limit and the name prefixes come from the Apple TV app's
 `tvos/MJHTV/BLE/VitruvianBLE.swift` (branch `mjh-tvos`), itself a port of workoutmachineappfree's

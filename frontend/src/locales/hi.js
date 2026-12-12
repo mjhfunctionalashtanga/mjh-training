@@ -6412,4 +6412,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "ऐप बैकग्राउंड में था, इसलिए रुका। फिर से सुन रहा है…",
   "The speech recogniser stopped. Listening again…": "स्पीच रिकग्नाइज़र रुक गया। फिर से सुन रहा है…",
   "Paused while the mic button listens.": "माइक बटन के सुनते समय रुका हुआ।",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "कोई मशीन नहीं मिली। अगर यह किसी दूसरे फ़ोन से जुड़ी है, तो उनसे डिस्कनेक्ट टैप करने को कहें।",
 }

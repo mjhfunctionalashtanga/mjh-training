@@ -4820,6 +4820,7 @@ export const PT_BR_OVERRIDES = {
   "Paused while the app was in the background. Listening again…": "Pausado enquanto o app estava em segundo plano. Ouvindo de novo…",
   "The speech recogniser stopped. Listening again…": "O reconhecimento de fala parou. Ouvindo de novo…",
   "Paused while the mic button listens.": "Pausado enquanto o botão do microfone ouve.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Nenhuma máquina encontrada. Se ela estiver conectada a outro celular, peça para tocarem em Desconectar.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

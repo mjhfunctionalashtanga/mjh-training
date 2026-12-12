@@ -6412,4 +6412,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "Uygulama arka plandayken duraklatıldı. Yeniden dinliyor…",
   "The speech recogniser stopped. Listening again…": "Konuşma tanıma durdu. Yeniden dinliyor…",
   "Paused while the mic button listens.": "Mikrofon düğmesi dinlerken duraklatıldı.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Makine bulunamadı. Başka bir telefona bağlıysa, Bağlantıyı kes'e dokunmalarını isteyin.",
 }

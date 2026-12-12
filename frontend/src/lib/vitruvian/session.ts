@@ -883,3 +883,43 @@ export function bindControlLifecycle(session: VitruvianSession, onGone: () => vo
     win.removeEventListener('pagehide', leave)
   }
 }
+
+/** How long a connected, idle link is kept while the page is hidden before it is let go. */
+export const HIDDEN_IDLE_MS = 10 * 60_000
+
+/**
+ * The kept link's rule (owner, 2026-12-12: "stay connected until I tap Disconnect"): the page
+ * hidden stops a set or a countdown's start at once (the release, as before), but keeps the link;
+ * still hidden after `idleMs` (10 minutes), it lets go (shutdown) so the machine is free for the
+ * next phone. Shown again before that, the timer is cleared. The page closed or frozen (the app
+ * killed) lets go at once. `onGone` runs after a let-go. Returns the unbind function.
+ */
+export function bindKeptLifecycle(session: VitruvianSession, onGone: () => void = () => {}, { idleMs = HIDDEN_IDLE_MS, onHidden = () => {}, doc = document as Document, win = window as Window }: { idleMs?: number, onHidden?: () => void, doc?: Document, win?: Window } = {}): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let gone = false
+  const clear = (): void => { if (timer) { clearTimeout(timer); timer = null } }
+  const letGo = (): void => {
+    clear()
+    if (gone) return
+    gone = true
+    void session.shutdown('backgrounded').finally(() => { try { onGone() } catch { /* the screen's own trouble */ } })
+  }
+  const onVis = (): void => {
+    if (doc.visibilityState === 'hidden') {
+      // A countdown on the screen never fires while hidden (the screen cancels it here).
+      try { onHidden() } catch { /* the screen's own trouble */ }
+      if (session.state === 'running' || session.state === 'starting') void session.stop('backgrounded')
+      clear()
+      timer = setTimeout(letGo, idleMs)
+    } else clear()
+  }
+  doc.addEventListener('visibilitychange', onVis)
+  doc.addEventListener('freeze', letGo)
+  win.addEventListener('pagehide', letGo)
+  return () => {
+    clear()
+    doc.removeEventListener('visibilitychange', onVis)
+    doc.removeEventListener('freeze', letGo)
+    win.removeEventListener('pagehide', letGo)
+  }
+}

@@ -6412,4 +6412,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "En pause pendant que l’app était en arrière-plan. Nouvelle écoute…",
   "The speech recogniser stopped. Listening again…": "La reconnaissance vocale s’est arrêtée. Nouvelle écoute…",
   "Paused while the mic button listens.": "En pause pendant que le bouton micro écoute.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Aucune machine trouvée. Si elle est connectée à un autre téléphone, demandez-lui de toucher Déconnecter.",
 }

@@ -6352,4 +6352,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "Sat på pause, mens appen var i baggrunden. Lytter igen…",
   "The speech recogniser stopped. Listening again…": "Talegenkendelsen stoppede. Lytter igen…",
   "Paused while the mic button listens.": "Sat på pause, mens mikrofonknappen lytter.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Ingen maskine fundet. Hvis den er forbundet til en anden telefon, så bed dem trykke på Afbryd.",
 }

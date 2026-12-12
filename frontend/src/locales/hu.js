@@ -6415,4 +6415,5 @@ export default {
   "Paused while the app was in the background. Listening again…": "Szünetelt, amíg az app a háttérben volt. Újra hallgat…",
   "The speech recogniser stopped. Listening again…": "A beszédfelismerő leállt. Újra hallgat…",
   "Paused while the mic button listens.": "Szünetel, amíg a mikrofon gomb hallgat.",
+  "No machine found. If it is connected to another phone, ask them to tap Disconnect.": "Nem található gép. Ha egy másik telefonhoz csatlakozik, kérd meg őket, hogy koppintsanak a Leválasztásra.",
 }
