@@ -41,7 +41,8 @@ describe('planPrintHTML', () => {
     expect(body).not.toContain('Weekly Training Plan')
     expect(body).not.toContain('Pull day')
     // The masthead: the openGym logo, who it is for, the count under the title.
-    expect(html).toContain('class="logo-mark"')
+    // MJH Training: the app's word mark, not openGym's logo.
+    expect(html).toContain('MJH <span class="g">Training</span>')
     expect(html).toMatch(/<div class="mast-meta"><b>Ana<\/b><br>/)
     expect(html).toMatch(/<div class="facts">3 exercises<\/div>/)
     expect(body).toContain('barbell bench press')

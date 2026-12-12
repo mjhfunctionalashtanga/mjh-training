@@ -10,6 +10,7 @@ import { ACCENT_NAMES } from '../lib/format.js'
 import { MODULES } from '../lib/modules.js'
 import { OFFLINE_OFF_MODULES } from '../lib/build-caps.js'
 import { available, shownThemes } from '../lib/seasonal.js'
+import { HIDDEN } from '../brand.js'
 
 // `mod`: the module (lib/modules.js) a page belongs to; with it off the page and its rows are gone,
 // from the root and from the search alike (pageVisible, searchSettings).
@@ -109,7 +110,7 @@ export function pageVisible(page, ctx) {
   // The Android app only. Every build has the page: the F-Droid one says why it has no watch link.
   if (page === 'wear') return !!ctx.mobile && !!ctx.android && !ctx.demo
   // The Garmin link lives in the phone apps (Connect IQ Mobile SDK); the page says when a build has none.
-  if (page === 'garmin') return !!ctx.mobile && !ctx.demo
+  if (page === 'garmin') return !HIDDEN.garmin && !!ctx.mobile && !ctx.demo
   // A Zepp OS watch reaches openGym through a server (lib/watch-relay.js). Signed in, the page pairs
   // one; a phone on its own gets the page too, saying why it needs a server and how to connect
   // (Discord, ravk_: on three Android phones the page was simply not there).

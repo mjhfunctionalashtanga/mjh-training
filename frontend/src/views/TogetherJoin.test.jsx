@@ -43,7 +43,7 @@ describe('joining a live session from home', () => {
     expect(host.querySelector('[data-consent]')).toBeNull()
     expect(host.querySelector('[data-join]').disabled).toBe(true)
     await click('[data-join-where-pick="home"]')
-    expect(host.querySelector('[data-consent]').textContent).toBe('Your first name, your sets and your live count show to everyone in Michael’s session until it ends. Your own phone runs your own machine.')
+    expect(host.querySelector('[data-consent]').textContent).toBe('Your first name, your set stats, your live count and your heart rate show to everyone in Michael’s session until it ends. Your own phone runs your own machine.')
     expect(localStorage.getItem('mjh_together_joined_v1:u2')).toBeNull()
     await click('[data-join]')
     expect(bodies()[1]).toEqual(['/api/together/join', { code: 'ABC234', confirm: true, where: 'home' }])

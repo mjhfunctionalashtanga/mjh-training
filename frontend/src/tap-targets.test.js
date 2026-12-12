@@ -41,9 +41,10 @@ describe('tap targets of small controls', () => {
     expect(rulesFor('.sp-version').join(';')).toMatch(/z-index:0/)
     expect(rulesFor('.sp-version a>span').join(';')).toMatch(/position:relative;z-index:1/)
     const jsx = readFileSync(fileURLToPath(new URL('./views/Settings.jsx', import.meta.url)), 'utf8')
-    const block = jsx.slice(jsx.indexOf('sp-version'), jsx.indexOf('sp-version') + 1200)
+    const block = jsx.slice(jsx.indexOf('sp-version'), jsx.indexOf('sp-version') + 1600)
     const links = block.match(/<a [^>]*>(.*?)<\/a>/g) || []
-    expect(links.length).toBe(3)
+    // Source code, MJH Training's privacy policy and support pages, Gym visual, NOTICE.md.
+    expect(links.length).toBe(5)
     for (const a of links) expect(a).toMatch(/><span>.*<\/span><\/a>$/)
   })
   it.each([

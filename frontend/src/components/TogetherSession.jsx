@@ -377,7 +377,7 @@ export function WhereChoice({ value, onChange }) {
 export function joinConsent(where, hostName) {
   return where === 'studio'
     ? t('Your sets on {0}’s screen will be saved to your history until this session ends.', hostName)
-    : t('Your first name, your sets and your live count show to everyone in {0}’s session until it ends. Your own phone runs your own machine.', hostName)
+    : t('Your first name, your set stats, your live count and your heart rate show to everyone in {0}’s session until it ends. Your own phone runs your own machine.', hostName)
 }
 
 /** In Group: start a session, join one with a code, or the session you are in. */

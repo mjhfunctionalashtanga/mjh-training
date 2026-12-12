@@ -28,7 +28,7 @@ on:
       garmin:
         description: "Include Garmin's Connect IQ SDK (ios/ci/add-garmin.rb)"
         type: boolean
-        default: true
+        default: false
       runner:
         description: "Mac runner (GitHub's macos-26 pool has failed to start jobs; try macos-15 or macos-latest)"
         type: choice
@@ -99,6 +99,11 @@ jobs:
       - name: No animation packs (this run only)
         if: ${{ !inputs.asset_downloader }}
         run: /usr/libexec/PlistBuddy -c "Delete :BAHasManagedAssetPacks" -c "Delete :BAUsesAppleHosting" ios/App/App/Info.plist
+        working-directory: frontend
+      # openGym's alternate icons (its mark in other colours) stay out of MJH Training; the picker is
+      # hidden too (brand.js HIDDEN.appIcons). This run's build only: the test follows the committed list.
+      - name: No alternate app icons (this run only)
+        run: sed -i '' 's/ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "[^"]*";/ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "";/' ios/App/App.xcodeproj/project.pbxproj
         working-directory: frontend
       - name: Apple Watch app
         if: inputs.watch

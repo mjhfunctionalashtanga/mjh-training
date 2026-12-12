@@ -32,6 +32,7 @@ import { viewTarget, exUnitOf } from '../lib/ex-unit.js'
 import { HOLD_MS, SLOP, FLIP_MS, SLIDE_MS, EASE } from '../lib/use-list-reorder.js'
 import { vibrate } from '../lib/sound.js'
 import { scrollHostFor, autoScrollStep } from '../lib/drag-scroll.js'
+import { HIDDEN } from '../brand.js'
 
 // The same hold and slop as every other list (lib/use-list-reorder.js): one feel app-wide.
 export const ROUTINE_LONG_PRESS_MS = HOLD_MS
@@ -667,7 +668,7 @@ export default function RoutineEdit() {
         nav('/plan/r/' + copy.id)
       }}><Icon name="copy" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Copy routine')}</span></span></button>
       {/* A link a friend taps to add this routine to their own openGym (components/RoutineShare.jsx). */}
-      <button type="button" className="lrow tap" disabled={!r.ex.length} onClick={() => shareRoutineSheet(r)}><Icon name="share" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Share with a friend')}</span></span></button>
+      {!HIDDEN.routineLinks && <button type="button" className="lrow tap" disabled={!r.ex.length} onClick={() => shareRoutineSheet(r)}><Icon name="share" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Share with a friend')}</span></span></button>}
       <button type="button" className="lrow tap" disabled={!r.ex.length} onClick={printRoutine}><Icon name="download" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Print / Save as PDF')}</span></span></button>
     </div>
     <div className="sect-b re-acts re-danger">

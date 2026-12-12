@@ -178,9 +178,9 @@ describe('the root', () => {
     for (const w of ['Apple Watch', 'Garmin', 'Zepp OS watch']) expect(titles()).not.toContain(w)
     mount('watches')
     // this test phone is not known to be an iPhone, so no Apple Watch (pageVisible above covers it)
-    expect(titles()).toEqual(['Garmin', 'Zepp OS watch'])
-    act(() => rowTitled('Garmin').click())
-    expect(mocks.navs).toEqual([['/settings/garmin']])
+    // MJH Training hides the Garmin link (brand.js HIDDEN.garmin).
+    expect(titles()).toEqual(['Zepp OS watch'])
+    expect(pageVisible('garmin', { mobile: true })).toBe(false)
     mocks.MOBILE = false
     mocks.user = { id: 'u1', name: 'Dana' }
     mount()

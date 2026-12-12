@@ -84,7 +84,7 @@ app record is tied to its bundle id for good.
 | NFC tag reading | `TAG` | `App.entitlements` (unchanged) |
 | Push notifications (`aps-environment`) | none; upstream uses local notifications only | not added (no OneSignal for now) |
 | iCloud | none | — |
-| Background modes, iPhone | `fetch`, `processing`, `bluetooth-central` | `App/Info.plist` (unchanged; the Vitruvian plugin adds no mode and drops its link on purpose in the background) |
+| Background modes, iPhone | `fetch`, `processing` (build 16: `bluetooth-central` removed with the Garmin) | `App/Info.plist`. The Vitruvian plugin adds no mode and drops its link on purpose in the background |
 | Background mode, watch | `workout-processing` | `Watch/Info.plist` (unchanged) |
 | BGTask id | `ch.opengym.app.nudge-check` | `App/Info.plist` and `NudgeCheckPlugin.swift`, unchanged. Apple does not require it to start with the bundle id; the two only have to match |
 | Live Activities | `NSSupportsLiveActivities` | unchanged |
@@ -112,9 +112,9 @@ app record is tied to its bundle id for good.
 | iPhone permission prompts that named the app | "openGym" | "MJH Training" | `App/Info.plist` (6 strings; the two Bluetooth ones also name the Vitruvian trainer), `App/en.lproj` and `App/it.lproj/InfoPlist.strings` (1 string each). `check-native-localizations.mjs` passes |
 | App icon (iPhone) | openGym mark | the elephant, 1024x1024, opaque | `App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` |
 | App icon (watch) | openGym mark | the same elephant | `Watch/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` |
-| Alternate icons (Settings → App icon) | 9 openGym variants | **kept as upstream** | `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`, `App/AppIconPlugin.swift`, `src/lib/app-icon-variants.js` |
+| Alternate icons (Settings → App icon) | 9 openGym variants | **left out of the build** (build 16): the picker is hidden (`brand.js` `HIDDEN.appIcons`), and the build empties `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` (`mjh-ios.yml` step "No alternate app icons"). The committed project keeps upstream's list, which `scripts/app-icons.test.mjs` checks | `project.pbxproj` at build time, `src/views/Settings.jsx` |
 | Splash screen | a small barbell on dark | unchanged | `App/Assets.xcassets/Splash.imageset` |
-| Version / build | `MARKETING_VERSION` 1.4.6, `CURRENT_PROJECT_VERSION` 83 | unchanged in the project; `--build N` on the export script sets the build per upload | `project.pbxproj` |
+| Version / build | `MARKETING_VERSION` 1.4.6, `CURRENT_PROJECT_VERSION` 83 | `MARKETING_VERSION = 1.0` from build 16 (the App Store version is 1.0; builds 1 to 15 were 1.4.6). The watch and widget targets copy it (`ios/ci/add-*.rb`). `--build N` on the export script sets the build per upload | `project.pbxproj` |
 
 Both catalogs are "single size": one 1024 px image, and Xcode makes every other size. So one file
 per catalog is enough. The icon is `~/mjh-training/brand/logo.jpg` with the elephant block cropped
@@ -331,6 +331,24 @@ upload on, or `--build 83.1`.
 | `frontend/src/lib/widget-links.js` (+ test) | reads `mjhtraining://` and `opengym://` | low |
 | `frontend/src/views/MobileOnboarding.jsx` (+ `MobileOnboarding.ios-keyboard.test.jsx`) | `ConnectSheet` starts on `DEFAULT_SERVER` and focuses the code | low |
 | `.github/workflows/mjh-ios.yml`, `scripts/ios/mjh-export-upload.sh`, this file | new | none (fork-only) |
+
+## Hidden in MJH Training (build 16, App Store 1.0)
+
+`frontend/src/brand.js` `HIDDEN` turns off openGym features that lead back to openGym:
+
+- `appIcons`: Settings → App icon (openGym's mark in other colours); the build drops the sets too.
+- `nfc`: "Set up an NFC sticker" and "Write NFC sticker for this exercise" (stickers hold opengym.ch links).
+- `routineLinks`: "Share with a friend" on a routine and a finished workout (opengym.ch/r links).
+- `garmin`: Settings → Watches → Garmin. `add-garmin.rb` is off by default in `mjh-ios.yml`, and
+  `bluetooth-central` is gone from `App/Info.plist` (`garmin-contract.test.js` checks it is absent).
+
+Also from build 16: the workout cards and printouts say "MJH Training" and training.mjh.yoga
+(`lib/card-draw.js` `drawBrand`/`SITE`, `lib/print-doc.js`); the onboarding and delete-account texts
+name the app through `{0}` (`APP_NAME`); the watch's Health texts say MJH Training; Settings → About
+links to the privacy policy and support pages (`brand.js` `PRIVACY_URL`, `SUPPORT_URL`, served from
+`frontend/public/privacy/` and `frontend/public/support/`); `PrivacyInfo.xcprivacy` lists the data the
+studio's server keeps (`~/mjh-training/app-store/privacy-labels.md`). The credits in About (built on
+openGym, AGPL, Gym visual) stay.
 
 ## Known limits and open questions
 

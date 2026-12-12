@@ -19,3 +19,15 @@ export const APP_SCHEME = 'mjhtraining'
 // The server the phone app's "Connect to my server" starts with, so a client only types the
 // pairing code (views/MobileOnboarding.jsx ConnectSheet). Any other address can still be typed.
 export const DEFAULT_SERVER = 'https://training.mjh.yoga'
+
+// Settings → About links to these (App Store guideline 5.1.1). Served from frontend/public/.
+export const PRIVACY_URL = 'https://training.mjh.yoga/privacy/'
+export const SUPPORT_URL = 'https://training.mjh.yoga/support/'
+
+// openGym features the MJH Training app hides (App Store 1.0, docs/dev/mjh-ios.md "Hidden in MJH
+// Training"): they lead back to openGym rather than to this app.
+// - appIcons: the alternate home-screen icons are openGym's mark in other colours.
+// - nfc: a sticker holds an opengym.ch link, so a tap opens openGym, not this app.
+// - routineLinks: "Share with a friend" links go through opengym.ch/r the same way.
+// - garmin: the Garmin link talks to openGym's own Connect IQ watch app.
+export const HIDDEN = { appIcons: true, nfc: true, routineLinks: true, garmin: true }

@@ -126,13 +126,13 @@
 	     iPad", WWDC25 322) for the iPhone's own workout session (#818, AirPods heart rate, iOS 26).
 	     Not watchOS's workout-processing, which Apple lists for the watch only. -->
 	<key>UIBackgroundModes</key>
-	<!-- bluetooth-central: a Garmin picked for openGym (GarminLink.swift) talks to the iPhone over
-	     Bluetooth, and a set logged on it reaches the phone in the pocket too, as the Apple Watch's
-	     do. Only used once a Garmin was picked. -->
+	<!-- MJH Training: no bluetooth-central. It was upstream's, for a Garmin in the pocket; the Garmin
+	     link is hidden and left out of this app (brand.js HIDDEN, docs/dev/mjh-ios.md). The Vitruvian
+	     link needs no background mode: VitruvianBLEPlugin.swift releases the machine and drops the
+	     link when the app leaves the foreground. -->
 	<array>
 		<string>fetch</string>
 		<string>processing</string>
-		<string>bluetooth-central</string>
 	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>

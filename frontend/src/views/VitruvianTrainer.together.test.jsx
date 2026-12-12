@@ -422,7 +422,7 @@ describe('someone at home', () => {
     expect($('[data-together-join]').disabled).toBe(true)
     expect($('[data-consent-where]')).toBeNull()
     await click('[data-join-where-pick="home"]')
-    expect($('[data-together-consent]').textContent).toContain('Your first name, your sets and your live count show to everyone in Michael’s session')
+    expect($('[data-together-consent]').textContent).toContain('Your first name, your set stats, your live count and your heart rate show to everyone in Michael’s session')
     expect(server.posted('/join').map(p => p.body)).toEqual([{ code: 'ABC234' }])
     await click('[data-together-join]')
     await tick(50)
