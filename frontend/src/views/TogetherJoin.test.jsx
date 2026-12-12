@@ -38,8 +38,18 @@ describe('joining a live session from home', () => {
     await act(async () => { await Promise.resolve() })
     expect(bodies()[1]).toEqual(['/api/together/join', { code: 'ABC234', confirm: true }])
     expect(host.querySelector('[data-joined]')).not.toBeNull()
-    expect(JSON.parse(localStorage.getItem('mjh_together_joined_v1:u2'))).toEqual({ id: 'ts_AAAAAAAAAAAAAAAA', role: 'remote' })
+    expect(JSON.parse(localStorage.getItem('mjh_together_joined_v1:u2'))).toMatchObject({ id: 'ts_AAAAAAAAAAAAAAAA', role: 'remote' })
     expect(host.querySelector('[data-open-trainer]')).not.toBeNull()
+  })
+
+  it('the host has not let them in yet: it says so, and keeps the session for the trainer to wait on', async () => {
+    api.mockResolvedValueOnce({ ok: true, joined: false, host: 'Michael' }).mockResolvedValueOnce({ ok: true, joined: false, waiting: true, id: 'ts_AAAAAAAAAAAAAAAA', host: 'Michael' })
+    await mount('ABC234', { canTrain: true })
+    await act(async () => { host.querySelector('[data-join]').click() })
+    await act(async () => { await Promise.resolve() })
+    expect(host.querySelector('[data-waiting]').textContent).toContain('Waiting for Michael to let you in.')
+    expect(host.querySelector('[data-joined]')).toBeNull()
+    expect(JSON.parse(localStorage.getItem('mjh_together_joined_v1:u2'))).toMatchObject({ id: 'ts_AAAAAAAAAAAAAAAA', role: 'remote', code: 'ABC234' })
   })
 
   it('a phone that cannot run the trainer says so instead of offering it', async () => {
