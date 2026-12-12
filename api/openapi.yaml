@@ -6796,242 +6796,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
-  /api/partner/sessions:
-    post:
-      tags: [data]
-      operationId: partnerSessionCreate
-      summary: 'Partner session: start one (the host)'
-      description: >-
-        MJH Training fork (docs/dev/vitruvian.md, "Partner sessions"). For an admin or someone with
-        "May use the Vitruvian" only. Starts a short-lived session on the host's device: friends join
-        it from their own phone with the 6-character `code` (or the QR of `url`), and the host's
-        device may then save each joined friend's sets into the friend's own history. It lasts 3
-        hours at most and ends when the host ends it or starts another. Sessions live in the
-        server's memory: a restart ends them. Audit event `partner.create` (the session id only).
-        Budget `partner.host` (30 an hour).
-      requestBody:
-        content:
-          application/json:
-            schema: { type: object }
-      responses:
-        '200':
-          description: The session.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PartnerSession' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403':
-          description: '`not-allowed`: neither an admin nor allowed to use the Vitruvian.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '429':
-          description: '`rate-limited`, with `retryAfter` and a `Retry-After` header.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-
-  /api/partner/sessions/{id}:
-    get:
-      tags: [data]
-      operationId: partnerSessionGet
-      summary: 'Partner session: who joined (the host)'
-      description: >-
-        The host's own session: who joined, by first name, with the unit their weights are logged
-        in. Nothing else of theirs. `ended` is true once the host ended it or it expired.
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string, pattern: '^ps_[A-Za-z0-9_-]{16}$' }
-      responses:
-        '200':
-          description: The session.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PartnerSession' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403':
-          description: '`not-allowed`, or `not-host`: someone else''s session.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '404':
-          description: '`no-session`.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-
-  /api/partner/sessions/join:
-    post:
-      tags: [data]
-      operationId: partnerSessionJoin
-      summary: 'Partner session: join by code (the friend, on their own phone)'
-      description: >-
-        Any signed-in person. Without `confirm` it only answers whose session the code belongs to
-        (`host`, a first name) and joins nothing, so the app can show the consent line first:
-        "Your sets on <host>'s screen will be saved to your history until this session ends."
-        With `confirm: true` it joins: that is the consent, and it lasts until the session ends. At
-        most 5 people join one session. The code is case-insensitive. Wrong codes count against the
-        caller's account and address and pause them after 10; budget `partner.join` (60 an hour).
-        Audit event `partner.join` (the session id only).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [code]
-              properties:
-                code: { type: string, description: The 6-character code. }
-                confirm: { type: boolean, description: 'true to join; otherwise only a preview.' }
-      responses:
-        '200':
-          description: The preview, or joined.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok: { type: boolean, const: true }
-                  joined: { type: boolean }
-                  id: { type: string, description: 'The session id (once joined).' }
-                  host: { type: string, description: The host's first name. }
-                  expires: { type: integer, description: 'When it ends at the latest (ms).' }
-        '400':
-          description: '`self`: your own session.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '404':
-          description: '`no-session`: no live session has that code.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '409':
-          description: '`full`: 5 people joined already.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '429':
-          description: '`rate-limited`, with `retryAfter` and a `Retry-After` header.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-
-  /api/partner/sessions/{id}/workouts:
-    post:
-      tags: [data]
-      operationId: partnerSessionLog
-      summary: 'Partner session: save a joined friend''s set (the host)'
-      description: >-
-        The host's device saves one finished set of a friend who joined this live session into the
-        friend's own history: the workout as POST /api/trainer/member/workouts takes it (one entry,
-        one set, `src` and a `vitruvian` settings object, weights in the friend's unit), through
-        the same steps as a PUT /api/data (the sync stamps, one revision further), labelled
-        `_by: {kind: "partner", id, name}` with the host's first name. The friend's devices merge it
-        on their next check. Idempotent by `workout.id`: the same id again answers 200 with
-        `duplicate: true` and writes nothing; an id the friend removed since answers 409
-        `deleted`. Budget `partner.log` (300 an hour).
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string, pattern: '^ps_[A-Za-z0-9_-]{16}$' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [uid, workout]
-              properties:
-                uid: { type: string, description: 'The friend''s user id, from GET /api/partner/sessions/{id}.' }
-                workout: { type: object, description: 'As POST /api/trainer/member/workouts.' }
-      responses:
-        '200':
-          description: Saved, or saved before.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok: { type: boolean, const: true }
-                  id: { type: string }
-                  duplicate: { type: boolean }
-        '400':
-          description: '`bad-op`: the workout does not fit.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403':
-          description: '`not-host`, `not-allowed`, `ended` (ended or expired), `not-joined`, or `self` (the host''s own sets go through their app).'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '404':
-          description: '`no-session`.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '409':
-          description: '`deleted` (removed by the friend since) or `not-synced` (the friend never synced).'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '413':
-          description: '`too-big`.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '429':
-          description: '`rate-limited`.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '503':
-          description: '`state-unreadable`: retry later with the same id.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-
-  /api/partner/sessions/{id}/end:
-    post:
-      tags: [data]
-      operationId: partnerSessionEnd
-      summary: 'Partner session: end it (the host)'
-      description: >-
-        Ends the host's session: nothing more is saved for anyone in it, and its code joins nobody.
-        Audit event `partner.end` (the session id only).
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string, pattern: '^ps_[A-Za-z0-9_-]{16}$' }
-      responses:
-        '200':
-          description: Ended.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok: { type: boolean, const: true }
-                  id: { type: string }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403':
-          description: '`not-host` or `not-allowed`.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '404':
-          description: '`no-session`.'
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-
   /api/together/sessions:
     post:
       tags: [data]
@@ -7114,12 +6878,16 @@ paths:
       operationId: togetherJoin
       summary: 'Together session: join by code'
       description: >-
-        Without `confirm`: whose session it is (`host`, a first name), joins nothing. With `confirm: true`:
-        asks to join as a remote person and waits (`waiting: true`, the id) until the host lets them in
-        (`/admit`; at most 4 from home, 8 waiting); asking again after "Not now" is a new request. Someone
-        already in gets `joined: true` and their opaque key (`you`). The host's own account answers
-        `self: true` with the id (the house iPad or the TV page reads the session as the host). Wrong codes
-        back off per address and account. Audit event `together.ask`. Budget `together.join`.
+        One code for the studio and home. Without `confirm`: whose session it is (`host`, a first name), joins
+        nothing. With `confirm: true`: asks to join and waits (`waiting: true`, the id) until the host lets
+        them in (`/admit`). `where` is the joiner's own answer: `studio` ("I'm here in the studio": they take
+        turns on the host's machine, and the host's device may save their sets into their own history with
+        `/workouts`; at most 5) or `home` (their own machine at home; at most 4). Absent means `home` (apps
+        from before). Changing it before the host answers keeps the request. At most 8 waiting; asking again
+        after "Not now" is a new request. Someone already in gets `joined: true`, `where` and, from home,
+        their opaque key (`you`). The host's own account answers `self: true` with the id (the house iPad or
+        the TV page reads the session as the host). Wrong codes back off per address and account. Audit
+        event `together.ask`. Budget `together.join`. The old `#/partner/<code>` links open this join.
       requestBody:
         required: true
         content:
@@ -7130,6 +6898,7 @@ paths:
               properties:
                 code: { type: string }
                 confirm: { type: boolean }
+                where: { type: string, enum: [studio, home], description: 'Where the joiner is. Default `home`.' }
       responses:
         '200':
           description: Whose session, and whether you are in.
@@ -7144,6 +6913,7 @@ paths:
                   self: { type: boolean }
                   id: { type: string }
                   you: { type: string }
+                  where: { type: string, enum: [studio, home] }
                   host: { type: string }
                   expires: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -7411,8 +7181,10 @@ paths:
       summary: 'Together session: let someone in, or not now (the host)'
       description: >-
         `{wk, admit}`: `wk` is a waiting person's key from the host's snapshot (`waiting`). `admit: true`
-        lets them in as a remote person at the end of the order; `false` ("Not now") tells them so, and they
-        may ask again. Until let in, a person is in no list, board, order or TV. Audit events
+        lets them in where they said they are (never changed here): from home, as a remote person at the end
+        of the order; in the studio, into the host's `joiners` (the host's device adds them to its rotation,
+        and from then on the session's studio people carry them). `false` ("Not now") tells them so, and
+        they may ask again. Until let in, a person is in no list, board, order or TV. Audit events
         `together.join` / `together.decline`. Budget `together.host.update`.
       parameters:
         - name: id
@@ -7452,7 +7224,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: '`full` (4 from home already).'
+          description: '`full` (4 from home, or 5 in the studio, already).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -7527,13 +7299,93 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/together/sessions/{id}/workouts:
+    post:
+      tags: [data]
+      operationId: togetherSessionLog
+      summary: 'Together session: save a studio joiner''s set into their history (the host)'
+      description: >-
+        The old partner session's write (owner, 2026-12-11: one code). The host's device saves one finished
+        set of someone let in to the STUDIO (`where: studio`, in the host's `joiners`) into that person's own
+        history, while the session is live: the workout as POST /api/trainer/member/workouts takes it (one
+        entry, one set, `src` and a `vitruvian` settings object, weights in their unit), through the same
+        steps as a PUT /api/data (the sync stamps, one revision further), labelled `_by: {kind: "partner", id,
+        name}` with the host's first name. Their devices merge it on their next check. Idempotent by
+        `workout.id`: the same id again answers 200 with `duplicate: true` and writes nothing; an id they
+        removed since answers 409 `deleted`. Never for someone from home (their own phone files their sets),
+        someone waiting, or someone who left: `not-joined`. Budget `together.log` (300 an hour).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uid, workout]
+              properties:
+                uid: { type: string, description: 'The studio joiner''s id, from the host''s snapshot (`joiners`).' }
+                workout: { type: object, description: 'As POST /api/trainer/member/workouts.' }
+      responses:
+        '200':
+          description: Saved, or saved before.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+                  id: { type: string }
+                  duplicate: { type: boolean }
+        '400':
+          description: '`bad-op`: the workout does not fit.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`not-host`, `not-allowed`, `ended` (ended or expired), `not-joined`, or `self` (the host''s own sets go through their app).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`no-session` (also for anyone not in it).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: '`deleted` (removed by them since) or `not-synced` (they never synced).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413':
+          description: '`too-big`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate-limited`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: '`state-unreadable`: retry later with the same id.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/together/sessions/{id}/leave:
     post:
       tags: [data]
       operationId: togetherSessionLeave
-      summary: 'Together session: leave (a remote person)'
+      summary: 'Together session: leave (someone who joined)'
       description: >-
-        Out of the order; sets already on the board stay there until the session ends. Audit event `together.leave`.
+        From home: out of the order; sets already on the board stay there until the session ends. In the studio:
+        out of the host's `joiners`, and nothing more is saved into their history. Waiting: the request is
+        taken back. Audit event `together.leave`.
       parameters:
         - name: id
           in: path
@@ -7809,11 +7661,13 @@ components:
         host: { type: string, description: The host's first name. }
         role:
           type: string
-          enum: [host, remote, waiting, declined]
+          enum: [host, remote, studio, waiting, declined]
           description: >-
-            `waiting`: asked to join, the host has not answered; `declined`: the host said "Not now". Both
-            see only `host` and `ended`; every list is empty.
-        you: { type: [string, 'null'], description: Your key (remote people). }
+            `remote`: let in from home; `studio`: let in to take turns on the host's machine. `waiting`: asked
+            to join, the host has not answered; `declined`: the host said "Not now". Both see only `host`,
+            `ended` and `where`; every list is empty.
+        where: { type: string, enum: [studio, home], description: Waiting or declined only, where they said they are. }
+        you: { type: [string, 'null'], description: 'Your key: from home, always; in the studio, your studio row once the host''s rotation has you.' }
         code: { type: string, description: The host only. }
         url: { type: string, description: The host only. }
         waiting:
@@ -7825,6 +7679,18 @@ components:
               wk: { type: string }
               name: { type: string }
               at: { type: integer }
+              where: { type: string, enum: [studio, home] }
+        joiners:
+          type: array
+          description: >-
+            The host only. People let in to the studio: the host's device adds them to its rotation by `id` and
+            may save their sets into their own history (`/workouts`). First name and unit only.
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              firstName: { type: string }
+              unit: { type: string, enum: [kg, lb] }
         people:
           type: array
           items:
@@ -8539,24 +8405,6 @@ components:
         setsTotal: { type: integer }
         startedAt: { type: number }
         updatedAt: { type: number }
-
-    PartnerSession:
-      type: object
-      description: A partner session as its host sees it (MJH Training fork).
-      properties:
-        id: { type: string }
-        code: { type: string, description: The 6-character code friends join with. }
-        url: { type: string, description: 'The join link: `<origin>/#/partner/<code>`, also shown as a QR.' }
-        expires: { type: integer, description: When it ends at the latest (ms since 1970). }
-        ended: { type: boolean }
-        people:
-          type: array
-          items:
-            type: object
-            properties:
-              id: { type: string }
-              firstName: { type: string }
-              unit: { type: string, enum: [kg, lb] }
 
     AdminUserDetail:
       type: object

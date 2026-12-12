@@ -25,16 +25,13 @@ export const BUDGETS = {
   'library.edit': { max: 60, windowMs: H },
   'library.report': { max: 10, windowMs: H },
   'library.import': { max: 120, windowMs: H },
-  // Partner sessions on the Vitruvian (MJH Training fork, partner-sessions.js)
-  'partner.host': { max: 30, windowMs: H },           // sessions started
-  'partner.join': { max: 60, windowMs: H },           // join attempts (wrong codes also back off)
-  'partner.log': { max: 300, windowMs: H },           // sets saved into a friend's history
   // Together sessions (MJH Training fork, together.js, docs/dev/partner-session.md)
   'together.host': { max: 30, windowMs: H },          // sessions started
   'together.join': { max: 60, windowMs: H },          // join attempts (wrong codes also back off)
   'together.host.update': { max: 1800, windowMs: H }, // the studio people, the order, the turn
   'together.live': { max: 7200, windowMs: H },        // live counts: about one a second, two hours
   'together.result': { max: 900, windowMs: H },       // finished sets
+  'together.log': { max: 300, windowMs: H },          // sets saved into a studio joiner's history (was partner.log)
   'me.liveName': { max: 60, windowMs: H },            // "Show my first name in live classes"
   // Welcome invites (MJH Training fork): a client's link with their plan, a studio's front-desk code
   'welcome.admin': { max: 100, windowMs: 24 * H },    // new client / studio invites per admin per day

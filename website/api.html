@@ -337,7 +337,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.6</span>
-    <span>216 endpoints</span>
+    <span>212 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -2787,244 +2787,6 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
-<details class="ep" id="op-partnerSessionCreate">
-  <summary>
-    <span class="m post">POST</span>
-    <span class="ep-path"><code>/api/partner/sessions</code></span>
-    <span class="ep-chev" aria-hidden="true"></span>
-    <span class="ep-sum">Partner session: start one (the host)</span>
-  </summary>
-  <div class="ep-body">
-<p>MJH Training fork (docs/dev/vitruvian.md, &quot;Partner sessions&quot;). For an admin or someone with &quot;May use the Vitruvian&quot; only. Starts a short-lived session on the host's device: friends join it from their own phone with the 6-character <code>code</code> (or the QR of <code>url</code>), and the host's device may then save each joined friend's sets into the friend's own history. It lasts 3 hours at most and ends when the host ends it or starts another. Sessions live in the server's memory: a restart ends them. Audit event <code>partner.create</code> (the session id only). Budget <code>partner.host</code> (30 an hour).</p>
-    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
-
-<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p>
-    <p class="ep-h">Responses</p>
-    <div class="ptab">
-  <div class="prow rrow">
-    <span class="r-code s2">200</span>
-    <span class="p-desc">The session.<span class="r-sig"><a href="#schema-PartnerSession">PartnerSession</a></span></span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">401</span>
-    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">403</span>
-    <span class="p-desc"><code>not-allowed</code>: neither an admin nor allowed to use the Vitruvian.</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">429</span>
-    <span class="p-desc"><code>rate-limited</code>, with <code>retryAfter</code> and a <code>Retry-After</code> header.</span>
-  </div>
-    </div>
-  </div>
-</details>
-
-<details class="ep" id="op-partnerSessionGet">
-  <summary>
-    <span class="m get">GET</span>
-    <span class="ep-path"><code>/api/partner/sessions/{id}</code></span>
-    <span class="ep-chev" aria-hidden="true"></span>
-    <span class="ep-sum">Partner session: who joined (the host)</span>
-  </summary>
-  <div class="ep-body">
-<p>The host's own session: who joined, by first name, with the unit their weights are logged in. Nothing else of theirs. <code>ended</code> is true once the host ended it or it expired.</p>
-    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
-<p class="ep-h">Query parameters</p><div class="ptab">
-  <div class="prow">
-    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
-    <span class="p-type">string</span>
-    <span class="p-desc"></span>
-  </div>
-</div>
-
-    <p class="ep-h">Responses</p>
-    <div class="ptab">
-  <div class="prow rrow">
-    <span class="r-code s2">200</span>
-    <span class="p-desc">The session.<span class="r-sig"><a href="#schema-PartnerSession">PartnerSession</a></span></span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">401</span>
-    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">403</span>
-    <span class="p-desc"><code>not-allowed</code>, or <code>not-host</code>: someone else's session.</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">404</span>
-    <span class="p-desc"><code>no-session</code>.</span>
-  </div>
-    </div>
-  </div>
-</details>
-
-<details class="ep" id="op-partnerSessionJoin">
-  <summary>
-    <span class="m post">POST</span>
-    <span class="ep-path"><code>/api/partner/sessions/join</code></span>
-    <span class="ep-chev" aria-hidden="true"></span>
-    <span class="ep-sum">Partner session: join by code (the friend, on their own phone)</span>
-  </summary>
-  <div class="ep-body">
-<p>Any signed-in person. Without <code>confirm</code> it only answers whose session the code belongs to (<code>host</code>, a first name) and joins nothing, so the app can show the consent line first: &quot;Your sets on &lt;host&gt;'s screen will be saved to your history until this session ends.&quot; With <code>confirm: true</code> it joins: that is the consent, and it lasts until the session ends. At most 5 people join one session. The code is case-insensitive. Wrong codes count against the caller's account and address and pause them after 10; budget <code>partner.join</code> (60 an hour). Audit event <code>partner.join</code> (the session id only).</p>
-    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
-
-<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
-  <div class="prow">
-    <span class="p-name">code<em class="p-req" title="required">required</em></span>
-    <span class="p-type">string</span>
-    <span class="p-desc">The 6-character code.</span>
-  </div>
-  <div class="prow">
-    <span class="p-name">confirm</span>
-    <span class="p-type">boolean</span>
-    <span class="p-desc">true to join; otherwise only a preview.</span>
-  </div>
-</div>
-    <p class="ep-h">Responses</p>
-    <div class="ptab">
-  <div class="prow rrow">
-    <span class="r-code s2">200</span>
-    <span class="p-desc">The preview, or joined.<span class="r-sig">{ ok: always true, joined: boolean, id: string, host: string, expires: integer }</span></span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">400</span>
-    <span class="p-desc"><code>self</code>: your own session.</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">401</span>
-    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">404</span>
-    <span class="p-desc"><code>no-session</code>: no live session has that code.</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">409</span>
-    <span class="p-desc"><code>full</code>: 5 people joined already.</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">429</span>
-    <span class="p-desc"><code>rate-limited</code>, with <code>retryAfter</code> and a <code>Retry-After</code> header.</span>
-  </div>
-    </div>
-  </div>
-</details>
-
-<details class="ep" id="op-partnerSessionLog">
-  <summary>
-    <span class="m post">POST</span>
-    <span class="ep-path"><code>/api/partner/sessions/{id}/workouts</code></span>
-    <span class="ep-chev" aria-hidden="true"></span>
-    <span class="ep-sum">Partner session: save a joined friend's set (the host)</span>
-  </summary>
-  <div class="ep-body">
-<p>The host's device saves one finished set of a friend who joined this live session into the friend's own history: the workout as POST /api/trainer/member/workouts takes it (one entry, one set, <code>src</code> and a <code>vitruvian</code> settings object, weights in the friend's unit), through the same steps as a PUT /api/data (the sync stamps, one revision further), labelled <code>_by: {kind: &quot;partner&quot;, id, name}</code> with the host's first name. The friend's devices merge it on their next check. Idempotent by <code>workout.id</code>: the same id again answers 200 with <code>duplicate: true</code> and writes nothing; an id the friend removed since answers 409 <code>deleted</code>. Budget <code>partner.log</code> (300 an hour).</p>
-    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
-<p class="ep-h">Query parameters</p><div class="ptab">
-  <div class="prow">
-    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
-    <span class="p-type">string</span>
-    <span class="p-desc"></span>
-  </div>
-</div>
-<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
-  <div class="prow">
-    <span class="p-name">uid<em class="p-req" title="required">required</em></span>
-    <span class="p-type">string</span>
-    <span class="p-desc">The friend's user id, from GET /api/partner/sessions/{id}.</span>
-  </div>
-  <div class="prow">
-    <span class="p-name">workout<em class="p-req" title="required">required</em></span>
-    <span class="p-type">object</span>
-    <span class="p-desc">As POST /api/trainer/member/workouts.</span>
-  </div>
-</div>
-    <p class="ep-h">Responses</p>
-    <div class="ptab">
-  <div class="prow rrow">
-    <span class="r-code s2">200</span>
-    <span class="p-desc">Saved, or saved before.<span class="r-sig">{ ok: always true, id: string, duplicate: boolean }</span></span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">400</span>
-    <span class="p-desc"><code>bad-op</code>: the workout does not fit.</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">401</span>
-    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">403</span>
-    <span class="p-desc"><code>not-host</code>, <code>not-allowed</code>, <code>ended</code> (ended or expired), <code>not-joined</code>, or <code>self</code> (the host's own sets go through their app).</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">404</span>
-    <span class="p-desc"><code>no-session</code>.</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">409</span>
-    <span class="p-desc"><code>deleted</code> (removed by the friend since) or <code>not-synced</code> (the friend never synced).</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">413</span>
-    <span class="p-desc"><code>too-big</code>.</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">429</span>
-    <span class="p-desc"><code>rate-limited</code>.</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s5">503</span>
-    <span class="p-desc"><code>state-unreadable</code>: retry later with the same id.</span>
-  </div>
-    </div>
-  </div>
-</details>
-
-<details class="ep" id="op-partnerSessionEnd">
-  <summary>
-    <span class="m post">POST</span>
-    <span class="ep-path"><code>/api/partner/sessions/{id}/end</code></span>
-    <span class="ep-chev" aria-hidden="true"></span>
-    <span class="ep-sum">Partner session: end it (the host)</span>
-  </summary>
-  <div class="ep-body">
-<p>Ends the host's session: nothing more is saved for anyone in it, and its code joins nobody. Audit event <code>partner.end</code> (the session id only).</p>
-    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
-<p class="ep-h">Query parameters</p><div class="ptab">
-  <div class="prow">
-    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
-    <span class="p-type">string</span>
-    <span class="p-desc"></span>
-  </div>
-</div>
-
-    <p class="ep-h">Responses</p>
-    <div class="ptab">
-  <div class="prow rrow">
-    <span class="r-code s2">200</span>
-    <span class="p-desc">Ended.<span class="r-sig">{ ok: always true, id: string }</span></span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">401</span>
-    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">403</span>
-    <span class="p-desc"><code>not-host</code> or <code>not-allowed</code>.</span>
-  </div>
-  <div class="prow rrow">
-    <span class="r-code s4">404</span>
-    <span class="p-desc"><code>no-session</code>.</span>
-  </div>
-    </div>
-  </div>
-</details>
-
 <details class="ep" id="op-togetherSessionCreate">
   <summary>
     <span class="m post">POST</span>
@@ -3067,7 +2829,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Together session: join by code</span>
   </summary>
   <div class="ep-body">
-<p>Without <code>confirm</code>: whose session it is (<code>host</code>, a first name), joins nothing. With <code>confirm: true</code>: asks to join as a remote person and waits (<code>waiting: true</code>, the id) until the host lets them in (<code>/admit</code>; at most 4 from home, 8 waiting); asking again after &quot;Not now&quot; is a new request. Someone already in gets <code>joined: true</code> and their opaque key (<code>you</code>). The host's own account answers <code>self: true</code> with the id (the house iPad or the TV page reads the session as the host). Wrong codes back off per address and account. Audit event <code>together.ask</code>. Budget <code>together.join</code>.</p>
+<p>One code for the studio and home. Without <code>confirm</code>: whose session it is (<code>host</code>, a first name), joins nothing. With <code>confirm: true</code>: asks to join and waits (<code>waiting: true</code>, the id) until the host lets them in (<code>/admit</code>). <code>where</code> is the joiner's own answer: <code>studio</code> (&quot;I'm here in the studio&quot;: they take turns on the host's machine, and the host's device may save their sets into their own history with <code>/workouts</code>; at most 5) or <code>home</code> (their own machine at home; at most 4). Absent means <code>home</code> (apps from before). Changing it before the host answers keeps the request. At most 8 waiting; asking again after &quot;Not now&quot; is a new request. Someone already in gets <code>joined: true</code>, <code>where</code> and, from home, their opaque key (<code>you</code>). The host's own account answers <code>self: true</code> with the id (the house iPad or the TV page reads the session as the host). Wrong codes back off per address and account. Audit event <code>together.ask</code>. Budget <code>together.join</code>. The old <code>#/partner/&lt;code&gt;</code> links open this join.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
@@ -3081,12 +2843,17 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-type">boolean</span>
     <span class="p-desc"></span>
   </div>
+  <div class="prow">
+    <span class="p-name">where</span>
+    <span class="p-type">&quot;studio&quot; | &quot;home&quot;</span>
+    <span class="p-desc">Where the joiner is. Default <code>home</code>.</span>
+  </div>
 </div>
     <p class="ep-h">Responses</p>
     <div class="ptab">
   <div class="prow rrow">
     <span class="r-code s2">200</span>
-    <span class="p-desc">Whose session, and whether you are in.<span class="r-sig">{ ok: boolean, joined: boolean, waiting: boolean, self: boolean, id: string, you: string, host: string, expires: integer }</span></span>
+    <span class="p-desc">Whose session, and whether you are in.<span class="r-sig">{ ok: boolean, joined: boolean, waiting: boolean, self: boolean, id: string, you: string, where: &quot;studio&quot; | &quot;home&quot;, host: string, expires: integer }</span></span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -3403,7 +3170,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Together session: let someone in, or not now (the host)</span>
   </summary>
   <div class="ep-body">
-<p><code>{wk, admit}</code>: <code>wk</code> is a waiting person's key from the host's snapshot (<code>waiting</code>). <code>admit: true</code> lets them in as a remote person at the end of the order; <code>false</code> (&quot;Not now&quot;) tells them so, and they may ask again. Until let in, a person is in no list, board, order or TV. Audit events <code>together.join</code> / <code>together.decline</code>. Budget <code>together.host.update</code>.</p>
+<p><code>{wk, admit}</code>: <code>wk</code> is a waiting person's key from the host's snapshot (<code>waiting</code>). <code>admit: true</code> lets them in where they said they are (never changed here): from home, as a remote person at the end of the order; in the studio, into the host's <code>joiners</code> (the host's device adds them to its rotation, and from then on the session's studio people carry them). <code>false</code> (&quot;Not now&quot;) tells them so, and they may ask again. Until let in, a person is in no list, board, order or TV. Audit events <code>together.join</code> / <code>together.decline</code>. Budget <code>together.host.update</code>.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Query parameters</p><div class="ptab">
   <div class="prow">
@@ -3448,7 +3215,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow rrow">
     <span class="r-code s4">409</span>
-    <span class="p-desc"><code>full</code> (4 from home already).</span>
+    <span class="p-desc"><code>full</code> (4 from home, or 5 in the studio, already).</span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">429</span>
@@ -3521,15 +3288,86 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
+<details class="ep" id="op-togetherSessionLog">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/together/sessions/{id}/workouts</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Together session: save a studio joiner's set into their history (the host)</span>
+  </summary>
+  <div class="ep-body">
+<p>The old partner session's write (owner, 2026-12-11: one code). The host's device saves one finished set of someone let in to the STUDIO (<code>where: studio</code>, in the host's <code>joiners</code>) into that person's own history, while the session is live: the workout as POST /api/trainer/member/workouts takes it (one entry, one set, <code>src</code> and a <code>vitruvian</code> settings object, weights in their unit), through the same steps as a PUT /api/data (the sync stamps, one revision further), labelled <code>_by: {kind: &quot;partner&quot;, id, name}</code> with the host's first name. Their devices merge it on their next check. Idempotent by <code>workout.id</code>: the same id again answers 200 with <code>duplicate: true</code> and writes nothing; an id they removed since answers 409 <code>deleted</code>. Never for someone from home (their own phone files their sets), someone waiting, or someone who left: <code>not-joined</code>. Budget <code>together.log</code> (300 an hour).</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Query parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">uid<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">The studio joiner's id, from the host's snapshot (<code>joiners</code>).</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workout<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc">As POST /api/trainer/member/workouts.</span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Saved, or saved before.<span class="r-sig">{ ok: always true, id: string, duplicate: boolean }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-op</code>: the workout does not fit.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc"><code>not-host</code>, <code>not-allowed</code>, <code>ended</code> (ended or expired), <code>not-joined</code>, or <code>self</code> (the host's own sets go through their app).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc"><code>no-session</code> (also for anyone not in it).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>deleted</code> (removed by them since) or <code>not-synced</code> (they never synced).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">413</span>
+    <span class="p-desc"><code>too-big</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc"><code>rate-limited</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s5">503</span>
+    <span class="p-desc"><code>state-unreadable</code>: retry later with the same id.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
 <details class="ep" id="op-togetherSessionLeave">
   <summary>
     <span class="m post">POST</span>
     <span class="ep-path"><code>/api/together/sessions/{id}/leave</code></span>
     <span class="ep-chev" aria-hidden="true"></span>
-    <span class="ep-sum">Together session: leave (a remote person)</span>
+    <span class="ep-sum">Together session: leave (someone who joined)</span>
   </summary>
   <div class="ep-body">
-<p>Out of the order; sets already on the board stay there until the session ends. Audit event <code>together.leave</code>.</p>
+<p>From home: out of the order; sets already on the board stay there until the session ends. In the studio: out of the host's <code>joiners</code>, and nothing more is saved into their history. Waiting: the request is taken back. Audit event <code>together.leave</code>.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Query parameters</p><div class="ptab">
   <div class="prow">
@@ -9439,13 +9277,18 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow">
     <span class="p-name">role</span>
-    <span class="p-type">&quot;host&quot; | &quot;remote&quot; | &quot;waiting&quot; | &quot;declined&quot;</span>
-    <span class="p-desc"><code>waiting</code>: asked to join, the host has not answered; <code>declined</code>: the host said &quot;Not now&quot;. Both see only <code>host</code> and <code>ended</code>; every list is empty.</span>
+    <span class="p-type">&quot;host&quot; | &quot;remote&quot; | &quot;studio&quot; | &quot;waiting&quot; | &quot;declined&quot;</span>
+    <span class="p-desc"><code>remote</code>: let in from home; <code>studio</code>: let in to take turns on the host's machine. <code>waiting</code>: asked to join, the host has not answered; <code>declined</code>: the host said &quot;Not now&quot;. Both see only <code>host</code>, <code>ended</code> and <code>where</code>; every list is empty.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">where</span>
+    <span class="p-type">&quot;studio&quot; | &quot;home&quot;</span>
+    <span class="p-desc">Waiting or declined only</span>
   </div>
   <div class="prow">
     <span class="p-name">you</span>
     <span class="p-type">string | null</span>
-    <span class="p-desc">Your key (remote people).</span>
+    <span class="p-desc">Your key: from home, always; in the studio, your studio row once the host's rotation has you.</span>
   </div>
   <div class="prow">
     <span class="p-name">code</span>
@@ -9475,6 +9318,31 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">waiting[].at</span>
     <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">waiting[].where</span>
+    <span class="p-type">&quot;studio&quot; | &quot;home&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">joiners</span>
+    <span class="p-type">object[]</span>
+    <span class="p-desc">The host only. People let in to the studio: the host's device adds them to its rotation by <code>id</code> and may save their sets into their own history (<code>/workouts</code>). First name and unit only.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">joiners[].id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">joiners[].firstName</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">joiners[].unit</span>
+    <span class="p-type">&quot;kg&quot; | &quot;lb&quot;</span>
     <span class="p-desc"></span>
   </div>
   <div class="prow">
@@ -11328,64 +11196,6 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">updatedAt</span>
     <span class="p-type">number</span>
-    <span class="p-desc"></span>
-  </div>
-</div>
-  </div>
-</details>
-
-<details class="ep sch" id="schema-PartnerSession">
-  <summary>
-    <span class="sch-name"><code>PartnerSession</code></span>
-    <span class="ep-chev" aria-hidden="true"></span>
-    <span class="ep-sum">A partner session as its host sees it (MJH Training fork).</span>
-  </summary>
-  <div class="ep-body">
-
-<div class="ptab">
-  <div class="prow">
-    <span class="p-name">id</span>
-    <span class="p-type">string</span>
-    <span class="p-desc"></span>
-  </div>
-  <div class="prow">
-    <span class="p-name">code</span>
-    <span class="p-type">string</span>
-    <span class="p-desc">The 6-character code friends join with.</span>
-  </div>
-  <div class="prow">
-    <span class="p-name">url</span>
-    <span class="p-type">string</span>
-    <span class="p-desc">The join link: <code>&lt;origin&gt;/#/partner/&lt;code&gt;</code>, also shown as a QR.</span>
-  </div>
-  <div class="prow">
-    <span class="p-name">expires</span>
-    <span class="p-type">integer</span>
-    <span class="p-desc">When it ends at the latest (ms since 1970).</span>
-  </div>
-  <div class="prow">
-    <span class="p-name">ended</span>
-    <span class="p-type">boolean</span>
-    <span class="p-desc"></span>
-  </div>
-  <div class="prow">
-    <span class="p-name">people</span>
-    <span class="p-type">object[]</span>
-    <span class="p-desc"></span>
-  </div>
-  <div class="prow">
-    <span class="p-name">people[].id</span>
-    <span class="p-type">string</span>
-    <span class="p-desc"></span>
-  </div>
-  <div class="prow">
-    <span class="p-name">people[].firstName</span>
-    <span class="p-type">string</span>
-    <span class="p-desc"></span>
-  </div>
-  <div class="prow">
-    <span class="p-name">people[].unit</span>
-    <span class="p-type">&quot;kg&quot; | &quot;lb&quot;</span>
     <span class="p-desc"></span>
   </div>
 </div>

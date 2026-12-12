@@ -268,7 +268,8 @@ test('joining needs the host: a waiting person sees only the host, and is nowher
   await call('u_tim', 'POST', '/api/together/join', { code, confirm: true });
   const host = (await call('u_host', 'GET', S(id))).body;
   assert.equal(host.waiting.length, 1);
-  assert.deepEqual(Object.keys(host.waiting[0]).sort(), ['at', 'name', 'wk']);
+  assert.deepEqual(Object.keys(host.waiting[0]).sort(), ['at', 'name', 'where', 'wk']);
+  assert.equal(host.waiting[0].where, 'home');
   assert.equal(host.waiting[0].name, 'Tim');
   // Nowhere else: not in the people, the order, either board, or anyone else's answer.
   assert.equal(host.people.some(p => p.name === 'Tim'), false);
