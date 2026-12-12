@@ -8,6 +8,8 @@ vi.mock('../lib/mobile.js', () => ({ MOBILE: true }))
 vi.mock('../lib/demo.js', () => ({ DEMO: false }))
 vi.mock('../lib/channel.js', () => ({ getChannel: async () => mocks.channel }))
 vi.mock('../lib/update.js', async orig => ({ ...(await orig()), checkForUpdate: async () => mocks.info }))
+// Upstream's behaviour; the MJH build hides the card (brand.js HIDDEN.whatsNew), checked at the end.
+vi.mock('../brand.js', async orig => { const b = await orig(); return { ...b, HIDDEN: { ...b.HIDDEN, get whatsNew() { return mocks.hideWhatsNew === true } } } })
 vi.mock('../store/useUI.js', () => ({ useUI: { getState: () => ({ toast: mocks.toast, openSheet: mocks.openSheet }) } }))
 globalThis.__APP_VERSION__ = '1.4.6'
 
@@ -52,5 +54,14 @@ describe('the look on start', () => {
     await lookOnStart({ workouts: [], active: { id: 'a' } }, () => {})
     expect(mocks.openSheet).not.toHaveBeenCalled()
     expect(mocks.toast).not.toHaveBeenCalled()
+  })
+
+  it('MJH Training (HIDDEN.whatsNew): no release-notes card and no nudge', async () => {
+    mocks.hideWhatsNew = true
+    localStorage.setItem('gym_seen_version', '1.4.5')
+    await lookOnStart({ workouts: [{ id: 'w' }] }, () => {})
+    expect(mocks.openSheet).not.toHaveBeenCalled()
+    expect(mocks.toast).not.toHaveBeenCalled()
+    mocks.hideWhatsNew = false
   })
 })

@@ -7,6 +7,7 @@ import { MOBILE } from '../lib/mobile.js'
 import { DEMO } from '../lib/demo.js'
 import Icon from './Icon.jsx'
 import { Button } from './ui.jsx'
+import { HIDDEN } from '../brand.js'
 
 function WhatsNewSheet({ version, rows, close }) {
   return <>
@@ -38,7 +39,8 @@ let looked = false
  * own updates, a word that a newer version is out. Never in the demo or during a workout.
  */
 export async function lookOnStart(S, goAbout) {
-  if (looked || DEMO) return
+  // MJH Training: openGym's release notes are not this app's (brand.js HIDDEN.whatsNew).
+  if (looked || DEMO || HIDDEN.whatsNew) return
   looked = true
   if (S?.active) return
   if (takeWhatsNew(S, __APP_VERSION__)) { openWhatsNew(); return }

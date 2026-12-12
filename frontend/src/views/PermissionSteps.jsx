@@ -9,6 +9,7 @@ import { t } from '../lib/i18n.js'
 import { pendingSteps, markStepSeen } from '../lib/onboarding-perms.js'
 import Icon from '../components/Icon.jsx'
 import { Button } from '../components/ui.jsx'
+import { APP_NAME } from '../brand.js'
 
 // What each step says. Literal t() calls, so check-source-strings sees them; a new step adds its
 // own entry here and its check/request in onboarding-perms.js.
@@ -16,13 +17,13 @@ const COPY = {
   notifications: () => ({
     icon: 'bell',
     title: t('Never miss the end of a rest'),
-    body: t('openGym can tap you on the shoulder when a rest is over, even with the phone locked in your pocket.'),
+    body: t('{0} can tap you on the shoulder when a rest is over, even with the phone locked in your pocket.', APP_NAME),
     lines: [t('Rest timer, right on the lock screen'), t('Training reminders, only if you switch them on')],
   }),
   appleHealth: () => ({
     icon: 'heart',
     title: t('Your workouts in Apple Health'),
-    body: t('openGym can save every workout and weigh-in to Apple Health, and your Apple Watch can show your heart rate while you lift.'),
+    body: t('{0} can save every workout and weigh-in to Apple Health, and your Apple Watch can show your heart rate while you lift.', APP_NAME),
     lines: [t('Workouts and weigh-ins saved to Apple Health'), t('Heart rate per set on your Apple Watch'), t('Switch it off anytime in Settings')],
     foot: t('You can change it anytime in Settings.'),
   }),

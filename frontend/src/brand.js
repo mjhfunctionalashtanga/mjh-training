@@ -30,4 +30,5 @@ export const SUPPORT_URL = 'https://training.mjh.yoga/support/'
 // - nfc: a sticker holds an opengym.ch link, so a tap opens openGym, not this app.
 // - routineLinks: "Share with a friend" links go through opengym.ch/r the same way.
 // - garmin: the Garmin link talks to openGym's own Connect IQ watch app.
-export const HIDDEN = { appIcons: true, nfc: true, routineLinks: true, garmin: true }
+// - whatsNew: the "New in 1.4.6" card at start lists openGym's release notes, not this app's.
+export const HIDDEN = { appIcons: true, nfc: true, routineLinks: true, garmin: true, whatsNew: true }

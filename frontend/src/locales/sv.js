@@ -1368,6 +1368,7 @@ export default {
   'Sync this device to your own self-hosted openGym instead.': 'Synka den här enheten med din egen självhostade openGym i stället.',
   'Pair the mobile app': 'Parkoppla mobilappen',
   'Connect the openGym app on your phone to this account.': 'Anslut openGym-appen på din telefon till det här kontot.',
+  "Connect the {0} app on your phone to this account.": "Anslut {0}-appen på din telefon till det här kontot.",
   'On the openGym app, choose “Connect to my server”, then enter this address and the code below. It expires in 5 minutes.': 'Välj ”Anslut till min server” i openGym-appen och ange sedan den här adressen och koden nedan. Den går ut om 5 minuter.',
   'Enter your server address and the code': 'Ange serverns adress och koden',
   'Connected': 'Ansluten',
@@ -2651,6 +2652,7 @@ export default {
   'Training reminders, only if you switch them on': 'Träningspåminnelser, bara om du slår på dem',
   'You can change it anytime in your phone’s settings.': 'Du kan ändra det när du vill i telefonens inställningar.',
   'openGym can tap you on the shoulder when a rest is over, even with the phone locked in your pocket.': 'openGym kan knacka dig på axeln när vilan är slut, även med telefonen låst i fickan.',
+  "{0} can tap you on the shoulder when a rest is over, even with the phone locked in your pocket.": "{0} kan knacka dig på axeln när vilan är slut, även med telefonen låst i fickan.",
 
   // --- animation quality (store apps) ---
   'A good size for this screen.': 'En bra storlek för den här skärmen.',
@@ -2759,6 +2761,7 @@ export default {
   'What openGym already wrote can stay in Apple Health as your data, or be removed from it.': 'Det openGym redan har skrivit kan stanna i Apple Hälsa som din data, eller tas bort därifrån.',
   'Your workouts in Apple Health': 'Dina pass i Apple Hälsa',
   'openGym can save every workout and weigh-in to Apple Health, and your Apple Watch can show your heart rate while you lift.': 'openGym kan spara varje pass och vägning i Apple Hälsa, och din Apple Watch kan visa pulsen medan du lyfter.',
+  "{0} can save every workout and weigh-in to Apple Health, and your Apple Watch can show your heart rate while you lift.": "{0} kan spara varje pass och vägning i Apple Hälsa, och din Apple Watch kan visa pulsen medan du lyfter.",
   'Workouts and weigh-ins saved to Apple Health': 'Pass och vägningar sparas i Apple Hälsa',
   'Heart rate per set on your Apple Watch': 'Puls per set på din Apple Watch',
   'AirPods Pro 3 or Powerbeats Pro 2 in? Your iPhone measures the heart rate for every set, unless your Apple Watch is already on it.': 'AirPods Pro 3 eller Powerbeats Pro 2 i öronen? Din iPhone mäter pulsen för varje set, om inte din Apple Watch redan har koll på det.',
@@ -3452,6 +3455,7 @@ export default {
   "Strong, Hevy, FitNotes, GymMane or Apple Health body weight: import their export here.": "Strong, Hevy, FitNotes, GymMane eller kroppsvikt från Apple Health: importera deras export här.",
   "Syncing lives under your account. Tap back to Settings.": "Synk bor under ditt konto. Tryck tillbaka till Inställningar.",
   "Syncing your devices through your own openGym server lives under your account. No server? Everything still works on this device.": "Synk av dina enheter via din egen openGym-server bor under ditt konto. Ingen server? Allt fungerar ändå på den här enheten.",
+  "Syncing your devices through your own {0} server lives under your account. No server? Everything still works on this device.": "Synk av dina enheter via din egen {0}-server bor under ditt konto. Ingen server? Allt fungerar ändå på den här enheten.",
   "Tap Add and pick your new routine. The loop runs in that order.": "Tryck på Lägg till och välj din nya rutin. Loopen går i den ordningen.",
   "Tap Add exercise to pick what goes in.": "Tryck på Lägg till övning för att välja vad som ska med.",
   "Tap All weigh-ins.": "Tryck på Alla vägningar.",
