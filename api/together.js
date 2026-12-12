@@ -5,16 +5,27 @@
  * Vitruvian; this channel is display only.
  *
  *   POST /api/together/sessions                  the host starts one (ends any other of theirs)
- *   POST /api/together/join                      someone joins by code ({ code, confirm: true });
- *                                                without confirm it only says whose session it is
+ *   POST /api/together/join                      someone asks to join by code ({ code, confirm: true });
+ *                                                they wait until the host lets them in. Without
+ *                                                confirm it only says whose session it is
  *   GET  /api/together/sessions/{id}             the snapshot; ?since=<rev>&wait=<s> holds the
  *                                                answer up to `wait` seconds until something changes
  *   POST /api/together/sessions/{id}/people      the host: the studio people, the order, the class
  *   POST /api/together/sessions/{id}/turn        the host: whose turn it is ({ key } or { next })
+ *   POST /api/together/sessions/{id}/admit       the host: "Let in" or "Not now" ({ wk, admit })
  *   POST /api/together/sessions/{id}/live        the lifter's own device: the live count (or null)
  *   POST /api/together/sessions/{id}/results     the lifter's own device: one finished set
  *   POST /api/together/sessions/{id}/leave       a remote person leaves
  *   POST /api/together/sessions/{id}/end         the host ends it
+ *
+ * Joining needs the host's yes (owner, 2026-12-11): someone who asks waits ("pending") and is in
+ * no list, board, order or TV until the host lets them in; a waiting person's snapshot carries only
+ * the host's first name and that they wait (or were told "not now").
+ *
+ * Names (owner, 2026-12-11): people at home see a studio person's first name only when that person
+ * agreed ("Show my first name in live classes", their own account's `liveName`), or the host said so
+ * for them in this session (`nameOk`); else no name, only a number ("Studio lifter 2" on screen).
+ * Checked on every answer, so a switch turned off mid-class takes effect at once.
  *
  * Who may post for whom: the host for the studio people (the host's own device runs the studio
  * machine), a remote person for themselves only. Keys in every answer are opaque (s1, r1, ...),
@@ -26,13 +37,13 @@
  * count is memory only. At most 3 hours. Create, join, leave and end are audited with the session
  * id only; sets are not (one per set would flood the log). */
 import crypto from 'node:crypto';
-import { leaderboard } from './together-score.js';
+import { leaderboard, improvedBoard } from './together-score.js';
 
 export const TOGETHER = Object.freeze({
-  ttlMs: 3 * 3600000, codeLength: 6, maxRemote: 4, maxStudio: 6, maxResults: 120, waitMaxSec: 25, liveStaleMs: 30000,
+  ttlMs: 3 * 3600000, codeLength: 6, maxRemote: 4, maxStudio: 6, maxResults: 120, waitMaxSec: 25, liveStaleMs: 30000, maxPending: 8,
 });
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const TOGETHER_PATH = /^\/api\/together\/sessions\/(ts_[A-Za-z0-9_-]{16})(\/people|\/turn|\/live|\/results|\/leave|\/end)?$/;
+export const TOGETHER_PATH = /^\/api\/together\/sessions\/(ts_[A-Za-z0-9_-]{16})(\/people|\/turn|\/admit|\/live|\/results|\/leave|\/end)?$/;
 const MODES = new Set(['oldSchool', 'pump', 'tut', 'tutBeast', 'eccentricOnly', 'echo', 'justLift']);
 const PHASES = new Set(['countdown', 'calibrating', 'working']);
 const STATUS = new Set(['on', 'next', 'stations', 'rest', 'done']);
@@ -58,6 +69,10 @@ export function cleanResult(r) {
   const bpm = bounded(r.bpm, 30, 250, { int: true }); if (bpm !== null) out.bpm = bpm;
   const zone = bounded(r.zone, 1, 5, { int: true }); if (zone !== null) out.zone = zone;
   const sec = bounded(r.sec, 0, 900, { int: true }); if (sec !== null) out.sec = sec;
+  // "Most improved": the exercise, and the lifter's own best set of it before the session
+  // (reps × kg, both cables), worked out on their own phone. Optional.
+  if (typeof r.exId === 'string' && /^[A-Za-z0-9_.:-]{1,64}$/.test(r.exId)) out.exId = r.exId;
+  const best = bounded(r.best, 0, 1e6); if (best !== null && best > 0 && out.exId) out.best = best;
   return out;
 }
 
@@ -90,6 +105,8 @@ function cleanClass(c) {
 
 export function togetherRoutes({
   json, readBody, readSession, isAdmin, audit, origin, budgets, backoff, addressOf, userById,
+  /** Whether this account agreed to show its first name to people at home (its own switch). */
+  nameConsent = uid => userById(uid)?.liveName === true,
   store = { load: () => null, save: () => {} }, rand = crypto.randomBytes, now = () => Date.now(),
 }) {
   const sessions = new Map();
@@ -101,11 +118,16 @@ export function togetherRoutes({
   const toDisk = s => ({
     id: s.id, code: s.code, hostId: s.hostId, created: s.created, expires: s.expires, ended: s.ended, rev: s.rev, seq: s.seq,
     remote: [...s.remote.entries()], people: s.people, order: s.order, turn: s.turn, turnAt: s.turnAt, cls: s.cls,
-    results: [...s.results.entries()],
+    results: [...s.results.entries()], pending: [...s.pending.entries()], declined: [...s.declined], studioSeq: s.studioSeq,
   });
   // The revision jumps on a restart: live counts moved it on without a save, and a device that saw
   // a higher one must still see the next answer as new.
-  const fromDisk = d => ({ ...d, rev: (Number(d.rev) || 0) + 10000, remote: new Map(d.remote || []), results: new Map(d.results || []), live: new Map() });
+  const fromDisk = d => ({
+    ...d, rev: (Number(d.rev) || 0) + 10000, remote: new Map(d.remote || []), results: new Map(d.results || []), live: new Map(),
+    // Files from before host approval have neither: nobody waits.
+    pending: new Map(Array.isArray(d.pending) ? d.pending : []), declined: new Set(Array.isArray(d.declined) ? d.declined : []),
+    studioSeq: Number(d.studioSeq) || (d.people || []).filter(p => p?.where === 'studio').length,
+  });
   try {
     const kept = store.load();
     for (const d of Array.isArray(kept) ? kept : []) if (d && typeof d.id === 'string' && d.expires > now() && !d.ended) sessions.set(d.id, fromDisk(d));
@@ -134,11 +156,13 @@ export function togetherRoutes({
   const tooMany = (res, wait) => json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: wait }, { 'Retry-After': String(wait) });
   const gone = res => json(res, 404, { error: 'no such session', code: 'no-session' });
 
-  /** The person this user is in the session: 'host', a remote key, or null. */
-  const whoIn = (s, user) => (s.hostId === user.id ? 'host' : s.remote.has(user.id) ? s.remote.get(user.id).key : null);
+  /** The person this user is in the session: 'host', a remote key, 'pending', 'declined', or null. */
+  const whoIn = (s, user) => (s.hostId === user.id ? 'host' : s.remote.has(user.id) ? s.remote.get(user.id).key
+    : s.pending.has(user.id) ? 'pending' : s.declined.has(user.id) ? 'declined' : null);
+  const waiting = who => who === 'pending' || who === 'declined';
 
   /** The session behind req.togetherId, for its host or a joined person; null when answered. */
-  function member(req, res, { hostOnly = false } = {}) {
+  function member(req, res, { hostOnly = false, waitingToo = false } = {}) {
     const user = readSession(req);
     if (!user) { json(res, 401, { error: 'not signed in' }); return null; }
     const s = sessions.get(req.togetherId);
@@ -146,6 +170,7 @@ export function togetherRoutes({
     // Not yours: the same answer as no session at all.
     if (!s || !who) { gone(res); return null; }
     if (hostOnly && who !== 'host') { json(res, 403, { error: 'only the host does this', code: 'not-host' }); return null; }
+    if (waiting(who) && !waitingToo) { json(res, 403, { error: 'the host has not let you in', code: 'waiting' }); return null; }
     return { user, s, who };
   }
 
@@ -154,16 +179,33 @@ export function togetherRoutes({
     for (const [k, l] of s.live) if (now() - l.t <= TOGETHER.liveStaleMs) out[k] = l.v;
     return out;
   };
+  /** Whether people at home may see this studio person's first name: the host, their own yes, or the host's. */
+  const nameShown = (s, p) => p.where !== 'studio' || p.ref === s.hostId || p.nameOk === true || (!!p.ref && nameConsent(p.ref));
   const view = (s, who) => {
     const host = userById(s.hostId);
     const isHost = who === 'host';
-    const people = s.people.map(p => ({ key: p.key, name: p.name, where: p.where, ...(p.status ? { status: p.status } : {}), ...(p.station ? { station: p.station } : {}), ...(Number.isInteger(p.stationIndex) ? { stationIndex: p.stationIndex } : {}), ...(p.gone ? { gone: true } : {}), ...(isHost && p.ref ? { ref: p.ref } : {}) }));
+    // A person waiting for the host (or told "not now") sees only whose session it is.
+    if (waiting(who)) {
+      return {
+        id: s.id, rev: s.rev, ended: !live(s), expires: s.expires, host: firstName(host?.name), role: who === 'pending' ? 'waiting' : 'declined', you: null,
+        people: [], order: [], turn: null, turnAt: 0, cls: null, live: {}, board: [], improved: [],
+      };
+    }
+    // The names this viewer may see: all for the host, consented ones for people at home.
+    const people = s.people.map(p => {
+      const shown = isHost || nameShown(s, p);
+      return {
+        key: p.key, name: shown ? p.name : '', where: p.where, ...(p.where === 'studio' && p.num ? { num: p.num } : {}),
+        ...(p.status ? { status: p.status } : {}), ...(p.station ? { station: p.station } : {}), ...(Number.isInteger(p.stationIndex) ? { stationIndex: p.stationIndex } : {}),
+        ...(p.gone ? { gone: true } : {}), ...(isHost && p.ref ? { ref: p.ref } : {}), ...(isHost && p.where === 'studio' ? { nameShown: nameShown(s, p) } : {}),
+      };
+    });
     return {
       id: s.id, rev: s.rev, ended: !live(s), expires: s.expires, host: firstName(host?.name),
       role: isHost ? 'host' : 'remote', you: isHost ? null : who,
-      ...(isHost ? { code: s.code, url: `${origin}/#/together/${s.code}` } : {}),
+      ...(isHost ? { code: s.code, url: `${origin}/#/together/${s.code}`, waiting: [...s.pending.values()].map(w => ({ wk: w.wk, name: w.name, at: w.at })) } : {}),
       people, order: s.order.slice(), turn: s.turn, turnAt: s.turnAt, cls: s.cls, live: liveView(s),
-      board: leaderboard(s.people, s.results),
+      board: leaderboard(people, s.results), improved: improvedBoard(people, s.results),
     };
   };
   const keyOf = (s, prefix) => { s.seq += 1; return prefix + s.seq; };
@@ -193,6 +235,7 @@ export function togetherRoutes({
       const s = {
         id: 'ts_' + rand(12).toString('base64url'), code: newCode(), hostId: user.id, created: t, expires: t + TOGETHER.ttlMs, ended: false,
         rev: 1, seq: 0, remote: new Map(), people: [], order: [], turn: null, turnAt: 0, cls: null, results: new Map(), live: new Map(),
+        pending: new Map(), declined: new Set(), studioSeq: 0,
       };
       sessions.set(s.id, s);
       save();
@@ -220,23 +263,25 @@ export function togetherRoutes({
       // The host's own other device (the house iPad, the TV page): it reads the session as the host.
       if (s.hostId === user.id) return json(res, 200, { ok: true, self: true, joined: true, id: s.id, host: hostName, expires: s.expires });
       const already = s.remote.has(user.id);
-      if (body.confirm !== true) return json(res, 200, { ok: true, joined: already, host: hostName, expires: s.expires, ...(already ? { id: s.id } : {}) });
-      if (!already) {
+      const asked = s.pending.has(user.id);
+      if (body.confirm !== true) return json(res, 200, { ok: true, joined: already, waiting: asked, host: hostName, expires: s.expires, ...(already || asked ? { id: s.id } : {}) });
+      if (already) return json(res, 200, { ok: true, joined: true, id: s.id, you: s.remote.get(user.id).key, host: hostName, expires: s.expires });
+      if (!asked) {
+        // Asking again after "Not now" is a new request.
         if (s.remote.size >= TOGETHER.maxRemote) return json(res, 409, { error: `at most ${TOGETHER.maxRemote} people join from home`, code: 'full' });
-        const key = keyOf(s, 'r');
-        s.remote.set(user.id, { key, at: now() });
-        s.people.push({ key, name: firstName(user.name) || 'Partner', where: 'remote' });
-        s.order.push(key);
-        if (s.turn === null) { s.turn = s.order[0]; s.turnAt = now(); }
+        if (s.pending.size >= TOGETHER.maxPending) return json(res, 409, { error: 'too many people are waiting already', code: 'full' });
+        s.declined.delete(user.id);
+        s.seq += 1;
+        s.pending.set(user.id, { wk: 'w' + s.seq, name: firstName(user.name) || 'Partner', at: now() });
         bump(s);
-        audit(req, 'together.join', { user, msg: s.id });
+        audit(req, 'together.ask', { user, msg: s.id });
       }
-      json(res, 200, { ok: true, joined: true, id: s.id, you: s.remote.get(user.id).key, host: hostName, expires: s.expires });
+      json(res, 200, { ok: true, joined: false, waiting: true, id: s.id, host: hostName, expires: s.expires });
     },
 
     'GET /api/together/sessions/{id}': async (req, res) => {
-      const m = member(req, res); if (!m) return;
-      const { s, who } = m;
+      const m = member(req, res, { waitingToo: true }); if (!m) return;
+      const { s, who, user } = m;
       const url = new URL(req.url, 'http://x');
       const since = Number(url.searchParams.get('since'));
       const waitSec = Math.max(0, Math.min(TOGETHER.waitMaxSec, Number(url.searchParams.get('wait')) || 0));
@@ -248,7 +293,10 @@ export function togetherRoutes({
         done = true;
         clearTimeout(timer);
         waiters.get(s.id)?.delete(answer);
-        if (!res.writableEnded && !res.destroyed) json(res, 200, view(s, who));
+        if (res.writableEnded || res.destroyed) return;
+        // Who they are now: let in, told "not now", or gone while the request waited.
+        const now = whoIn(s, user);
+        if (!now) gone(res); else json(res, 200, view(s, now));
       };
       const timer = setTimeout(answer, waitSec * 1000);
       if (!waiters.has(s.id)) waiters.set(s.id, new Set());
@@ -273,8 +321,11 @@ export function togetherRoutes({
           const name = /^\S+\s+\d{1,2}$/.test(full) ? full : firstName(full);
           if (!ref || !name || kept.some(x => x.ref === ref)) return json(res, 400, { error: 'every studio person needs a ref and a name', code: 'bad-person' });
           const had = s.people.find(x => x.where === 'studio' && x.ref === ref);
+          // The number people at home see without a name ("Studio lifter 2"): kept for the session.
+          const num = had?.num || (s.studioSeq = (s.studioSeq || 0) + 1);
           kept.push({
-            key: had ? had.key : keyOf(s, 's'), ref, name, where: 'studio',
+            key: had ? had.key : keyOf(s, 's'), ref, name, where: 'studio', num,
+            ...(p.nameOk === true ? { nameOk: true } : {}),
             ...(STATUS.has(p.status) ? { status: p.status } : {}), ...(text(p.station) ? { station: text(p.station) } : {}),
             ...(bounded(p.stationIndex, 0, 11, { int: true }) !== null ? { stationIndex: bounded(p.stationIndex, 0, 11, { int: true }) } : {}),
           });
@@ -320,6 +371,35 @@ export function togetherRoutes({
       json(res, 200, view(s, 'host'));
     },
 
+    'POST /api/together/sessions/{id}/admit': async (req, res) => {
+      const m = member(req, res, { hostOnly: true }); if (!m) return;
+      const { s, user } = m;
+      if (!live(s)) return json(res, 403, { error: 'the session has ended', code: 'ended' });
+      const wait = budgets.take('together.host.update', user.id);
+      if (wait) return tooMany(res, wait);
+      const body = await readBody(req);
+      if (typeof body.admit !== 'boolean') return json(res, 400, { error: 'admit must be true or false', code: 'bad-admit' });
+      const hit = [...s.pending.entries()].find(([, w]) => w.wk === body.wk);
+      if (!hit) return json(res, 404, { error: 'nobody waits with that key', code: 'not-waiting' });
+      const [uid, w] = hit;
+      if (body.admit) {
+        if (s.remote.size >= TOGETHER.maxRemote) return json(res, 409, { error: `at most ${TOGETHER.maxRemote} people join from home`, code: 'full' });
+        s.pending.delete(uid);
+        const key = keyOf(s, 'r');
+        s.remote.set(uid, { key, at: now() });
+        s.people.push({ key, name: w.name, where: 'remote' });
+        s.order.push(key);
+        if (s.turn === null) { s.turn = s.order[0]; s.turnAt = now(); }
+        audit(req, 'together.join', { user, msg: s.id });
+      } else {
+        s.pending.delete(uid);
+        s.declined.add(uid);
+        audit(req, 'together.decline', { user, msg: s.id });
+      }
+      bump(s);
+      json(res, 200, view(s, 'host'));
+    },
+
     'POST /api/together/sessions/{id}/live': async (req, res) => {
       const m = member(req, res); if (!m) return;
       const { s, user, who } = m;
@@ -359,9 +439,15 @@ export function togetherRoutes({
     },
 
     'POST /api/together/sessions/{id}/leave': async (req, res) => {
-      const m = member(req, res); if (!m) return;
+      const m = member(req, res, { waitingToo: true }); if (!m) return;
       const { s, user, who } = m;
       if (who === 'host') return json(res, 400, { error: 'the host ends the session instead', code: 'host' });
+      // Someone waiting, or told "not now", takes their request back.
+      if (waiting(who)) {
+        s.pending.delete(user.id); s.declined.delete(user.id);
+        bump(s);
+        return json(res, 200, { ok: true });
+      }
       s.remote.delete(user.id);
       s.live.delete(who);
       s.order = s.order.filter(k => k !== who);

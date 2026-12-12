@@ -7067,6 +7067,47 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/me/live-name:
+    post:
+      tags: [auth]
+      operationId: setLiveName
+      summary: 'Show my first name in live classes'
+      description: >-
+        The person's own switch (MJH Training fork, docs/dev/partner-session.md, "Names"), off unless
+        turned on. With it on, people joining a live session from home see this person's first name when
+        they lift in the studio; off, "Studio lifter N". `GET /api/me` carries `liveName: true` when on.
+        Audit events `user.liveName.on` / `user.liveName.off`. Budget `me.liveName`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on]
+              properties:
+                on: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  liveName: { type: boolean }
+        '400':
+          description: '`on` is not true or false.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429':
+          description: '`rate-limited` (with `retryAfter`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/together/join:
     post:
       tags: [data]
@@ -7074,9 +7115,11 @@ paths:
       summary: 'Together session: join by code'
       description: >-
         Without `confirm`: whose session it is (`host`, a first name), joins nothing. With `confirm: true`:
-        joins as a remote person (at most 4), who gets an opaque key (`you`). The host's own account answers
+        asks to join as a remote person and waits (`waiting: true`, the id) until the host lets them in
+        (`/admit`; at most 4 from home, 8 waiting); asking again after "Not now" is a new request. Someone
+        already in gets `joined: true` and their opaque key (`you`). The host's own account answers
         `self: true` with the id (the house iPad or the TV page reads the session as the host). Wrong codes
-        back off per address and account. Audit event `together.join`. Budget `together.join`.
+        back off per address and account. Audit event `together.ask`. Budget `together.join`.
       requestBody:
         required: true
         content:
@@ -7097,6 +7140,7 @@ paths:
                 properties:
                   ok: { type: boolean }
                   joined: { type: boolean }
+                  waiting: { type: boolean }
                   self: { type: boolean }
                   id: { type: string }
                   you: { type: string }
@@ -7298,6 +7342,64 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/together/sessions/{id}/admit:
+    post:
+      tags: [data]
+      operationId: togetherSessionAdmit
+      summary: 'Together session: let someone in, or not now (the host)'
+      description: >-
+        `{wk, admit}`: `wk` is a waiting person's key from the host's snapshot (`waiting`). `admit: true`
+        lets them in as a remote person at the end of the order; `false` ("Not now") tells them so, and they
+        may ask again. Until let in, a person is in no list, board, order or TV. Audit events
+        `together.join` / `together.decline`. Budget `together.host.update`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [wk, admit]
+              properties:
+                wk: { type: string }
+                admit: { type: boolean }
+      responses:
+        '200':
+          description: The snapshot (TogetherSession).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TogetherSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400':
+          description: '`bad-admit`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: '`not-host`, `ended`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`no-session`, `not-waiting`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: '`full` (4 from home already).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate-limited` (with `retryAfter`).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/together/sessions/{id}/results:
     post:
       tags: [data]
@@ -7305,7 +7407,9 @@ paths:
       summary: 'Together session: one finished set'
       description: >-
         Who may: as for /live. `result`: id (idempotent: the same id again answers `duplicate: true`), at,
-        reps, loadKg (both cables, kg), mode, echoPeakKg, bpm, zone, sec. The turn moves on when it was
+        reps, loadKg (both cables, kg), mode, echoPeakKg, bpm, zone, sec, and for "Most improved" `exId` and
+        `best` (the lifter's own best set of that exercise before the session, reps × kg, worked out on
+        their own device; optional). The turn moves on when it was
         this person's. At most 120 sets a person. Budget `together.result`.
       parameters:
         - name: id
@@ -7632,10 +7736,24 @@ components:
         ended: { type: boolean }
         expires: { type: integer }
         host: { type: string, description: The host's first name. }
-        role: { type: string, enum: [host, remote] }
+        role:
+          type: string
+          enum: [host, remote, waiting, declined]
+          description: >-
+            `waiting`: asked to join, the host has not answered; `declined`: the host said "Not now". Both
+            see only `host` and `ended`; every list is empty.
         you: { type: [string, 'null'], description: Your key (remote people). }
         code: { type: string, description: The host only. }
         url: { type: string, description: The host only. }
+        waiting:
+          type: array
+          description: The host only. People who asked to join, oldest first.
+          items:
+            type: object
+            properties:
+              wk: { type: string }
+              name: { type: string }
+              at: { type: integer }
         people:
           type: array
           items:
@@ -7648,7 +7766,9 @@ components:
               station: { type: string }
               stationIndex: { type: integer }
               gone: { type: boolean }
+              num: { type: integer, description: A studio person's number this session ("Studio lifter 2"). }
               ref: { type: string, description: The host only. }
+              nameShown: { type: boolean, description: The host only, studio people. Whether people at home see the name. }
         order: { type: array, items: { type: string } }
         turn: { type: [string, 'null'] }
         turnAt: { type: integer }
@@ -7669,6 +7789,22 @@ components:
               movedKg: { type: integer }
               echoPeakKg: { type: number }
               heartPoints: { type: integer }
+              num: { type: integer }
+        improved:
+          type: array
+          description: >-
+            "Most improved": each person's best set against their own best before the session (`best`), else
+            against their first set of that exercise this session, as + or - %. Null for someone with no set.
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              name: { type: string, description: Empty when people at home may not see it; see `num`. }
+              where: { type: string }
+              num: { type: integer }
+              rank: { type: integer }
+              sets: { type: integer }
+              improvedPct: { type: [integer, 'null'] }
     IntegrationEvent:
       type: string
       enum: [workout.started, workout.finished, workout.pr, weighin.logged]

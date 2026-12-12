@@ -46,7 +46,7 @@ export function leaderboard(people, results) {
       if (s.echo > echoPeak) echoPeak = s.echo;
     }
     return {
-      key: p.key, name: p.name, where: p.where, sets: sets.length, reps,
+      key: p.key, name: p.name, where: p.where, ...(p.num ? { num: p.num } : {}), sets: sets.length, reps,
       movedKg: Math.round(moved), echoPeakKg: Math.round(echoPeak * 10) / 10,
       heartPoints: Math.round(heart), points: Math.round(points),
     };
@@ -54,5 +54,55 @@ export function leaderboard(people, results) {
   rows.sort((a, b) => b.points - a.points || b.reps - a.reps || String(a.name).localeCompare(String(b.name)));
   let rank = 0, prev = null;
   rows.forEach((r, i) => { if (r.points !== prev) { rank = i + 1; prev = r.points; } r.rank = rank; });
+  return rows;
+}
+
+/*
+ * "Most improved" (owner, 2026-12-11: both boards, side by side). Ported from the unmerged
+ * mjh-leaderboard branch (frontend/src/lib/leaderboard.ts personScore), the improved view only,
+ * so that branch can be retired: everyone is measured against themselves.
+ *   - A set's work is reps × its load (both cables), or just reps when it carries no load.
+ *   - Its yardstick is the person's own best set of the same exercise from BEFORE the session
+ *     (`best`, worked out on their own phone from their own history, same units as the work).
+ *     With none (a guest, a friend, a new exercise, or a best in other units than the work), the
+ *     person's first set of that exercise this session is the yardstick.
+ *   - A person's number is their best single set against its yardstick, as + or - %: 0 is "as good
+ *     as your best", +12 is 12 % better. Someone with no set has none and goes last.
+ */
+export function setWork(r) {
+  const reps = Math.max(0, Math.round(num(r?.reps)));
+  const loadKg = Math.max(0, num(r?.loadKg));
+  return loadKg > 0 ? { work: reps * loadKg, loaded: true } : { work: reps, loaded: false };
+}
+
+/** One person's improvement in %, or null with no set that did any work. */
+export function improvedPct(sets) {
+  const firstOf = new Map();
+  let bestRatio = null;
+  for (const r of sets || []) {
+    const { work, loaded } = setWork(r);
+    if (!(work > 0)) continue;
+    const ex = typeof r.exId === 'string' && r.exId ? r.exId : '';
+    const k = `${ex}\n${loaded ? 'kg' : 'reps'}`;
+    if (!firstOf.has(k)) firstOf.set(k, work);
+    // A best is reps × kg; a set without a load is compared with its own first set instead.
+    const best = loaded && ex && num(r.best) > 0 ? num(r.best) : firstOf.get(k);
+    const ratio = work / Math.max(1, best);
+    if (bestRatio === null || ratio > bestRatio) bestRatio = ratio;
+  }
+  return bestRatio === null ? null : Math.round(bestRatio * 100) - 100;
+}
+
+/** The "Most improved" board: highest first, nobody without a set ranked last. Ties share a rank. */
+export function improvedBoard(people, results) {
+  const get = k => (results instanceof Map ? results.get(k) : results?.[k]) || [];
+  const rows = (people || []).map(p => {
+    const sets = get(p.key);
+    return { key: p.key, name: p.name, where: p.where, ...(p.num ? { num: p.num } : {}), sets: sets.length, improvedPct: improvedPct(sets) };
+  });
+  const v = r => (r.improvedPct === null ? -Infinity : r.improvedPct);
+  rows.sort((a, b) => v(b) - v(a) || String(a.name).localeCompare(String(b.name)) || (a.key < b.key ? -1 : 1));
+  let rank = 0, prev;
+  rows.forEach((r, i) => { if (i === 0 || v(r) !== prev) { rank = i + 1; prev = v(r); } r.rank = rank; });
   return rows;
 }

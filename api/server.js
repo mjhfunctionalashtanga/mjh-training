@@ -1486,7 +1486,7 @@ const acctKey = u => 'acct:' + u.id;
 const passkeyCount = u => db.creds.filter(c => c.userId === u.id).length;
 // `vitruvian` (MJH Training fork, docs/dev/vitruvian.md): an admin let this person drive the
 // Vitruvian cable machine. Only when on, like `owner`; the app reads `user.vitruvian === true`.
-const publicUser = u => ({ id: u.id, name: u.name, admin: isAdmin(u), ...(isOwner(u) ? { owner: true } : {}), ...(oidcWayIn(u) ? { oidc: true } : {}), ...(tycApi && u.tyc ? { tyc: true } : {}), ...(u.vitruvian === true ? { vitruvian: true } : {}), ...(u.welcome ? { welcome: true } : {}) });
+const publicUser = u => ({ id: u.id, name: u.name, admin: isAdmin(u), ...(isOwner(u) ? { owner: true } : {}), ...(oidcWayIn(u) ? { oidc: true } : {}), ...(tycApi && u.tyc ? { tyc: true } : {}), ...(u.vitruvian === true ? { vitruvian: true } : {}), ...(u.liveName === true ? { liveName: true } : {}), ...(u.welcome ? { welcome: true } : {}) });
 
 /* ---------- invites: one use, many uses, and the welcome they may carry ---------- */
 // An invite row in db.json: { code, note, createdBy, created } plus, all optional (MJH Training
@@ -3740,6 +3740,24 @@ const routes = {
     saveDb();
     audit(req, body.admin ? 'admin.role.grant' : 'admin.role.revoke', { user: owner, target: u });
     json(res, 200, { ok: true, id: u.id, admin: isAdmin(u) });
+  },
+
+  // "Show my first name in live classes" (MJH Training fork, docs/dev/partner-session.md, "Names"):
+  // the person's own switch, off unless they turn it on. With it off, people joining a live session
+  // from home see them as "Studio lifter N". Only when on, like `vitruvian`.
+  'POST /api/me/live-name': async (req, res) => {
+    const user = readSession(req);
+    if (!user) return json(res, 401, { error: 'not signed in' });
+    const wait = budgets.take('me.liveName', user.id);
+    if (wait) return json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: wait }, { 'Retry-After': String(wait) });
+    const body = await readBody(req);
+    if (typeof body.on !== 'boolean') return json(res, 400, { error: 'on must be true or false' });
+    const u = db.users.find(x => x.id === user.id);
+    if (!u) return json(res, 404, { error: 'no such user' });
+    if (body.on) u.liveName = true; else delete u.liveName;
+    saveDb();
+    audit(req, body.on ? 'user.liveName.on' : 'user.liveName.off', { user: u });
+    json(res, 200, { ok: true, liveName: u.liveName === true });
   },
 
   // "May use the Vitruvian" (MJH Training fork, docs/dev/vitruvian.md): a per-person switch an admin

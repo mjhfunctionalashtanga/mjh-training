@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { boundPort } from './helpers.mjs';
-import { setPoints, leaderboard } from '../together-score.js';
+import { setPoints, leaderboard, improvedPct, improvedBoard } from '../together-score.js';
 
 const API = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECRET = crypto.randomBytes(32).toString('hex');
@@ -57,6 +57,16 @@ async function start(t) {
   return h;
 }
 const S = id => `/api/together/sessions/${id}`;
+/** Asks to join with the code, and the host lets them in: their key. */
+async function letIn(call, host, uid, code, id) {
+  const asked = await call(uid, 'POST', '/api/together/join', { code, confirm: true });
+  assert.equal(asked.status, 200, JSON.stringify(asked.body));
+  assert.deepEqual([asked.body.joined, asked.body.waiting], [false, true]);
+  const w = (await call(host, 'GET', S(id))).body.waiting.at(-1);
+  const r = await call(host, 'POST', S(id) + '/admit', { wk: w.wk, admit: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return (await call(uid, 'GET', S(id))).body.you;
+}
 
 test('who hosts and joins; nobody else reads it; answers carry first names and opaque keys only', async t => {
   const { call, audit } = await start(t);
@@ -79,24 +89,22 @@ test('who hosts and joins; nobody else reads it; answers carry first names and o
   assert.equal(peek.status, 200);
   assert.deepEqual([peek.body.joined, peek.body.host, peek.body.id], [false, 'Michael', undefined]);
   assert.equal((await call('u_lea', 'GET', S(id))).status, 404);
-  // Joined: a key, never the account id.
-  const j = await call('u_lea', 'POST', '/api/together/join', { code, confirm: true });
-  assert.equal(j.status, 200);
-  assert.equal(j.body.id, id);
-  assert.match(j.body.you, /^r\d+$/);
+  // Let in: a key, never the account id.
+  const you = await letIn(call, 'u_admin', 'u_lea', code, id);
+  assert.match(you, /^r\d+$/);
   const snap = await call('u_lea', 'GET', S(id));
   assert.equal(snap.status, 200);
   assert.equal(snap.body.role, 'remote');
-  assert.equal(snap.body.you, j.body.you);
   assert.equal(snap.body.code, undefined, 'only the host gets the code');
-  assert.deepEqual(snap.body.people, [{ key: j.body.you, name: 'Lea', where: 'remote' }]);
-  assert.equal(snap.body.turn, j.body.you, 'the first person in the order has the turn');
+  assert.equal(snap.body.waiting, undefined, 'only the host sees who waits');
+  assert.deepEqual(snap.body.people, [{ key: you, name: 'Lea', where: 'remote' }]);
+  assert.equal(snap.body.turn, you, 'the first person in the order has the turn');
   assert.doesNotMatch(JSON.stringify(snap.body), /u_lea|u_admin|Schmidt/);
   // The host's other device (the house iPad): self, with the id.
   const self = await call('u_admin', 'POST', '/api/together/join', { code, confirm: true });
   assert.deepEqual([self.body.self, self.body.id], [true, id]);
   // At most 4 from home.
-  for (const f of ['u_fa', 'u_fb', 'u_fc']) assert.equal((await call(f, 'POST', '/api/together/join', { code, confirm: true })).status, 200);
+  for (const f of ['u_fa', 'u_fb', 'u_fc']) await letIn(call, 'u_admin', f, code, id);
   const full = await call('u_fd', 'POST', '/api/together/join', { code, confirm: true });
   assert.deepEqual([full.status, full.body.code], [409, 'full']);
   const kinds = audit().map(e => e.ev).filter(e => e?.startsWith('together.'));
@@ -107,8 +115,8 @@ test('who hosts and joins; nobody else reads it; answers carry first names and o
 test('who may post for whom: the host for the studio, a remote person for themselves only', async t => {
   const { call } = await start(t);
   const { id, code } = (await call('u_host', 'POST', '/api/together/sessions', {})).body;
-  const lea = (await call('u_lea', 'POST', '/api/together/join', { code, confirm: true })).body.you;
-  const tim = (await call('u_tim', 'POST', '/api/together/join', { code, confirm: true })).body.you;
+  const lea = await letIn(call, 'u_host', 'u_lea', code, id);
+  const tim = await letIn(call, 'u_host', 'u_tim', code, id);
   // Only the host sets the studio people.
   assert.equal((await call('u_lea', 'POST', S(id) + '/people', { studio: [] })).status, 403);
   const p = await call('u_host', 'POST', S(id) + '/people', { studio: [{ ref: 'u_host', name: 'Hana Host', status: 'on' }, { ref: 'guest:1', name: 'Guest 1', status: 'stations', station: 'Rower', stationIndex: 1 }] });
@@ -140,7 +148,7 @@ test('who may post for whom: the host for the studio, a remote person for themse
 test('the turn: the order, the host moves it, a result from whoever has it moves it on', async t => {
   const { call } = await start(t);
   const { id, code } = (await call('u_host', 'POST', '/api/together/sessions', {})).body;
-  const lea = (await call('u_lea', 'POST', '/api/together/join', { code, confirm: true })).body.you;
+  const lea = await letIn(call, 'u_host', 'u_lea', code, id);
   const p = (await call('u_host', 'POST', S(id) + '/people', { studio: [{ ref: 'me', name: 'Hana' }] })).body;
   const hana = p.people.find(x => x.ref === 'me').key;
   assert.deepEqual(p.order, [hana, lea]);
@@ -168,7 +176,7 @@ test('the turn: the order, the host moves it, a result from whoever has it moves
 test('the live count and the long poll: a waiting request answers when something changes', async t => {
   const { call } = await start(t);
   const { id, code } = (await call('u_host', 'POST', '/api/together/sessions', {})).body;
-  const lea = (await call('u_lea', 'POST', '/api/together/join', { code, confirm: true })).body.you;
+  const lea = await letIn(call, 'u_host', 'u_lea', code, id);
   const rev = (await call('u_host', 'GET', S(id))).body.rev;
   const t0 = Date.now();
   const waiting = call('u_host', 'GET', `${S(id)}?since=${rev}&wait=20`);
@@ -194,7 +202,7 @@ test('the live count and the long poll: a waiting request answers when something
 test('results are kept once by id and scored; the board ranks them', async t => {
   const { call } = await start(t);
   const { id, code } = (await call('u_host', 'POST', '/api/together/sessions', {})).body;
-  await call('u_lea', 'POST', '/api/together/join', { code, confirm: true });
+  await letIn(call, 'u_host', 'u_lea', code, id);
   const hana = (await call('u_host', 'POST', S(id) + '/people', { studio: [{ ref: 'me', name: 'Hana' }] })).body.people.find(x => x.ref === 'me').key;
   const r1 = { id: 'set_00001', reps: 10, loadKg: 40, mode: 'oldSchool' };
   assert.equal((await call('u_host', 'POST', S(id) + '/results', { key: hana, result: r1 })).body.duplicate, false);
@@ -222,7 +230,7 @@ test('scoring, by itself: the parts add up, ties share a rank', () => {
 test('the end, and a restart that keeps the session', async t => {
   const h = await start(t);
   const { id, code } = (await h.call('u_host', 'POST', '/api/together/sessions', {})).body;
-  const lea = (await h.call('u_lea', 'POST', '/api/together/join', { code, confirm: true })).body.you;
+  const lea = await letIn(h.call, 'u_host', 'u_lea', code, id);
   await h.call('u_lea', 'POST', S(id) + '/results', { result: { id: 'lea_00001', reps: 6, loadKg: 20, mode: 'oldSchool' } });
   await h.call('u_lea', 'POST', S(id) + '/live', { live: { phase: 'working', reps: 2 } });
   // A redeploy: the session, its people and results come back; the live count does not.
@@ -245,4 +253,134 @@ test('the end, and a restart that keeps the session', async t => {
   // A new session from the same host ends nothing else and gets a new code.
   const again = await h2.call('u_host', 'POST', '/api/together/sessions', {});
   assert.notEqual(again.body.id, id);
+});
+
+test('joining needs the host: a waiting person sees only the host, and is nowhere until let in', async t => {
+  const { call, audit } = await start(t);
+  const { id, code } = (await call('u_host', 'POST', '/api/together/sessions', {})).body;
+  await call('u_host', 'POST', S(id) + '/people', { studio: [{ ref: 'u_host', name: 'Hana' }] });
+  const lea = await letIn(call, 'u_host', 'u_lea', code, id);
+  // Tim asks: he waits.
+  const asked = await call('u_tim', 'POST', '/api/together/join', { code, confirm: true });
+  assert.deepEqual([asked.status, asked.body.joined, asked.body.waiting, asked.body.id, asked.body.host], [200, false, true, id, 'Hana']);
+  // Asking twice is one request.
+  await call('u_tim', 'POST', '/api/together/join', { code, confirm: true });
+  const host = (await call('u_host', 'GET', S(id))).body;
+  assert.equal(host.waiting.length, 1);
+  assert.deepEqual(Object.keys(host.waiting[0]).sort(), ['at', 'name', 'wk']);
+  assert.equal(host.waiting[0].name, 'Tim');
+  // Nowhere else: not in the people, the order, either board, or anyone else's answer.
+  assert.equal(host.people.some(p => p.name === 'Tim'), false);
+  assert.equal(host.order.length, 2);
+  assert.equal(host.board.length, 2);
+  assert.equal(host.improved.length, 2);
+  assert.doesNotMatch(JSON.stringify((await call('u_lea', 'GET', S(id))).body), /Tim|"w\d/);
+  // His own answer: the host's first name and that he waits, nothing of the class.
+  const mine = (await call('u_tim', 'GET', S(id))).body;
+  assert.deepEqual([mine.role, mine.host, mine.people, mine.order, mine.board, mine.improved, mine.turn, mine.cls, mine.live],
+    ['waiting', 'Hana', [], [], [], [], null, null, {}]);
+  assert.doesNotMatch(JSON.stringify(mine), /Lea|u_|code/);
+  // A waiting person posts nothing.
+  const no = await call('u_tim', 'POST', S(id) + '/results', { result: { id: 'tim_00001', reps: 5 } });
+  assert.deepEqual([no.status, no.body.code], [403, 'waiting']);
+  assert.equal((await call('u_tim', 'POST', S(id) + '/live', { live: { phase: 'working', reps: 1 } })).status, 403);
+  // Only the host answers; a key nobody holds is refused.
+  assert.equal((await call('u_lea', 'POST', S(id) + '/admit', { wk: host.waiting[0].wk, admit: true })).status, 403);
+  assert.equal((await call('u_host', 'POST', S(id) + '/admit', { wk: 'w999', admit: true })).status, 404);
+  assert.equal((await call('u_host', 'POST', S(id) + '/admit', { wk: host.waiting[0].wk })).status, 400);
+  // The long poll wakes the waiting person when the host answers. "Not now":
+  const rev = mine.rev;
+  const woke = call('u_tim', 'GET', `${S(id)}?since=${rev}&wait=20`);
+  await new Promise(r => setTimeout(r, 100));
+  await call('u_host', 'POST', S(id) + '/admit', { wk: host.waiting[0].wk, admit: false });
+  assert.equal((await woke).body.role, 'declined');
+  assert.deepEqual((await call('u_host', 'GET', S(id))).body.waiting, []);
+  // He may ask again; then the host lets him in and he is a person like any other.
+  const tim = await letIn(call, 'u_host', 'u_tim', code, id);
+  const now = (await call('u_host', 'GET', S(id))).body;
+  assert.deepEqual(now.order.slice(-2), [lea, tim]);
+  assert.equal((await call('u_tim', 'GET', S(id))).body.role, 'remote');
+  // Someone waiting can take it back.
+  await call('u_fa', 'POST', '/api/together/join', { code, confirm: true });
+  assert.equal((await call('u_fa', 'POST', S(id) + '/leave', {})).status, 200);
+  assert.deepEqual((await call('u_host', 'GET', S(id))).body.waiting, []);
+  assert.equal((await call('u_fa', 'GET', S(id))).status, 404);
+  const kinds = audit().map(e => e.ev);
+  assert.ok(kinds.includes('together.ask') && kinds.includes('together.decline') && kinds.includes('together.join'));
+});
+
+test('names: people at home see a studio first name only with consent; else a number', async t => {
+  const { call, audit } = await start(t);
+  const { id, code } = (await call('u_host', 'POST', '/api/together/sessions', {})).body;
+  const lea = await letIn(call, 'u_host', 'u_lea', code, id);
+  // u_tim and u_plain lift in the studio; a guest too. Only the host's own name shows by default.
+  const studio = [
+    { ref: 'u_host', name: 'Hana Host' }, { ref: 'u_tim', name: 'Tim' }, { ref: 'u_plain', name: 'Pia Plain' }, { ref: 'guest:1', name: 'Guest 1' },
+  ];
+  const hostView = (await call('u_host', 'POST', S(id) + '/people', { studio })).body;
+  const keyOf = ref => hostView.people.find(p => p.ref === ref).key;
+  await call('u_host', 'POST', S(id) + '/results', { key: keyOf('u_tim'), result: { id: 'tim_00001', reps: 10, loadKg: 40, mode: 'oldSchool' } });
+  const names = async () => {
+    const v = (await call('u_lea', 'GET', S(id))).body;
+    return Object.fromEntries(v.people.filter(p => p.where === 'studio').map(p => [p.key, [p.name, p.num]]));
+  };
+  let seen = await names();
+  assert.deepEqual(seen[keyOf('u_host')], ['Hana', 1]);
+  assert.deepEqual(seen[keyOf('u_tim')], ['', 2]);
+  assert.deepEqual(seen[keyOf('u_plain')], ['', 3]);
+  assert.deepEqual(seen[keyOf('guest:1')], ['', 4]);
+  // The boards carry the same: no name leaks through a row.
+  const remote = (await call('u_lea', 'GET', S(id))).body;
+  assert.doesNotMatch(JSON.stringify(remote), /Tim|Pia|Guest/);
+  assert.equal(remote.board.find(r => r.key === keyOf('u_tim')).num, 2);
+  // The host sees every name, and which ones people at home see.
+  const h = (await call('u_host', 'GET', S(id))).body;
+  assert.deepEqual(h.people.filter(p => p.where === 'studio').map(p => [p.name, p.nameShown]), [['Hana', true], ['Tim', false], ['Pia', false], ['Guest 1', false]]);
+  // Tim turns his own switch on: his name shows, at once.
+  assert.equal((await call('u_tim', 'POST', '/api/me/live-name', { on: 'yes' })).status, 400);
+  assert.deepEqual((await call('u_tim', 'POST', '/api/me/live-name', { on: true })).body, { ok: true, liveName: true });
+  assert.equal((await call('u_tim', 'GET', '/api/me')).body.user.liveName, true);
+  assert.deepEqual((await names())[keyOf('u_tim')], ['Tim', 2]);
+  // The host says yes for the guest in this session.
+  await call('u_host', 'POST', S(id) + '/people', { studio: studio.map(p => (p.ref === 'guest:1' ? { ...p, nameOk: true } : p)) });
+  seen = await names();
+  assert.deepEqual(seen[keyOf('guest:1')], ['Guest 1', 4]);
+  assert.deepEqual(seen[keyOf('u_plain')], ['', 3], 'the numbers stay put');
+  // Tim turns it off mid-class: gone again on the next answer.
+  await call('u_tim', 'POST', '/api/me/live-name', { on: false });
+  assert.deepEqual((await names())[keyOf('u_tim')], ['', 2]);
+  assert.equal((await call('u_tim', 'GET', '/api/me')).body.user.liveName, undefined);
+  assert.ok(audit().map(e => e.ev).includes('user.liveName.on'));
+  assert.ok(lea);
+});
+
+test('most improved: each set against your own best before, else your first set this session', async t => {
+  const { call } = await start(t);
+  const { id, code } = (await call('u_host', 'POST', '/api/together/sessions', {})).body;
+  const lea = await letIn(call, 'u_host', 'u_lea', code, id);
+  const hana = (await call('u_host', 'POST', S(id) + '/people', { studio: [{ ref: 'u_host', name: 'Hana' }] })).body.people[0].key;
+  // Hana's best row before: 10 x 40 = 400. A set of 10 x 44 = 440 is +10 %.
+  await call('u_host', 'POST', S(id) + '/results', { key: hana, result: { id: 'h_00001', reps: 10, loadKg: 44, mode: 'oldSchool', exId: '0861', best: 400 } });
+  // Lea has no best: her first set is the yardstick (0 %), her second 8 x 30 against 6 x 30 is +33 %.
+  await call('u_lea', 'POST', S(id) + '/results', { result: { id: 'l_00001', reps: 6, loadKg: 30, mode: 'oldSchool', exId: '0861' } });
+  await call('u_lea', 'POST', S(id) + '/results', { result: { id: 'l_00002', reps: 8, loadKg: 30, mode: 'oldSchool', exId: '0861' } });
+  const v = (await call('u_host', 'GET', S(id))).body;
+  assert.deepEqual(v.improved.map(r => [r.key, r.rank, r.improvedPct]), [[lea, 1, 33], [hana, 2, 10]]);
+  // Most work ranks the same sets by points: Hana 10 + 4.4, Lea 14 + 4.2.
+  assert.deepEqual(v.board.map(r => r.key), [lea, hana]);
+  // A bad best is dropped, not stored.
+  await call('u_lea', 'POST', S(id) + '/results', { result: { id: 'l_00003', reps: 1, loadKg: 1, mode: 'pump', exId: 'x y', best: -5 } });
+});
+
+test('most improved, by itself', () => {
+  assert.equal(improvedPct([]), null);
+  assert.equal(improvedPct([{ reps: 10, loadKg: 40, exId: 'a', best: 400 }]), 0);
+  assert.equal(improvedPct([{ reps: 10, loadKg: 36, exId: 'a', best: 400 }]), -10);
+  // No best: the first set of that exercise is the yardstick; another exercise has its own.
+  assert.equal(improvedPct([{ reps: 5, loadKg: 20, exId: 'a' }, { reps: 5, loadKg: 20, exId: 'b' }, { reps: 6, loadKg: 20, exId: 'a' }]), 20);
+  // A set with no load (reps only) never meets a reps x kg best: its own first set instead.
+  assert.equal(improvedPct([{ reps: 8, mode: 'echo', exId: 'a', best: 400 }]), 0);
+  const b = improvedBoard([{ key: 'a', name: 'Ana' }, { key: 'b', name: 'Ben' }, { key: 'c', name: 'Cy' }],
+    { a: [{ reps: 10, loadKg: 10, exId: 'x', best: 50 }], b: [{ reps: 10, loadKg: 10, exId: 'x', best: 50 }] });
+  assert.deepEqual(b.map(r => [r.name, r.rank, r.improvedPct]), [['Ana', 1, 100], ['Ben', 1, 100], ['Cy', 3, null]]);
 });

@@ -337,7 +337,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.6</span>
-    <span>213 endpoints</span>
+    <span>215 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -786,6 +786,46 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow rrow">
     <span class="r-code s4">429</span>
     <span class="p-desc">Paused by the sign-in throttle (see <i>Throttling</i> in the description). The request was not looked at; try again after <code>Retry-After</code> seconds.<span class="r-sig"><code>{&quot;error&quot;:&quot;too many attempts, try again later&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-setLiveName">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/me/live-name</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Show my first name in live classes</span>
+  </summary>
+  <div class="ep-body">
+<p>The person's own switch (MJH Training fork, docs/dev/partner-session.md, &quot;Names&quot;), off unless turned on. With it on, people joining a live session from home see this person's first name when they lift in the studio; off, &quot;Studio lifter N&quot;. <code>GET /api/me</code> carries <code>liveName: true</code> when on. Audit events <code>user.liveName.on</code> / <code>user.liveName.off</code>. Budget <code>me.liveName</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">on<em class="p-req" title="required">required</em></span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Saved.<span class="r-sig">{ ok: boolean, liveName: boolean }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>on</code> is not true or false.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc"><code>rate-limited</code> (with <code>retryAfter</code>).</span>
   </div>
     </div>
   </div>
@@ -3027,7 +3067,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Together session: join by code</span>
   </summary>
   <div class="ep-body">
-<p>Without <code>confirm</code>: whose session it is (<code>host</code>, a first name), joins nothing. With <code>confirm: true</code>: joins as a remote person (at most 4), who gets an opaque key (<code>you</code>). The host's own account answers <code>self: true</code> with the id (the house iPad or the TV page reads the session as the host). Wrong codes back off per address and account. Audit event <code>together.join</code>. Budget <code>together.join</code>.</p>
+<p>Without <code>confirm</code>: whose session it is (<code>host</code>, a first name), joins nothing. With <code>confirm: true</code>: asks to join as a remote person and waits (<code>waiting: true</code>, the id) until the host lets them in (<code>/admit</code>; at most 4 from home, 8 waiting); asking again after &quot;Not now&quot; is a new request. Someone already in gets <code>joined: true</code> and their opaque key (<code>you</code>). The host's own account answers <code>self: true</code> with the id (the house iPad or the TV page reads the session as the host). Wrong codes back off per address and account. Audit event <code>together.ask</code>. Budget <code>together.join</code>.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
@@ -3046,7 +3086,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <div class="ptab">
   <div class="prow rrow">
     <span class="r-code s2">200</span>
-    <span class="p-desc">Whose session, and whether you are in.<span class="r-sig">{ ok: boolean, joined: boolean, self: boolean, id: string, you: string, host: string, expires: integer }</span></span>
+    <span class="p-desc">Whose session, and whether you are in.<span class="r-sig">{ ok: boolean, joined: boolean, waiting: boolean, self: boolean, id: string, you: string, host: string, expires: integer }</span></span>
   </div>
   <div class="prow rrow">
     <span class="r-code s4">401</span>
@@ -3282,6 +3322,69 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
+<details class="ep" id="op-togetherSessionAdmit">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/together/sessions/{id}/admit</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Together session: let someone in, or not now (the host)</span>
+  </summary>
+  <div class="ep-body">
+<p><code>{wk, admit}</code>: <code>wk</code> is a waiting person's key from the host's snapshot (<code>waiting</code>). <code>admit: true</code> lets them in as a remote person at the end of the order; <code>false</code> (&quot;Not now&quot;) tells them so, and they may ask again. Until let in, a person is in no list, board, order or TV. Audit events <code>together.join</code> / <code>together.decline</code>. Budget <code>together.host.update</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Query parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">wk<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">admit<em class="p-req" title="required">required</em></span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The snapshot (TogetherSession).<span class="r-sig"><a href="#schema-TogetherSession">TogetherSession</a></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-admit</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc"><code>not-host</code>, <code>ended</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc"><code>no-session</code>, <code>not-waiting</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc"><code>full</code> (4 from home already).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc"><code>rate-limited</code> (with <code>retryAfter</code>).</span>
+  </div>
+    </div>
+  </div>
+</details>
+
 <details class="ep" id="op-togetherSessionResult">
   <summary>
     <span class="m post">POST</span>
@@ -3290,7 +3393,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Together session: one finished set</span>
   </summary>
   <div class="ep-body">
-<p>Who may: as for /live. <code>result</code>: id (idempotent: the same id again answers <code>duplicate: true</code>), at, reps, loadKg (both cables, kg), mode, echoPeakKg, bpm, zone, sec. The turn moves on when it was this person's. At most 120 sets a person. Budget <code>together.result</code>.</p>
+<p>Who may: as for /live. <code>result</code>: id (idempotent: the same id again answers <code>duplicate: true</code>), at, reps, loadKg (both cables, kg), mode, echoPeakKg, bpm, zone, sec, and for &quot;Most improved&quot; <code>exId</code> and <code>best</code> (the lifter's own best set of that exercise before the session, reps × kg, worked out on their own device; optional). The turn moves on when it was this person's. At most 120 sets a person. Budget <code>together.result</code>.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 <p class="ep-h">Query parameters</p><div class="ptab">
   <div class="prow">
@@ -9220,8 +9323,8 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
   <div class="prow">
     <span class="p-name">role</span>
-    <span class="p-type">&quot;host&quot; | &quot;remote&quot;</span>
-    <span class="p-desc"></span>
+    <span class="p-type">&quot;host&quot; | &quot;remote&quot; | &quot;waiting&quot; | &quot;declined&quot;</span>
+    <span class="p-desc"><code>waiting</code>: asked to join, the host has not answered; <code>declined</code>: the host said &quot;Not now&quot;. Both see only <code>host</code> and <code>ended</code>; every list is empty.</span>
   </div>
   <div class="prow">
     <span class="p-name">you</span>
@@ -9237,6 +9340,26 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-name">url</span>
     <span class="p-type">string</span>
     <span class="p-desc">The host only.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">waiting</span>
+    <span class="p-type">object[]</span>
+    <span class="p-desc">The host only. People who asked to join, oldest first.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">waiting[].wk</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">waiting[].name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">waiting[].at</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
   </div>
   <div class="prow">
     <span class="p-name">people</span>
@@ -9279,9 +9402,19 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-desc"></span>
   </div>
   <div class="prow">
+    <span class="p-name">people[].num</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">A studio person's number this session (&quot;Studio lifter 2&quot;).</span>
+  </div>
+  <div class="prow">
     <span class="p-name">people[].ref</span>
     <span class="p-type">string</span>
     <span class="p-desc">The host only.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">people[].nameShown</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">The host only</span>
   </div>
   <div class="prow">
     <span class="p-name">order</span>
@@ -9361,6 +9494,51 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">board[].heartPoints</span>
     <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">board[].num</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improved</span>
+    <span class="p-type">object[]</span>
+    <span class="p-desc">&quot;Most improved&quot;: each person's best set against their own best before the session (<code>best</code>), else against their first set of that exercise this session, as + or - %. Null for someone with no set.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improved[].key</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improved[].name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Empty when people at home may not see it; see <code>num</code>.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improved[].where</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improved[].num</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improved[].rank</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improved[].sets</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improved[].improvedPct</span>
+    <span class="p-type">integer | null</span>
     <span class="p-desc"></span>
   </div>
 </div>
