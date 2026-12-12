@@ -1562,6 +1562,31 @@ describe('leaving', () => {
     expect(landed[landed.length - 1]).toBe(RESET)
   }, 20_000)
 
+  it('the header\'s back (the real way out): the link kept; back on the screen it is connected', async () => {
+    const go = vi.fn(); setNav(go)
+    await connected()
+    await click('[data-exit]')
+    expect(go).toHaveBeenCalledWith('/home')
+    await act(async () => roots.pop().unmount())
+    await tick(50)
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
+    await mount()
+    expect($('[data-connect]')).toBeNull()
+    expect(host.textContent).toContain('Vee_TEST1')
+  })
+
+  it('a countdown that fires late (the page suspended) sends nothing', async () => {
+    const landed = await connected()
+    const n = landed.length
+    await click('[data-start]')
+    // the timers stall (a suspended page), then run late
+    const now = Date.now()
+    vi.setSystemTime(now + 60_000)
+    await tick(3100)
+    expect(landed.slice(n).every(h => h === RESET)).toBe(true)
+    expect($('[data-live]')).toBeNull()
+  })
+
   it('leaving mid-set: the release first, and the link kept', async () => {
     const landed = await connected()
     await click('[data-start]')

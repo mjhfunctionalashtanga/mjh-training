@@ -530,7 +530,14 @@ export function useVitruvianMachine({ pass, onGateLost, onFinished, onCancelled,
     onArmed?.()
     // Inside the Start tap: the audio context starts here, so the rep sounds can play later (iOS).
     if (soundsNow() === 'tones') unlock(true)
+    // The 3-2-1 must end on screen and on time: the link now outlives a hidden page, and iOS may
+    // suspend the page before its visibilitychange runs, so a timer that fires late or hidden sends
+    // nothing (owner, 2026-12-12, the kept link).
+    const deadline = Date.now() + COUNTDOWN_FROM * 1000 + 1500
     const go = () => {
+      if (withCountdown && (Date.now() > deadline || (typeof document !== 'undefined' && document.visibilityState === 'hidden'))) {
+        setProblem(t('The set was cancelled.')); cb.current.onCancelled?.(); return
+      }
       if (!s.confirm(c)) { setProblem(t('The set was cancelled.')); cb.current.onCancelled?.(); return }
       setCount({ warmup: 0, working: 0, target: c.reps, source: 'position' })
       cueRef.current = { prev: { warmup: 0, working: 0, target: c.reps }, warmup: c.warmupReps ?? WARMUP_REPS, target: c.reps }

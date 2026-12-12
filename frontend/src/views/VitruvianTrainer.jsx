@@ -857,7 +857,7 @@ function Trainer({ pass, onGateLost }) {
   }
   const endTogether = () => { setRot(null); setLast(null) }
   /** Leaves the trainer, from any state: STOP first (it cancels a countdown and releases a set; it
-   *  never waits on the machine), then home. Unmounting shuts the link down as before. */
+   *  never waits on the machine), then home. The link stays connected (lib/vitruvian-kept.js). */
   const leave = () => {
     try { stop() } catch { /* leaving never waits on the machine */ }
     nav('/home')

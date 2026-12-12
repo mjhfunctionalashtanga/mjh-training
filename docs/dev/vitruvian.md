@@ -129,7 +129,8 @@ without the pass object that only a successful gate returns.
   by default. UNVERIFIED: Cable's web app gets telemetry with no write at all, so init should not be
   needed; workoutmachineappfree sends this reset (plus the LED frame) on connect.
 - Disconnect stops the polling, drops the listeners and calls `gatt.disconnect()`; it never throws.
-  Leaving the screen or the page disconnects too, and sends nothing on the way out.
+  Leaving the screen or the page disconnects too, and sends nothing on the way out (the read-only
+  screen; the trainer keeps its link, "Staying connected").
 
 ## The trainer (machine control)
 
@@ -185,7 +186,7 @@ screen's `VitruvianTrainer.test.jsx`):
 | Weight per cable | The protocol's maximum, 100 kg per cable, for everyone; no setting and no per-person cap (owner, 2026-12-11). Refused in `trainerPlan` (`over-max`) and again in `prepareSet` before any frame is encoded; the link refuses a frame over 100 kg again. The + button goes off at 100 kg (220 lb). | "the one ceiling: the protocol maximum" |
 | First set ever on a machine | No limit of its own since 2026-12-11 (it was 5 kg per cable, Echo refused). Who has lifted on which machine is still recorded (`lifters`), guests never. | "a first set on a new machine, by a new person" |
 | Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. "Start set" said aloud (a setting, off by default, "Voice"; also a quick Voice switch beside Start under the camera) goes through the same start and checks, only when connected and idle, and then sends at once with a "Go" cue instead of the 3-2-1 (owner, 2026-12-11: he is in position when he says it). A tap always counts down. With the camera on, Start set sits right under the picture. | screen: countdown, cancel, "voice start and stop" |
-| Leaving | Page hidden (tab switch, lock), frozen, closed, or the screen left: stop if the link is up, then disconnect (`bindControlLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
+| Leaving | Page hidden (tab switch, lock) or the screen left: a set or a countdown stops at once, the link is kept (owner, 2026-12-12; "Staying connected"); 10 minutes hidden, the page frozen or closed, sign-out or Disconnect let it go (`bindKeptLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
 | Echo load | Echo sets its load itself, so the screen shows the machine's measured load (the cable carrying more, `LiveStats.loadKg`, u16/100 kg) big, per cable in the lifter's unit, with the last rep's peak and the set's best (owner, 2026-12-11). The camera overlay and the TV show it in place of the set weight; the TV at most once a second. The set is logged with its peak and mean load while loaded (`SetResult.avgKg`, samples of 0.5 kg or more): in the note, and on the row as `vitLoad: { peak, avg, unit }`. | session: "the measured load"; screen: "Echo: the load the machine measures" |
 | Cable bars | During a set, a thin bar on each side (left cable left, right cable right) of the lift view, the camera picture and the TV, filled from the bottom with how far that cable is out (owner, 2026-12-11: "so you know to stay within the safety reps"). The 3 Form check reps' range is shaded as a band that builds up while it is learned, then is frozen with ticks at its ends; the fill is neutral inside it, green at the top, amber past the top or below the bottom. The band is the machine's own learned range (the 24-byte reps notification's rangeTop/rangeBottom) when it reports one that fits the positions seen; its unit is unverified, so otherwise it is the trainer's own: each cable's travel in the form check (`cable-bars.ts`). Drawn from refs once an animation frame, never a React render per reading; the TV gets it at most every 100 ms (`TrainerTVCableBar`). | `cable-bars.test.js`; screen: "the cable bars" |
 | Trainer settings | The header's gear opens one sheet with every setting (owner, 2026-12-11): voice entry, rep sounds, voice start and stop, the camera's recording sound, Vertical TV. The gear is off during a countdown or a set, and a set that starts (voice) closes the sheet, so it never covers STOP. | screen: "trainer settings" |
@@ -821,13 +822,15 @@ written and no STOP has landed since), the link hands the plugin the release byt
 - the app **resigns active** (app switcher, Control Center, a call) with the release armed: the
   plugin drops any queued write, writes the release, waits for its answer (1 s at most), then
   disconnects;
-- the app **goes to the background**: the same, armed or not (unarmed, it only disconnects);
+- the app **goes to the background** with the release armed: the same; unarmed (no set loaded), the
+  link is kept for 10 minutes at most ("Staying connected" above, reason `idle` when it is let go);
 - the page wakes to a `disconnected` event (reason `backgrounded`): the set is over (the session
   raises `link-lost-during-set`, as for any drop), and a reconnect starts idle. Nothing resumes. If
   the page missed the event while it slept, its next read or write gets "not connected" from the
   plugin and the link counts as dropped all the same.
 
-If the page is still awake, `bindControlLifecycle` does its usual stop-then-disconnect as well. The
+If the page is still awake, `bindKeptLifecycle` stops the set (and cancels a countdown) as well; a
+3-2-1 whose timer fires late or while hidden sends nothing (`start` checks a wall-clock deadline). The
 app keeps the `bluetooth-central` background mode (for the Garmin), so iOS itself would not drop the
 link: the plugin does, on purpose. The Bluetooth prompt (`NSBluetoothAlwaysUsageDescription`) now
 names the Vitruvian as well as the Garmin.
