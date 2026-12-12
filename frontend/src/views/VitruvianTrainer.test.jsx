@@ -768,7 +768,10 @@ describe('voice start and stop (a setting, off by default)', () => {
     const first = listener()
     await act(async () => { first.onend() })
     expect($('[data-voice-commands]').getAttribute('data-voice-commands')).toBe('off')
-    expect($('[data-voice-commands]').textContent).toContain('Not listening right now')
+    // Never bare (build 15): the end says why, with its reason beside it.
+    expect($('[data-voice-commands]').textContent).not.toContain('Not listening right now')
+    expect($('[data-voice-commands]').textContent).toContain('The speech recogniser stopped. Listening again…')
+    expect($('[data-voice-code]').textContent).toContain('ended')
     await tick(400)
     expect(listener()).not.toBe(first)
     expect($('[data-voice-commands]').getAttribute('data-voice-commands')).toBe('listening')
@@ -3003,9 +3006,103 @@ describe('voice start and stop on the iPhone (the SpeechInput plugin)', () => {
     await connected()
     await tick(50)
     expect($('[data-voice-status]').getAttribute('data-voice-status')).toBe('retrying')
-    expect($('[data-voice-commands]').textContent).toContain('Not listening right now')
+    expect($('[data-voice-commands]').textContent).toContain('Voice could not start listening. Trying again…')
     expect($('[data-voice-code]').textContent).toContain('session')
     plugin.start.mockImplementation(async o => { plugin.starts.push(o); return { onDevice: true } })
+  })
+
+  // Build 15 (owner's screenshots, 2026-12-12: connected, between sets and in a set, "Not listening
+  // right now" with no code): every end the plugin reports without a code now has its own line.
+  const stateFns = () => {
+    const fns = new Set()
+    const add = plugin.addListener
+    plugin.addListener = (ev, fn) => { const h = add(ev, fn); if (ev === 'state') { fns.add(fn); return { remove() { fns.delete(fn); h.remove() } } } return h }
+    return { end: async e => { await act(async () => { for (const f of [...fns]) f({ listening: false, ...e }) }); await tick(10) } }
+  }
+  for (const [reason, text] of [
+    ['interrupted', 'Another sound took the microphone. Listening again…'],
+    ['backgrounded', 'Paused while the app was in the background. Listening again…'],
+    ['stopped', 'The speech recogniser stopped. Listening again…'],
+    ['done', 'The speech recogniser stopped. Listening again…'],
+  ]) {
+    it(`connected, idle: an end "${reason}" says why with its reason, never the bare line, and listens again`, async () => {
+      known()
+      const st = stateFns()
+      useStore.getState().update(s => { s.vitVoiceCommands = true })
+      await connected()
+      await tick(50)
+      expect($('[data-voice-status]').getAttribute('data-voice-status')).toBe('listening')
+      const n = plugin.start.mock.calls.length
+      await st.end({ reason })
+      expect($('[data-voice-commands]').textContent).not.toContain('Not listening right now')
+      expect($('[data-voice-commands]').textContent).toContain(text)
+      expect($('[data-voice-code]').textContent).toBe(` (${reason})`)
+      await tick(400)
+      expect(plugin.start.mock.calls.length).toBeGreaterThan(n)
+      expect($('[data-voice-status]').getAttribute('data-voice-status')).toBe('listening')
+    })
+  }
+  it('in a set: an interruption says so and the keeper listens again during the set', async () => {
+    known()
+    const st = stateFns()
+    useStore.getState().update(s => { s.vitVoiceCommands = true; s.vitRepSounds = 'off' })
+    await connected()
+    await click('[data-start]')
+    await tick(3100)
+    expect($('[data-live]')).not.toBeNull()
+    await st.end({ reason: 'interrupted' })
+    expect($('[data-voice-commands]').textContent).toContain('Another sound took the microphone.')
+    await tick(400)
+    expect($('[data-voice-status]').getAttribute('data-voice-status')).toBe('listening')
+    await plugin.say('stop', false)
+    expect($('[data-live]')).toBeNull()
+  })
+  it('an end with the plugin\'s code shows the code, not the reason', async () => {
+    known()
+    const st = stateFns()
+    useStore.getState().update(s => { s.vitVoiceCommands = true })
+    await connected()
+    await tick(50)
+    await st.end({ reason: 'failed', code: 'task 1101' })
+    expect($('[data-voice-commands]').textContent).toContain('Voice could not start listening. Trying again…')
+    expect($('[data-voice-code]').textContent).toBe(' (task 1101)')
+  })
+  it('the mic button holding the recogniser says so', async () => {
+    known()
+    let resolveMic
+    useStore.getState().update(s => { s.vitVoiceCommands = true })
+    await connected()
+    await tick(50)
+    plugin.start.mockImplementation(o => new Promise(r => { plugin.starts.push(o); resolveMic = r }))
+    await openSettings()
+    await click('[data-mic]')
+    expect($('[data-voice-status]').getAttribute('data-voice-status')).toBe('mic')
+    expect($('[data-voice-commands]').textContent).toContain('Paused while the mic button listens.')
+    expect($('[data-voice-commands]').textContent).not.toContain('Not listening right now')
+    await act(async () => { resolveMic?.({ onDevice: true }) })
+  })
+  // The stale end (builds 13 to 15): the keeper's old listener's stop reaches the plugin first, and
+  // its "stopped" reached the new listener's handle while its start was pending: the new listener
+  // dropped its handles and never heard itself listen. Now a "not listening" during its own start
+  // is not its own.
+  it('a stale "stopped" during a new start does not deafen the new listener', async () => {
+    known()
+    const fns = new Set()
+    const add = plugin.addListener
+    plugin.addListener = (ev, fn) => { const h = add(ev, fn); if (ev === 'state') fns.add(fn); return h }
+    plugin.start.mockImplementation(async o => {
+      plugin.starts.push(o)
+      for (const f of [...fns]) f({ listening: false, reason: 'stopped' })
+      for (const f of [...fns]) f({ listening: true, onDevice: true })
+      return { onDevice: true }
+    })
+    useStore.getState().update(s => { s.vitVoiceCommands = true })
+    const landed = await connected()
+    await tick(50)
+    expect($('[data-voice-status]').getAttribute('data-voice-status')).toBe('listening')
+    const n = landed.length
+    await plugin.say('start set')
+    expect(landed.length).toBeGreaterThan(n)
   })
 
   it('listens without the machine and says to connect it; off the phone it says Apple hears it', async () => {

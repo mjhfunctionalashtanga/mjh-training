@@ -6418,4 +6418,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "ทุกคนสแกนสิ่งนี้หรือพิมพ์รหัส โดยลงชื่อเข้าใช้บนโทรศัพท์ของตัวเอง",
   "Where are you?": "คุณอยู่ที่ไหน?",
   "{0} wants to join in the studio": "{0} อยากเข้าร่วมที่สตูดิโอ",
+  "Voice could not start listening. Trying again…": "เสียงเริ่มฟังไม่ได้ กำลังลองอีกครั้ง…",
+  "Another sound took the microphone. Listening again…": "เสียงอื่นใช้ไมโครโฟนอยู่ กำลังฟังอีกครั้ง…",
+  "Paused while the app was in the background. Listening again…": "หยุดชั่วคราวขณะแอปอยู่เบื้องหลัง กำลังฟังอีกครั้ง…",
+  "The speech recogniser stopped. Listening again…": "ตัวรู้จำเสียงพูดหยุดทำงาน กำลังฟังอีกครั้ง…",
+  "Paused while the mic button listens.": "หยุดชั่วคราวขณะปุ่มไมค์กำลังฟัง",
 }

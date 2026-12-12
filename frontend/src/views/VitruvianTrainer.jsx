@@ -1159,6 +1159,8 @@ function Trainer({ pass, onGateLost }) {
   // 'retrying', 'blocked' (a refused permission), 'unavailable'; `cmdCode` the last failure's raw code.
   const [cmdPhase, setCmdPhase] = useState('starting')
   const [cmdCode, setCmdCode] = useState('')
+  /** Why the last listen ended ('interrupted', 'backgrounded', 'hidden', 'stopped', 'failed', …): the status says it. */
+  const [cmdReason, setCmdReason] = useState('')
   const [cmdOnDevice, setCmdOnDevice] = useState(null)
   const cmdListening = cmdPhase === 'listening'
   /** Bumped to start the keeper again (back from Settings after a refusal). */
@@ -1177,29 +1179,36 @@ function Trainer({ pass, onGateLost }) {
     if (c === 'start' && final && voiceMayStart) start({ voice: true })
   }
   useEffect(() => {
-    if (!commandsOn || !voiceKind || shownView !== 'lift' || micHeld) return
+    if (!commandsOn || !voiceKind || shownView !== 'lift') return
+    // The mic button has the recogniser: say so (build 15 showed a bare "Not listening right now" here).
+    if (micHeld) { setCmdPhase('mic'); return }
     setCmdPhase('starting')
     let fatal = false
+    /** This keeper is being torn down (the effect's cleanup): its own "off" end is not news. */
+    let gone = false
     // Switched on, it starts at once: on the iPhone that start asks iOS for speech recognition and the
     // microphone while they are undecided, so the questions come right after the tap.
     const k = keepListening(voiceKind, {
       lang: voiceRecognitionLang(speechLang()),
       onResult: (text, final) => onCommand.current?.(text, final),
       onStarting: () => { if (!fatal) setCmdPhase(p => p === 'listening' ? p : 'starting') },
-      onState: (on, _reason, info) => {
+      onState: (on, reason, info) => {
         stopsHeard.current = 0
-        if (fatal) return
+        if (fatal || gone) return
         if (on) {
-          setCmdPhase('listening'); setCmdCode('')
+          setCmdPhase('listening'); setCmdCode(''); setCmdReason('')
           if (typeof info?.onDevice === 'boolean') setCmdOnDevice(info.onDevice)
           else if (voiceKind === 'native') void speechLeavesDevice(voiceKind, voiceRecognitionLang(speechLang())).then(away => setCmdOnDevice(!away))
-        } else setCmdPhase('retrying')
+        } else {
+          // Every end says why (voice-status.ts): its reason, and its code when it has one.
+          setCmdReason(reason || 'ended'); setCmdCode(info?.code || ''); setCmdPhase('retrying')
+        }
       },
-      onFailure: code => { if (!fatal) { setCmdCode(code); setCmdPhase('retrying') } },
+      onFailure: code => { if (!fatal && !gone) { setCmdCode(code); setCmdPhase('retrying') } },
       onError: (e, code) => { fatal = true; setCmdCode(code || e); setCmdPhase(e === 'not-allowed' ? 'blocked' : 'unavailable') },
     })
     keeperRef.current = k
-    return () => { if (keeperRef.current === k) keeperRef.current = null; k.stop() }
+    return () => { gone = true; if (keeperRef.current === k) keeperRef.current = null; k.stop() }
   }, [commandsOn, voiceKind, shownView, micHeld, cmdRetry])
   // Back from Settings (or any return to the app) after a refusal or "not available": try once more.
   const cmdPhaseRef = useRef(cmdPhase)
@@ -1212,7 +1221,7 @@ function Trainer({ pass, onGateLost }) {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [commandsOn, voiceKind])
-  const cmdStatus = voiceKind ? voiceCommandStatus({ phase: cmdPhase, connected, kind: voiceKind, onDevice: cmdOnDevice, code: cmdCode }) : null
+  const cmdStatus = voiceKind ? voiceCommandStatus({ phase: cmdPhase, connected, kind: voiceKind, onDevice: cmdOnDevice, code: cmdCode, reason: cmdReason }) : null
 
   // Start set, one element (owner, 2026-12-11: "Turning on the camera doesn't make it clear that I then
   // also need to click Start Set"): with the camera on it moves to right under the picture, above
@@ -1333,7 +1342,7 @@ function Trainer({ pass, onGateLost }) {
         {startButton}
         {voiceKind && <Button variant={commandsOn ? 'primary' : 'tinted'} icon="mic" className="vt-voice-q" aria-pressed={commandsOn} onClick={toggleVoice} data-voice-quick>{t('Voice')}</Button>}
         {commandsOn && voiceKind && <div className="vt-voice-hint sub" data-voice-hint={cmdListening ? 'listening' : 'off'}>
-          <span className={'vt-dot' + (cmdListening ? ' on' : '')} aria-hidden="true" />{cmdListening && connected ? t('Say “start set” or “stop”') : t(cmdStatus.text)}
+          <span className={'vt-dot' + (cmdListening ? ' on' : '')} aria-hidden="true" />{cmdListening && connected ? t('Say “start set” or “stop”') : t(cmdStatus.text)}{!cmdListening && cmdStatus.code ? <span className="vt-mono" data-voice-hint-code> ({cmdStatus.code})</span> : null}
         </div>}
       </div> : null} />}
 

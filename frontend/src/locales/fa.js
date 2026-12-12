@@ -6373,4 +6373,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "افراد این را اسکن می‌کنند یا کد را می‌نویسند، با ورود به حساب روی گوشی خودشان.",
   "Where are you?": "کجایی؟",
   "{0} wants to join in the studio": "{0} می‌خواهد در استودیو بپیوندد",
+  "Voice could not start listening. Trying again…": "صدا نتوانست شروع به گوش دادن کند. دوباره تلاش می‌شود…",
+  "Another sound took the microphone. Listening again…": "صدای دیگری میکروفون را گرفت. دوباره گوش می‌دهد…",
+  "Paused while the app was in the background. Listening again…": "هنگامی که برنامه در پس‌زمینه بود متوقف شد. دوباره گوش می‌دهد…",
+  "The speech recogniser stopped. Listening again…": "تشخیص گفتار متوقف شد. دوباره گوش می‌دهد…",
+  "Paused while the mic button listens.": "تا وقتی دکمه میکروفون گوش می‌دهد متوقف است.",
 }

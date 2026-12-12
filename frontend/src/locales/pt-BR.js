@@ -4815,6 +4815,11 @@ export const PT_BR_OVERRIDES = {
   "People scan this or type the code, signed in on their own phone.": "As pessoas escaneiam isto ou digitam o código, conectadas no próprio celular.",
   "Where are you?": "Onde você está?",
   "{0} wants to join in the studio": "{0} quer entrar no estúdio",
+  "Voice could not start listening. Trying again…": "A voz não conseguiu começar a ouvir. Tentando de novo…",
+  "Another sound took the microphone. Listening again…": "Outro som pegou o microfone. Ouvindo de novo…",
+  "Paused while the app was in the background. Listening again…": "Pausado enquanto o app estava em segundo plano. Ouvindo de novo…",
+  "The speech recogniser stopped. Listening again…": "O reconhecimento de fala parou. Ouvindo de novo…",
+  "Paused while the mic button listens.": "Pausado enquanto o botão do microfone ouve.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

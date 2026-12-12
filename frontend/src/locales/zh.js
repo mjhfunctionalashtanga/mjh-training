@@ -6407,4 +6407,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "大家在自己的手机上登录后，扫描这个或输入代码。",
   "Where are you?": "你在哪里？",
   "{0} wants to join in the studio": "{0} 想在工作室加入",
+  "Voice could not start listening. Trying again…": "语音无法开始聆听，正在重试…",
+  "Another sound took the microphone. Listening again…": "其他声音占用了麦克风，正在重新聆听…",
+  "Paused while the app was in the background. Listening again…": "应用在后台时已暂停，正在重新聆听…",
+  "The speech recogniser stopped. Listening again…": "语音识别已停止，正在重新聆听…",
+  "Paused while the mic button listens.": "麦克风按钮聆听时暂停。",
 }

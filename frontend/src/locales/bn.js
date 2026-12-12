@@ -6486,4 +6486,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "সবাই নিজের ফোনে সাইন ইন করে এটি স্ক্যান করে বা কোডটি লেখে।",
   "Where are you?": "তুমি কোথায়?",
   "{0} wants to join in the studio": "{0} স্টুডিওতে যোগ দিতে চায়",
+  "Voice could not start listening. Trying again…": "ভয়েস শোনা শুরু করতে পারেনি। আবার চেষ্টা করা হচ্ছে…",
+  "Another sound took the microphone. Listening again…": "অন্য একটি শব্দ মাইক্রোফোন নিয়ে নিয়েছে। আবার শুনছে…",
+  "Paused while the app was in the background. Listening again…": "অ্যাপ পটভূমিতে থাকায় বিরতি। আবার শুনছে…",
+  "The speech recogniser stopped. Listening again…": "স্পিচ রিকগনাইজার থেমে গেছে। আবার শুনছে…",
+  "Paused while the mic button listens.": "মাইক বোতাম শোনার সময় বিরতি।",
 }

@@ -6407,4 +6407,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "Escanean esto o escriben el código, con la sesión iniciada en su propio teléfono.",
   "Where are you?": "¿Dónde estás?",
   "{0} wants to join in the studio": "{0} quiere unirse en el estudio",
+  "Voice could not start listening. Trying again…": "La voz no pudo empezar a escuchar. Reintentando…",
+  "Another sound took the microphone. Listening again…": "Otro sonido tomó el micrófono. Escuchando de nuevo…",
+  "Paused while the app was in the background. Listening again…": "En pausa mientras la app estaba en segundo plano. Escuchando de nuevo…",
+  "The speech recogniser stopped. Listening again…": "El reconocimiento de voz se detuvo. Escuchando de nuevo…",
+  "Paused while the mic button listens.": "En pausa mientras escucha el botón del micrófono.",
 }

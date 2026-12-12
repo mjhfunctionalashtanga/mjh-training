@@ -163,14 +163,22 @@ const errorOf = (e: unknown): SpeechInputError => {
 function nativeListener(o: SpeechInputOptions): SpeechListener {
   const handles: Array<Promise<PluginHandle> | PluginHandle> = []
   let live = false
+  /** This listener's own start has been sent and has not answered yet. */
+  let starting = false
   const drop = () => { for (const h of handles.splice(0)) void Promise.resolve(h).then(x => x?.remove?.(), () => {}) }
   return {
     async start() {
       const p = nativePlugin()
       live = true
+      starting = true
       handles.push(p.addListener('result', e => { if (live) o.onResult(String(e?.text ?? ''), e?.final === true) }))
       handles.push(p.addListener('state', e => {
         if (!live) return
+        // A "not listening" while our own start is pending is the end of the listener before us (its
+        // stop() reaches the plugin first and its "stopped" can reach this listener's fresh handle).
+        // Taking it as ours dropped the handles, so this listener never heard its own start or any
+        // result: listening on the phone, deaf on the page. Our start's own outcome decides instead.
+        if (starting && e?.listening !== true) return
         const info: SpeechStateInfo = {}
         if (typeof e?.code === 'string' && e.code) info.code = e.code
         if (typeof e?.onDevice === 'boolean') info.onDevice = e.onDevice
@@ -179,7 +187,9 @@ function nativeListener(o: SpeechInputOptions): SpeechListener {
       }))
       try {
         await p.start({ lang: o.lang, continuous: !!o.continuous, silenceMs: o.continuous ? 900 : 1300, maxMs: o.continuous ? 0 : 8000, onDeviceOnly: !!o.onDeviceOnly })
+        starting = false
       } catch (e) {
+        starting = false
         live = false; drop()
         const err = errorOf(e)
         // The error first, then "not listening": a keeper must see why before it hears the end
@@ -196,7 +206,7 @@ function nativeListener(o: SpeechInputOptions): SpeechListener {
       // Sent at once, not later: a listener started right after this (the mic button taking over from
       // the voice commands) must reach the plugin after this stop, never before it.
       try { void nativePlugin().stop().catch(() => {}) } catch { /* no plugin: nothing to stop */ }
-      if (was) o.onState?.(false)
+      if (was) o.onState?.(false, 'stopped')
     },
   }
 }
@@ -208,7 +218,7 @@ function webListener(o: SpeechInputOptions): SpeechListener {
   const Ctor = webRecognition()
   let rec: WebRecognition | null = null
   let listening = false
-  const set = (v: boolean) => { if (listening !== v) { listening = v; o.onState?.(v) } }
+  const set = (v: boolean, reason?: string) => { if (listening !== v) { listening = v; if (reason) o.onState?.(v, reason); else o.onState?.(v) } }
   return {
     start() {
       return new Promise<void>((resolve, reject) => {
@@ -232,7 +242,7 @@ function webListener(o: SpeechInputOptions): SpeechListener {
           if (rec === r && ev?.error !== 'aborted') o.onError?.(err, codeOf(ev))
           if (!started) reject(err)
         }
-        r.onend = () => { if (rec === r) { rec = null; set(false) } if (!started) reject('failed' as SpeechInputError) }
+        r.onend = () => { if (rec === r) { rec = null; set(false, 'ended') } if (!started) reject('failed' as SpeechInputError) }
         try { r.start() } catch (e) { rec = null; reject(errorOf(e)) }
       })
     },
@@ -314,7 +324,9 @@ export function keepListening(kind: SpeechInputKind, o: KeepListeningOptions, do
         else {
           current = null
           if (info?.code) o.onFailure?.(info.code)
-          later(reason === 'interrupted')
+          // Back at once when the audio around it changed or the app was only inactive for a moment
+          // (Control Center, a banner, the AirPlay picker: the plugin stops on resign active).
+          later(reason === 'interrupted' || reason === 'backgrounded')
         }
       },
       onError: (e, code) => {
@@ -339,7 +351,7 @@ export function keepListening(kind: SpeechInputKind, o: KeepListeningOptions, do
   }
   const onVisibility = () => {
     if (stopped) return
-    if (hidden()) { clear(); const l = current; current = null; l?.stop(); o.onState?.(false) } else { ends = 0; arm() }
+    if (hidden()) { clear(); const l = current; current = null; l?.stop(); o.onState?.(false, 'hidden') } else { ends = 0; arm() }
   }
   doc?.addEventListener('visibilitychange', onVisibility)
   arm()
@@ -352,7 +364,7 @@ export function keepListening(kind: SpeechInputKind, o: KeepListeningOptions, do
       const l = current
       current = null
       l?.stop()
-      o.onState?.(false)
+      o.onState?.(false, 'off')
     },
   }
 }

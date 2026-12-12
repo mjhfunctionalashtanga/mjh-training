@@ -6400,4 +6400,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "大家在自己的手機上登入後，掃描這個或輸入代碼。",
   "Where are you?": "你在哪裡？",
   "{0} wants to join in the studio": "{0} 想在工作室加入",
+  "Voice could not start listening. Trying again…": "語音無法開始聆聽，正在重試…",
+  "Another sound took the microphone. Listening again…": "其他聲音佔用了麥克風，正在重新聆聽…",
+  "Paused while the app was in the background. Listening again…": "App 在背景時已暫停，正在重新聆聽…",
+  "The speech recogniser stopped. Listening again…": "語音辨識已停止，正在重新聆聽…",
+  "Paused while the mic button listens.": "麥克風按鈕聆聽時暫停。",
 }

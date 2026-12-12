@@ -6407,4 +6407,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "Kişiler kendi telefonlarında oturum açıkken bunu tarar ya da kodu yazar.",
   "Where are you?": "Neredesin?",
   "{0} wants to join in the studio": "{0} stüdyoda katılmak istiyor",
+  "Voice could not start listening. Trying again…": "Ses dinlemeye başlayamadı. Yeniden deneniyor…",
+  "Another sound took the microphone. Listening again…": "Başka bir ses mikrofonu aldı. Yeniden dinliyor…",
+  "Paused while the app was in the background. Listening again…": "Uygulama arka plandayken duraklatıldı. Yeniden dinliyor…",
+  "The speech recogniser stopped. Listening again…": "Konuşma tanıma durdu. Yeniden dinliyor…",
+  "Paused while the mic button listens.": "Mikrofon düğmesi dinlerken duraklatıldı.",
 }

@@ -6407,4 +6407,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "각자 자기 휴대폰에서 로그인한 채로 이것을 스캔하거나 코드를 입력해요.",
   "Where are you?": "어디에 있나요?",
   "{0} wants to join in the studio": "{0} 님이 스튜디오에서 참여하려고 해요",
+  "Voice could not start listening. Trying again…": "음성 듣기를 시작하지 못했습니다. 다시 시도하는 중…",
+  "Another sound took the microphone. Listening again…": "다른 소리가 마이크를 가져갔습니다. 다시 듣는 중…",
+  "Paused while the app was in the background. Listening again…": "앱이 백그라운드에 있는 동안 일시 정지됨. 다시 듣는 중…",
+  "The speech recogniser stopped. Listening again…": "음성 인식이 멈췄습니다. 다시 듣는 중…",
+  "Paused while the mic button listens.": "마이크 버튼이 듣는 동안 일시 정지됨.",
 }

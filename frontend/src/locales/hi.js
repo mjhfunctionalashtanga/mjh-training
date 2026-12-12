@@ -6407,4 +6407,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "लोग अपने फ़ोन पर साइन इन करके इसे स्कैन करते हैं या कोड लिखते हैं।",
   "Where are you?": "आप कहाँ हैं?",
   "{0} wants to join in the studio": "{0} स्टूडियो में जुड़ना चाहता है",
+  "Voice could not start listening. Trying again…": "वॉइस सुनना शुरू नहीं कर सका। फिर से कोशिश हो रही है…",
+  "Another sound took the microphone. Listening again…": "किसी और आवाज़ ने माइक्रोफ़ोन ले लिया। फिर से सुन रहा है…",
+  "Paused while the app was in the background. Listening again…": "ऐप बैकग्राउंड में था, इसलिए रुका। फिर से सुन रहा है…",
+  "The speech recogniser stopped. Listening again…": "स्पीच रिकग्नाइज़र रुक गया। फिर से सुन रहा है…",
+  "Paused while the mic button listens.": "माइक बटन के सुनते समय रुका हुआ।",
 }

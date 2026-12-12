@@ -6410,4 +6410,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "A saját telefonjukon bejelentkezve beolvassák ezt, vagy beírják a kódot.",
   "Where are you?": "Hol vagy?",
   "{0} wants to join in the studio": "{0} csatlakozna a stúdióban",
+  "Voice could not start listening. Trying again…": "A hang nem tudott hallgatni kezdeni. Újrapróbálás…",
+  "Another sound took the microphone. Listening again…": "Egy másik hang átvette a mikrofont. Újra hallgat…",
+  "Paused while the app was in the background. Listening again…": "Szünetelt, amíg az app a háttérben volt. Újra hallgat…",
+  "The speech recogniser stopped. Listening again…": "A beszédfelismerő leállt. Újra hallgat…",
+  "Paused while the mic button listens.": "Szünetel, amíg a mikrofon gomb hallgat.",
 }

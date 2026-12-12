@@ -6339,4 +6339,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "自分のスマートフォンでサインインして、これをスキャンするかコードを入力します。",
   "Where are you?": "どこにいますか？",
   "{0} wants to join in the studio": "{0}さんがスタジオで参加したいと言っています",
+  "Voice could not start listening. Trying again…": "音声の聞き取りを開始できませんでした。再試行中…",
+  "Another sound took the microphone. Listening again…": "別の音声がマイクを使いました。再び聞き取っています…",
+  "Paused while the app was in the background. Listening again…": "アプリがバックグラウンドにあったため一時停止しました。再び聞き取っています…",
+  "The speech recogniser stopped. Listening again…": "音声認識が停止しました。再び聞き取っています…",
+  "Paused while the mic button listens.": "マイクボタンが聞き取っている間は一時停止します。",
 }

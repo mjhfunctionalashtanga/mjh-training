@@ -6347,4 +6347,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "Folk scanner denne eller skriver koden, logget ind på deres egen telefon.",
   "Where are you?": "Hvor er du?",
   "{0} wants to join in the studio": "{0} vil være med i studiet",
+  "Voice could not start listening. Trying again…": "Stemme kunne ikke begynde at lytte. Prøver igen…",
+  "Another sound took the microphone. Listening again…": "En anden lyd tog mikrofonen. Lytter igen…",
+  "Paused while the app was in the background. Listening again…": "Sat på pause, mens appen var i baggrunden. Lytter igen…",
+  "The speech recogniser stopped. Listening again…": "Talegenkendelsen stoppede. Lytter igen…",
+  "Paused while the mic button listens.": "Sat på pause, mens mikrofonknappen lytter.",
 }

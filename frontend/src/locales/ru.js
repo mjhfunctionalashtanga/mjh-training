@@ -6411,4 +6411,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "Люди сканируют это или вводят код, войдя в аккаунт на своём телефоне.",
   "Where are you?": "Где ты?",
   "{0} wants to join in the studio": "{0} хочет присоединиться в студии",
+  "Voice could not start listening. Trying again…": "Голос не смог начать слушать. Повторная попытка…",
+  "Another sound took the microphone. Listening again…": "Другой звук занял микрофон. Снова слушаю…",
+  "Paused while the app was in the background. Listening again…": "Пауза, пока приложение было в фоне. Снова слушаю…",
+  "The speech recogniser stopped. Listening again…": "Распознавание речи остановилось. Снова слушаю…",
+  "Paused while the mic button listens.": "Пауза, пока слушает кнопка микрофона.",
 }

@@ -6373,4 +6373,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "Mọi người quét mã này hoặc nhập mã, đã đăng nhập trên điện thoại của mình.",
   "Where are you?": "Bạn đang ở đâu?",
   "{0} wants to join in the studio": "{0} muốn tham gia tại phòng tập",
+  "Voice could not start listening. Trying again…": "Giọng nói không thể bắt đầu nghe. Đang thử lại…",
+  "Another sound took the microphone. Listening again…": "Âm thanh khác đã chiếm micrô. Đang nghe lại…",
+  "Paused while the app was in the background. Listening again…": "Tạm dừng khi ứng dụng ở chế độ nền. Đang nghe lại…",
+  "The speech recogniser stopped. Listening again…": "Bộ nhận dạng giọng nói đã dừng. Đang nghe lại…",
+  "Paused while the mic button listens.": "Tạm dừng trong khi nút micrô đang nghe.",
 };

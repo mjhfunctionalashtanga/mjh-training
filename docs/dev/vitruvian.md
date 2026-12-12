@@ -478,8 +478,15 @@ music, or be between two listens; never count on it to stop a set.
   "start set" and "stop"" only while the recogniser really listens; "Listening. Connect the machine to
   start a set by voice." when it listens with no machine; "Voice needs the microphone and speech
   recognition…" with **Open Settings** after a refusal (tried again when the app comes back); "Voice
-  start and stop is not available here." when no recogniser can listen; "Not listening right now"
-  between tries. While something failed, the plugin's raw code shows small beside it
+  start and stop is not available here." when no recogniser can listen; between tries, a line for
+  why it ended: "Voice could not start listening. Trying again…" (a failed start or listen, with its
+  code), "Another sound took the microphone. Listening again…" (`interrupted`), "Paused while the app
+  was in the background. Listening again…" (`backgrounded`, the page hidden), "The speech recogniser
+  stopped. Listening again…" (`stopped`, `done`, a browser's end, anything else), and "Paused while
+  the mic button listens." There is no bare "Not listening right now" any more (build 15 still showed
+  it, connected, with no code: every native end without a code, `interrupted`, `backgrounded`,
+  `stopped`, came out bare, and so did the mic button holding the recogniser). Beside the line, small,
+  the plugin's raw code, else the end's reason (`interrupted`, `stopped`, `ended`…)
   (`mic-denied`, `no-on-device`, `session`, `no-input`, `engine`, `task 1101`…): no diagnostics flag
   exists, and it is what to read back from a TestFlight phone. **Turn off** in one tap. Under the
   camera, the hint beside the Voice switch shows the same line until it listens with the machine.
@@ -492,6 +499,15 @@ music, or be between two listens; never count on it to stop a set.
   phone hits is not known from here: the plugin now logs every state change with `os.Logger`
   (subsystem `yoga.mjh.training`, category `SpeechInput`; Console.app with the phone attached) and the
   code on screen says it.
+- **Build 15 still said "Not listening right now", connected, no code** (owner's screenshots,
+  2026-12-12, a podcast playing to an Apple TV). From here it cannot be told which end his phone hits;
+  the new line and its reason say it. Two fixes besides the lines: an end `backgrounded` (the plugin
+  stops on resign active: Control Center, a banner, the AirPlay picker) is re-armed at once like
+  `interrupted`, without growing the backoff to 30 s; and a stale end no longer deafens a fresh
+  listener. A listener's `stop()` reaches the plugin before the next listener's start, and its
+  "stopped" could reach the new listener's handle while that start was pending; the new listener
+  took it as its own and dropped its handles, so it listened on the phone and heard nothing on the
+  page. `nativeListener` now ignores a "not listening" while its own start is pending.
 - **What the simulator showed** (iOS 26.5, both permissions granted, arm64 build): the session records,
   the microphone gives 48 kHz 1 ch, the engine starts and the plugin says it listens, then every
   recognition task ends at once with `kLSRErrorDomain 300` "Failed to initialize recognizer"

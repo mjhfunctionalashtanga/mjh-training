@@ -6462,4 +6462,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "يمسح الناس هذا أو يكتبون الرمز، وهم مسجّلون الدخول على هواتفهم.",
   "Where are you?": "أين أنت؟",
   "{0} wants to join in the studio": "{0} يريد الانضمام في الاستوديو",
+  "Voice could not start listening. Trying again…": "تعذّر على الصوت بدء الاستماع. جارٍ المحاولة مرة أخرى…",
+  "Another sound took the microphone. Listening again…": "أخذ صوت آخر الميكروفون. يستمع مرة أخرى…",
+  "Paused while the app was in the background. Listening again…": "توقف مؤقتًا بينما كان التطبيق في الخلفية. يستمع مرة أخرى…",
+  "The speech recogniser stopped. Listening again…": "توقف مُتعرِّف الكلام. يستمع مرة أخرى…",
+  "Paused while the mic button listens.": "متوقف مؤقتًا بينما يستمع زر الميكروفون.",
 }

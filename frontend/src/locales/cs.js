@@ -6373,4 +6373,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "Lidé to naskenují nebo napíšou kód, přihlášení na svém telefonu.",
   "Where are you?": "Kde jsi?",
   "{0} wants to join in the studio": "{0} se chce připojit ve studiu",
+  "Voice could not start listening. Trying again…": "Hlas nemohl začít poslouchat. Zkouší to znovu…",
+  "Another sound took the microphone. Listening again…": "Mikrofon převzal jiný zvuk. Znovu poslouchá…",
+  "Paused while the app was in the background. Listening again…": "Pozastaveno, když byla aplikace na pozadí. Znovu poslouchá…",
+  "The speech recogniser stopped. Listening again…": "Rozpoznávání řeči se zastavilo. Znovu poslouchá…",
+  "Paused while the mic button listens.": "Pozastaveno, zatímco poslouchá tlačítko mikrofonu.",
 }

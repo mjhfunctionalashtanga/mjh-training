@@ -6403,4 +6403,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "Žmonės nuskenuoja tai arba įveda kodą, prisijungę savo telefone.",
   "Where are you?": "Kur tu esi?",
   "{0} wants to join in the studio": "{0} nori prisijungti studijoje",
+  "Voice could not start listening. Trying again…": "Balsas negalėjo pradėti klausytis. Bandoma dar kartą…",
+  "Another sound took the microphone. Listening again…": "Kitas garsas užėmė mikrofoną. Vėl klausomasi…",
+  "Paused while the app was in the background. Listening again…": "Pristabdyta, kol programa buvo fone. Vėl klausomasi…",
+  "The speech recogniser stopped. Listening again…": "Kalbos atpažinimas sustojo. Vėl klausomasi…",
+  "Paused while the mic button listens.": "Pristabdyta, kol klausosi mikrofono mygtukas.",
 }

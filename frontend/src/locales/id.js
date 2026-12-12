@@ -6372,4 +6372,9 @@ export default {
   "People scan this or type the code, signed in on their own phone.": "Orang memindai ini atau mengetik kodenya, sudah masuk di ponsel mereka sendiri.",
   "Where are you?": "Kamu di mana?",
   "{0} wants to join in the studio": "{0} ingin bergabung di studio",
+  "Voice could not start listening. Trying again…": "Suara tidak bisa mulai mendengarkan. Mencoba lagi…",
+  "Another sound took the microphone. Listening again…": "Suara lain mengambil mikrofon. Mendengarkan lagi…",
+  "Paused while the app was in the background. Listening again…": "Dijeda saat aplikasi di latar belakang. Mendengarkan lagi…",
+  "The speech recogniser stopped. Listening again…": "Pengenal ucapan berhenti. Mendengarkan lagi…",
+  "Paused while the mic button listens.": "Dijeda selagi tombol mikrofon mendengarkan.",
 };
