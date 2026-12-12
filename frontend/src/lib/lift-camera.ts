@@ -31,9 +31,10 @@ export interface CountParts {
 }
 
 export function countParts(count: RepCount, warmupTarget: number): CountParts {
-  const calibrating = count.warmup < warmupTarget
+  // A working rep counted ends the calibration, whatever the warm-up count says (build 15).
+  const calibrating = count.warmup < warmupTarget && !(count.working > 0)
   const target = typeof count.target === 'number' && count.target > 0 ? count.target : null
-  const formCheck = t('Form check {0}/{1}', Math.min(count.warmup, warmupTarget), warmupTarget)
+  const formCheck = t('Form check {0}/{1}', calibrating ? Math.min(count.warmup, warmupTarget) : warmupTarget, warmupTarget)
   const reps = calibrating ? null : target !== null ? t('Reps {0}/{1}', count.working, target) : t('Reps {0}', count.working)
   return {
     calibrating,
@@ -134,7 +135,7 @@ export interface TvState {
   /** When the running set started (epoch ms; the TV runs its own clock), or 0. */
   setStart: number
   heart: { text: string, color: string | null, live: boolean } | null
-  /** Group circuit, between turns: who is where, one person a line ("Ann: Station 2 · Bench"), or ''. */
+  /** Group circuit, between turns: who is where, one person a line ("Ann: Station 2 · Bench"); during the countdown and the set, where the run is ("A1 · Round 2 of 3 · Side 1 · Bench press", vitruvian/position-line.ts); or ''. */
   where?: string
   /** The cable bars during a set (vitruvian/cable-bars.ts cablesForTv), or null. Sent at most every 100 ms. */
   cables?: { a: TvCableBar, b: TvCableBar, calibrated: boolean } | null

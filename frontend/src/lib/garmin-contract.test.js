@@ -276,8 +276,9 @@ describe('the iPhone app is set up for Garmin Connect', () => {
   it('may ask whether Garmin Connect is installed, and use Bluetooth, also in the pocket', () => {
     expect(has(plist, /<key>LSApplicationQueriesSchemes<\/key>\s*<array>\s*<string>gcm-ciq<\/string>/)).toBe(true)
     expect(plist).toContain('<key>NSBluetoothAlwaysUsageDescription</key>')
-    // MJH Training leaves the Garmin out and drops bluetooth-central (docs/dev/mjh-ios.md).
-    expect(has(plist, /<key>UIBackgroundModes<\/key>[\s\S]*?<string>bluetooth-central<\/string>/)).toBe(false)
+    // MJH Training leaves the Garmin out but keeps bluetooth-central for the Vitruvian's idle link
+    // (docs/dev/mjh-ios.md).
+    expect(has(plist, /<key>UIBackgroundModes<\/key>[\s\S]*?<string>bluetooth-central<\/string>/)).toBe(true)
   })
 
   it('keeps the picked watches across launches, registers them at launch, and waits until a watch is ready', () => {

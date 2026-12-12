@@ -126,13 +126,15 @@
 	     iPad", WWDC25 322) for the iPhone's own workout session (#818, AirPods heart rate, iOS 26).
 	     Not watchOS's workout-processing, which Apple lists for the watch only. -->
 	<key>UIBackgroundModes</key>
-	<!-- MJH Training: no bluetooth-central. It was upstream's, for a Garmin in the pocket; the Garmin
-	     link is hidden and left out of this app (brand.js HIDDEN, docs/dev/mjh-ios.md). The Vitruvian
-	     link needs no background mode: VitruvianBLEPlugin.swift releases the machine and drops the
-	     link when the app leaves the foreground. -->
+	<!-- bluetooth-central: MJH Training keeps it for the Vitruvian trainer, not the Garmin (hidden and
+	     left out of this app, brand.js HIDDEN, docs/dev/mjh-ios.md). An idle link (no set loaded)
+	     stays connected for up to 10 minutes in the background until Disconnect
+	     (VitruvianBLEPlugin.swift idleBackgroundLimit); with a set loaded the plugin releases the
+	     machine and drops the link when the app leaves the foreground. -->
 	<array>
 		<string>fetch</string>
 		<string>processing</string>
+		<string>bluetooth-central</string>
 	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>

@@ -84,7 +84,7 @@ app record is tied to its bundle id for good.
 | NFC tag reading | `TAG` | `App.entitlements` (unchanged) |
 | Push notifications (`aps-environment`) | none; upstream uses local notifications only | not added (no OneSignal for now) |
 | iCloud | none | — |
-| Background modes, iPhone | `fetch`, `processing` (build 16: `bluetooth-central` removed with the Garmin) | `App/Info.plist`. The Vitruvian plugin adds no mode and drops its link on purpose in the background |
+| Background modes, iPhone | `fetch`, `processing`, `bluetooth-central` (build 16 removed it with the Garmin; build 17 restored it for the Vitruvian's idle link) | `App/Info.plist`. The Vitruvian plugin keeps an idle link up to 10 minutes in the background and drops it at once with a set loaded |
 | Background mode, watch | `workout-processing` | `Watch/Info.plist` (unchanged) |
 | BGTask id | `ch.opengym.app.nudge-check` | `App/Info.plist` and `NudgeCheckPlugin.swift`, unchanged. Apple does not require it to start with the bundle id; the two only have to match |
 | Live Activities | `NSSupportsLiveActivities` | unchanged |
@@ -202,9 +202,11 @@ frame. It is registered in `MainViewController.capacitorDidLoad`.
 - **Permissions.** No new entitlement and no new key: `NSBluetoothAlwaysUsageDescription` (and the
   old `NSBluetoothPeripheralUsageDescription`) were already there for the Garmin; their text now
   names the Vitruvian trainer too. iOS asks on the first scan, not at launch.
-- **Background.** When the app resigns active with a set loaded, or goes to the background, the
-  plugin writes the release the page handed it and drops the link. The `bluetooth-central` mode is
-  the Garmin's and does not keep this link up.
+- **Background.** When the app resigns active or goes to the background with a set loaded, the
+  plugin writes the release the page handed it and drops the link. With no set loaded the link is
+  kept ("stay connected until Disconnect") for 10 minutes at most (`idleBackgroundLimit`). That is
+  what the `bluetooth-central` background mode is for in MJH Training (restored in build 17; the
+  Garmin, upstream's reason for it, stays out).
 
 ## CI: `.github/workflows/mjh-ios.yml`
 
@@ -339,8 +341,10 @@ upload on, or `--build 83.1`.
 - `appIcons`: Settings → App icon (openGym's mark in other colours); the build drops the sets too.
 - `nfc`: "Set up an NFC sticker" and "Write NFC sticker for this exercise" (stickers hold opengym.ch links).
 - `routineLinks`: "Share with a friend" on a routine and a finished workout (opengym.ch/r links).
-- `garmin`: Settings → Watches → Garmin. `add-garmin.rb` is off by default in `mjh-ios.yml`, and
-  `bluetooth-central` is gone from `App/Info.plist` (`garmin-contract.test.js` checks it is absent).
+- `garmin`: Settings → Watches → Garmin. `add-garmin.rb` is off by default in `mjh-ios.yml`.
+  `bluetooth-central` stays in `App/Info.plist` (build 16 dropped it, build 17 restored it): the
+  Vitruvian keeps an idle link for up to 10 minutes in the background (`VitruvianBLEPlugin.swift`).
+  `garmin-contract.test.js` checks it is there.
 
 Also from build 16: the workout cards and printouts say "MJH Training" and training.mjh.yoga
 (`lib/card-draw.js` `drawBrand`/`SITE`, `lib/print-doc.js`); the onboarding and delete-account texts

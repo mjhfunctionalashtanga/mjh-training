@@ -439,6 +439,32 @@ describe('auto-stop: timeout, disconnect, background', () => {
   })
 })
 
+// Build 15 (owner, 2026-12-12: "It says form check the whole time, even after 3/3"): the machine's
+// counters move from the calibration into the working reps, and the phase follows them.
+describe('the calibration ends with the machine\'s working reps', () => {
+  it('3/3 warm-up, then working reps: no longer in the warm-up, and a weight change is refused', async () => {
+    const { s } = await running({ kgPerCable: 12 })
+    const seen = []; s.on('reps', r => seen.push([r.warmup, r.working]))
+    for (let w = 1; w <= 3; w++) { s.handleReps(reps24(w, 0)); expect(s.inWarmup).toBe(w < 3) }
+    s.handleReps(reps24(3, 1))
+    s.handleReps(reps24(3, 2))
+    expect(seen).toEqual([[1, 0], [2, 0], [3, 0], [3, 1], [3, 2]])
+    expect(s.inWarmup).toBe(false)
+    await expect(s.changeWeight(13)).rejects.toThrow(/only during the warm-up/)
+    await s.stop('user')
+  })
+  it('a romCount that stops short of 3 still ends the calibration at the first working rep', async () => {
+    const { s } = await running({ kgPerCable: 12 })
+    const seen = []; s.on('reps', r => seen.push([r.warmup, r.working]))
+    s.handleReps(reps24(1, 0))
+    s.handleReps(reps24(2, 0))
+    s.handleReps(reps24(2, 1))
+    expect(seen.at(-1)).toEqual([3, 1])
+    expect(s.inWarmup).toBe(false)
+    await s.stop('user')
+  })
+})
+
 describe('command log', () => {
   it('records every command with lifter and weight, delivered or not', async () => {
     const { t, s } = await running({ kgPerCable: 12 })
@@ -477,5 +503,88 @@ describe('the measured load (Echo shows it; every set carries it)', () => {
     // the slack sample (0.2 kg) is left out of the mean: (12 + 31 + 8 + 20) / 4
     expect(done.at(-1).avgKg).toBeCloseTo(17.75, 5)
     expect(done.at(-1).peakKg).toBe(31)
+  })
+})
+
+describe('Auto: the idle handle watch ("Lift to start")', () => {
+  it('while idle it reads the samples and sends nothing; it ends on stop, a disconnect, a set, hidden', async () => {
+    const { t, s } = await ready()
+    const seen = []
+    const ends = []
+    const off = s.watchHandles({ sample: smp => seen.push(smp.positionA), end: w => ends.push(w) })
+    expect(s.watching).toBe(true)
+    t.samples.push(sampleAt(0), sampleAt(3), sampleAt(7))
+    await vi.advanceTimersByTimeAsync(400)
+    expect(seen).toEqual([0, 3, 7])
+    expect(t.writes).toHaveLength(0)
+    off()
+    expect(s.watching).toBe(false)
+
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    await s.stop('user')
+    expect(ends).toEqual(['stop'])
+    expect(s.watching).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(2000)
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    const c = s.prepareSet(plan()); s.confirm(c)
+    await startSet(s, c)
+    expect(ends).toEqual(['stop', 'set'])
+    await s.stop('user')
+    await vi.advanceTimersByTimeAsync(2000)
+
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    s.appBackgrounded()
+    expect(ends).toEqual(['stop', 'set', 'hidden'])
+
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    t.drop()
+    expect(ends).toEqual(['stop', 'set', 'hidden', 'disconnect'])
+    // Not idle: it refuses at once and says why.
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    expect(ends.at(-1)).toBe('disconnect')
+    expect(s.watching).toBe(false)
+  })
+
+  it('nothing reaches the watch while a release may still land after a set', async () => {
+    const { t, s } = await running({ reps: 3, kgPerCable: 10 })
+    await s.stop('complete')
+    // The release watch waits for samples showing the cables let go: still loaded here.
+    expect(s.releaseBusy).toBe(true)
+    const seen = []
+    s.watchHandles({ sample: smp => seen.push(smp) })
+    // A sample still carrying load (8 kg a cable): the release may not have taken yet.
+    const loaded = sampleAt(5); new DataView(loaded.buffer).setUint16(8, 800, true); new DataView(loaded.buffer).setUint16(14, 800, true)
+    s.handleSample(loaded)
+    expect(seen).toHaveLength(0)
+    // Once the samples show the cables let go, the watch reads them.
+    s.handleSample(sampleAt(5))
+    expect(s.releaseBusy).toBe(false)
+    expect(seen).toHaveLength(1)
+    // And nothing but releases (and the soft stop's follow-up) was ever written after the set.
+    expect(t.hexes.slice(2).every(h => h === RESET || h.startsWith('50'))).toBe(true)
+  })
+
+  it('the page hidden (the kept link) ends the watch, and coming back does not start it again', async () => {
+    const { bindKeptLifecycle } = await import('./session.ts')
+    const { s } = await ready()
+    const ends = []
+    s.watchHandles({ sample: () => {}, end: w => ends.push(w) })
+    const off = bindKeptLifecycle(s, () => {})
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(ends).toEqual(['hidden'])
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(s.watching).toBe(false)
+    off()
+  })
+
+  it('a finished set leaves its learned range for the next "Lift to start"', async () => {
+    const { s } = await running({ reps: 3, kgPerCable: 10 })
+    expect(s.lastRange).toBeNull()
+    for (let i = 0; i < 2; i++) for (const mm of [0, 30, 60, 30, 0]) { s.handleSample(sampleAt(mm)); await vi.advanceTimersByTimeAsync(100) }
+    await s.stop('user')
+    expect(s.lastRange).toEqual({ bottom: 0, top: 60 })
   })
 })

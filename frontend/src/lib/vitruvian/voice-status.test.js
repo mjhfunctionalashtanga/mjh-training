@@ -28,8 +28,34 @@ describe('voice start and stop: the status line', () => {
   it('not available: says so with the reason code', () => {
     expect(st({ phase: 'unavailable', code: 'no-on-device' })).toMatchObject({ text: VOICE_TEXT.unavailable, code: 'no-on-device', on: false })
   })
-  it('between tries: "Not listening right now" with the last code', () => {
-    expect(st({ phase: 'retrying', code: 'session' })).toMatchObject({ text: VOICE_TEXT.retrying, code: 'session', on: false })
-    expect(st({ phase: 'retrying' }).code).toBeNull()
+  it('between tries: a line per reason, with the code, else the reason, beside it', () => {
+    expect(st({ phase: 'retrying', code: 'session', reason: 'failed' })).toMatchObject({ text: VOICE_TEXT.failed, code: 'session', on: false })
+    expect(st({ phase: 'retrying', code: 'session' })).toMatchObject({ text: VOICE_TEXT.failed, code: 'session' })
+    expect(st({ phase: 'retrying', reason: 'interrupted' })).toMatchObject({ text: VOICE_TEXT.interrupted, code: 'interrupted' })
+    expect(st({ phase: 'retrying', reason: 'backgrounded' })).toMatchObject({ text: VOICE_TEXT.background, code: 'backgrounded' })
+    expect(st({ phase: 'retrying', reason: 'hidden' })).toMatchObject({ text: VOICE_TEXT.background, code: 'hidden' })
+    expect(st({ phase: 'retrying', reason: 'stopped' })).toMatchObject({ text: VOICE_TEXT.ended, code: 'stopped' })
+    expect(st({ phase: 'retrying', reason: 'done' })).toMatchObject({ text: VOICE_TEXT.ended, code: 'done' })
+    expect(st({ phase: 'retrying' })).toMatchObject({ text: VOICE_TEXT.ended, code: 'ended' })
+  })
+  it('the mic button has the recogniser: its own line', () => {
+    expect(st({ phase: 'mic' })).toMatchObject({ text: VOICE_TEXT.mic, on: false, code: null })
+  })
+  // Build 15 (owner, 2026-12-12): "Not listening right now" with nothing beside it, connected. Every
+  // phase, reason and code: never that bare line, and never without a code while it is not listening.
+  it('never the bare "Not listening right now", and never silent about why', () => {
+    expect(Object.values(VOICE_TEXT)).not.toContain('Not listening right now')
+    for (const phase of ['starting', 'listening', 'retrying', 'mic', 'blocked', 'unavailable']) {
+      for (const reason of ['', 'interrupted', 'backgrounded', 'hidden', 'stopped', 'done', 'failed', 'ended', 'off', 'something new']) {
+        for (const code of ['', 'session', 'task 300']) {
+          for (const connected of [true, false]) {
+            const r = st({ phase, reason, code, connected })
+            expect(r.text).toBeTruthy()
+            expect(r.text).not.toBe('Not listening right now')
+            if (phase === 'retrying') expect(r.code).toBeTruthy()
+          }
+        }
+      }
+    }
   })
 })

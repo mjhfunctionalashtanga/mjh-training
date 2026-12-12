@@ -129,7 +129,8 @@ without the pass object that only a successful gate returns.
   by default. UNVERIFIED: Cable's web app gets telemetry with no write at all, so init should not be
   needed; workoutmachineappfree sends this reset (plus the LED frame) on connect.
 - Disconnect stops the polling, drops the listeners and calls `gatt.disconnect()`; it never throws.
-  Leaving the screen or the page disconnects too, and sends nothing on the way out.
+  Leaving the screen or the page disconnects too, and sends nothing on the way out (the read-only
+  screen; the trainer keeps its link, "Staying connected").
 
 ## The trainer (machine control)
 
@@ -184,8 +185,8 @@ screen's `VitruvianTrainer.test.jsx`):
 | STOP always works, at once | A compact red pill in the bottom-right corner (owner, 2026-12-11: the full-width bar "is using all that real estate"; at least 48 pt high, 96 pt wide), shown from the moment Connect is tapped, while connecting, connected or reconnecting, and during a countdown or a set; a link that drops mid-set keeps it until the next Connect; hidden with no link at all ("STOP doesn't do much anyway. The Vitruvian isn't even connected"). Above the sheets (z 160; while it shows, the sheets, the circuit player and the toast stand above it, and the page keeps room below its last control); it acts on `pointerdown` (`StopButton`), swallows the click after it, and the edge swipe-back never claims it; space and Escape too (keydown captured, a held key stops once, space never clicks a focused button while loaded). It goes through `writeUrgent`: not behind the queue, retried every 20 ms while Chrome says "operation already in progress", queued reads wait for it. A stop during a start is followed by a second release. | "STOP is a priority path" (program write held, sample read hung, strict per-characteristic busy), screen: button, space, Escape |
 | Weight per cable | The protocol's maximum, 100 kg per cable, for everyone; no setting and no per-person cap (owner, 2026-12-11). Refused in `trainerPlan` (`over-max`) and again in `prepareSet` before any frame is encoded; the link refuses a frame over 100 kg again. The + button goes off at 100 kg (220 lb). | "the one ceiling: the protocol maximum" |
 | First set ever on a machine | No limit of its own since 2026-12-11 (it was 5 kg per cable, Echo refused). Who has lifted on which machine is still recorded (`lifters`), guests never. | "a first set on a new machine, by a new person" |
-| Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. STOP, space and Escape cancel it. "Start set" said aloud (a setting, off by default, "Voice"; also a quick Voice switch beside Start under the camera) goes through the same start and checks, only when connected and idle, and then sends at once with a "Go" cue instead of the 3-2-1 (owner, 2026-12-11: he is in position when he says it). A tap always counts down. With the camera on, Start set sits right under the picture. | screen: countdown, cancel, "voice start and stop" |
-| Leaving | Page hidden (tab switch, lock), frozen, closed, or the screen left: stop if the link is up, then disconnect (`bindControlLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
+| Never auto-start | Start checks the plan, then a cancellable 3-2-1; only its end confirms and sends. **Auto** (below, owner 2026-12-12) is the one exception, and only inside a plan after a set that ended normally: the next set's frame waits for the app to see the handles lifted (`grab.ts`), the same safety model as Just Lift; STOP, space, Escape, voice "stop", the page hidden, leaving, Disconnect and any fault end it. STOP, space and Escape cancel it. "Start set" said aloud (a setting, off by default, "Voice"; also a quick Voice switch beside Start under the camera) goes through the same start and checks, only when connected and idle, and then sends at once with a "Go" cue instead of the 3-2-1 (owner, 2026-12-11: he is in position when he says it). A tap always counts down. With the camera on, Start set sits right under the picture. | screen: countdown, cancel, "voice start and stop" |
+| Leaving | Page hidden (tab switch, lock) or the screen left: a set or a countdown stops at once, the link is kept (owner, 2026-12-12; "Staying connected"); 10 minutes hidden, the page frozen or closed, sign-out or Disconnect let it go (`bindKeptLifecycle`, `shutdown`). A Bluetooth drop: alarm, the set is over. A reconnect makes a new session: idle, nothing resumes. | "leaving", screen: hidden, unmount |
 | Echo load | Echo sets its load itself, so the screen shows the machine's measured load (the cable carrying more, `LiveStats.loadKg`, u16/100 kg) big, per cable in the lifter's unit, with the last rep's peak and the set's best (owner, 2026-12-11). The camera overlay and the TV show it in place of the set weight; the TV at most once a second. The set is logged with its peak and mean load while loaded (`SetResult.avgKg`, samples of 0.5 kg or more): in the note, and on the row as `vitLoad: { peak, avg, unit }`. | session: "the measured load"; screen: "Echo: the load the machine measures" |
 | Cable bars | During a set, a thin bar on each side (left cable left, right cable right) of the lift view, the camera picture and the TV, filled from the bottom with how far that cable is out (owner, 2026-12-11: "so you know to stay within the safety reps"). The 3 Form check reps' range is shaded as a band that builds up while it is learned, then is frozen with ticks at its ends; the fill is neutral inside it, green at the top, amber past the top or below the bottom. The band is the machine's own learned range (the 24-byte reps notification's rangeTop/rangeBottom) when it reports one that fits the positions seen; its unit is unverified, so otherwise it is the trainer's own: each cable's travel in the form check (`cable-bars.ts`). Drawn from refs once an animation frame, never a React render per reading; the TV gets it at most every 100 ms (`TrainerTVCableBar`). | `cable-bars.test.js`; screen: "the cable bars" |
 | Trainer settings | The header's gear opens one sheet with every setting (owner, 2026-12-11): voice entry, rep sounds, voice start and stop, the camera's recording sound, Vertical TV. The gear is off during a countdown or a set, and a set that starts (voice) closes the sheet, so it never covers STOP. | screen: "trainer settings" |
@@ -209,7 +210,13 @@ counted on the top counter (as Cable does), which put the count, the cue and the
 **The counter** (owner, 2026-12-11) shows completed reps, from 0: "Form check 0/3", 1/3, 2/3, 3/3
 during the calibration reps, then "Reps 0/10" up to "10/10"; an open set shows "Reps 7" with no
 target. The big number is the count of the phase the lifter is in (`RepCounter` in
-`components/VitruvianMachine.jsx`, shared by the trainer and the workout panel).
+`components/VitruvianMachine.jsx`, shared by the trainer and the workout panel). One line at a
+time: the form check while calibrating, then only the reps. **Build 15 kept "Form check 3/3" on**
+beside the reps for the whole set (owner, 2026-12-12: "It says form check the whole time"): the line
+showed both. Now it shows one, and a working rep counted ends the calibration whatever the warm-up
+count says (`session.ts` `calibrating`, `lift-camera.ts` `countParts`), so a machine `romCount` that
+stops short cannot leave it on, nor keep the live weight buttons and their "During the calibration
+reps only" hint.
 
 **Where a set ends** (owner field report, build 7, 2026-12-11: "I felt like the weight went off
 from the wrong part. Like 'last one' gets said as the finished. I found myself always doing one
@@ -363,6 +370,26 @@ and nothing is logged twice; PRs, 1RM and history are worked out from the rows, 
 new exercise). Earlier Quick sets of the visit are under **Unnamed lifts (n)**. Your own sets are
 written on this device (the outbox is only for other people's), so it works offline.
 
+**Names without "Cable"** (owner, 2026-12-12: "Cable Standing Chest …" isn't useful cut off, and it
+doesn't need to say "Cable" on the Vitruvian). Everywhere in the trainer (the Exercise row, the set
+bar's exercise, the position line, the overlay and the TV, the stations, Their plans, the class
+subtitles, "Named: …") the name shows without a leading "Cable" or "Vitruvian": the trainer's
+`nameOf` goes through `cable-exercises.ts` `shortName`, the picker's helper. Display only: the
+library name, what is logged and "Logged to your history as …" are unchanged. The Exercise row
+(`vt-ex-row`) never cuts the name with "…": it wraps, and on a phone (600 px and narrower) the name
+goes under "Exercise".
+
+**Where you are, during the set** (owner, 2026-12-12: "The next set when I start doesn't show what
+the round or row or position is"). The set bar ("A1 · Round 1 of 3 · Side 1", "Circuit 2 of 3", Solo's
+"Exercise 1 of 2 · Set 1 of 2") sits with the idle view, so build 15 lost it the moment Start was
+tapped. Now one line (`lib/vitruvian/position-line.ts` `classPosition`, `soloPosition`,
+`positionLine`: the position, then the exercise, without "Cable") shows big over the 3-2-1 and the
+live count (`data-count-where`, `data-live-where`), on the camera overlay (`data-overlay-where`) and
+on the TV in `where` (empty there during a set before; between turns it is still who is where). A
+class or shelf workout in Group or Solo, and a Solo routine; Quick has none. Tests:
+`position-line.test.js`; screen: "the camera mirror and the TV" (shelf in Group and Solo, a class of
+two circuits), "Quick · Solo · Group" (a Solo routine).
+
 **Who's where** (owner, 2026-12-11). In a group circuit each person not on the machine is at the
 first of this round's stations they have not ticked (`machine-rotation.ts` `stationNow`, `whoIsWhere`).
 Between turns the TV lists everyone, one a line ("Ann: Station 2 · Bench", "Ben: Vitruvian", or
@@ -378,6 +405,84 @@ sets only. Guests are never logged in any case (`fileSet`).
 Only for one's own history: coached members and partner-session friends do not have the exercise, so
 the button is not offered while a rotation runs. "Save to a routine…" still names the exercise
 picked on the row (Just Lift does not change it).
+
+## Auto (owner, 2026-12-12)
+
+"It works this way in the official Vitruvian app": in a routine, a class or a shelf workout (Solo
+and Group) the set starts when you lift the handles and ends when you drop them, and the app steps
+through the plan by itself. The firmware does not wait for the handles (a program frame takes effect
+when it is written, the load ramps in over the 3 calibration reps), so **arming waits until the app
+sees the lift**. Phoenix (read for the idea only, `HandleStateDetector.kt`) does the same in its app.
+
+- **The switch.** "Auto" on the set bar beside Next set (Solo's routine bar, the class and shelf
+  bar, a rotation's own row), kept on this device (`mjh_vitruvian_auto_v1`), **on** unless switched
+  off. Quick and Just Lift are unchanged, and the workout's machine panel keeps one tap per set.
+- **The chain** (`lib/vitruvian/auto.ts`, a pure reducer: off, resting, tap, waiting). The first set
+  of a run is a Start tap (3-2-1) as before. A set that ended **normally** (the release delivered, and
+  reason `complete`, or `stall` with at least one working rep, which is filed like a normal end;
+  never STOP, a fault, a timeout or a lost link) moves the plan on with the existing stepping
+  (Solo's `afterSet`, the class and shelf `nextCircuit`; Group without a rotation now steps on too,
+  with Auto), then:
+  1. **Resting · 0:45** with **Skip rest**, on a wall clock. The rest is the plan's: a class or shelf
+     part reads the rest steps that follow it in its circuit (`lib/circuit.js` `stepAt`, the group's
+     `sgRest` as the round rest): the interval rest inside a round, the round rest at its end,
+     `after` at the end of the group; a circuit part with stations rests its `after`. A Solo routine
+     slot rests as the workout would (`supersetFlow.js` restSecFor): a superset's `sgRest`, else the
+     slot's `restSec`, 0 with No timer, else the profile's rest. Never under 2 s
+     (`AUTO_MIN_GAP_MS`).
+  2. **Lift to start**, big, with the position line and what the set will carry (weight, mode,
+     reps), shown during the rest too: the set sent on the lift takes the screen's values then.
+     A Solo slot without saved machine settings keeps the weight already on screen. The machine hook's `watchForLift` runs the
+     session's idle handle watch (`session.ts` `watchHandles`: the samples both links poll from
+     connect on; nothing is written) through the grab detector. Nothing reaches it while a release
+     may still land (`releaseBusy`: the release watch after a set, or a release write unanswered),
+     so a late `0A 00 00 00` can never meet the next frame.
+  3. **A grab** sends that step's set through the voice-start path (`start({ auto: true })`): the
+     plan check, `prepareSet`, `confirm` and `startSet` all at that moment (no confirmation is held
+     through the wait), no 3-2-1, the "Go" cue.
+  4. The set ends the usual way; then the next step. The end of the plan ends the chain.
+- **Training together.** The rotation moves on as before. The same person next rests and waits for
+  the lift; someone else needs a tap, **Arm for <Name>**, before the lift is watched; nobody up yet
+  (stations unfinished) waits for one. A shelf superset's set everyone has done moves on to the next
+  one by itself (`nextCircuit`, the same people), and its first person arms it. A class circuit with
+  stations still waits for the stations and the host's Next circuit.
+- **It ends** (and never comes back by itself) on STOP, space, Escape or voice "stop" (resting or
+  waiting count for voice too), leaving the trainer, Disconnect or a dropped link, the page hidden
+  (`bindKeptLifecycle` ends the watch as well), an alarm or a refused start, the switch turned off,
+  and a plan or exercise changed by hand (Next set, Next exercise, the lists, the way, the Exercise
+  row, Skip or End of a rotation). Weight, reps and mode can be changed while it rests: the set
+  sent on the grab takes what the screen shows then. A Start tap while it waits runs that set with
+  its 3-2-1. The server being away changes nothing (the chain never asks it).
+- **The grab detector** (`lib/vitruvian/grab.ts`, pure). The sample has no velocity, so it is
+  worked out from the positions and their read times (smoothed 50/50). Positions are parseSample
+  units (unknown; ~50 for a metre). The handles must first be seen **at rest**: both cables inside
+  the bottom band and slower than 3 units/s for 500 ms (handles already held up when the wait begins
+  never trigger). Then **grab**: either cable more than the rise above the band's top while its
+  upward speed has stayed at 8 units/s or more for 200 ms. The band is the last set's learned range
+  (`session.lastRange`), only when the next set is the same person on the same exercise: its bottom
+  plus 5 % of the range (at least 2 units), capped at 3 units above the lowest place the handles
+  were seen still (a set started with the handles in hand learns its reps' bottom, not the rest);
+  the rise is 5 units or 10 % of the range, whichever is more. Otherwise the band is 3 units above
+  the lowest place the handles were seen still, and the rise 5 units. A "rest" is only "still, at
+  the lowest place seen": handles held still in the air at the start of the wait, with no learned
+  band below them, count as rest, and the next fast pull starts the set. A gap over 1 s between readings starts the speed over.
+
+Tests: `grab.test.js` (rest then a grab, one cable, jitter, a slow drift, held up at the start, a
+twitch, no learned range, a gap), `auto.test.js` (the reducer, every cancel, a tap for another
+person, the rest of each shelf part and a Solo slot, the switch), `session.test.js` "Auto: the idle
+handle watch" (reads while idle and writes nothing; ends on stop, a set, hidden, a disconnect; no
+sample while a release may land; the kept link's hidden; the learned range), and
+`VitruvianTrainer.test.jsx` "Auto" (set end, step, rest, wait, jitter and drift send nothing, the
+grab sends the next step's exact frame; the Go cue; the next set and its round rest; each cancel
+path; voice stop; leaving; hidden and back; a Start tap while waiting; the server away; the switch
+off; Quick unchanged; a rotation that needs "Arm for Guest 1").
+
+**UNVERIFIED on the machine** (every threshold above, in "What is a guess" too): what the positions
+read with the handles resting in their docks, how much they wander unloaded, and how fast a real
+pick-up is in these units. To check with Michael at the machine, at a light weight, before relying
+on it: the handles resting give "Lift to start" and nothing more for a minute; nudging or bumping
+the cables sends nothing; a normal pick-up starts the set within about half a second; picking up
+slowly then pulling starts it on the pull; the rest shown matches the class.
 
 ## Voice
 
@@ -472,8 +577,15 @@ music, or be between two listens; never count on it to stop a set.
   "start set" and "stop"" only while the recogniser really listens; "Listening. Connect the machine to
   start a set by voice." when it listens with no machine; "Voice needs the microphone and speech
   recognition…" with **Open Settings** after a refusal (tried again when the app comes back); "Voice
-  start and stop is not available here." when no recogniser can listen; "Not listening right now"
-  between tries. While something failed, the plugin's raw code shows small beside it
+  start and stop is not available here." when no recogniser can listen; between tries, a line for
+  why it ended: "Voice could not start listening. Trying again…" (a failed start or listen, with its
+  code), "Another sound took the microphone. Listening again…" (`interrupted`), "Paused while the app
+  was in the background. Listening again…" (`backgrounded`, the page hidden), "The speech recogniser
+  stopped. Listening again…" (`stopped`, `done`, a browser's end, anything else), and "Paused while
+  the mic button listens." There is no bare "Not listening right now" any more (build 15 still showed
+  it, connected, with no code: every native end without a code, `interrupted`, `backgrounded`,
+  `stopped`, came out bare, and so did the mic button holding the recogniser). Beside the line, small,
+  the plugin's raw code, else the end's reason (`interrupted`, `stopped`, `ended`…)
   (`mic-denied`, `no-on-device`, `session`, `no-input`, `engine`, `task 1101`…): no diagnostics flag
   exists, and it is what to read back from a TestFlight phone. **Turn off** in one tap. Under the
   camera, the hint beside the Voice switch shows the same line until it listens with the machine.
@@ -486,6 +598,15 @@ music, or be between two listens; never count on it to stop a set.
   phone hits is not known from here: the plugin now logs every state change with `os.Logger`
   (subsystem `yoga.mjh.training`, category `SpeechInput`; Console.app with the phone attached) and the
   code on screen says it.
+- **Build 15 still said "Not listening right now", connected, no code** (owner's screenshots,
+  2026-12-12, a podcast playing to an Apple TV). From here it cannot be told which end his phone hits;
+  the new line and its reason say it. Two fixes besides the lines: an end `backgrounded` (the plugin
+  stops on resign active: Control Center, a banner, the AirPlay picker) is re-armed at once like
+  `interrupted`, without growing the backoff to 30 s; and a stale end no longer deafens a fresh
+  listener. A listener's `stop()` reaches the plugin before the next listener's start, and its
+  "stopped" could reach the new listener's handle while that start was pending; the new listener
+  took it as its own and dropped its handles, so it listened on the phone and heard nothing on the
+  page. `nativeListener` now ignores a "not listening" while its own start is pending.
 - **What the simulator showed** (iOS 26.5, both permissions granted, arm64 build): the session records,
   the microphone gives 48 kHz 1 ch, the engine starts and the plugin says it listens, then every
   recognition task ends at once with `kLSRErrorDomain 300` "Failed to initialize recognizer"
@@ -691,6 +812,39 @@ screen: stop, then disconnect; a reconnect starts idle. Tested in
 `components/VitruvianWorkoutPanel.test.jsx`. Partner and group rotation stay on the trainer screen
 for now; the panel files only for the signed-in person.
 
+## Staying connected (owner, 2026-12-12)
+
+"Stay connected until I tap Disconnect, so I can browse the app and come back." People share one
+machine by taking turns from their own phones: one connects and lifts, taps **Disconnect**, the next
+connects. So:
+
+- **Leaving the trainer** (or the workout's machine panel) keeps the link. A set or a countdown is
+  stopped first (the release), as before; only the disconnect is gone. The link and its session live
+  in `lib/vitruvian-kept.js` (opaque objects, nothing imported from this folder); the next screen that
+  uses the machine hook adopts them idle, with no reconnect. Home's Vitruvian card says "Connected ·
+  <device>" with a green dot while it is kept; one tap goes back.
+- **Let go only** on Disconnect, the gate answering no (`gateCheck` 'lost'; an unreachable server
+  changes nothing), signing out or changing account (`App.jsx`), the page closed or frozen (the app
+  killed), or **10 minutes hidden** (`session.ts` `bindKeptLifecycle`, `HIDDEN_IDLE_MS`). The page
+  hidden stops a set and cancels a countdown at once and starts the 10 minutes; shown again, they are
+  cleared.
+- **iPhone**: the plugin still writes the armed release and drops the link when the app resigns
+  active or goes to the background mid-set. With no set loaded it now keeps the link in the background
+  (`idleBackgroundLimit`, 10 minutes, reason `idle`), and on coming back after longer it drops it
+  before the page sees it. If iOS suspends the app before the timer fires, the link is held until the
+  app comes back or iOS drops it: **tap Disconnect when handing over**.
+- **Disconnect** releases, then cancels the peripheral connection in the plugin
+  (`cancelPeripheralConnection`; on the web `gatt.disconnect()`), so another phone can connect at once.
+- **Nothing reconnects by itself.** There is no automatic reconnect anywhere (the "reconnecting" link
+  state only keeps STOP on screen); a connect is always a tap.
+- A connect that finds no machine says "No machine found. If it is connected to another phone, ask
+  them to tap Disconnect." (a machine held by another phone does not advertise, so it cannot be told
+  apart from one that is off).
+
+Tests: `VitruvianTrainer.test.jsx` "leaving" (hidden mid-set, 10 minutes hidden, shown before, the
+gate, the countdown, leaving idle and coming back with no new connect, leaving mid-set, Disconnect),
+`VitruvianWorkoutPanel.test.jsx`, `vitruvian-kept.test.js`.
+
 ## iPhone (the MJH Training app)
 
 WKWebView has no Web Bluetooth, so the iPhone app reaches the machine through its own Capacitor
@@ -712,8 +866,8 @@ characteristic UUIDs as `protocol.ts`, and holds no frame bytes.
 | `write({ value, urgent })` | The command characteristic `6e400002-…`, **with response**. One GATT operation at a time, 2 s each at most. `urgent`: the STOP lane; drops every queued write and is handed to CoreBluetooth at once, ahead of queued writes (a frame CoreBluetooth already has goes out first). Each response is matched to its own write by a token, so a late answer after a timeout never completes the next write. |
 | `read({ uuid })` | The sample or the property characteristic only. `{ value }`. |
 | `setStopOnBackground({ value })` | The release the plugin writes by itself if the app leaves the screen; `null` disarms. |
-| `disconnect()` | Drops the link. |
-| events | `notify { uuid, value }`, `disconnected { reason, stopSent }` (`peripheral`, `app`, `backgrounded`, `failed`), `log { message }`. |
+| `disconnect()` | Drops the link: `cancelPeripheralConnection`, so the machine is free for another phone at once. |
+| events | `notify { uuid, value }`, `disconnected { reason, stopSent }` (`peripheral`, `app`, `backgrounded`, `idle`, `failed`), `log { message }`. |
 
 The queue, the STOP lane, the 2 s limit and the name prefixes come from the Apple TV app's
 `tvos/MJHTV/BLE/VitruvianBLE.swift` (branch `mjh-tvos`), itself a port of workoutmachineappfree's
@@ -746,15 +900,18 @@ written and no STOP has landed since), the link hands the plugin the release byt
 - the app **resigns active** (app switcher, Control Center, a call) with the release armed: the
   plugin drops any queued write, writes the release, waits for its answer (1 s at most), then
   disconnects;
-- the app **goes to the background**: the same, armed or not (unarmed, it only disconnects);
+- the app **goes to the background** with the release armed: the same; unarmed (no set loaded), the
+  link is kept for 10 minutes at most ("Staying connected" above, reason `idle` when it is let go);
 - the page wakes to a `disconnected` event (reason `backgrounded`): the set is over (the session
   raises `link-lost-during-set`, as for any drop), and a reconnect starts idle. Nothing resumes. If
   the page missed the event while it slept, its next read or write gets "not connected" from the
   plugin and the link counts as dropped all the same.
 
-If the page is still awake, `bindControlLifecycle` does its usual stop-then-disconnect as well. The
-app keeps the `bluetooth-central` background mode (for the Garmin), so iOS itself would not drop the
-link: the plugin does, on purpose. The Bluetooth prompt (`NSBluetoothAlwaysUsageDescription`) now
+If the page is still awake, `bindKeptLifecycle` stops the set (and cancels a countdown) as well; a
+3-2-1 whose timer fires late or while hidden sends nothing (`start` checks a wall-clock deadline). The
+app keeps the `bluetooth-central` background mode (MJH Training restored it in build 17 for the kept
+idle link; upstream had it for the Garmin), so iOS itself would not drop the link: the plugin does,
+on purpose, at once with a set loaded and after 10 minutes idle. The Bluetooth prompt (`NSBluetoothAlwaysUsageDescription`) now
 names the Vitruvian as well as the Garmin.
 
 **Tests** (`capacitor-transport.test.js`, over `fake-ble-plugin.test-helper.js`): the link is picked
@@ -968,6 +1125,7 @@ with response; the table keeps the read-only layer's view.
 | A 96-byte frame in one write on iPhone | Assumed. The link logs `maximumWriteValueLength` with and without response at connect and refuses to connect if the with-response figure is under 96 | iOS negotiates the MTU itself, and may report a fixed figure for writes with response whatever the MTU, so that guard may never fire; the without-response figure in the log is the one that shows the real MTU. Not seen on his iPhone yet. |
 | Calibration (warm-up) reps | Always 3 | The JS app fixes 3; Cable's web app clamps 1..3. His machine does 3 whatever the frame says (build 5, 2026-12-11): never send anything else. |
 | The mode-profile numbers | Copied as captured | Their meaning is undocumented in both references. |
+| Auto's grab thresholds | Rest: inside the band and under 3 units/s for 500 ms. Grab: over the band by 5 units (or 10 % of the range) with 8 units/s held 200 ms. Band: learned bottom + 5 % (2 units at least), or 3 units over the settled baseline | The position unit is unknown and nobody has watched an unloaded machine's positions while the handles rest or are picked up. Chosen to miss a lift rather than invent one. |
 | Models and firmware | Not checked | Neither reference detects them. Cable says V-Form and Trainer+. |
 
 ## Read-only session 1 (the tablet at the machine)

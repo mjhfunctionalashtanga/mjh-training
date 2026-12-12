@@ -183,6 +183,9 @@ interface Pending {
   kgPerCable: number | null
 }
 
+/** Still in the calibration (form check) reps: fewer than the target counted, and no working rep yet. */
+const calibrating = (s: { warmup: number, warmupTarget: number, working: number }): boolean => s.warmup < s.warmupTarget && s.working === 0
+
 interface RunningSet {
   lifterId: string
   plan: SetPlan
@@ -225,6 +228,14 @@ export const RELEASE_CONFIRM_TRIES = 2
 
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 
+/** Why an idle handle watch ended (Auto's "Lift to start", watchHandles). */
+export type HandleWatchEnd = 'stopped' | 'stop' | 'disconnect' | 'set' | 'hidden' | 'shutdown'
+/** One idle handle watch: every sample while idle goes to `sample`; `end` once, when it ends for any reason but its own unwatch. */
+export interface HandleWatcher {
+  sample: (s: Sample, at: number) => void
+  end?: (why: HandleWatchEnd) => void
+}
+
 let nextId = 1
 
 /** Status bits that end a set (STATUS in protocol.ts; Cable-A VitruvianBleManager.kt:1490-1518). */
@@ -249,6 +260,13 @@ export class VitruvianSession {
   private watchdog: ReturnType<typeof setInterval> | null = null
   private unsubs: Array<() => void> = []
   private pushesSamples: boolean
+  /** Auto's idle handle watches (watchHandles): samples while idle, no set loaded. */
+  private watchers = new Set<HandleWatcher>()
+  private watchGen = 0
+  /** Releases written and not yet answered (a resend after a set may still be on its way). */
+  private releasesInFlight = 0
+  /** The range the last set learned from the positions (its bottom band), for the next "Lift to start". */
+  private _lastRange: { bottom: number, top: number } | null = null
   private listeners: { [K in keyof SessionEvents]: Set<SessionEvents[K]> } = {
     state: new Set(), alarm: new Set(), command: new Set(), reps: new Set(), sample: new Set(), live: new Set(), stopped: new Set(), finished: new Set(),
   }
@@ -280,8 +298,57 @@ export class VitruvianSession {
   /** The kg per cable on the machine now, or null when no weighted set runs. */
   get loadedKg(): number | null { return this.set?.kgPerCable ?? null }
 
+  /** The range the last finished set learned from the handles (PositionRepCounter.learned), or null. */
+  get lastRange(): { bottom: number, top: number } | null { return this._lastRange }
+
+  /**
+   * A release may still land: the watch after a stop is still checking the cables let go, or a
+   * release write has not been answered. Auto never arms a new set while this holds, so a late
+   * `0A 00 00 00` cannot meet the next frame.
+   */
+  get releaseBusy(): boolean { return this.releaseWatch !== null || this.releasesInFlight > 0 }
+
+  /**
+   * Auto's idle handle watch ("Lift to start"): while idle (connected, no set loaded, nothing
+   * starting) and no release may still land, every sample goes to `w.sample`. Sends nothing. Ends
+   * (with `w.end(why)`) on any stop, a set starting, a disconnect, the page hidden or a shutdown;
+   * the returned function ends it quietly. A transport that does not push samples is polled while
+   * a watch is on. Returns a no-op when the session is not idle.
+   */
+  watchHandles(w: HandleWatcher): () => void {
+    if (this._state !== 'idle' || !this.t.connected) {
+      try { w.end?.(this.t.connected ? 'set' : 'disconnect') } catch { /* the screen's own trouble */ }
+      return () => {}
+    }
+    this.watchers.add(w)
+    if (!this.pushesSamples && this.watchers.size === 1) void this.idlePoll(++this.watchGen)
+    return () => { this.watchers.delete(w) }
+  }
+
+  /** Ends every idle handle watch (each hears why). */
+  endHandleWatch(why: HandleWatchEnd): void {
+    if (!this.watchers.size) return
+    const ws = [...this.watchers]
+    this.watchers.clear()
+    this.watchGen++
+    for (const w of ws) { try { w.end?.(why) } catch { /* the screen's own trouble */ } }
+  }
+
+  /** Whether an idle handle watch is on. */
+  get watching(): boolean { return this.watchers.size > 0 }
+
+  private async idlePoll(gen: number): Promise<void> {
+    while (gen === this.watchGen && this.watchers.size && this._state === 'idle' && this.t.connected) {
+      try {
+        const b = await this.t.readSample()
+        if (b && gen === this.watchGen) this.handleSample(b)
+      } catch { /* a failed read: the next one */ }
+      await sleep(this.pollMs)
+    }
+  }
+
   /** Whether the running set is still in its warm-up (when a weight change may be sent). */
-  get inWarmup(): boolean { return !!this.set && this.set.warmup < this.set.warmupTarget }
+  get inWarmup(): boolean { return !!this.set && calibrating(this.set) }
 
   on<K extends keyof SessionEvents>(event: K, cb: SessionEvents[K]): () => void {
     this.listeners[event].add(cb)
@@ -336,6 +403,7 @@ export class VitruvianSession {
    * not lost to the disconnect. Never throws. A later connect starts idle: no set ever resumes.
    */
   async shutdown(reason: StopReason): Promise<StopResult | null> {
+    this.endHandleWatch('shutdown')
     let r: StopResult | null = null
     try { if (this.t.connected) r = await this.stop(reason) } catch { /* stop never throws */ }
     try { await this.t.disconnect() } catch { /* already gone */ }
@@ -416,6 +484,8 @@ export class VitruvianSession {
     this.pending.delete(c)
 
     const gen = this.stopGen
+    // A set starting ends any "Lift to start" watch: it has done its job.
+    this.endHandleWatch('set')
     this.setState('starting')
     try {
       if (this.resetBeforeStart) {
@@ -458,7 +528,7 @@ export class VitruvianSession {
     const s = this.set
     if (!s || this._state !== 'running') throw new RangeError('changeWeight: no set is running')
     if (s.kgPerCable === null) throw new RangeError('changeWeight: Echo carries no weight')
-    if (s.warmup >= s.warmupTarget) throw new RangeError('changeWeight: only during the warm-up')
+    if (!calibrating(s)) throw new RangeError('changeWeight: only during the warm-up')
     if (s.changing) throw new RangeError('changeWeight: a change is already being sent')
     const errors = checkLiveStep(s.kgPerCable, kgPerCable, this.limits.maxKgPerCable, this.limits)
     if (errors.length) throw new RangeError(`weight change refused: ${errors.join('; ')}`)
@@ -502,6 +572,8 @@ export class VitruvianSession {
     const ended = this.set
     this.set = null
     this.stopWatchdog()
+    // STOP (any stop) ends "Lift to start": nothing arms after it on its own.
+    this.endHandleWatch('stop')
     if (!this.t.connected) {
       this.setState('disconnected')
       this.alarm('release-not-delivered', 'The phone is not connected, so the release command could not be sent. Check the machine by hand.')
@@ -533,7 +605,8 @@ export class VitruvianSession {
    * write that lands counts; after `releaseTimeoutMs` with none, it was not delivered.
    */
   private sendRelease(frame: Uint8Array): Promise<{ delivered: boolean, error?: string }> {
-    return new Promise(resolve => {
+    this.releasesInFlight++
+    return new Promise<{ delivered: boolean, error?: string }>(resolve => {
       let done = false
       let lastError = ''
       let retry: ReturnType<typeof setTimeout> | undefined
@@ -557,7 +630,7 @@ export class VitruvianSession {
       }
       const deadline = setTimeout(() => finish(false, lastError || 'release timed out'), this.releaseTimeoutMs)
       fire()
-    })
+    }).finally(() => { this.releasesInFlight-- })
   }
 
   /**
@@ -618,6 +691,7 @@ export class VitruvianSession {
   }
 
   private finish(s: RunningSet, r: StopResult): void {
+    if (s.counter.learned) this._lastRange = { ...s.counter.learned }
     this.emit('finished', {
       reason: r.reason, delivered: r.delivered, lifterId: s.lifterId, mode: s.mode, kgPerCable: s.kgPerCable,
       warmup: s.warmup, working: s.working, target: s.target, startedAt: s.startedAt, endedAt: this.now(),
@@ -637,6 +711,7 @@ export class VitruvianSession {
    */
   appBackgrounded(): Promise<StopResult> | null {
     this.current = null
+    this.endHandleWatch('hidden')
     if (this._state === 'running' || this._state === 'starting') return this.stop('backgrounded')
     return null
   }
@@ -648,6 +723,7 @@ export class VitruvianSession {
     this.current = null
     this.set = null
     this.stopWatchdog()
+    this.endHandleWatch('disconnect')
     this.setState('disconnected')
     if (wasActive) {
       this.alarm('link-lost-during-set', 'The connection dropped during a set. The release could not be sent. Check the machine by hand before anyone lifts.')
@@ -682,8 +758,10 @@ export class VitruvianSession {
       const downs = r.down >= prev ? r.down - prev : 0xffff - prev + r.down + 1
       for (let i = 0; i < downs; i++) { if (s.warmup < s.warmupTarget) s.warmup++; else s.working++ }
     } else {
-      s.warmup = Math.min(r.romCount, s.warmupTarget)
+      // A working rep counted means the calibration is over, whatever romCount says (build 15: a
+      // romCount that stopped short left "Form check" on while the working reps counted).
       s.working = r.setCount
+      s.warmup = s.working > 0 ? s.warmupTarget : Math.min(r.romCount, s.warmupTarget)
     }
     s.lastReps = r
     if (s.warmup + s.working > before) this.repDone(s)
@@ -707,7 +785,14 @@ export class VitruvianSession {
   handleSample(bytes: Uint8Array): void {
     this.checkReleased(bytes)
     const s = this.set
-    if (!s || this._state !== 'running') return
+    if (!s || this._state !== 'running') {
+      // Idle: only an Auto handle watch reads it, and never while a release may still land.
+      if (!s && this.watchers.size && this._state === 'idle' && !this.releaseBusy) {
+        const idle = parseSample(bytes)
+        if (idle) { const at = this.now(); for (const w of [...this.watchers]) { try { w.sample(idle, at) } catch { /* the screen's own trouble */ } } }
+      }
+      return
+    }
     const sample = parseSample(bytes)
     if (!sample) return
     const at = this.now()
@@ -746,13 +831,13 @@ export class VitruvianSession {
       if (s.overtime && bottom) { void this.stop('rest'); return }
       // Armed after the calibration reps, or once any working rep was counted (a machine whose
       // calibration count never shows still ends at rest).
-      if (s.warmup >= s.warmupTarget || s.working > 0) {
+      if (!calibrating(s)) {
         s.rest.update(bottom, at)
         if (s.rest.shouldStop) void this.stop('rest')
       }
       return
     }
-    if (s.warmup >= s.warmupTarget) {
+    if (!calibrating(s)) {
       s.stall.update(Math.max(sample.positionA, sample.positionB), at)
       if (s.stall.shouldStop) void this.stop('stall')
     }
@@ -876,5 +961,47 @@ export function bindControlLifecycle(session: VitruvianSession, onGone: () => vo
     doc.removeEventListener('visibilitychange', onVis)
     doc.removeEventListener('freeze', leave)
     win.removeEventListener('pagehide', leave)
+  }
+}
+
+/** How long a connected, idle link is kept while the page is hidden before it is let go. */
+export const HIDDEN_IDLE_MS = 10 * 60_000
+
+/**
+ * The kept link's rule (owner, 2026-12-12: "stay connected until I tap Disconnect"): the page
+ * hidden stops a set or a countdown's start at once (the release, as before), but keeps the link;
+ * still hidden after `idleMs` (10 minutes), it lets go (shutdown) so the machine is free for the
+ * next phone. Shown again before that, the timer is cleared. The page closed or frozen (the app
+ * killed) lets go at once. `onGone` runs after a let-go. Returns the unbind function.
+ */
+export function bindKeptLifecycle(session: VitruvianSession, onGone: () => void = () => {}, { idleMs = HIDDEN_IDLE_MS, onHidden = () => {}, doc = document as Document, win = window as Window }: { idleMs?: number, onHidden?: () => void, doc?: Document, win?: Window } = {}): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let gone = false
+  const clear = (): void => { if (timer) { clearTimeout(timer); timer = null } }
+  const letGo = (): void => {
+    clear()
+    if (gone) return
+    gone = true
+    void session.shutdown('backgrounded').finally(() => { try { onGone() } catch { /* the screen's own trouble */ } })
+  }
+  const onVis = (): void => {
+    if (doc.visibilityState === 'hidden') {
+      // A countdown on the screen never fires while hidden (the screen cancels it here).
+      try { onHidden() } catch { /* the screen's own trouble */ }
+      // Auto's "Lift to start" ends too, and is never resumed when the page comes back.
+      session.endHandleWatch('hidden')
+      if (session.state === 'running' || session.state === 'starting') void session.stop('backgrounded')
+      clear()
+      timer = setTimeout(letGo, idleMs)
+    } else clear()
+  }
+  doc.addEventListener('visibilitychange', onVis)
+  doc.addEventListener('freeze', letGo)
+  win.addEventListener('pagehide', letGo)
+  return () => {
+    clear()
+    doc.removeEventListener('visibilitychange', onVis)
+    doc.removeEventListener('freeze', letGo)
+    win.removeEventListener('pagehide', letGo)
   }
 }

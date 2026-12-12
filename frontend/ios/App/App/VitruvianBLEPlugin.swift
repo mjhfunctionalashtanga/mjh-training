@@ -29,8 +29,12 @@ import UIKit
  * Backgrounding: iOS may suspend the page (and with it the link's JavaScript) as soon as the app
  * leaves the screen. So the page hands this plugin the release frame while a set is loaded
  * (setStopOnBackground). When the app resigns active with it armed, or enters the background at
- * all, the plugin writes those bytes itself, waits for the answer (1 s at most), then drops the
- * link. Nothing resumes: the page sees a 'disconnected' event with reason 'backgrounded'.
+ * with a set loaded, the plugin writes those bytes itself, waits for the answer (1 s at most), then
+ * drops the link. Nothing resumes: the page sees a 'disconnected' event with reason 'backgrounded'.
+ * An idle link (no set loaded) is KEPT in the background (owner, 2026-12-12: "stay connected until I
+ * tap Disconnect") for 10 minutes at most (`idleBackgroundLimit`): then, or on coming back after
+ * that long, it is dropped with reason 'idle', so a phone left in a pocket does not hold the machine
+ * from the next person. If iOS suspends the app before the timer, the check on coming back drops it.
  *
  * Usage from JS (capacitor-transport.ts):
  *   const BLE = registerPlugin('VitruvianBLE')
@@ -44,7 +48,7 @@ import UIKit
  *   await BLE.setStopOnBackground({ value: base64 | null })
  *   await BLE.disconnect()
  *   BLE.addListener('notify', ({ uuid, value }) => …)
- *   BLE.addListener('disconnected', ({ reason, stopSent }) => …)   // reason: 'peripheral' | 'app' | 'backgrounded' | 'failed'
+ *   BLE.addListener('disconnected', ({ reason, stopSent }) => …)   // reason: 'peripheral' | 'app' | 'backgrounded' | 'idle' | 'failed'
  *   BLE.addListener('log', ({ message }) => …)
  * UUIDs are lowercase strings; capacitor-transport.test.js checks the ones below against protocol.ts.
  */
@@ -73,6 +77,8 @@ public class VitruvianBLEPlugin: CAPPlugin, CAPBridgedPlugin {
     static let namePrefixes = ["Vee", "Vitruvian"]
     static let opTimeout: TimeInterval = 2.0
     static let backgroundStopWait: TimeInterval = 1.0
+    /// How long an idle link stays while the app is in the background.
+    static let idleBackgroundLimit: TimeInterval = 10 * 60
 
     // Everything below is touched on the main queue only (the central's queue).
     private var central: CBCentralManager?
@@ -114,12 +120,15 @@ public class VitruvianBLEPlugin: CAPPlugin, CAPBridgedPlugin {
     private var leaveTimer: Timer?
     private var bgTask: UIBackgroundTaskIdentifier = .invalid
     private var afterDrop: (() -> Void)?
+    private var backgroundedAt: Date?
+    private var idleTimer: Timer?
     private var afterDropTimer: Timer?
 
     override public func load() {
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(willResignActive), name: UIApplication.willResignActiveNotification, object: nil)
         nc.addObserver(self, selector: #selector(didEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(willEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
     }
 
     private func onMain(_ f: @escaping () -> Void) {
@@ -428,6 +437,8 @@ public class VitruvianBLEPlugin: CAPPlugin, CAPBridgedPlugin {
         stopOnBackground = nil
         leaving = false
         leaveTimer?.invalidate(); leaveTimer = nil
+        idleTimer?.invalidate(); idleTimer = nil
+        backgroundedAt = nil
     }
 
     // MARK: leaving the screen
@@ -439,7 +450,35 @@ public class VitruvianBLEPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc private func didEnterBackground() {
-        onMain { self.leave() }
+        onMain {
+            // A loaded set: the release, then the link dropped, as always.
+            if self.stopOnBackground != nil { self.leave(); return }
+            guard self.isConnected, !self.leaving else { return }
+            // Idle: the link stays, for 10 minutes at most.
+            self.log("backgrounded with no set loaded: keeping the link for \(Int(Self.idleBackgroundLimit)) s")
+            self.backgroundedAt = Date()
+            self.idleTimer?.invalidate()
+            self.idleTimer = Timer.scheduledTimer(withTimeInterval: Self.idleBackgroundLimit, repeats: false) { [weak self] _ in self?.idleDrop() }
+        }
+    }
+
+    @objc private func willEnterForeground() {
+        onMain {
+            self.idleTimer?.invalidate(); self.idleTimer = nil
+            if let at = self.backgroundedAt, Date().timeIntervalSince(at) >= Self.idleBackgroundLimit { self.idleDrop() }
+            self.backgroundedAt = nil
+        }
+    }
+
+    /// The idle link was in the background too long: let it go, so the machine is free for the next phone.
+    private func idleDrop() {
+        idleTimer?.invalidate(); idleTimer = nil
+        backgroundedAt = nil
+        guard isConnected, !leaving else { return }
+        if bgTask == .invalid {
+            bgTask = UIApplication.shared.beginBackgroundTask(withName: "VitruvianIdle") { [weak self] in self?.endBackgroundTask() }
+        }
+        releaseAndDrop(reason: "idle")
     }
 
     private func leave() {

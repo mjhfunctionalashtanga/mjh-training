@@ -276,7 +276,8 @@ describe('a set inside the workout', () => {
     expect(entries()[0].sets[0]).toMatchObject({ w: 10, r: 2, done: true, src: 'vitruvian' })
   }, 20_000)
 
-  it('page hidden: stop sent, then disconnected; back on the page nothing resumes', async () => {
+  // Owner, 2026-12-12: the link stays until Disconnect (lib/vitruvian-kept.js); a set still stops.
+  it('page hidden: the release at once, the link kept; back on the page nothing resumes', async () => {
     session(plain())
     await mount()
     const landed = await connect()
@@ -286,23 +287,27 @@ describe('a set inside the workout', () => {
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
     await tick(50)
     expect(landed[landed.length - 1]).toBe(RESET)
-    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
     const n = landed.length
     await tick(2000)
     expect(landed.length).toBe(n)
-    expect($('[data-vit-connect]')).not.toBeNull()
+    expect($('[data-vit-connect]')).toBeNull()
+    expect($('[data-vit-live]')).toBeNull()
     expect(entries()[0].sets[0].done).toBe(false)
   })
 
-  it('leaving the workout screen stops and disconnects', async () => {
+  it('leaving the workout screen mid-set: the release, and the link kept', async () => {
     session(plain())
     await mount()
     const landed = await connect()
+    await click('[data-vit-start]')
+    await tick(3100)
     await act(async () => root.unmount()); root = null
     await tick(50)
     expect(landed[landed.length - 1]).toBe(RESET)
-    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
   })
 })
 
@@ -336,7 +341,7 @@ describe('the way out after a set', () => {
     expect($('[data-vit-start]')).toBeNull()
     expect($('[data-vit-last]')).toBeNull()
     expect($('[data-vit-stop]')).not.toBeNull() // still connected: STOP stays on top
-    // "Finish and save": the workout is saved and the panel goes, the machine released and let go
+    // "Finish and save": the workout is saved and the panel goes; the link stays until Disconnect
     const { finishWorkoutNow } = await import('../sheets.jsx')
     await act(async () => { useUI.setState({ sheets: [] }); finishWorkoutNow() })
     await tick(50)
@@ -344,7 +349,7 @@ describe('the way out after a set', () => {
     expect(useStore.getState().S.workouts).toHaveLength(1)
     expect($('[data-vitruvian-workout]')).toBeNull()
     expect(landed[landed.length - 1]).toBe(RESET)
-    expect(fake.device.gatt.disconnect).toHaveBeenCalled()
+    expect(fake.device.gatt.disconnect).not.toHaveBeenCalled()
     expect(document.documentElement.style.getPropertyValue('--vwp-h')).toBe('')
   }, 30_000)
 
@@ -426,7 +431,7 @@ describe('rep sounds', () => {
     await tick(3100)
     expect(landed[landed.length - 1]).toBe(toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 3, kgPerCable: 5 })))
     const sent = landed.length
-    const counter = () => [$('[data-form-check]').textContent, $('[data-rep-count]')?.textContent ?? '', $('[data-vit-reps]').textContent]
+    const counter = () => [$('[data-form-check]')?.textContent ?? '', $('[data-rep-count]')?.textContent ?? '', $('[data-vit-reps]').textContent]
     const said = () => speak.mock.calls.map(c => c[0])
     expect(counter()).toEqual(['Form check 0/3', '', '0'])
     const walk = [
@@ -434,11 +439,11 @@ describe('rep sounds', () => {
       ['Form check 1/3', '', '1', []],
       ['Form check 2/3', '', '2', []],
       // The 3rd calibration rep is calibration, not working rep 1.
-      ['Form check 3/3', 'Reps 0/4', '0', ['Go!']],
-      ['Form check 3/3', 'Reps 1/4', '1', ['Go!', '1']],
-      ['Form check 3/3', 'Reps 2/4', '2', ['Go!', '1', 'Two more']],
+      ['', 'Reps 0/4', '0', ['Go!']],
+      ['', 'Reps 1/4', '1', ['Go!', '1']],
+      ['', 'Reps 2/4', '2', ['Go!', '1', 'Two more']],
       // "Last one" as rep 4 begins, not after it.
-      ['Form check 3/3', 'Reps 3/4', '3', ['Go!', '1', 'Two more', 'Last one']],
+      ['', 'Reps 3/4', '3', ['Go!', '1', 'Two more', 'Last one']],
     ]
     for (const [fc, rc, big, cues] of walk) {
       await lift(1)

@@ -38,6 +38,7 @@ import { DeloadCard } from '../components/DeloadCard.jsx'
 import RecoveryHint from '../components/RecoveryHint.jsx'
 import { FastingLine } from '../components/SisterApps.jsx'
 import { ChallengesCard } from '../components/Challenges.jsx'
+import { useKeptVitruvian } from '../lib/vitruvian-kept.js'
 import { isOn } from '../lib/modules.js'
 import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
 
@@ -50,6 +51,8 @@ export default function Home() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const user = useStore(s => s.user)
+  // The machine kept connected between screens (lib/vitruvian-kept.js): "Connected" on the card, one tap back.
+  const vitKept = useKeptVitruvian()
   // The banner switched off and the sync stuck: a dot on the gear (Settings → Show connection status).
   const trouble = useConnectionTrouble()
   const [weekOffset, setWeekOffset] = useState(0)
@@ -260,6 +263,7 @@ export default function Home() {
     {vitruvianHere(user) && (
       <div className="card tap-host">
         <CardHead icon="dumbbell" tint="var(--acc)" title={t('Vitruvian trainer')} open={{ onClick: () => nav('/vitruvian') }}
+          sub={vitKept ? <span data-vitruvian-kept><span className="vt-kept-dot" aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--green, #30d158)', marginInlineEnd: 6 }} />{t('Connected')}{vitKept.device ? ` · ${vitKept.device}` : ''}</span> : undefined}
           action={<Icon name="chevronRight" className="chev" />} />
       </div>
     )}

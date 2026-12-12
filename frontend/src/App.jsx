@@ -79,6 +79,7 @@ import Home from './views/Home.jsx'
 import { tintCss } from './lib/streak-icons.js'
 import Plan from './views/Plan.jsx'
 import Workout from './views/Workout.jsx'
+import { letGoVitruvian } from './lib/vitruvian-kept.js'
 
 // Screens most sessions never open (the Coach, the admin dashboard, photos, measurements, the
 // balance check) are their own chunks rather than part of the code every start parses: ~200 KB
@@ -297,6 +298,15 @@ function Shell() {
     if (MOBILE || !user || !ready) return
     syncPushSubscription().catch(() => {})
   }, [user?.id, ready])
+  // Signed out (or the account changed): a Vitruvian link kept between screens is let go (lib/vitruvian-kept.js).
+  // So does losing the trainer (the admin or "May use the Vitruvian" taken away) while not on its screen.
+  const vitUser = useRef(user?.id ?? null)
+  const vitMay = !!(user?.admin || user?.vitruvian)
+  useEffect(() => {
+    const now = user?.id ?? null
+    if (vitUser.current !== now || !vitMay) void letGoVitruvian('user')
+    vitUser.current = now
+  }, [user?.id, vitMay])
   // Opened from a device-link QR code (#95): once boot knows who is here, the sheet that redeems
   // it opens by itself — over the sign-in screen, or over the app for a guest or a signed-in
   // browser. Once per visit; closed, the code stays for the sign-in screen's own button.
