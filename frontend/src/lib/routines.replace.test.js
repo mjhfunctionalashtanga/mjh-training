@@ -181,3 +181,13 @@ describe('history after a replace', () => {
     expect(st.routines[0].ex[0].weight).toBe(80)
   })
 })
+
+describe('the coach\'s own cues (MJH Training, Up next)', () => {
+  it('stay with the exercise they were written for: a replaced slot drops them, the Vitruvian settings stay', () => {
+    const slot = { id: '6544', sets: 3, mode: 'reps', reps: 8, weight: 20, ownCues: ['Back foot on the bench'], vitruvian: { v: 1, mode: 'tut', reps: 8, kgPerCable: 10 } }
+    const out = replaceSlotExercise(slot, '1607', null, 'r1')
+    expect(out).not.toHaveProperty('ownCues')
+    expect(out.vitruvian).toEqual(slot.vitruvian)
+    expect(replaceSlotExercise(slot, '6544', null, 'r1').ownCues).toEqual(['Back foot on the bench'])
+  })
+})

@@ -422,3 +422,22 @@ describe('distance work in a shared plan (night QA 146)', () => {
     expect(carry[1].reps).toBeUndefined()
   })
 })
+
+describe('the coach\'s own cues (MJH Training, the Vitruvian trainer\'s Up next card)', () => {
+  it('travel with the slot, cleaned on both ends; a slot without any keeps its shape', () => {
+    const back = roundTrip({ id: '6544', sets: 3, mode: 'reps', reps: 8, weight: 20, ownCues: ['Back foot on the bench', '  Drop straight down ', '', 'Drive through the front heel'] })
+    expect(back.ownCues).toEqual(['Back foot on the bench', 'Drop straight down', 'Drive through the front heel'])
+    expect(roundTrip({ id: '6544', sets: 3, mode: 'reps', reps: 8, weight: 20 })).not.toHaveProperty('ownCues')
+  })
+  it('a hand-made file: junk dropped, at most four, each one short', () => {
+    const file = ownCues => {
+      const raw = buildPlanBundle(stateWith({}), 'Plan')
+      raw.routines[0].ex[0].ownCues = ownCues
+      return parsePlan(JSON.stringify(raw)).routines[0].ex[0]
+    }
+    expect(file([1, 'a', 'b', 'c', 'd', 'e']).ownCues).toEqual(['a', 'b', 'c', 'd'])
+    expect(file(['x'.repeat(300)]).ownCues[0]).toHaveLength(80)
+    expect(file('One\nTwo').ownCues).toEqual(['One', 'Two'])
+    expect(file({ evil: true })).not.toHaveProperty('ownCues')
+  })
+})

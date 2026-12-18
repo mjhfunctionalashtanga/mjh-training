@@ -5,23 +5,22 @@
 // (views/VitruvianTrainer.jsx, components/UpNextCard.jsx) reads the plan's numbers through the
 // machine door and hands them in; nothing here touches the machine or starts a set.
 import { t } from './i18n.js'
-import { circuitLine, fmtClock } from './circuit-copy.js'
+import { circuitLine, fmtClock, MODE_HINT } from './circuit-copy.js'
 
 // ---------------------------------------------------------------------------------------------
-// The modes, in one plain line each (owner 2026-12-18: "Echo is an isokinetic dynamic, old school
-// is like barbell, TUT, Pump too is isokinetic but more variable with a preset max").
+// The modes, in one plain line each: the owner's own words (2026-12-18). The card shows the
+// mode's name beside its weight, so the line is only what it is like.
 
 const EXPLAIN: Record<string, () => string> = {
-  oldSchool: () => t('Like a barbell: the same weight all the way up and down.'),
-  echo: () => t('Isokinetic: the machine holds the speed and matches your effort. No set weight.'),
-  tut: () => t('Isokinetic, up to the weight you preset. Slow, long time under tension.'),
-  pump: () => t('Isokinetic, up to the weight you preset. Quick, continuous reps.'),
-  eccentricOnly: () => t('The load is on the way down only.'),
+  oldSchool: () => t('Like a barbell. The same weight up and down.'),
+  tut: () => t('The slower the better.'),
+  tutBeast: () => t('The slower the better.'),
+  pump: () => t('The faster the better.'),
+  eccentricOnly: () => t('Control the descent. No weight on the way up.'),
+  echo: () => t('Matches your effort, so you can only go so fast.'),
 }
 /** The mode's one-line explainer, or '' for a mode it does not know. */
 export const modeExplainer = (mode: unknown): string => (typeof mode === 'string' && EXPLAIN[mode] ? EXPLAIN[mode]() : '')
-/** TUT and Pump carry a preset maximum, not a fixed weight ("Up to 20 kg per cable"). */
-export const weightIsMax = (mode: unknown): boolean => mode === 'tut' || mode === 'pump'
 
 // ---------------------------------------------------------------------------------------------
 // The plan line: "Straight sets · 3 × 8 · Rest 1:30 · About 6 min".
@@ -43,6 +42,8 @@ export interface PartPlan {
   stations?: number
   /** People taking turns on the machine. */
   people?: number
+  /** A superset's exercises (2, or 3 and more for a tri-set or giant set). */
+  members?: number
 }
 
 /** One set's seconds on the machine: the 3 form-check reps and the working reps at about 3.5 s each, or its time. */
@@ -83,6 +84,34 @@ export function planLine(p: PartPlan): string {
   const rest = p.restSec > 0 ? t('Rest {0}', fmtClock(p.restSec)) : ''
   const min = Math.max(1, Math.round(partSeconds(p) / 60))
   return [format, amount, rest, t('About {0} min', min)].filter(Boolean).join(' · ')
+}
+
+/**
+ * The format in one plain line, with the part's own numbers (owner 2026-12-18: "Explain a super
+ * set, explain a circuit, etc on the card"). Only the formats the app has: straight sets, a
+ * superset (or tri-set / giant set), and the clock groups of lib/circuit.js (circuit, AMRAP, EMOM,
+ * intervals, the run/walk program). '' for a part with nothing to say (stations with no clock).
+ */
+export function formatExplainer(p: PartPlan): string {
+  const c = p.circuit
+  if (c) {
+    if (c.mode === 'circuit') return t('Move through every station once, rest, then repeat for {0} rounds.', c.rounds || 1)
+    if (c.mode === 'amrap') return t('As many rounds as you can in {0} minutes.', Math.max(1, Math.round((c.cap || 0) / 60)))
+    if (c.mode === 'emom') {
+      return (c.every || 60) === 60
+        ? t('Every minute on the minute: do the work, rest for what’s left of the minute, for {0} minutes.', c.count || 1)
+        : t('Every {0}: do the work, rest for what’s left, {1} times.', fmtClock(c.every || 60), c.count || 1)
+    }
+    if (c.program === 'runwalk') return t(MODE_HINT.runwalk)
+    if (c.mode === 'intervals') return t('{0} on, {1} off, for {2} rounds.', fmtClock(c.work || 0), fmtClock(c.rest || 0), c.rounds || 1)
+    return ''
+  }
+  if (p.kind === 'superset') {
+    return (p.members || 2) >= 3 ? t('Three or more exercises back to back, then rest.')
+      : t('Two exercises back to back, then rest. Repeat for {0} rounds.', Math.max(1, p.sets || 1))
+  }
+  if (p.kind === 'straight') return t('All sets of one exercise, resting between sets.')
+  return ''
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -142,14 +171,15 @@ export const readyLine = (name: string, left: number): string =>
 // ---------------------------------------------------------------------------------------------
 // Said aloud: "Next: goblet squat. TUT, 3 sets of 8, 90 seconds rest. Hold the handle at your chest."
 
-export interface Intro { name: string, mode?: string, sets?: number, reps?: number, sec?: number, restSec?: number, cues?: string[] }
+export interface Intro { name: string, mode?: string, sets?: number, reps?: number, sec?: number, restSec?: number, format?: string, explain?: string, cues?: string[] }
 const restWords = (sec: number): string => (sec < 120 ? t('{0} seconds rest', sec) : t('{0} minutes rest', Math.round(sec / 30) / 2))
 export function introText(p: Intro): string {
   const sets = Math.max(0, p.sets || 0)
   const amount = sets > 1 && (p.sec || 0) > 0 ? t('{0} sets of {1} seconds', sets, p.sec) : sets > 1 && (p.reps || 0) > 0 ? t('{0} sets of {1}', sets, p.reps) : ''
-  const plan = [p.mode || '', amount, (p.restSec || 0) > 0 ? restWords(p.restSec as number) : ''].filter(Boolean).join(', ')
+  const plan = [amount, (p.restSec || 0) > 0 ? restWords(p.restSec as number) : ''].filter(Boolean).join(', ')
   const cues = (p.cues || []).slice(0, 3).map(c => c.replace(/[.!?。！？]+$/u, '')).filter(Boolean)
-  return [t('Next: {0}', p.name), plan, ...cues].filter(Boolean).map(s => s.replace(/[.]+$/, '')).join('. ') + '.'
+  // The format first (any exercise), then the machine's mode and its line (Vitruvian only).
+  return [t('Next: {0}', p.name), plan, p.format || '', p.mode ? `Vitruvian ${p.mode}` : '', p.mode ? p.explain || '' : '', ...cues].filter(Boolean).map(s => s.replace(/[.]+$/, '')).join('. ') + '.'
 }
 
 /**

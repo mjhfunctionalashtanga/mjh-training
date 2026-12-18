@@ -8,7 +8,8 @@
 //   Members: the roster sheet of Coach mode (people, their weekly days).
 //   Trainer dashboard: /trainer, when this account is a trainer or a lead (as in Settings).
 //   Coaching defaults (the Vitruvian build): the coaching cues (S.vitCoachCues, the same setting as
-//     in the trainer) and the sides on one-sided exercises (S.vitSidesMode, lib/sides-mode.ts).
+//     in the trainer), the sides on one-sided exercises (S.vitSidesMode, lib/sides-mode.ts) and
+//     saying what is next before each exercise (S.vitSpeakUpNext, lib/up-next.ts).
 // Both settings sync like any other (one plain setting each).
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -16,6 +17,7 @@ import { t } from '../lib/i18n.js'
 import { nav } from '../lib/nav.js'
 import { showsDashboard } from '../lib/trainer-api.js'
 import { coachCuesSetting, sidesModeOf } from '../lib/sides-mode.ts'
+import { speakUpNextOf } from '../lib/up-next.ts'
 import { Row, Section, Segmented } from './ui.jsx'
 
 const ui = () => useUI.getState()
@@ -57,6 +59,9 @@ function CoachSettingsSheet({ onMembers }) {
           {sideOptions.map(o => <button key={o.value} type="button" className={'chip nocap' + (sides === o.value ? ' on' : '')} aria-pressed={sides === o.value}
             data-sides={o.value} onClick={() => update(st => { st.vitSidesMode = o.value })}>{o.label}</button>)}
         </div>
+        <div className="cs-label">{t('Say what is next')}</div>
+        <div data-speak-up-next-default><Segmented options={[{ value: 'off', label: t('Off') }, { value: 'on', label: t('On') }]} value={speakUpNextOf(S) ? 'on' : 'off'}
+          onChange={v => update(st => { st.vitSpeakUpNext = v === 'on' })} /></div>
       </div>
     </Section>}
     <style>{CS_CSS}</style>

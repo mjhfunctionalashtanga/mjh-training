@@ -212,6 +212,14 @@ final class TrainerTV: NSObject {
             "heart": ["text": "♥ 142", "color": "#ff9f0a", "live": true],
         ]
         if let v = UserDefaults.standard.string(forKey: "MJHTrainerTVDemoTogether") { d["together"] = demoTogether(view: v) }
+        // `-MJHTrainerTVDemoUpNext YES`: the Up next card between sets, with a rest running.
+        if UserDefaults.standard.bool(forKey: "MJHTrainerTVDemoUpNext") {
+            d["big"] = "0:42"; d["of"] = ""; d["line"] = "Sam · ready in 0:42"; d["color"] = "#30d158"; d["kg"] = ""; d["mode"] = ""; d["who"] = "Sam · Left"
+            d["upNext"] = ["name": "Bulgarian split squat", "who": "Sam · Left", "where": "", "setup": "Vitruvian · TUT · 12.5 kg per cable", "format": "All sets of one exercise, resting between sets.",
+                           "explain": "The slower the better.",
+                           "plan": "Straight sets · 3 × 8 · Rest 1:30 · About 6 min",
+                           "cues": ["Back foot on the bench", "Drop straight down", "Drive through the front heel"], "image": ""] as [String: Any]
+        }
         return d
     }
 
@@ -459,6 +467,20 @@ final class TrainerTVView: UIView {
     private var cameraWanted = false
     private var setStart: Double = 0
     private var clock: Timer?
+    /// The Up next card between sets (MJH Training, owner 2026-12-18; lib/up-next.ts, the page's
+    /// `upNext`): the exercise big, who and which side, the setup, the plan, the mode in a line and
+    /// the cues, the rest counting down in `big` / `line`. The app's own still in the video's place
+    /// when the page names one (its 180 px file in the app bundle); the moving demo stays on the phone.
+    private var upOn = false
+    private let upName = UILabel()
+    private let upSetup = UILabel()
+    private let upPlan = UILabel()
+    private let upExplain = UILabel()
+    /// The format and what it means ("Two exercises back to back, then rest."), for any exercise.
+    private let upFormat = UILabel()
+    private let upCues = UILabel()
+    private let upImage = UIImageView()
+    private var upImagePath = ""
     var cameraRunning = false { didSet { updatePlaceholder() } }
 
     override init(frame: CGRect) {
@@ -480,7 +502,7 @@ final class TrainerTVView: UIView {
         videoBox.addSubview(placeholderLabel)
         canvas.addSubview(panel)
         panel.addSubview(phaseBar)
-        for l in [circuitLabel, whoLabel, bigLabel, ofLabel, lineLabel, metaLabel, timeLabel, heartLabel, whereLabel] {
+        for l in [circuitLabel, whoLabel, upName, upSetup, bigLabel, ofLabel, lineLabel, metaLabel, timeLabel, heartLabel, upPlan, upFormat, upExplain, upCues, whereLabel] {
             l.textColor = .white
             l.textAlignment = .center
             l.adjustsFontSizeToFitWidth = true
@@ -492,6 +514,22 @@ final class TrainerTVView: UIView {
         whereLabel.numberOfLines = 0
         whereLabel.adjustsFontSizeToFitWidth = false
         whereLabel.textColor = UIColor(white: 0.9, alpha: 1)
+        for l in [upExplain, upFormat, upCues] {
+            l.numberOfLines = 0
+            l.adjustsFontSizeToFitWidth = false
+            l.lineBreakMode = .byWordWrapping
+        }
+        upCues.textAlignment = .left
+        upSetup.textColor = UIColor(white: 0.92, alpha: 1)
+        upPlan.textColor = UIColor(white: 0.8, alpha: 1)
+        upExplain.textColor = UIColor(white: 0.75, alpha: 1)
+        upFormat.textColor = UIColor(white: 0.65, alpha: 1)
+        upImage.contentMode = .scaleAspectFit
+        upImage.backgroundColor = .white
+        upImage.layer.cornerRadius = 18
+        upImage.clipsToBounds = true
+        upImage.isHidden = true
+        canvas.addSubview(upImage)
         canvas.addSubview(strip)
         canvas.addSubview(board)
         strip.isHidden = true
@@ -558,9 +596,47 @@ final class TrainerTVView: UIView {
             cableB.isHidden = true
         }
         applyTogether(s["together"] as? [String: Any])
+        applyUpNext(s["upNext"] as? [String: Any])
         tick()
         updatePlaceholder()
         setNeedsLayout()
+    }
+
+    /// Up next: the words, and the still when the page names one of the app's own files.
+    private func applyUpNext(_ u: [String: Any]?) {
+        let str = { (k: String) in u?[k] as? String ?? "" }
+        upOn = u != nil && !str("name").isEmpty
+        guard upOn else {
+            for l in [upName, upSetup, upPlan, upFormat, upExplain, upCues] { l.text = nil }
+            upImage.isHidden = true
+            return
+        }
+        upName.text = str("name")
+        upSetup.text = str("setup")
+        upPlan.text = str("plan")
+        upExplain.text = str("explain")
+        upFormat.text = str("format")
+        let cues = (u?["cues"] as? [String] ?? []).filter { !$0.isEmpty }.prefix(4)
+        upCues.text = cues.isEmpty ? nil : cues.enumerated().map { "\($0.offset + 1)   \($0.element)" }.joined(separator: "\n")
+        // The set's own lines are not shown between sets: the rest is in big / line.
+        metaLabel.text = nil
+        timeLabel.text = nil
+        setStart = 0
+        cableA.isHidden = true
+        cableB.isHidden = true
+        let path = str("image")
+        if path != upImagePath {
+            upImagePath = path
+            upImage.image = TrainerTVView.bundledStill(path)
+        }
+        upImage.isHidden = upImage.image == nil
+    }
+
+    /// Only the app's own stills (exercise-media/still/<id>.webp in the web bundle), nothing else.
+    static func bundledStill(_ path: String) -> UIImage? {
+        guard path.range(of: "^exercise-media/still/[A-Za-z0-9_-]+\\.webp$", options: .regularExpression) != nil,
+              let base = Bundle.main.resourceURL?.appendingPathComponent("public") else { return nil }
+        return UIImage(contentsOfFile: base.appendingPathComponent(path).path)
     }
 
     /// The together part: whose turn (someone at home lifting: their count in the panel, their tile's
@@ -675,8 +751,26 @@ final class TrainerTVView: UIView {
         board.frame = c
         let showBoard = togetherView == "board"
         panel.isHidden = showBoard
+        upImage.isHidden = showBoard || !upOn || upImage.image == nil
         if showBoard {
             videoBox.isHidden = true
+        } else if upOn {
+            // Up next: the card is the screen; the camera comes back when the set starts.
+            videoBox.isHidden = true
+            if !upImage.isHidden {
+                let m = min(w, h) * 0.04
+                if portrait {
+                    let ih = h * 0.3
+                    upImage.frame = CGRect(x: c.minX + (w - ih) / 2, y: c.minY + m, width: ih, height: ih - m)
+                    panel.frame = CGRect(x: c.minX, y: c.minY + ih, width: w, height: h - ih)
+                } else {
+                    let iw = w * 0.36
+                    upImage.frame = CGRect(x: c.minX + m, y: c.minY + (h - (iw - 2 * m)) / 2, width: iw - 2 * m, height: iw - 2 * m)
+                    panel.frame = CGRect(x: c.minX + iw, y: c.minY, width: w - iw, height: h)
+                }
+            } else {
+                panel.frame = c
+            }
         } else if cameraWanted || togetherView == "turn" {
             videoBox.isHidden = false
             if portrait {
@@ -718,13 +812,23 @@ final class TrainerTVView: UIView {
         let pad = unit * 0.06
         let inner = p.insetBy(dx: pad, dy: pad)
         let rows: [(UILabel, CGFloat, UIFont.Weight)] = [
-            (circuitLabel, 0.075, .heavy), (whoLabel, 0.08, .heavy), (bigLabel, 0.42, .black), (ofLabel, 0.09, .bold), (lineLabel, 0.1, .bold),
+            (circuitLabel, 0.075, .heavy), (whoLabel, 0.08, .heavy), (upName, 0.11, .heavy), (upSetup, 0.055, .bold), (upExplain, 0.045, .regular),
+            (bigLabel, upOn ? 0.24 : 0.42, .black), (ofLabel, 0.09, .bold), (lineLabel, upOn ? 0.07 : 0.1, .bold),
             (metaLabel, 0.075, .semibold), (timeLabel, 0.1, .bold), (heartLabel, heartLabel.tag == 1 ? 0.13 : 0.07, .heavy),
+            (upPlan, 0.05, .semibold), (upFormat, 0.04, .regular), (upCues, 0.065, .semibold),
             (whereLabel, 0.06, .semibold),
         ]
         let shown = rows.filter { !($0.0.text ?? "").isEmpty && !$0.0.isHidden }
-        /// Who's where has one line a person; every other label is one line.
-        let lines = { (l: UILabel) -> CGFloat in l === self.whereLabel ? CGFloat(max(1, (l.text ?? "").components(separatedBy: "\n").count)) : 1 }
+        /// Who's where has one line a person; the cues and the mode's line wrap (measured at the
+        /// size they would have); every other label is one line.
+        let lines = { (l: UILabel) -> CGFloat in
+            if l === self.whereLabel { return CGFloat(max(1, (l.text ?? "").components(separatedBy: "\n").count)) }
+            guard l === self.upCues || l === self.upExplain || l === self.upFormat, let size = rows.first(where: { $0.0 === l })?.1, inner.width > 0 else { return 1 }
+            let font = UIFont.systemFont(ofSize: unit * size, weight: .semibold)
+            return (l.text ?? "").components(separatedBy: "\n").reduce(CGFloat(0)) { n, line in
+                n + max(1, ceil((line as NSString).size(withAttributes: [.font: font]).width / inner.width))
+            }
+        }
         let wanted = shown.reduce(CGFloat(0)) { $0 + unit * $1.1 * 1.15 * lines($1.0) }
         let k = wanted > inner.height ? inner.height / wanted : 1
         var y = inner.minY + max(0, (inner.height - wanted * k) / 2)

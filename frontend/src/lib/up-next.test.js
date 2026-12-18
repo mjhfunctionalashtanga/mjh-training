@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planLine, partSeconds, modeExplainer, weightIsMax, restClock, REST_COLORS, REST_UP_SEC, restStarted, restEnded, restLeftOf, restClockOf, readyLine, introText, speakUpNextOf, setsText } from './up-next.ts'
+import { planLine, partSeconds, modeExplainer, formatExplainer, restClock, REST_COLORS, REST_UP_SEC, restStarted, restEnded, restLeftOf, restClockOf, readyLine, introText, speakUpNextOf, setsText } from './up-next.ts'
 import { restView, QUICK_REST_COLORS, QUICK_REST_UP_SEC } from './vitruvian/quick-rest.ts'
 
 describe('Up next: the plan line', () => {
@@ -29,16 +29,31 @@ describe('Up next: the plan line', () => {
 })
 
 describe('Up next: the modes', () => {
-  it('one plain line for every mode the trainer runs', () => {
-    for (const m of ['oldSchool', 'tut', 'pump', 'echo', 'eccentricOnly']) {
-      expect(modeExplainer(m)).toMatch(/^[A-Z].+\.$/)
-      expect(modeExplainer(m)).not.toMatch(/—/)
-    }
-    expect(modeExplainer('oldSchool')).toBe('Like a barbell: the same weight all the way up and down.')
+  it('one plain line for every mode, the owner\'s own words; no "up to" or "max" anywhere', () => {
+    expect(modeExplainer('oldSchool')).toBe('Like a barbell. The same weight up and down.')
+    expect(modeExplainer('tut')).toBe('The slower the better.')
+    expect(modeExplainer('tutBeast')).toBe('The slower the better.')
+    expect(modeExplainer('pump')).toBe('The faster the better.')
+    expect(modeExplainer('eccentricOnly')).toBe('Control the descent. No weight on the way up.')
+    expect(modeExplainer('echo')).toBe('Matches your effort, so you can only go so fast.')
+    for (const m of ['oldSchool', 'tut', 'tutBeast', 'pump', 'eccentricOnly', 'echo']) expect(modeExplainer(m)).not.toMatch(/up to|max|—/i)
     expect(modeExplainer('nope')).toBe('')
-    expect(weightIsMax('tut')).toBe(true)
-    expect(weightIsMax('pump')).toBe(true)
-    expect(weightIsMax('oldSchool')).toBe(false)
+  })
+})
+
+describe('Up next: the format, explained', () => {
+  it('one plain line each, with the part\'s own numbers', () => {
+    expect(formatExplainer({ kind: 'straight', sets: 3, reps: 8, sec: 0, restSec: 90 })).toBe('All sets of one exercise, resting between sets.')
+    expect(formatExplainer({ kind: 'superset', sets: 3, reps: 8, sec: 0, restSec: 60, members: 2 })).toBe('Two exercises back to back, then rest. Repeat for 3 rounds.')
+    expect(formatExplainer({ kind: 'superset', sets: 3, reps: 8, sec: 0, restSec: 60, members: 3 })).toBe('Three or more exercises back to back, then rest.')
+    const c = circuit => formatExplainer({ kind: 'circuit', sets: 1, reps: 0, sec: 0, restSec: 0, circuit })
+    expect(c({ mode: 'circuit', rounds: 3 })).toBe('Move through every station once, rest, then repeat for 3 rounds.')
+    expect(c({ mode: 'amrap', cap: 600 })).toBe('As many rounds as you can in 10 minutes.')
+    expect(c({ mode: 'emom', every: 60, count: 12 })).toBe('Every minute on the minute: do the work, rest for what’s left of the minute, for 12 minutes.')
+    expect(c({ mode: 'emom', every: 90, count: 8 })).toBe('Every 1:30: do the work, rest for what’s left, 8 times.')
+    expect(c({ mode: 'intervals', work: 20, rest: 10, rounds: 8 })).toBe('0:20 on, 0:10 off, for 8 rounds.')
+    expect(c({ mode: 'intervals', program: 'runwalk', level: 1 })).toMatch(/^Run a bit, walk a bit/)
+    expect(formatExplainer({ kind: 'stations', sets: 1, reps: 0, sec: 0, restSec: 0 })).toBe('')
   })
 })
 
@@ -77,7 +92,12 @@ describe('Up next: the rest clock', () => {
 describe('Up next: said aloud', () => {
   it('the name, the mode and plan, the rest, a few cues', () => {
     expect(introText({ name: 'Goblet squat', mode: 'TUT', sets: 3, reps: 8, restSec: 90, cues: ['Back foot on the bench', 'Drop straight down.', 'Drive through the front heel', 'Fourth'] }))
-      .toBe('Next: Goblet squat. TUT, 3 sets of 8, 90 seconds rest. Back foot on the bench. Drop straight down. Drive through the front heel.')
+      .toBe('Next: Goblet squat. 3 sets of 8, 90 seconds rest. Vitruvian TUT. Back foot on the bench. Drop straight down. Drive through the front heel.')
+    expect(introText({ name: 'Goblet squat', mode: 'TUT', sets: 3, reps: 8, restSec: 90, format: 'All sets of one exercise, resting between sets.', explain: 'The slower the better.', cues: ['Sit down and back'] }))
+      .toBe('Next: Goblet squat. 3 sets of 8, 90 seconds rest. All sets of one exercise, resting between sets. Vitruvian TUT. The slower the better. Sit down and back.')
+    // Off the machine: the format, never a mode or its line.
+    expect(introText({ name: 'Kettlebell swing', sets: 3, reps: 15, explain: 'The slower the better.', format: 'Move through every station once, rest, then repeat for 3 rounds.' }))
+      .toBe('Next: Kettlebell swing. 3 sets of 15. Move through every station once, rest, then repeat for 3 rounds.')
     expect(introText({ name: 'Plank', sets: 2, sec: 45, restSec: 180 })).toBe('Next: Plank. 2 sets of 45 seconds, 3 minutes rest.')
     expect(introText({ name: 'Row' })).toBe('Next: Row.')
   })

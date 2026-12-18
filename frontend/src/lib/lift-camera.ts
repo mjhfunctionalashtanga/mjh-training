@@ -147,7 +147,16 @@ export interface TvState {
    * null without a session: the TV draws as before.
    */
   together?: TvTogether | null
+  /**
+   * The Up next card between sets (lib/up-next.ts, components/UpNextCard.jsx): the exercise, who and
+   * which side, the machine's mode and weight ("Vitruvian · TUT · 20 kg per cable", machine
+   * exercises only) with its line, the format and what it means, the cues, and the app's own still
+   * (a relative path into the app's files, or ''). The rest is `big` / `line` / `color`. Null or
+   * absent during a set: the TV draws the camera and the count as before.
+   */
+  upNext?: TvUpNext | null
 }
+export interface TvUpNext { name: string, who: string, where: string, setup: string, explain: string, plan: string, format: string, cues: string[], image: string }
 /** One TV cable bar: fractions of the bar (-1: no band yet) and the fill's colour. */
 export interface TvCableBar { f: number, lo: number, hi: number, color: string }
 
@@ -157,6 +166,8 @@ const sameButHeart = (a: TvState, b: TvState): boolean => {
     if (k === 'heart') continue
     // The together part is rebuilt from each snapshot: the same words are the same state.
     if (k === 'together') { if (a.together !== b.together && JSON.stringify(a.together ?? null) !== JSON.stringify(b.together ?? null)) return false; continue }
+    // The Up next card is rebuilt on every draw too.
+    if (k === 'upNext') { if (a.upNext !== b.upNext && JSON.stringify(a.upNext ?? null) !== JSON.stringify(b.upNext ?? null)) return false; continue }
     if (a[k] !== b[k]) return false
   }
   return true

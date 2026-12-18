@@ -9,7 +9,7 @@ import { t } from '../lib/i18n.js'
 import { exOr } from '../lib/exercises.js'
 
 /**
- * `v`: { exId, name, about, who, where, setup, explain, plan, cues: string[], stations: [{ id, name, what }],
+ * `v`: { exId, name, about, who, where, setup, mode, weight, explain, plan, format, cues: string[], stations: [{ id, name, what }],
  * rest: { text, label, color } | null, ready: string }. `children`: what goes under it (Skip rest).
  */
 export function UpNextCard({ v, children = null }) {
@@ -31,11 +31,18 @@ export function UpNextCard({ v, children = null }) {
       {media && <div className="un-media" data-upnext-media><Media ex={ex} compact /></div>}
       <div className="un-main">
         <h2 className="un-name" data-upnext-name>{v.name}</h2>
-        {v.setup && <div className="un-setup" data-upnext-setup>{v.setup}</div>}
-        {v.explain && <div className="un-explain sub" data-upnext-explain>{v.explain}</div>}
-        {v.plan && <div className="un-plan" data-upnext-plan>{v.plan}</div>}
+        {/* The machine's mode, on a Vitruvian exercise only: its name, the weight, its line. */}
+        {v.mode && <div className="un-machine" data-upnext-setup={v.setup}>
+          <div className="un-mode"><span className="un-tag">Vitruvian</span><span data-upnext-mode>{v.mode}</span>{v.weight ? <span className="un-weight"> · {v.weight}</span> : null}</div>
+          {v.explain && <div className="un-explain" data-upnext-explain>{v.explain}</div>}
+        </div>}
       </div>
     </div>
+    {/* The format, for any exercise: how the part runs, and what that means. */}
+    {(v.plan || v.format) && <div className="un-format">
+      {v.plan && <div className="un-plan" data-upnext-plan>{v.plan}</div>}
+      {v.format && <div className="un-format-line sub" data-upnext-format>{v.format}</div>}
+    </div>}
     {v.cues?.length > 0 && <ol className="un-cues" data-upnext-cues={v.cuesFrom || ''}>
       {v.cues.map((c, i) => <li key={i} data-upnext-cue>{c}</li>)}
     </ol>}
@@ -65,9 +72,15 @@ const UN_CSS = `
 .un-media img, .un-media video { max-height: 200px; object-fit: contain; }
 .un-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .un-name { margin: 0; font-size: 28px; line-height: 1.12; font-weight: 800; overflow-wrap: anywhere; }
-.un-setup { font-size: 18px; font-weight: 700; }
-.un-explain { font-size: 15px; line-height: 1.35; }
-.un-plan { font-size: 16px; font-weight: 600; color: var(--label-2, inherit); }
+.un-machine { display: flex; flex-direction: column; gap: 4px; }
+.un-mode { font-size: 18px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.un-tag { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border-radius: 6px; padding: 2px 7px;
+  color: var(--acc); border: 1.5px solid color-mix(in srgb, var(--acc) 55%, transparent); }
+.un-weight { font-weight: 600; }
+.un-explain { font-size: 16px; line-height: 1.35; font-style: italic; opacity: .85; }
+.un-format { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line, rgba(127,127,127,.25)); }
+.un-plan { font-size: 16px; font-weight: 700; }
+.un-format-line { font-size: 14px; line-height: 1.35; margin-top: 2px; }
 .un-cues { list-style: none; counter-reset: un; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
 .un-cues li { counter-increment: un; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: baseline; font-size: 19px; line-height: 1.3; font-weight: 600; }
 .un-cues li::before { content: counter(un); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;

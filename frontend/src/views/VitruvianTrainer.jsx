@@ -76,7 +76,7 @@ import { finishWorkoutNow } from '../sheets.jsx'
 import { unlock } from '../lib/sound.js'
 import { UpNextCard } from '../components/UpNextCard.jsx'
 import { cuesFor, cleanOwnCues } from '../lib/up-next-cues.ts'
-import { planLine, modeExplainer, weightIsMax, restStarted, restEnded, restLeftOf, restClockOf, readyLine, introText, speakUpNextOf } from '../lib/up-next.ts'
+import { planLine, formatExplainer, modeExplainer, restStarted, restEnded, restLeftOf, restClockOf, readyLine, introText, speakUpNextOf } from '../lib/up-next.ts'
 import {
   coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, echoLoadOf, markEchoLoad,
@@ -1653,7 +1653,18 @@ function Trainer({ pass }) {
   const upCues = upEx ? cuesFor({ steps: upEx.missing ? [] : instrFor(upEx), own: upSlot?.ownCues, lang: getLang(), translated: instrTranslated(upEx) }) : null
   const upWho = stationsHere ? '' : cur ? (curSide ? `${cur.name} · ${sideWord(curSide)}` : cur.name) : curSide ? sideWord(curSide) : ''
   const upWeight = val.mode === 'echo' ? LEVEL_NAMES[val.echoLevel] || '' : `${W(val.kgPerCable)} ${perCable}`
-  const upSetup = stationsHere ? '' : [MODE_NAMES[val.mode] || '', val.mode !== 'echo' && weightIsMax(val.mode) ? t('Up to {0}', upWeight) : upWeight].filter(Boolean).join(' · ')
+  // The weight as the trainer shows it for the mode today (owner 2026-12-18: no "up to" or "max" wording for
+  // TUT and Pump).
+  // The machine's mode (owner 2026-12-18: "All of these are vitruvian modes"): its name, the weight
+  // and its line, for an exercise on the Vitruvian only; never on a station off the machine.
+  const upMode = stationsHere ? '' : MODE_NAMES[val.mode] || ''
+  const upSetup = upMode ? ['Vitruvian', upMode, upWeight].filter(Boolean).join(' · ') : ''
+  // The format (any exercise): the plan line and what it means, with the part's numbers.
+  const upPlan = upShown ? {
+    kind: upKind, sets: upSets, reps: upReps, sec: upSec, restSec: upRest, circuit: upKind === 'superset' ? null : upGroupCfg,
+    stations: classHere || stationsHere ? selPart.stations.length - (stationsHere ? 1 : 0) : rot ? rot.stations.length : 0, people: upPeople,
+    members: upKind === 'superset' ? (routineOf(selClass.id)?.ex || []).filter(e => e?.sg === selPart.sg).length : 0,
+  } : null
   // The rest: the person up's own (taking turns), yours on your own; none in a circuit with stations.
   const restWho = !upShown ? null : rot ? (rot.stations.length ? null : cur) : held ? null : { id: meId, name: '' }
   const upClock = restWho ? restClockOf(rests, restWho.id, nowMs) : null
@@ -1664,8 +1675,12 @@ function Trainer({ pass }) {
     who: upWho,
     where: stationsHere ? partPosition(selClass, classSel.part) : runPos,
     setup: upSetup,
-    explain: stationsHere ? '' : modeExplainer(val.mode),
-    plan: planLine({ kind: upKind, sets: upSets, reps: upReps, sec: upSec, restSec: upRest, circuit: upKind === 'superset' ? null : upGroupCfg, stations: classHere || stationsHere ? selPart.stations.length - (stationsHere ? 1 : 0) : rot ? rot.stations.length : 0, people: upPeople }),
+    mode: upMode,
+    weight: upMode ? upWeight : '',
+    explain: upMode ? modeExplainer(val.mode) : '',
+    plan: planLine(upPlan),
+    // A superset's rounds are the group's, not this one set's.
+    format: formatExplainer(upKind === 'superset' ? { ...upPlan, sets: selPart.superset?.rounds || 1 } : upPlan),
     cues: upCues.cues,
     cuesFrom: upCues.source,
     about: upEx.missing ? '' : descFor(upEx),
@@ -1675,7 +1690,8 @@ function Trainer({ pass }) {
     image: !upEx.missing && !isCustomEx(upEx) && upEx.img ? imgSrc(upEx, figureOf(useStore.getState().S)) : '',
   } : null
   // Said once per exercise (a new part, a new step), never between the sides or the people taking
-  // turns on it: "Next: goblet squat. TUT, 3 sets of 8, 90 seconds rest. …". Queued behind "Done"
+  // turns on it: "Next: goblet squat. 3 sets of 8, 90 seconds rest. All sets of one exercise,
+  // resting between sets. Vitruvian TUT. The slower the better. …". Queued behind "Done"
   // and "Sam, left side"; cut when a set starts (start(), below).
   const upKey = upNext ? [classHere || stationsHere ? `${selClass.id}:${classSel.part}` : soloStep ? `${solo.routineId}:${solo.step}` : rot ? 'rot' : '', upExId].join('|') : ''
   const introTimer = useRef(null)
@@ -1683,7 +1699,7 @@ function Trainer({ pass }) {
   const spokenKey = useRef('')
   const introRef = useRef('')
   introRef.current = upNext ? introText({
-    name: upNext.name, mode: stationsHere ? '' : MODE_NAMES[val.mode] || '', sets: upSets, reps: upReps, sec: upSec, restSec: upRest,
+    name: upNext.name, mode: upMode, format: upNext.format, explain: upNext.explain, sets: upSets, reps: upReps, sec: upSec, restSec: upRest,
     // The catalogue's cues only in the language being spoken; the coach's own always.
     cues: upCues.source === 'own' || !upCues.english || getLang().startsWith('en') ? upCues.cues : [],
   }) : ''
@@ -1753,7 +1769,7 @@ function Trainer({ pass }) {
   }), [sess.snap, running || countdown !== null, myUnit, user?.name, clockStepKey])
   const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart, together: tvTogetherState,
     // The Up next card, big, between sets (TrainerTVPlugin.swift): null during a set.
-    upNext: upNext ? { name: upNext.name, who: upNext.who, where: upNext.where, setup: upNext.setup, explain: upNext.explain, plan: upNext.plan, cues: upNext.cues, image: upNext.image } : null })
+    upNext: upNext ? { name: upNext.name, who: upNext.who, where: upNext.where, setup: upNext.setup, explain: upNext.explain, plan: upNext.plan, format: upNext.format, cues: upNext.cues, image: upNext.image } : null })
   const overlay = { ...liftView, where: runLine, ...(echoKgText !== null ? { kg: echoKgText } : {}), time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
   useEffect(() => {
     const push = tv.pushCables
