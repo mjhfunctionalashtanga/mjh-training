@@ -298,6 +298,8 @@ function Trainer({ pass }) {
   /** Lets the first set start by lifting the handles again (Auto): only ever after a user's tap (below). */
   const rearmRef = useRef(() => {})
   const rearmFirstLift = () => rearmRef.current()
+  /** A routine handed over from Coach mode: nothing arms until a tap on this screen (Start stays the coach's). */
+  const firstLiftHold = useRef(false)
   /** A UI handler that changes the plan or the exercise by hand: the chain ends first. */
   const manual = fn => (...args) => { cancelAuto(); return fn?.(...args) }
   const machine = useVitruvianMachine({
@@ -1055,7 +1057,7 @@ function Trainer({ pass }) {
       return
     }
     const run = soloList.find(r => r.id === String(rt.id)) || shelfClasses.find(c => c.id === String(rt.id))
-    if (run) { setWay('solo'); writeWay('solo'); pickSolo(run); return }
+    if (run) { setWay('solo'); writeWay('solo'); pickSolo(run); firstLiftHold.current = true; return }
     if (cls) { goGroup(); return }
     toast(t('Nothing in this routine runs on the machine.'))
   }, [])
@@ -1581,7 +1583,7 @@ function Trainer({ pass }) {
     || (shownWay === 'group' && !!selClass && view === 'lift')
   const autoHereRef = useRef(autoHere)
   autoHereRef.current = autoHere
-  const setAutoOn = v => { setAutoOnState(v); writeAuto(v); if (!v) cancelAuto() }
+  const setAutoOn = v => { setAutoOnState(v); writeAuto(v); if (!v) cancelAuto(); else rearmFirstLift() }
   const autoSwitch = autoHere ? <AutoSwitch on={autoOn} onChange={setAutoOn} /> : null
   // The rest: a wall clock, so a late timer never stretches it.
   useEffect(() => {
@@ -1620,11 +1622,11 @@ function Trainer({ pass }) {
   const firstLiftArmed = useRef(false)
   /** When the first set's short gap ends (its rest is not a rest: no "Resting" shows for it). */
   const firstLiftEnds = useRef(0)
-  rearmRef.current = () => { firstLiftArmed.current = false }
+  rearmRef.current = () => { firstLiftArmed.current = false; firstLiftHold.current = false }
   useEffect(() => { if (!firstLiftHere || !autoOn) firstLiftArmed.current = false }, [firstLiftHere, autoOn])
   useEffect(() => { if (inSet || auto.phase !== 'off') firstLiftArmed.current = true }, [inSet, auto.phase])
   useEffect(() => {
-    if (!firstLiftHere || !autoOn || !connected || alarm || !machine.canStart || firstLiftArmed.current) return
+    if (!firstLiftHere || !autoOn || !connected || alarm || !machine.canStart || firstLiftArmed.current || firstLiftHold.current) return
     if (inSet || auto.phase !== 'off' || (rot && !cur)) return
     firstLiftArmed.current = true
     const at = Date.now()

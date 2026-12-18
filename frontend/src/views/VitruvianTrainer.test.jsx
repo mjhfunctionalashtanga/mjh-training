@@ -4401,6 +4401,26 @@ describe('sides, and the first set by lifting the handles in Solo and Group', ()
     expect($('[data-live]')).not.toBeNull()
   }, 60_000)
 
+  it('a routine handed over while the link is kept: nothing arms until a tap on this screen', async () => {
+    const { handToTrainer } = await import('../lib/trainer-handoff.js')
+    localStorage.setItem('mjh_vitruvian_way_v1', 'quick')
+    autoOff() // Quick's own first lift out of the way
+    useStore.getState().update(s => { s.routines = [{ id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 2, reps: 3, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 3 } }] }] })
+    const landed = await connected()
+    await act(async () => roots.at(-1).unmount())
+    roots.pop()
+    localStorage.setItem('mjh_vitruvian_auto_v1', '1')
+    handToTrainer({ routineId: 'r1' })
+    await mount()
+    expect($('[data-solo-run]')).not.toBeNull()
+    expect($('[data-connect]')).toBeNull() // still connected (the kept link)
+    await tick(2600)
+    expect($('[data-auto]')).toBeNull()
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+  }, 60_000)
+
   it('Solo with Auto off: nothing is armed, the big Start set is the way in', async () => {
     autoOff()
     localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
@@ -4480,7 +4500,11 @@ describe('sides, and the first set by lifting the handles in Solo and Group', ()
       expect(said.mock.calls.map(c => c[0])).toContain('Me, left side')
       said.mockClear()
       await liftASet(); await tick(50)
-      expect(said.mock.calls.map(c => c[0])).toContain('Me, right side')
+      const words = said.mock.calls.map(c => c[0])
+      // After the set's "Done" (which cuts off anything before it), queued behind it, so it is heard.
+      expect(words.indexOf('Me, right side')).toBeGreaterThan(words.lastIndexOf('Done'))
+      expect(words.lastIndexOf('Done')).toBeGreaterThanOrEqual(0)
+      expect(said.mock.calls.find(c => c[0] === 'Me, right side')[1].queue).toBe(true)
     } finally { said.mockRestore(); useStore.getState().update(s => { s.vitRepSounds = 'tones' }) }
   }, 90_000)
 
@@ -4506,6 +4530,11 @@ describe('sides, and the first set by lifting the handles in Solo and Group', ()
       expect($('[data-solo-where]').textContent).toContain('Set 2 of 2')
       expect($('[data-side]').textContent).toBe('Left side')
       expect(sessionSides()).toEqual(['L', 'R'])
+      // Leaving finishes the session workout: the saved rows keep their sides.
+      for (const r of roots.splice(0)) await act(async () => r.unmount())
+      await tick(50)
+      const saved = useStore.getState().S.workouts.at(-1)
+      expect(saved.entries.flatMap(e => e.sets).map(x => [x.side, x.r, x.src])).toEqual([['L', 3, 'vitruvian'], ['R', 3, 'vitruvian']])
     } finally { setTrainerTVPlugin(null) }
   }, 90_000)
 
@@ -4521,6 +4550,29 @@ describe('sides, and the first set by lifting the handles in Solo and Group', ()
     const sent = landed.length
     await grab()
     expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 5 }))])
+  }, 90_000)
+
+  it('a class\'s one-sided move (two slots, Side 1 then Side 2) keeps the class\'s order: Left for everyone, then Right; no Sides toggle (a known gap: "both" does not reorder it)', async () => {
+    autoOff()
+    const vit = { v: 1, mode: 'oldSchool', reps: 3, kgPerCable: 3 }
+    const ex = ['4421', '4421', '0873'].map(id => ({ id, reps: 3, sg: 'a', sgName: 'Kickback + crunch', sgCircuit: { mode: 'intervals', work: 50, rest: 15, rounds: 1 }, vitruvian: vit }))
+    useStore.getState().update(s => { s.routines = [{ id: 'v2', name: 'Vitruvian · Glutes + Core · 20 min · 1', ex }] })
+    await connected()
+    await click('[data-way="group"]')
+    await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Vitruvian · Glutes + Core')).click())
+    await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toBe('On now: Me · Left')
+    expect($('[data-up-next]').textContent).toMatch(/^Up next: Guest 1 · Left, 3 × /)
+    expect($('[data-sides-order]')).toBeNull()
+    await liftASet(); await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Guest 1 · Left')
+    await liftASet(); await tick(50)
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('A1 · Side 2')
+    expect($('[data-on-now]').textContent).toBe('On now: Me · Right')
   }, 90_000)
 
   it('a "per side" routine slot with no machine settings: one side is half its reps; a two-sided exercise has no sides', async () => {

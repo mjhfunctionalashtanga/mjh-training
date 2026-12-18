@@ -524,7 +524,8 @@ path with every check and no 3-2-1):
   up. Between different people the chain still asks "Arm for <Name>" as before.
 - Armed **once**, as in Quick: STOP, Cancel, hidden or an alarm end it for good; it arms again only
   after a tap (Connect, a way, a routine, a class, Start training, the switch on again), never after
-  a set and never because the link came back.
+  a set and never because the link came back. A routine handed over from Coach mode arms nothing
+  until a tap on this screen (the handoff never starts a set), even with the link kept.
 - While "Lift to start" waits (and during its 2 s gap, which shows no "Resting"), **Start set stays,
   smaller** (`data-start-small`), for a tap; with Auto off it is the big button as before.
 - The workout's own machine panel (`VitruvianWorkoutPanel.jsx`) has no Auto: one Start tap per set,
@@ -1212,7 +1213,9 @@ RDL is a **Left and a Right per set**:
 - **Solo**: Left, then Right, then the next set (the routine steps on after the Right); a "per side"
   slot with no machine settings runs half its reps per side (its `reps` are both sides together).
 - **A class's one-sided move** is already two slots (`superset.side` 1 and 2): it is shown as Left and
-  Right, never expanded again (the class decides the order there).
+  Right, never expanded again. People taking turns there go Left for everyone, then Right (the
+  class's order, whatever the setting; no Sides toggle there). A one-sided move in a single class
+  slot is expanded, so it takes two machine sets per round.
 - **Shown and said**: "On now: Sam · Left", "Up next: Sam · Right, 8 × 12 kg/cable, Old School", the
   row's status with its side, the countdown, the live view, the camera and the TV (`who`). With Voice
   rep sounds: "Sam, left side" when a rotation starts or the turn moves, "Right side" after your left.
