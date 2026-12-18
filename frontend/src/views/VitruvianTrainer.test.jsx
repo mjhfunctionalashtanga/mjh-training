@@ -3973,6 +3973,10 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     await liftASet(); await tick(50)
     // Guest 1 has rested (never lifted): the lift arms for them after the short gap, no tap (owner 2026-12-18).
     expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
+    // The Up next card: the machine superset's set, its format explained with the group's rounds.
+    expect($('[data-upnext-who]').textContent).toBe('Guest 1')
+    expect($('[data-upnext-plan]').textContent).toMatch(/^Superset · /)
+    expect($('[data-upnext-format]').textContent).toBe('Two exercises back to back, then rest. Repeat for 2 rounds.')
     await tick(2600)
     await settle()
     await grab()
@@ -4620,4 +4624,143 @@ describe('sides, and the first set by lifting the handles in Solo and Group', ()
     await pickRoutine('r2')
     expect($('[data-side]')).toBeNull()
   }, 60_000)
+})
+
+describe('Up next: the card before each exercise, its rest, the TV and the words (owner, 2026-12-18)', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const reps = async n => { for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+  // Two exercises: a pull with the app's cues, then a curl with the coach's own.
+  const routine = () => ({ id: 'r1', name: 'Pull day', ex: [
+    { id: '0861', sets: 2, reps: 3, restSec: 45, vitruvian: { v: 1, mode: 'tut', kgPerCable: 6, reps: 3 } },
+    { id: '1607', sets: 1, reps: 3, ownCues: ['Elbows pinned', 'Squeeze at the top'], vitruvian: { v: 1, mode: 'oldSchool', kgPerCable: 5, reps: 3 } },
+  ] })
+  async function pickRoutine(id = 'r1') {
+    await act(async () => $('[data-solo-pick] button').click())
+    const sh = useUI.getState().sheets.at(-1)
+    const el = document.createElement('div'); document.body.appendChild(el)
+    const r = createRoot(el); roots.push(r)
+    await act(async () => { r.render(sh.render(() => useUI.getState().closeSheet(sh.id))) })
+    await act(async () => el.querySelector(`[data-solo-routine="${id}"]`).click())
+    await tick(10)
+  }
+  async function solo() {
+    known()
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+    useStore.getState().update(s => { s.routines = [routine()] })
+    const landed = await connected()
+    await pickRoutine()
+    // The exercise steps load on first need (lib/i18n.js loadDetails).
+    await act(async () => { await vi.dynamicImportSettled() })
+    await tick(10)
+    return landed
+  }
+  const lift = async () => { await click('[data-start]'); await tick(3100); await reps(3 + 3); await tick(50) }
+  beforeEach(() => { useUI.setState({ sheets: [] }); useStore.getState().update(s => { delete s.vitSpeakUpNext; delete s.vitRepSounds }) })
+  afterEach(() => { setTrainerTVPlugin(null) })
+
+  it('Solo: the card before the first set, gone during it, back with the rest counting down in Quick\'s colours', async () => {
+    await solo()
+    const card = $('[data-upnext-card]')
+    expect(card).not.toBeNull()
+    expect(card.dataset.upnextCard).toBe('0861')
+    // The machine's mode on its own, the format on its own.
+    expect($('[data-upnext-mode]').textContent).toBe('TUT')
+    expect($('[data-upnext-setup]').dataset.upnextSetup).toBe('Vitruvian · TUT · 6 kg per cable')
+    expect($('[data-upnext-explain]').textContent).toBe('The slower the better.')
+    expect($('[data-upnext-plan]').textContent).toMatch(/^Straight sets · 2 × 3 · Rest 0:45 · About \d+ min$/)
+    expect($('[data-upnext-format]').textContent).toBe('All sets of one exercise, resting between sets.')
+    expect($('[data-upnext-cues]').dataset.upnextCues).toBe('steps')
+    expect(host.querySelectorAll('[data-upnext-cue]').length).toBeGreaterThanOrEqual(3)
+    expect($('[data-upnext-rest]')).toBeNull() // nothing to rest yet
+    await click('[data-start]')
+    expect($('[data-upnext-card]')).toBeNull() // the countdown: gone
+    await tick(3100)
+    expect($('[data-upnext-card]')).toBeNull()
+    await reps(3 + 3)
+    await tick(50)
+    // Set 1 done: set 2 of the same exercise is up, with its 45 s rest.
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('0861')
+    expect($('[data-upnext-rest]').dataset.upnextRest).toBe('rest')
+    expect($('[data-upnext-rest-time]').textContent).toMatch(/^0:4[45]$/)
+    expect($('.un-rest-label').textContent).toBe('Rest')
+    await tick(45_000)
+    expect($('[data-upnext-rest]').dataset.upnextRest).toBe('up')
+    expect($('.un-rest-label').textContent).toBe('Rest’s up')
+    await tick(16_000)
+    expect($('[data-upnext-rest]').dataset.upnextRest).toBe('over')
+    expect($('.un-rest-label').textContent).toBe('Too long')
+  }, 90_000)
+
+  it('the coach\'s own cues win over the app\'s', async () => {
+    await solo()
+    await lift()
+    await lift()
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('1607')
+    expect($('[data-upnext-cues]').dataset.upnextCues).toBe('own')
+    expect([...host.querySelectorAll('[data-upnext-cue]')].map(x => x.textContent)).toEqual(['Elbows pinned', 'Squeeze at the top'])
+    expect($('[data-upnext-setup]').dataset.upnextSetup).toBe('Vitruvian · Old School · 5 kg per cable')
+  }, 90_000)
+
+  it('the TV gets the card between sets, nothing of it during a set', async () => {
+    const tv = { status: vi.fn(async () => ({ supported: true, connected: true })), update: vi.fn(async () => {}), camera: vi.fn(async o => ({ on: !!o.on })), addListener: vi.fn(() => ({ remove: vi.fn() })) }
+    setTrainerTVPlugin(tv)
+    await solo()
+    const last = () => tv.update.mock.calls.at(-1)[0]
+    expect(last().upNext).toMatchObject({ setup: 'Vitruvian · TUT · 6 kg per cable', explain: 'The slower the better.', format: 'All sets of one exercise, resting between sets.' })
+    expect(last().upNext.name).toBeTruthy()
+    expect(last().upNext.cues.length).toBeGreaterThanOrEqual(3)
+    // The app's own still, as a path in the app's files (the TV checks it again).
+    expect(last().upNext.image).toMatch(/^(exercise-media\/still\/[A-Za-z0-9_-]+\.webp)?$/)
+    await click('[data-start]')
+    await tick(3100)
+    expect(last().upNext).toBeNull()
+    await reps(3 + 3)
+    await tick(50)
+    expect(last().upNext).not.toBeNull()
+    // The rest in the count's place, in its colour.
+    expect(last().big).toMatch(/^0:4[45]$/)
+    expect(last().line).toBe('Rest')
+    expect(last().color).toBe('#30d158')
+  }, 90_000)
+
+  it('said once per exercise with Voice, queued behind what is being said; cut when the set starts', async () => {
+    useStore.getState().update(s => { s.vitRepSounds = 'voice' })
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    const hushed = vi.spyOn(speech, 'hush')
+    try {
+      await solo()
+      await tick(800)
+      const intro = said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))
+      expect(intro).toHaveLength(1)
+      expect(intro[0][0]).toMatch(/^Next: .+\. 2 sets of 3, 45 seconds rest\. All sets of one exercise, resting between sets\. Vitruvian TUT\. The slower the better\. /)
+      expect(intro[0][1].queue).toBe(true)
+      hushed.mockClear()
+      await click('[data-start]')
+      expect(hushed).toHaveBeenCalled()
+      await tick(3100)
+      await reps(3 + 3)
+      await tick(900)
+      // Set 2 of the same exercise: not said again.
+      expect(said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))).toHaveLength(1)
+      // Switched off: nothing.
+      useStore.getState().update(s => { s.vitSpeakUpNext = false })
+      await lift()
+      await tick(900)
+      expect(said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))).toHaveLength(1)
+    } finally { said.mockRestore(); hushed.mockRestore() }
+  }, 90_000)
+
+  it('the settings: "Say what is next" follows Voice until set', async () => {
+    useStore.getState().update(s => { s.vitRepSounds = 'voice'; delete s.vitSpeakUpNext })
+    await solo()
+    await openSettings()
+    const on = () => $('[data-speak-up-next] button[aria-pressed="true"]').textContent
+    expect(on()).toBe('On')
+    await act(async () => [...$('[data-speak-up-next]').querySelectorAll('button')].find(b => b.textContent === 'Off').click())
+    await tick(10)
+    expect(useStore.getState().S.vitSpeakUpNext).toBe(false)
+    expect(on()).toBe('Off')
+  }, 30_000)
 })
