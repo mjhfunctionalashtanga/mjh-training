@@ -162,6 +162,20 @@ describe('Home — coach week progress row', () => {
     expect(nextLine()).toMatch(/^Next: US W1 D3 · \w+$/)
   })
 
+  // A finished round refills itself when its last workout is saved (lib/rotation.js refillAfter);
+  // one that arrives complete (from another device) still shows the week and asks for nothing.
+  it('a round of your own loop that is complete keeps the week strip and needs no tap to go on', () => {
+    setS({
+      queue: queue({ rotationId: 'r1' }),
+      rotation: { id: 'r1', sequence: ['d1', 'd2', 'd3'], label: 'US W1' },
+      workouts: [logged('d1'), logged('d2'), logged('d3')],
+    })
+    mount()
+    expect(host.querySelector('.queue')).toBeNull()
+    expect(host.querySelectorAll('.week .wday').length).toBe(7)
+    expect([...host.querySelectorAll('button')].some(b => /start new pass|start the loop/i.test(b.textContent))).toBe(false)
+  })
+
   it('a managed pass waiting on its startsOn says so without naming a coach week', () => {
     const startsOn = daysFromToday(2)
     setS({

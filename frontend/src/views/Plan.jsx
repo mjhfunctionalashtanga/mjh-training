@@ -637,13 +637,13 @@ function Routines({ S, update, nav, list: mine = S.routines, clients = [] }) {
       {edit
         // Edit keeps the folders (#1534): each one under its header, open and not folding while
         // you edit, a drag moving a routine within its folder as the hold does outside Edit.
-        ? groupRoutines(routines).map(g => {
+        ? [...groupRoutines(routines), ...(clients.length ? [{ folder: CLIENTS, clients: true, routines: clients }] : [])].map(g => {
           if (!g.routines.length) return null
-          const list = <EditRoutines key={'e' + g.folder} list={g.routines} update={update} sub={sub} remove={remove} folder={g.folder} />
+          const list = <EditRoutines key={'e' + g.folder} list={g.routines} update={update} sub={sub} remove={remove} folder={g.clients ? undefined : g.folder} />
           if (!g.folder) return list
-          return <div key={'ef' + g.folder} className="plan-folder-sect">
+          return <div key={'ef' + g.folder} className="plan-folder-sect" data-clients-folder={g.clients || undefined}>
             <div className="plan-folder is-static" role="heading" aria-level={4}>
-              <Icon name="folder" /><span className="grow">{g.folder}</span><span className="n">{g.routines.length}</span>
+              <Icon name={g.clients ? 'personCircle' : 'folder'} /><span className="grow">{g.clients ? t('Clients') : g.folder}</span><span className="n">{g.routines.length}</span>
             </div>
             {list}
           </div>
