@@ -76,7 +76,7 @@ import { finishWorkoutNow } from '../sheets.jsx'
 import { unlock } from '../lib/sound.js'
 import { UpNextCard } from '../components/UpNextCard.jsx'
 import { cuesFor, cleanOwnCues } from '../lib/up-next-cues.ts'
-import { planLine, formatExplainer, modeExplainer, restStarted, restEnded, restLeftOf, restClockOf, readyLine, introText, speakUpNextOf } from '../lib/up-next.ts'
+import { planLine, formatExplainer, setsText, modeExplainer, restStarted, restEnded, restLeftOf, restClockOf, readyLine, introText, speakUpNextOf } from '../lib/up-next.ts'
 import {
   coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, echoLoadOf, markEchoLoad,
@@ -468,7 +468,7 @@ function Trainer({ pass }) {
           ...(!justLift && sideNowRef.current.side ? { side: sideNowRef.current.side, sided: sideNowRef.current.sided } : {}),
         }
         if (r0) setRot(x => setStarted(x))
-        setRests(rs => restEnded(rs, pendingRef.current.who.id))
+        setRests(rs => restEnded(rs, pendingRef.current?.who?.id ?? meId))
       },
     })
   }
@@ -1629,11 +1629,14 @@ function Trainer({ pass }) {
   const classHere = classOn && (!rot || (!!selClass && circuitId === selClass.id))
   const stationsHere = shownWay === 'group' && onStationsPart && !!selPart
   const upExId = stationsHere ? selPart.stations[0]?.id || '' : val.exId && !isJustLift(val.exId) ? String(val.exId) : ''
-  const upShown = (!!rot || shownWay !== 'group' || !classes.length || view === 'lift') && !inSetNow && shownWay !== 'quick' && !!upExId && (!rot || (!!cur && !finished(rot)))
+  // Which screen Group shows: the class list or the lift view (declared here, the TV reads the card).
+  const shownView = rot || running || countdown !== null || shownWay !== 'group' || !classes.length ? 'lift' : view
+  const upShown = shownView === 'lift' && !inSetNow && shownWay !== 'quick' && !!upExId && (!rot || (!!cur && !finished(rot)))
     && (!!rot || !!held || !!soloStep || classHere || stationsHere)
   const upSlot = !upShown ? null : stationsHere ? (routineOf(selClass.id)?.ex || []).find(e => String(e?.id) === upExId) || null : planSlotFor(cur)
-  const upGroupCfg = upShown && classHere && selPart?.sg ? cleanCircuit((routineOf(selClass.id)?.ex || []).find(e => e?.sg === selPart.sg)?.sgCircuit) : null
-  const upKind = stationsHere ? 'stations' : classHere && selPart.superset ? 'superset' : classHere && !selPart.plain && (selPart.stations.length > 0 || !!upGroupCfg) ? 'circuit' : 'straight'
+  const upGroupCfg = upShown && (classHere || stationsHere) && selPart?.sg ? cleanCircuit((routineOf(selClass.id)?.ex || []).find(e => e?.sg === selPart.sg)?.sgCircuit) : null
+  // Stations off the machine: a clock group's format, else plain slots one after the other (straight sets).
+  const upKind = stationsHere ? (upGroupCfg ? 'stations' : 'straight') : classHere && selPart.superset ? 'superset' : classHere && !selPart.plain && (selPart.stations.length > 0 || !!upGroupCfg) ? 'circuit' : 'straight'
   /** The rest the plan has after each set (each round, a circuit's), as Auto would rest it. */
   const upRest = (() => {
     if (!upShown) return 0
@@ -1645,7 +1648,7 @@ function Trainer({ pass }) {
     return rot ? dflt : 0
   })()
   const upStation = stationsHere ? selPart.stations[0] : null
-  const upSets = rot ? rot.setsEach : classHere ? (selPart.superset ? 1 : selPart.rounds) : stationsHere ? selPart.rounds : soloStep ? soloStep.sets : 1
+  const upSets = rot ? rot.setsEach : stationsHere ? (upGroupCfg ? selPart.rounds : upStation?.sets || selPart.rounds) : classHere ? (selPart.superset ? 1 : selPart.rounds) : soloStep ? soloStep.sets : 1
   const upReps = upStation ? upStation.reps : val.reps
   const upSec = upStation ? upStation.sec : 0
   const upPeople = rot ? rot.people.length : held ? held.people.length : 1
@@ -1686,6 +1689,8 @@ function Trainer({ pass }) {
     about: upEx.missing ? '' : descFor(upEx),
     rest: upClock,
     ready: upReady,
+    // Every station of a stations-only part, with what each one is.
+    stations: stationsHere && selPart.stations.length > 1 ? selPart.stations.map(x => ({ id: x.id, name: nameOf(x.id, null), what: setsText(x.sets || 1, x.reps, x.sec) })) : [],
     // The TV shows the still the app ships (180 px), from the app's own files; never a custom one.
     image: !upEx.missing && !isCustomEx(upEx) && upEx.img ? imgSrc(upEx, figureOf(useStore.getState().S)) : '',
   } : null
@@ -1805,7 +1810,6 @@ function Trainer({ pass }) {
   const nextSide = sNext ? sNext.side || (partSide && sNext.person.id !== cur?.id ? partSide : null) : null
   /** The board's Sides toggle: people taking turns on a one-sided exercise (not a class's two slots). */
   const sidesShown = !!rot && rot.pattern !== 'single' && !partSide && rot.people.some(p => oneSidedFor(p))
-  const shownView = rot || running || countdown !== null || shownWay !== 'group' || !classes.length ? 'lift' : view
   const together = rot && rot.pattern !== 'single'
 
   // The live session, the host's side: the studio people (the rotation, or just you) and the class

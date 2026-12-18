@@ -4692,6 +4692,19 @@ describe('Up next: the card before each exercise, its rest, the TV and the words
     expect($('.un-rest-label').textContent).toBe('Too long')
   }, 90_000)
 
+  it('a set started and stopped before a working rep: the old rest is gone, no stale red clock', async () => {
+    await solo()
+    await lift()
+    expect($('[data-upnext-rest]')).not.toBeNull()
+    await click('[data-start]')
+    await tick(3100)
+    await click('[data-stop]')
+    await tick(50)
+    await tick(120_000)
+    expect($('[data-upnext-card]')).not.toBeNull()
+    expect($('[data-upnext-rest]')).toBeNull()
+  }, 90_000)
+
   it('the coach\'s own cues win over the app\'s', async () => {
     await solo()
     await lift()
@@ -4751,6 +4764,60 @@ describe('Up next: the card before each exercise, its rest, the TV and the words
       expect(said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))).toHaveLength(1)
     } finally { said.mockRestore(); hushed.mockRestore() }
   }, 90_000)
+
+  it('Group: a class shows the card on the lift view; the class list shows none, sends none to the TV and says nothing', async () => {
+    const tv = { status: vi.fn(async () => ({ supported: true, connected: true })), update: vi.fn(async () => {}), camera: vi.fn(async o => ({ on: !!o.on })), addListener: vi.fn(() => ({ remove: vi.fn() })) }
+    setTrainerTVPlugin(tv)
+    useStore.getState().update(s => { s.vitRepSounds = 'voice' })
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    try {
+      known()
+      localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+      const vit = (mode, reps, kg) => ({ v: 1, mode, reps, kgPerCable: kg })
+      const ss = [['6544', vit('oldSchool', 3, 7.5)], ['6552', vit('tut', 4, 6)]].map(([id, v]) => ({ id, reps: v.reps, sg: 'a', sgName: 'Squat · hinge', sgCircuit: { mode: 'circuit', rounds: 2 }, sgRest: 40, vitruvian: v }))
+      useStore.getState().update(s => { s.routines = [{ id: 'v1', name: 'Vitruvian · Lower · 20 min · 1', ex: ss }] })
+      await connected()
+      await click('[data-way="group"]')
+      expect($('[data-upnext-card]')).toBeNull()
+      await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
+      await tick(10)
+      expect($('[data-upnext-card]')).not.toBeNull()
+      expect(tv.update.mock.calls.at(-1)[0].upNext).not.toBeNull()
+      await click('[data-class-list]')
+      await tick(900)
+      expect($('[data-upnext-card]')).toBeNull()
+      expect(tv.update.mock.calls.at(-1)[0].upNext).toBeNull()
+      // Said for the class's first exercise while it was shown, never again for the list.
+      expect(said.mock.calls.filter(c => String(c[0]).startsWith('Next: ')).length).toBeLessThanOrEqual(1)
+    } finally { said.mockRestore() }
+  }, 30_000)
+
+  it('Solo, a shelf workout (a machine superset): the card, with the superset explained', async () => {
+    known()
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+    const vit = (mode, reps, kg) => ({ v: 1, mode, reps, kgPerCable: kg })
+    const ss = [['6544', vit('oldSchool', 3, 7.5)], ['6552', vit('pump', 4, 6)]].map(([id, v]) => ({ id, reps: v.reps, sg: 'a', sgName: 'Squat · hinge', sgCircuit: { mode: 'circuit', rounds: 2 }, sgRest: 40, vitruvian: v }))
+    useStore.getState().update(s => { s.routines = [{ id: 'v1', name: 'Vitruvian · Lower · 20 min · 1', ex: ss }, routine()] })
+    await connected()
+    await click('[data-way="solo"]')
+    await act(async () => $('[data-solo-pick] button').click())
+    const sh = useUI.getState().sheets.at(-1)
+    const el = document.createElement('div'); document.body.appendChild(el)
+    const r = createRoot(el); roots.push(r)
+    await act(async () => { r.render(sh.render(() => useUI.getState().closeSheet(sh.id))) })
+    await act(async () => el.querySelector('[data-solo-filter="vitruvian"]').click())
+    await act(async () => el.querySelector('[data-solo-routine="v1"]').click())
+    await tick(10)
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('6544')
+    expect($('[data-upnext-mode]').textContent).toBe('Old School')
+    expect($('[data-upnext-explain]').textContent).toBe('Like a barbell. The same weight up and down.')
+    expect($('[data-upnext-format]').textContent).toBe('Two exercises back to back, then rest. Repeat for 2 rounds.')
+    await lift()
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('6552')
+    expect($('[data-upnext-explain]').textContent).toBe('The faster the better.')
+  }, 60_000)
 
   it('the settings: "Say what is next" follows Voice until set', async () => {
     useStore.getState().update(s => { s.vitRepSounds = 'voice'; delete s.vitSpeakUpNext })
