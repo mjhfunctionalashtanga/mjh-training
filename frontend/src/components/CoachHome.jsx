@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { t } from '../lib/i18n.js'
+import { t, tn } from '../lib/i18n.js'
 import { todayISO, weekStartOf, DAYN, DAYS, fmtDate, exerciseNameText } from '../lib/format.js'
 import { effectiveRoutines } from '../lib/history.js'
 import { nav } from '../lib/nav.js'
@@ -38,6 +38,10 @@ import { previewRoutine, RoutinePreview } from './RoutinePreview.jsx'
 import CardHead from './CardHead.jsx'
 import { useAppMode } from './app-mode.js'
 import Icon from './Icon.jsx'
+import TrainingCalendar from './TrainingCalendar.jsx'
+import { routinesFor } from '../lib/routine-meta.ts'
+import { memberRange } from '../lib/plan-calendar.ts'
+import { programsFor, versionLabels } from '../lib/step-programs.ts'
 import { openCoachSettings } from './CoachSettings.jsx'
 
 const ui = () => useUI.getState()
@@ -207,8 +211,10 @@ export function theirRoutines(routines, p, today = todayISO()) {
   const d0 = new Date(today + 'T12:00:00').getDay()
   const dayIds = Object.keys(p.days || {}).map(Number).sort((a, b) => ((a - d0 + 7) % 7) - ((b - d0 + 7) % 7)).map(d => String(p.days[d]))
   const all = routines || []
+  // Tagged for them (lib/routine-meta.ts `people`), else named for them; a routine tagged for others only is theirs no more.
   return dayIds.map(id => all.find(r => r && String(r.id) === id)).filter(Boolean)
-    .concat(p.kind === 'member' ? routinesOf(all, p.name) : [])
+    .concat(p.kind === 'member' ? routinesFor(all, p, [p]) : [])
+    .concat(p.kind === 'member' ? routinesOf(all, p.name).filter(r => !Array.isArray(r.people)) : [])
     .filter((r, i, a) => a.findIndex(x => x.id === r.id) === i)
 }
 
@@ -396,6 +402,18 @@ function NameSheet({ kind, close, person = null }) {
 }
 
 /** One member or class: their place, a routine for each weekday, and for a connected member "Send to their app". */
+/** One day of a member's calendar: what they lifted with you that day, or what their day holds. */
+function memberDaySheet(p, days, iso) {
+  ui().openSheet(() => <div data-member-day={iso}>
+    <h3 className="pday-h">{iso === todayISO() ? t('Today') : fmtDate(iso, true)}</h3>
+    <div className="pday-sub">{p.name}</div>
+    {days.length ? days.map((d, i) => <div key={i} className="pday-done">
+      <div className="tt">{shortTitle(d.name || '', p.name) || t('Workout')}</div>
+      {(d.entries || []).filter(e => e && e.id != null).map((e, j) => <div key={j} className="pday-ex"><b>{exerciseNameText(exOr(String(e.id)))}</b><span>{(e.sets || []).length ? tn('{0} set', '{0} sets', (e.sets || []).length) : ''}</span></div>)}
+    </div>) : <p className="sub">{t('Nothing logged with you that day.')}</p>}
+  </div>)
+}
+
 function PersonSheet({ id, close, vitruvian = false }) {
   const S = useStore(s => s.S)
   const config = useStore(s => s.config)
@@ -472,6 +490,19 @@ function PersonSheet({ id, close, vitruvian = false }) {
           onClick={() => updateRoster(r => withPerson(r, { ...p, place: o.value || null }))}>{o.label}</button>)}
       </div>
     </Section>
+    {/* Their calendar (MJH Training fork): what they trained with you (the coach log), their days ahead. Read only. */}
+    <Section title={t('Their calendar')}>
+      <div style={{ padding: '4px 12px 10px' }}>
+        <TrainingCalendar attr="member" storageKey="mjh_member_cal_view" ws={weekStartOf(S)} today={todayISO()}
+          rangeOf={(from, to) => memberRange({ done: kept, days: p.days || {}, routines: S.routines }, from, to, todayISO())}
+          label={name => shortTitle(name, p.name)}
+          onOpenDay={iso => memberDaySheet(p, kept.filter(d => d && d.d === iso), iso)} />
+      </div>
+    </Section>
+    {programsFor(S, p.id).length > 0 && <Section title={t('Their programs')}>
+      <div data-their-programs>{programsFor(S, p.id).map(pr => <Row key={pr.id} icon="calendar" title={pr.name}
+        subtitle={[pr.steps.map(st => st.name).join(' · '), versionLabels(pr).filter(Boolean).join(' · ')].filter(Boolean).join(' · ')} />)}</div>
+    </Section>}
     {/* Their routines (owner 2026-12-18): each opens its preview with Start, and Train together with them. */}
     {theirs.length > 0 && <Section title={t('Their routines')}>
       <div data-their-routines>{theirs.map(rt => <Row key={rt.id} title={shortTitle(rt.name, p.name)} accessory="chevron" onClick={() => openPreview(rt, { vitruvian, person: p.kind === 'member' ? p : null })} />)}</div>
