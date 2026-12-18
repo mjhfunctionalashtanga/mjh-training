@@ -72,7 +72,14 @@ export const COACH = Object.freeze({
   WORD_GAP_MS: 900,
   /** How long a word stays on screen. */
   FLASH_MS: 1200,
+  /** A count number within this long after a spoken word is queued behind it, not cutting it. */
+  NUMBER_QUEUE_AFTER_WORD_MS: 600,
 })
+
+/** Whether a count NUMBER should queue behind a coaching word said at `wordAt` (named cues never do). */
+export function numberQueues(wordAt: number | null, at: number): boolean {
+  return wordAt !== null && at - wordAt >= 0 && at - wordAt < COACH.NUMBER_QUEUE_AFTER_WORD_MS
+}
 
 /** The global default (S.vitCoachCues, the synced profile): set, or ON when the rep sounds are Voice. */
 export function coachCuesOf(S: { vitCoachCues?: unknown, vitRepSounds?: unknown } | null | undefined): CoachMode {
@@ -291,6 +298,8 @@ export class CoachCues {
     }
     const L = this.learned
     if (!L || top < L.bottom + this.range() * COACH.TOP_MIN_FRAC) return
+    // A dip and back up at lockout (a re-grip, a breath): still the same rep's top.
+    if (this.topSinceBottom) return
     this.topSinceBottom = true
     this.curRep = this.working + 1
     this.repNo++
@@ -319,6 +328,8 @@ export class CoachCues {
     }
     const L = this.learned
     if (!L || !this.topSinceBottom || this.curRep === 0) return
+    // Turned around high up (a wobble near the top): not a rep's bottom; the rep goes on.
+    if (bottom > L.bottom + this.range() * COACH.TOP_MIN_FRAC) return
     this.topSinceBottom = false
     const span = this.range()
     const prev = this.prevBottomAt

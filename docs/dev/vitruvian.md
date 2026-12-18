@@ -666,7 +666,13 @@ rules are untouched (`gate.test.js` unchanged).
   3") holds every coaching word back for 1.5 s; a number holds them 0.9 s, except "Up!", which is
   queued right behind the number ("Four, up!") because the position count falls just before the
   bottom. Two coaching words 0.9 s apart at least ("Too deep" may follow "Up!" at once). Coaching
-  words never flush the speech queue; the count still cuts them. A word held back is still flashed.
+  words never flush the speech queue. A count NUMBER within 0.6 s after a spoken word queues behind
+  it instead of cutting it (a machine count lands at the bottom, just after "Up!"); a named count
+  word still cuts. A word held back is still flashed.
+- **Wobbles:** a turnaround above half the range in the working reps (a dip at lockout, a re-grip)
+  is not a rep's bottom: no "A little lower", no tempo reading, and no second top (so "Last one" is
+  never said twice). Words are only spoken or flashed while the session is running: never after
+  STOP, a safety stop or the release.
 - **Speaking and flashing:** spoken only when the rep sounds are Voice (through `t()` and the voice
   language handling, as the count); always flashed for 1.2 s, big and green, on the lift view, the
   workout panel, the camera overlay (`overlay.cue`) and the TV, where it takes the count line's
@@ -683,7 +689,7 @@ rules are untouched (`gate.test.js` unchanged).
 `COACH` (`coach-cues.ts`) to tune: TURN_FRAC 0.12, LEARN_TURN_UNITS 4, MIN_RANGE 10,
 LEARN_AGREE_FRAC 0.25, TOP_MIN_FRAC 0.5, UP_ZONE_FRAC 0.08, DEEP_FRAC 0.12, SHORT_FRAC 0.2,
 FAST_FRAC 0.7, FAST_REPS 2, CORRECTION_COOLDOWN_REPS 2, GOOD_EVERY 3, NUMBER_HOLD_MS 900,
-NAMED_HOLD_MS 1500, WORD_GAP_MS 900, FLASH_MS 1200. Not known yet: whether "Up!" lands at the right
+NAMED_HOLD_MS 1500, WORD_GAP_MS 900, FLASH_MS 1200, NUMBER_QUEUE_AFTER_WORD_MS 600. Not known yet: whether "Up!" lands at the right
 moment after the phone's speech delay, whether queuing it behind the number sounds right or late,
 whether the Form check reps (lighter) are a fair tempo yardstick, and how noisy the positions are
 at the turnarounds.

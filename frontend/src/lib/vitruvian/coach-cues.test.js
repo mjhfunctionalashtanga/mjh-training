@@ -2,7 +2,7 @@
 // to its top and back, sampled every 100 ms like the session's poll; the count arrives on the way
 // down at 30 % of 0..100, where the position counter counts it (reps.ts).
 import { describe, expect, it } from 'vitest'
-import { CoachCues, COACH, COACH_PHRASES, coachCuesOf, slotCues, slotCoachOf, tempoRepMs } from './coach-cues.ts'
+import { CoachCues, COACH, COACH_PHRASES, coachCuesOf, slotCues, slotCoachOf, tempoRepMs, numberQueues } from './coach-cues.ts'
 import { earlyPhraseFor, phraseFor, repEvents, PHRASES } from './rep-cues.ts'
 
 const STEP = 100
@@ -246,4 +246,34 @@ describe('the spoken words are in every locale pack (they go through t() at run 
       for (const k of [...Object.values(COACH_PHRASES), 'Two more', 'Last one']) expect(pack[k], `${f} ${k}`).toBeTruthy()
     }
   }, 30000)
+})
+
+describe('real-world wobbles and the machine count', () => {
+  it('a 15 % dip and back up at the top of rep N-1: one top, no "A little lower", no fast flag', () => {
+    const c = new CoachCues({ warmupTarget: 3, target: 5, mode: 'on' })
+    let at = 0, pos = 0
+    const count = { warmup: 0, working: 0 }
+    const events = []
+    const feed = p => { pos = p; at += 100; events.push(...c.sample(p, p, at)) }
+    const move = (to, n) => { const from = pos; for (let i = 1; i <= n; i++) feed(from + (to - from) * i / n) }
+    const rep = (wobble = false) => {
+      move(100, 10)
+      if (wobble) { move(85, 3); move(100, 3) }
+      move(30, 14)
+      if (count.warmup < 3) count.warmup++; else count.working++
+      c.reps(count)
+      move(0, 6)
+    }
+    for (let i = 0; i < 6; i++) rep() // the Form check and working reps 1..3
+    rep(true) // rep 4 = N-1 of 5, with a 15 % dip and back up at its top
+    rep()
+    const tops = events.filter(e => e.kind === 'top').map(e => e.counted)
+    expect(tops).toEqual([0, 1, 2, 3, 4])
+    expect(events.filter(e => e.kind === 'cue' && ['lower', 'slow'].includes(e.word))).toEqual([])
+  })
+  it('a machine count landing just after a spoken "Up!" queues behind it; later, or none, it does not', () => {
+    expect(numberQueues(1000, 1200)).toBe(true)
+    expect(numberQueues(1000, 1000 + COACH.NUMBER_QUEUE_AFTER_WORD_MS)).toBe(false)
+    expect(numberQueues(null, 1200)).toBe(false)
+  })
 })

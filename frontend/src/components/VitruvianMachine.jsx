@@ -40,7 +40,7 @@ import { useStore } from '../store/useStore.js'
 import { Button, Section, Segmented } from './ui.jsx'
 import {
   repEvents, toneFor, phraseFor, startPhrase, repSoundsOf, FINISH_TONES, FINISH_PHRASE, FORM_CHECK_TONES, WARMUP_REPS,
-  earlyPhraseFor, earlyToneFor, CoachCues, COACH, COACH_PHRASES, coachCuesOf, slotCues, cleanVitruvianSettings,
+  earlyPhraseFor, earlyToneFor, CoachCues, COACH, COACH_PHRASES, coachCuesOf, slotCues, cleanVitruvianSettings, numberQueues,
   controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindKeptLifecycle,
   loadTrainerSettings, recordLoadedSet, MAX_KG_PER_CABLE, vitruvianEnabled, bluetoothAvailable, capInUnit,
   safetyAccepted, rememberSafety,
@@ -475,13 +475,17 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
     for (const e of repEvents(prev, r, c.warmup)) {
       const saidEarly = e.kind === 'rep' && c.early.has(e.n)
       if (mode === 'tones') { const tn = toneFor(e, saidEarly); if (tn) playTones(tn) }
-      else { const p = phraseFor(e, c.target, saidEarly); if (p) { sayCue(p); heardCount('n' in p ? 'number' : 'named') } }
+      // A number right after a spoken coaching word (a machine count lands at the bottom, just after
+      // "Up!") queues behind it instead of cutting it off; named cues always come at once.
+      else { const p = phraseFor(e, c.target, saidEarly); if (p) { sayCue(p, 'n' in p && numberQueues(coachSaidAt.current, Date.now())); heardCount('n' in p ? 'number' : 'named') } }
     }
   }
   // Coaching cues (lib/vitruvian/coach-cues.ts, owner 2026-12-17): one engine per set, fed the
   // samples and counts the session already sends. It only speaks and flashes: nothing here reaches
   // the session or the link. The flash shows on the lift view, the camera and the TV (`coachFlash`).
   const coachRef = useRef(null)
+  /** When a coaching word was last spoken (for numberQueues). */
+  const coachSaidAt = useRef(null)
   const [coachFlash, setCoachFlash] = useState(null)
   const flashTimer = useRef(null)
   const flash = text => {
@@ -493,18 +497,20 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
   const heardCount = kind => { try { coachRef.current?.heard(kind, Date.now()) } catch { /* never in the way */ } }
   const coachSample = smp => {
     const k = coachRef.current
-    if (!k || !smp) return
+    // Only while a set runs: never a word after STOP, a safety stop or the release.
+    if (!k || !smp || sessionRef.current?.state !== 'running') return
     const at = Date.now()
     for (const e of k.sample(smp.positionA, smp.positionB, at)) {
       const mode = soundsNow()
       if (e.kind === 'top') {
         // "Two more" / "Last one" at the top of reps N-2 / N-1 (rep-cues.ts earlyPhraseFor).
         const c = cueRef.current
+        if (c.early.has(e.counted + 1)) continue
         if (mode === 'voice') { const p = earlyPhraseFor(e.counted, c.target); if (p) { c.early.add(e.counted + 1); sayCue(p); heardCount('named') } }
         else if (mode === 'tones') { const tn = earlyToneFor(e.counted, c.target); if (tn) { c.early.add(e.counted + 1); playTones(tn) } }
       } else {
         flash(t(COACH_PHRASES[e.word]))
-        if (e.speak && mode === 'voice') sayCue({ text: COACH_PHRASES[e.word] }, true)
+        if (e.speak && mode === 'voice') { sayCue({ text: COACH_PHRASES[e.word] }, true); coachSaidAt.current = at }
       }
     }
   }
@@ -582,7 +588,7 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
       try { coachSample(smp) } catch { /* a cue never gets in the way of a set */ }
     }))
     offs.push(s.on('live', l => { setLive(l); setLoadedKg(l.kgPerCable) }))
-    offs.push(s.on('finished', r => { coachRef.current = null; flash(null); finishCue(r); cb.current.onFinished?.(r) }))
+    offs.push(s.on('finished', r => { coachRef.current = null; coachSaidAt.current = null; flash(null); finishCue(r); cb.current.onFinished?.(r) }))
   }
 
   /** Disconnect (a tap): the release, then the link really closed (the plugin cancels the
