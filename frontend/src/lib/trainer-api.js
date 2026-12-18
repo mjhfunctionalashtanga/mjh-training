@@ -20,8 +20,10 @@ export const getMembers = () => api('/api/trainer/members?' + q({ today: todayIS
 export const photoBlob = (memberId, hash) => apiBlob('/api/trainer/member/photo?' + q({ id: memberId, hash }), { expectSize: 25 * 1048576 })
 export const getMember = (id, before) => api('/api/trainer/member?' + q({ id, before, today: todayISO() }))
 export const sendOps = (memberId, ops, message) => post('/api/trainer/ops', { memberId, ops, message })
-export const assignRoutine = ({ memberIds, routineId, day, message }) => post('/api/trainer/assign', { memberIds, routineId, day, message })
+export const assignRoutine = ({ memberIds, routineId, day, message, replace }) => post('/api/trainer/assign', { memberIds, routineId, day, message, ...(replace ? { replace: true } : {}) })
 /** "Send a programme": one of my programmes and copies of its routines; it lands not started. */
+/** One finished workout into a member's history (their "log my workouts" switch on for you): idempotent by its id. */
+export const logWorkoutFor = (memberId, workout) => post('/api/trainer/member/workouts', { memberId, workout })
 export const assignProgramme = ({ memberIds, programmeId, message }) => post('/api/trainer/assign-programme', { memberIds, programmeId, message })
 export const commentOn = (memberId, workoutId, text) => post('/api/trainer/comment', { memberId, workoutId, text })
 export const makeCode = ({ gymId, maxUses, days }) => post('/api/trainer/codes', { gymId, maxUses, days })

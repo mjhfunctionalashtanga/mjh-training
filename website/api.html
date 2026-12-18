@@ -6366,7 +6366,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">The trainer: assign one of their routines</span>
   </summary>
   <div class="ep-body">
-<p>Copies one of the trainer's own routines (with the custom exercises it needs, without media) to up to 50 members, optionally onto a weekday (<code>day</code>, 0 is Sunday). Per member the outcome is <code>applied</code>, <code>suggested</code> or <code>skipped</code> with a reason. The copy carries <code>origin</code> (kind trainer, sourceId); assigning it again replaces that copy.</p>
+<p>Copies one of the trainer's own routines (with the custom exercises it needs, without media) to up to 50 members, optionally onto a weekday (<code>day</code>, 0 is Sunday). Per member the outcome is <code>applied</code>, <code>suggested</code>, <code>skipped</code> with a reason, or <code>unchanged</code>: sent again without a message while the member already has exactly that copy on that weekday (or the same suggestion is still open), so nothing is written and no one is told again (the counts include <code>unchanged</code>). The copy carries <code>origin</code> (kind trainer, sourceId); assigning it again replaces that copy.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
@@ -6389,6 +6389,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-name">message</span>
     <span class="p-type">string <span class="p-hint">(&le; 300 chars)</span></span>
     <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">replace</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">With <code>day</code>: the copies of this trainer's other routines come off that weekday (the copies stay in the member's routines; the member's own routines on that day stay). Without it the routine is added beside them.</span>
   </div>
 </div>
     <p class="ep-h">Responses</p>

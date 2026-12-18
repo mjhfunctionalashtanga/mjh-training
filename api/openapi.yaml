@@ -5883,7 +5883,7 @@ paths:
       operationId: trainerAssign
       summary: 'The trainer: assign one of their routines'
       description: >-
-        Copies one of the trainer's own routines (with the custom exercises it needs, without media) to up to 50 members, optionally onto a weekday (`day`, 0 is Sunday). Per member the outcome is `applied`, `suggested` or `skipped` with a reason. The copy carries `origin` (kind trainer, sourceId); assigning it again replaces that copy.
+        Copies one of the trainer's own routines (with the custom exercises it needs, without media) to up to 50 members, optionally onto a weekday (`day`, 0 is Sunday). Per member the outcome is `applied`, `suggested`, `skipped` with a reason, or `unchanged`: sent again without a message while the member already has exactly that copy on that weekday (or the same suggestion is still open), so nothing is written and no one is told again (the counts include `unchanged`). The copy carries `origin` (kind trainer, sourceId); assigning it again replaces that copy.
       requestBody:
         required: true
         content:
@@ -5895,6 +5895,7 @@ paths:
                 routineId: { type: string }
                 day: { type: integer, minimum: 0, maximum: 6 }
                 message: { type: string, maxLength: 300 }
+                replace: { type: boolean, description: 'With `day`: the copies of this trainer''s other routines come off that weekday (the copies stay in the member''s routines; the member''s own routines on that day stay). Without it the routine is added beside them.' }
       responses:
         '200':
           description: Done.

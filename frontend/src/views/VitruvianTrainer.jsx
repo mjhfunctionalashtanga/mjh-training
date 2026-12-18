@@ -58,6 +58,14 @@ import { honestEnd } from '../lib/forgotten-workout.js'
 import { soloRoutines, startRun, afterSet, nextStep, runFinished, shelfChips, filterShelf, shelfPicked, SHELF_ALL } from '../lib/solo-plan.ts'
 import FilterChips from '../components/FilterChips.jsx'
 import SoloRoutineSheet from '../components/SoloRoutineSheet.jsx'
+import { useCatalogue } from '../components/RoutineFinder.jsx'
+import { previewRoutine } from '../components/RoutinePreview.jsx'
+import { useAppMode } from '../components/app-mode.js'
+import { groupItems, ownOnly } from '../lib/routine-finder.js'
+import { memberNames, memberNamed } from '../lib/coach-roster.js'
+import { withSet } from '../lib/coach-log.js'
+import { collectionOf } from '../lib/routine-tags.js'
+import { takeHandoff } from '../lib/trainer-handoff.js'
 import { effectiveRoutines } from '../lib/history.js'
 import { todayISO } from '../lib/format.js'
 import { markDiscarded } from '../lib/watch-sync.js'
@@ -217,6 +225,10 @@ function slotSettings(routines, exId) {
 function Trainer({ pass }) {
   const update = useStore(s => s.update)
   const routines = useStore(s => s.S.routines)
+  // Coach mode or Training mode (components/app-mode.js): which routines the pickers list.
+  const [appMode, , coaches] = useAppMode()
+  const coachPeople = useStore(s => s.S.coachPeople)
+  const finderCtx = { coach: coaches, people: memberNames(coachPeople) }
   const toast = msg => { try { useUI.getState().toast(msg) } catch { /* no toast host */ } }
   // Your own set, when nobody else is training.
   const [exId, setExId] = useState(DEFAULT_EXERCISE_ID)
@@ -378,7 +390,8 @@ function Trainer({ pass }) {
   const cancelCountdown = () => stop()
 
   // ---------------------------------------------------------------------------------------------
-  // Logging: your own history, a coached member's, a friend's in a partner session; guests not at all
+  // Logging: your own history, a coached member's, a friend's in a partner session; a guest who is a
+  // member on your roster kept for them on your account (S.coachLog); other guests not at all
 
   // ---------------------------------------------------------------------------------------------
   // The session workout (owner, 2026-12-11, option a; lib/trainer-session.ts): your sets go into ONE
@@ -559,13 +572,30 @@ function Trainer({ pass }) {
     return true
   }
 
+  /** The roster member a guest is (handed from Coach mode, or named like one), or null. */
+  const rosterGuest = who => (who?.kind === 'guest' ? memberNamed(useStore.getState().S.coachPeople, who.name) : null)
+  /** A roster member's set, kept on your account under their name (S.coachLog). */
+  const keepForMember = (cp, workout, unit) => {
+    if (!workout) return false
+    update(st => { st.coachLog = withSet(st.coachLog, cp.id, workout, unit) })
+    say(t('Kept for {0} on your account.', cp.name), 'ok')
+    return true
+  }
+
   /** Files a finished set for the person it was for. True when it was filed (or is on its way). */
   const fileSet = (res, p) => {
     const who = p?.who || { id: meId, name: user?.name || t('Me'), kind: 'me', unit: myUnit }
     // "Don't log this" (owner, 2026-12-11): your own sets go nowhere, not even the session workout.
     if (who.kind === 'me' && p?.noLog) return false
     if (who.kind === 'me') return logOwn(res, p)
-    if (who.kind === 'guest') { say(t('Guest sets are not saved. Make an account to keep these.'), 'info'); return false }
+    if (who.kind === 'guest') {
+      // A guest who is a member on your roster (Coach mode: a client with no account): kept for them
+      // on your account (lib/coach-log.js), never in your own workouts. Anyone else: not saved.
+      const cp = rosterGuest(who)
+      if (!cp) { say(t('Guest sets are not saved. Make an account to keep these.'), 'info'); return false }
+      const workout = remoteWorkoutOf(res, { id: p.workoutId || newId(), exerciseId: res.exId, unit: who.unit, routineId: p.routineId })
+      return keepForMember(cp, workout, who.unit)
+    }
     const workout = remoteWorkoutOf(res, { id: p.workoutId, exerciseId: res.exId, unit: who.unit, routineId: p.routineId })
     if (!workout) return false
     // Coach mode only: a member whose switch is off gets the set kept in the coach's own history.
@@ -745,6 +775,15 @@ function Trainer({ pass }) {
     ...guests,
   ]
   const circuits = (routines || []).filter(rt => (rt?.ex || []).some(e => cleanCircuit(e?.sgCircuit))).map(rt => ({ id: rt.id, name: rt.name || '', rounds: (rt.ex || []).map(e => cleanCircuit(e?.sgCircuit)?.rounds).find(Boolean) || 0 }))
+  // The shared picker (owner, 2026-12-17): the circuits searchable and in groups by person, the
+  // routines of the people picked first. Training mode: your own only.
+  const circuitRoutines = useMemo(() => (routines || []).filter(rt => (rt?.ex || []).some(e => cleanCircuit(e?.sgCircuit))), [routines])
+  const circuitAll = useCatalogue(circuitRoutines, finderCtx)
+  const circuitItems = appMode === 'coach' ? circuitAll : ownOnly(circuitAll)
+  const pickedNames = picked.map(id => candidates.find(c => c.id === id)).filter(c => c && c.kind !== 'me').map(c => c.name)
+  const circuitShown = groupItems(circuitItems, { first: pickedNames }).flatMap(g => g.items)
+  const circuitFirstId = circuitShown[0]?.id || circuits[0]?.id || ''
+  const previewOf = (id, actions) => { const rt = (routines || []).find(r => r?.id === id); if (rt) previewRoutine(rt, actions) }
   // Classes (lib/trainer-classes.ts): routines made only of circuits, one after the other, each
   // with exactly one machine slot. A client's routine with a warm-up block is not a class.
   const isMachineSlot = e => !!cleanVitruvianSettings(e?.vitruvian) && TRAINER_MODES.includes(e.vitruvian.mode) && !e.vitruvian.justLift
@@ -823,6 +862,7 @@ function Trainer({ pass }) {
     const list = soloList
     const shelf = shelfClasses
     useUI.getState().openSheet(close => <SoloRoutineSheet solo={list} shelf={shelf} close={close}
+      routines={routines} ctx={finderCtx} training={appMode !== 'coach'}
       onPick={id => { const rt = list.find(r => r.id === id) || shelf.find(c => c.id === id); if (rt) { cancelAuto(); pickSolo(rt) } }} />)
   }
   const soloNext = () => { if (!solo || inSetRef.current) return; const run = nextStep(solo); setSolo(run); applyStep(run) }
@@ -860,7 +900,12 @@ function Trainer({ pass }) {
   // each with its own search and "Next class" once it holds CLASS_SEARCH_FROM or more.
   // The Vitruvian only shelf also has the chip rows (lib/solo-plan.ts shelfChips): the search narrows
   // within the chips picked, and a chip picked lists its workouts without a search.
-  const shelves = shelvesOf(classes).map(sh => {
+  // Training mode: a member's routines that happen to be shaped like a class ("Sam · … · Studio") are
+  // not in the list (the roster says whose they are, lib/routine-tags.js collectionOf). The classes
+  // and the Vitruvian shelf stay: Group is for them. A routine handed over still loads (`classes`).
+  const listedClasses = appMode === 'coach' ? classes
+    : classes.filter(c => collectionOf((routines || []).find(r => r && String(r.id) === String(c.id)) || { name: c.name }, finderCtx).collection !== 'members')
+  const shelves = shelvesOf(listedClasses).map(sh => {
     const q = classQuery[sh.key] || ''
     const many = sh.items.length >= CLASS_SEARCH_FROM
     const vit = sh.key === 'vitruvian'
@@ -890,6 +935,55 @@ function Trainer({ pass }) {
     }
   }
 
+  // A routine handed over from Coach mode or Find a routine (lib/trainer-handoff.js, owner
+  // 2026-12-17): loaded once as the screen opens, the way a tap in its own lists loads it. With a
+  // person: Group, the class or circuit loaded and that person picked (a guest with their name: a
+  // roster member's sets are kept for them on your account, S.coachLog; their own account instead
+  // once coach mode has it). It never
+  // connects to the machine and never starts a set: Connect and Start stay the coach's taps.
+  useEffect(() => {
+    const h = takeHandoff()
+    if (!h) return
+    const rt = (routines || []).find(r => r && String(r.id) === h.routineId)
+    if (!rt) return
+    const cls = classes.find(c => c.id === String(rt.id)) || null
+    const goGroup = () => { setWay('group'); writeWay('group'); if (cls) pickClass(cls); else { setView('lift'); if (circuits.some(c => String(c.id) === String(rt.id))) { setPattern('group'); setCircuitId(rt.id) } } }
+    if (h.person) {
+      goGroup()
+      // Picked at once by name; a member's own account takes the place once the coach tools are
+      // there (they come with the first /api/me, after the screen opens; the effect below).
+      const g = addGuest(h.person.name)
+      if (h.person.uid) handedMember.current = { uid: h.person.uid, guestId: g.id }
+      return
+    }
+    const run = soloList.find(r => r.id === String(rt.id)) || shelfClasses.find(c => c.id === String(rt.id))
+    if (run) { setWay('solo'); writeWay('solo'); pickSolo(run); return }
+    if (cls) { goGroup(); return }
+    toast(t('Nothing in this routine runs on the machine.'))
+  }, [])
+
+  /** A member handed over with their account (Coach mode): swapped in for their named guest once coach mode is here. */
+  const handedMember = useRef(null)
+  useEffect(() => {
+    const hm = handedMember.current
+    if (!hm || !coach) return undefined
+    handedMember.current = null
+    let live = true
+    void (async () => {
+      try {
+        const r = await coach.members(localDay())
+        const list = Array.isArray(r?.members) ? r.members : []
+        const m = list.find(x => x.id === hm.uid)
+        if (!live || !m) return
+        for (const x of list) peopleData.current.set(x.id, { routines: x.routines, workouts: x.workouts, exNames: x.exNames || {} })
+        setMembers(list)
+        setGuests(gs => gs.filter(x => x.id !== hm.guestId))
+        setPicked(ids => (ids.includes(m.id) ? ids.filter(x => x !== hm.guestId) : ids.map(x => (x === hm.guestId ? m.id : x))))
+      } catch { /* stays their named guest */ }
+    })()
+    return () => { live = false }
+  }, [coach])
+
   // Someone let in to the studio: picked for the next start (a chip the host can untick), as the old
   // partner session's friends were once they joined. Someone who left: unpicked. Only the setup's
   // picks: a running rotation is never changed by what the session says.
@@ -906,12 +1000,14 @@ function Trainer({ pass }) {
     })
   }, [joinerIds])
 
-  const addGuest = () => {
+  const addGuest = (name = '') => {
     const n = guests.length + 1
-    // A guest has no profile: the weights show in yours.
-    const g = { id: `guest:${Date.now().toString(36)}${n}`, name: t('Guest {0}', n), kind: 'guest', unit: myUnit }
+    // A guest has no profile: the weights show in yours. A name when one came with a routine from
+    // Coach mode (a client with no account: a roster member's sets are kept for them on your account).
+    const g = { id: `guest:${Date.now().toString(36)}${n}`, name: typeof name === 'string' && name ? name : t('Guest {0}', n), kind: 'guest', unit: myUnit }
     setGuests(gs => [...gs, g])
     setPicked(ids => (ids.length < 6 ? [...ids, g.id] : ids))
+    return g
   }
   const toggle = id => setPicked(ids => (ids.includes(id) ? ids.filter(x => x !== id) : ids.length < 6 ? [...ids, id] : ids))
 
@@ -942,7 +1038,7 @@ function Trainer({ pass }) {
     let stations = []
     let circuitName = ''
     if (pat === 'group') {
-      const rt = (routines || []).find(r => r?.id === circuitId) || (routines || []).find(r => r?.id === circuits[0]?.id)
+      const rt = (routines || []).find(r => r?.id === circuitId) || (routines || []).find(r => r?.id === circuitFirstId)
       if (!rt) { setSetupProblem(t('A group circuit takes its other stations from one of your circuit routines. Make one first.')); return }
       circuitName = rt.name || ''
       // A class's circuit: only that circuit's stations (its machine slot by place, not by id).
@@ -980,7 +1076,12 @@ function Trainer({ pass }) {
     const station = r.stations[idx]
     const circuit = peopleData.current.get('__circuit') || {}
     const at = Date.now()
-    if (p.kind === 'guest') return
+    if (p.kind === 'guest') {
+      const cp = rosterGuest(p)
+      const workout = cp ? stationWorkout({ id: newId(), station, w: 0, name: circuit.name || 'Circuit', at }) : null
+      if (workout) keepForMember(cp, workout, p.unit)
+      return
+    }
     if (p.kind === 'me') {
       const S = useStore.getState().S
       const input = { date: localDay(), unit: S.unit === 'lb' ? 'lb' : 'kg', durationMin: 1, name: circuit.name || 'Circuit', note: '',
@@ -1501,9 +1602,11 @@ function Trainer({ pass }) {
   const togetherSetup = <TogetherSetup
     candidates={candidates} picked={picked} onToggle={toggle}
     pattern={pattern} onPattern={setPattern} setsEach={setsEach} onSetsEach={setSetsEach}
-    circuits={circuits} circuitId={circuitId || circuits[0]?.id || ''} onCircuit={setCircuitId}
+    circuits={circuits} circuitId={circuitId || circuitFirstId} onCircuit={setCircuitId}
+    circuitItems={circuitItems} circuitFirst={pickedNames} circuitCollections={appMode === 'coach'}
+    onPreviewCircuit={id => previewOf(id, c => [{ label: t('Use this circuit'), icon: 'check', attr: 'preview-use', onClick: () => { c(); setCircuitId(id) } }])}
     onLoadMembers={coach ? loadMembers : null} membersLoaded={!!members}
-    onAddGuest={addGuest}
+    onAddGuest={() => addGuest()}
     onStart={manual(startTogether)} problem={setupProblem}
   />
   return <div className={'narrow vt' + (stopShown ? ' vt-has-stop' : '')} data-vitruvian-trainer>
@@ -1644,7 +1747,7 @@ function Trainer({ pass }) {
       {last && <div className="vt-last" data-last>
         <b>{last.pending?.who && last.pending.who.kind !== 'me' ? `${last.pending.who.name} · ` : ''}{t('{0} reps', last.working)}{last.kgPerCable !== null ? ` · ${fmtWeight(last.kgPerCable, unitOf(last.pending?.who?.unit ?? myUnit))} ${unitOf(last.pending?.who?.unit ?? myUnit) === 'lb' ? t('lb per cable') : t('kg per cable')}` : ''}</b>
         <div className="sub">{last.pending?.noLog ? t('Not logged: Don’t log this is on.') : last.logged && (!last.pending || last.pending.who.kind === 'me') ? t('Logged to your history as {0}.', exerciseNameText(exOr(last.exId))) : last.working >= 1 ? '' : t('No working reps to log.')}</div>
-        {!last.logged && !last.pending?.noLog && last.working >= 1 && last.pending?.who?.kind !== 'guest' && <Button onClick={logLast} data-log>{t('Log these reps')}</Button>}
+        {!last.logged && !last.pending?.noLog && last.working >= 1 && (last.pending?.who?.kind !== 'guest' || !!rosterGuest(last.pending.who)) && <Button onClick={logLast} data-log>{t('Log these reps')}</Button>}
         {/* What was that? Optional: naming it is never needed to go on lifting. */}
         {lastUnnamed && !inSet && nameHidden !== lastUnnamed.key && <div className="vt-name" data-name-lift-row>
           <span className="sub">{t('What was that?')}</span>

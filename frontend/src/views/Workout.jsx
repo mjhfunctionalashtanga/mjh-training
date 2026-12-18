@@ -4,6 +4,10 @@ import SwipeCards from '../components/SwipeCards.jsx'
 import SwipeRow from '../components/SwipeRow.jsx'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
+import { useAppMode } from '../components/app-mode.js'
+import { useCatalogue } from '../components/RoutineFinder.jsx'
+import { ownOnly } from '../lib/routine-finder.js'
+import { memberNames } from '../lib/coach-roster.js'
 import { askLayout, shouldAskLayout } from '../components/LayoutPick.jsx'
 import { workoutControls } from '../lib/workout-controls.js'
 import { useUI } from '../store/useUI.js'
@@ -141,7 +145,13 @@ function StartChooser() {
   const todayName = todayRoutines.map(r => r.name).join(' + ')
   const todayOvr = S.dayPlan[todayISO()] !== undefined && pinState(S, S.dayPlan[todayISO()], todayISO(), todayISO()) !== 'done' // a fulfilled pin is no override
   const idSet = new Set(todayIds)
-  const others = S.routines.filter(r => !idSet.has(r.id))
+  // MJH Training fork: in Training mode (and for anyone who does not coach) no member's routines and
+  // no classes here (lib/routine-finder.js ownOnly), the same as the start picker and Find a routine.
+  const [appMode, , coaches] = useAppMode()
+  const notToday = S.routines.filter(r => !idSet.has(r.id))
+  const sorted = useCatalogue(notToday, { coach: coaches, people: memberNames(S.coachPeople) })
+  const mineIds = new Set((appMode === 'coach' ? sorted : ownOnly(sorted)).map(it => it.id))
+  const others = notToday.filter(r => mineIds.has(String(r.id)))
   return <div className="narrow">
     <div className="hdr"><div><h1>{t('Start workout')}</h1><div className="sub">{t(DAYN[new Date().getDay()])} · {todayRoutines.length ? t('today is {0}', todayName) : t('rest day, but no one’s stopping you')}</div></div></div>
     {todayRoutines.length > 0 && <div className="card" style={{ borderColor: 'var(--acc)' }}>

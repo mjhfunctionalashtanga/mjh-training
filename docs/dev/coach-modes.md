@@ -1,0 +1,120 @@
+# Coach mode, Training mode and finding routines (MJH Training fork)
+
+Owner, 2026-12-17. At a client's private session he opened the Vitruvian trainer, Group, Train
+Together, and could not find the client's sessions: his account holds some 250 routines (his own
+plan, Functional Ashtanga, class shelves, the Vitruvian shelf, client routines named "<First> · …")
+in one flat list, with no way to look inside a routine before starting it.
+
+## What there is
+
+| Piece | File |
+|---|---|
+| Tags worked out for every routine: minutes, focus, where, collection | `frontend/src/lib/routine-tags.js` |
+| The tags for a plan file, printed (guesses marked `?`) | `frontend/scripts/routine-tags.mjs` |
+| Search, chips with counts, groups | `frontend/src/lib/routine-finder.js`, `components/RoutineFinder.jsx` |
+| The preview | `components/RoutinePreview.jsx` |
+| The roster, the week strip, the mode | `frontend/src/lib/coach-roster.js`, `components/app-mode.js`, `components/CoachHome.jsx` |
+| A routine handed to the Vitruvian trainer | `frontend/src/lib/trainer-handoff.js` |
+
+## The two modes
+
+At the top of Home, for an account that coaches (an admin, or a trainer on a server with trainers
+on: `canCoach`): **Coach mode · Training mode**, one tap, the last one kept on the device
+(`localStorage` `mjh_app_mode_v1`; a coach starts in Coach mode). Anyone else is always in Training
+mode and sees no switch.
+
+- **Coach mode**: This week (each day with the members training and their session, "Sam · Glutes A
+  (Studio)"), Your session today, Classes today, Members, Find a routine. Nothing else.
+- **Training mode**: Home as it was (your own plan, your week, your history), Find a routine over
+  your own routines. "Choose a different workout" (also the Start tab's long press) lists the other
+  routines through the finder, the Workout tab's Start screen lists only those, your own only: no
+  member's routines, no classes. In the Vitruvian trainer's Group class list, a member's
+  class-shaped routine is left out; the classes and the Vitruvian shelf stay (Group is for them).
+
+Today's row on Home opens the preview too, in both modes (each routine of a two-routine day in turn,
+Start for all of them); Start goes through `startOrPreview(ids, { preview: false })`, so the
+exercises left over last time are still offered first and the older preview is not stacked on it.
+
+A session tapped opens its preview, with **Start workout** (a workout in the app), **Start on the
+Vitruvian** (when a slot has machine settings), and **Train together with <name>**.
+
+## The roster: `S.coachPeople`
+
+```json
+[{ "id": "cp…", "name": "Sam", "kind": "member", "place": null, "days": { "1": "<routineId>", "4": "<routineId>" }, "uid": "<their account, optional>" },
+ { "id": "cp…", "name": "Thursday circuit", "kind": "class", "place": "studio", "days": { "4": "<routineId>" } }]
+```
+
+- Days are `getDay()` numbers (0 is Sunday), as `S.week` and `POST /api/trainer/assign`.
+- It works for a client with no account: their routines are the coach's own. On first open, people
+  are offered from routine-name prefixes used by two routines or more ("Sam · …"), never the shelf,
+  classes or Functional Ashtanga, each name a chip of its own: a tap leaves one out (your own name
+  when the account is called something else), "Add them as members" adds the rest.
+- `place` picks the version of a routine for that place ("… · Studio" → "… · Home") when there is one.
+- A member linked to a connected account can get the week in their own app: **Send this week to
+  their app** calls the existing `POST /api/trainer/assign` once per day (a copy of the routine and
+  that weekday, which they are told about). Only on that tap, never when a day is edited. Tapped
+  again, a day they already have exactly so answers `unchanged` (no write, no push, no Undo entry,
+  no second suggestion: `opsChange` in `api/trainers/ops.js`); the screen says "Already in Sam's
+  app. Nothing changed." A changed routine replaces their copy (origin sourceId). Send this week
+  sends `replace: true`: a weekday given another of your routines drops your old copy from that day
+  (the copy stays in their routines, their own routines on that day stay). Not handled: a day you
+  cleared on the roster is not sent, so last week's copy stays on that weekday in their app.
+
+## A member with no account: their sets (`S.coachLog`)
+
+A client with no account trains in Train Together as a guest with their name. When that name is a
+member on the roster, each set (and each circuit station) is kept on the coach's account under that
+person, `S.coachLog = { [roster id]: [day…] }` (`frontend/src/lib/coach-log.js`): one day per
+person, each exercise once with its machine settings, each set with its own id (`sid`), the unit
+the weights are in. Kept: 180 days back from the newest, at most 120 days a person (a few hundred KB
+at the very most). Never in `S.workouts`, the session workout, stats, records or streaks. Other
+guests ("Guest 2" added in the trainer): not saved, as before.
+
+- The member's sheet shows "Sets kept for them": date, exercise, "3 × 10 × 40 kg".
+- Linked to their account: **Move their sets to their account** sends them with the existing
+  `POST /api/trainer/member/workouts` (the member's "My coach may log my workouts" switch, not plans
+  at "Change directly"), one workout per day in their unit, an id worked out from the sets' ids (a
+  retry answers duplicate). Each sent day leaves the log; with the switch off (403 `level`) nothing
+  leaves and the coach is told where the switch is. Exercises only the coach has (custom ones) are
+  sent as ids, as the trainer's member logging already does.
+- Sync: one plain setting like `coachPeople`; an older app keeps it (`api/sync-stamps.js`
+  keepUnknown; test "an older app keeps the coach's roster and the sets kept for members"). One
+  setting means the newest whole log wins: two phones logging the same member's sets at the same
+  time could lose one phone's sets.
+- Sync: one plain setting, stamped and merged as a whole (`lib/sync-merge.js` handles a key it does
+  not know as a setting; the server keeps unknown keys). An older app keeps it and passes it on.
+  Test: `coach-roster.test.js`, "the roster syncs as one plain setting".
+
+## Tags
+
+Worked out on the fly, never stored, unless a routine carries its own: `rt.tags = { minutes, focus,
+where }` (additive; "Change tags" in the preview). Each tag set by hand wins.
+
+- **Minutes**: minutes in the name; else clock groups by rounds, work, rest and the rest after
+  (their slots' sets not counted again); else sets × (work + rest) + a minute per exercise. Buckets
+  20 · 30 · 45 · 60.
+- **Focus**: a word in the name (Lower, Upper, Push, Pull, Legs, Glutes, Full body); else the
+  exercises' body parts vote, cardio stations left out (≥ 70 % lower: Lower; ≥ 70 % upper: Upper,
+  and Push or Pull when one side holds most of it; else Full body).
+- **Where**: a "· Studio / · Home / · Gym" part of the name; machine slots: Studio, and Vitruvian
+  only when every counted slot is a machine slot (or the shelf); else the equipment, as a guess.
+- **Collection**: Members (the part of the name before the first " · " is a member on the roster,
+  and nothing else: not the account's name, not a name that only looks like one), Classes
+  ("Class 001", "Small group"), Functional Ashtanga (FRC in the name, or mostly `fa-` exercises),
+  Your own (everything else, the Vitruvian shelf included). Until a client is on the roster their
+  routines count as your own.
+
+`node scripts/routine-tags.mjs <plan.json> --coach --member Sam [--member Alex] [--low]` prints them.
+
+## In the Vitruvian trainer
+
+- **Run a routine…**, My routines: today's first, then the picker (search, chips, groups); a row runs
+  on one tap, its list button opens the preview with Run this routine. Vitruvian only is as before.
+- **Train Together**'s circuit chooser: the picker in radio rows; from 7 circuits a search and chips;
+  the routines of the people picked come first, and the first of them is the default circuit.
+- **A handed routine** (`trainer-handoff.js`): taken once as the screen opens. Without a person:
+  Solo, the routine loaded (or the shelf workout). With a person: Group, the class or circuit loaded,
+  that person picked: their account if they are one of your coached members, else a guest with
+  their name (a roster member's sets kept for them, `S.coachLog`). It never connects and never starts a set; the safety
+  flow is untouched. Test: `VitruvianTrainer.handoff.test.jsx`.

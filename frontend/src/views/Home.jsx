@@ -41,6 +41,7 @@ import { ChallengesCard } from '../components/Challenges.jsx'
 import { useKeptVitruvian } from '../lib/vitruvian-kept.js'
 import { isOn } from '../lib/modules.js'
 import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
+import { CoachHome, ModeSwitch, useAppMode, openBrowse, openSessionPreview } from '../components/CoachHome.jsx'
 
 // The same gate as App.jsx's /vitruvian route: the flag and Bluetooth here, for everyone (owner, 2026-12-12).
 const vitruvianHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
@@ -56,6 +57,8 @@ export default function Home() {
   // The banner switched off and the sync stuck: a dot on the gear (Settings → Show connection status).
   const trouble = useConnectionTrouble()
   const [weekOffset, setWeekOffset] = useState(0)
+  // Coach mode or Training mode (MJH Training fork, components/CoachHome.jsx): the switch only for an account that coaches.
+  const [mode, setMode, coaches] = useAppMode()
   // Once per app start: What's new after an update, or that a newer APK is out (components/WhatsNew.jsx).
   // Only once the profile is in: before that an upgrade looks like a fresh install and its notes are lost.
   const ready = useStore(s => s.ready)
@@ -144,7 +147,9 @@ export default function Home() {
   const onToday = () => {
     if (S.active) nav('/workout')
     else if (doneToday) workoutDetailSheet(doneToday, againOpts())
-    else if (todayRoutines.length) startOrPreview(effectiveRoutineIds(S, todayISO()))
+    // MJH Training fork (owner, 2026-12-17: "preview the workout before starting it"): today's
+    // session opens on its preview, every movement with its sets and reps, Start at its foot.
+    else if (todayRoutines.length) openSessionPreview(effectiveRoutineIds(S, todayISO()), { vitruvian: vitruvianHere() })
     else dayOverrideSheet(todayISO())
   }
   // A chip on the coach week's progress row starts that one routine, in any order. A session
@@ -167,7 +172,14 @@ export default function Home() {
       <button className="iconbtn" data-tour="settings-gear" onClick={() => nav('/settings')} aria-label={trouble ? t('Settings') + ', ' + t('Connection problem') : t('Settings')}><Icon name="gear" />{trouble && <span className="tab-dot" aria-hidden="true" />}</button>
     </div>
     <TrainerNotice />
+    {coaches && <ModeSwitch mode={mode} onChange={setMode} />}
 
+    {mode === 'coach' ? <>
+      <CoachHome vitruvian={vitruvianHere()} />
+      {vitruvianHere() && <div className="card tap-host">
+        <CardHead icon="dumbbell" tint="var(--acc)" title={t('Vitruvian trainer')} open={{ onClick: () => nav('/vitruvian') }} action={<Icon name="chevronRight" className="chev" />} />
+      </div>}
+    </> : <>
     <div className="card">
       {/* A running programme (lib/programmes.js) wrote this week's plan: where it stands, one tap from its screen. */}
       {progChip && <button type="button" className="chip ichip prog-chip" onClick={() => nav('/plan/programmes')}><Icon name="calendar" /><span>{progChip}</span></button>}
@@ -196,7 +208,7 @@ export default function Home() {
           row opens that workout, with Start another session there for a second one. */}
       {splitDay ? apartSessions.map((x, i) => {
         const name = deriveSessionName(x.routines.map(r => r.name))
-        return <div key={x.ids.join('+')} className="today-row today-split" data-tour={i ? undefined : 'today'} {...tappable(() => startOrPreview(x.ids))}>
+        return <div key={x.ids.join('+')} className="today-row today-split" data-tour={i ? undefined : 'today'} {...tappable(() => openSessionPreview(x.ids, { vitruvian: vitruvianHere() }))}>
           <div className="row" style={{ gap: 9, minWidth: 0 }}>
             <span className="lrow-i" style={{ background: x.done ? 'var(--surface-3)' : 'var(--acc)' }}>
               <Icon name={x.done ? 'checkCircle' : glyphOf(x.routines[0].emoji)} style={x.done ? { color: 'var(--green)' } : undefined} />
@@ -247,9 +259,17 @@ export default function Home() {
           and your other routines) is only reachable on a day with nothing planned. The one other
           way in, "Choose a different workout" on the weigh-in sheet, does not exist when the
           weigh-in is switched off. This is that door, and it starts nothing on its own. */}
+      {/* MJH Training fork: the picker's other routines are the routine finder (search, chips,
+          groups), your own only in Training mode: no client names, no class shelves. */}
       {!S.active && <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}>
-        <Button size="sm" variant="ghost" className="dim" icon="swap" onClick={startPickerSheet}>
+        <Button size="sm" variant="ghost" className="dim" icon="swap" onClick={startPickerSheet} data-choose-workout>
           {t('Choose a different workout')}
+        </Button>
+      </div>}
+      {/* Your own routines, searchable and sorted (MJH Training fork): no client names, no class shelves. */}
+      {!S.active && S.routines.length > 0 && <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <Button size="sm" variant="ghost" className="dim" icon="magnifier" onClick={() => openBrowse('training', vitruvianHere())} data-find-routine>
+          {t('Find a routine')}
         </Button>
       </div>}
       <SeasonDeco spot="home-hero" />
@@ -359,5 +379,6 @@ export default function Home() {
       : S.homeMuscleSets === true && <div className="card wsets-solo"><WeeklySetsHomeLine S={S} onOpen={() => nav('/stats?section=lifts')} /></div> },
     ]} />
     <CustomizeLink page="home" />
+    </>}
   </div>
 }

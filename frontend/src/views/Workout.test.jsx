@@ -4118,6 +4118,22 @@ describe('Start workout: other routines by folder', () => {
     expect(names('[data-folder="Block 1"]')).toEqual([])
   })
 
+  it('Training mode (MJH Training fork): a coach\'s member and class routines are not among the others', async () => {
+    const was = mocks.user
+    const ls = globalThis.localStorage
+    const kept = new Map()
+    Object.defineProperty(globalThis, 'localStorage', { value: { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: k => kept.delete(k) }, configurable: true, writable: true })
+    mocks.user = { id: 'u1', name: 'Coach', admin: true }
+    try {
+      localStorage.setItem('mjh_app_mode_v1', 'training')
+      mocks.S = { ...workout([], 0, { routines: [r('a', 'Push'), r('s', 'Sam · Glutes A'), r('c', 'Small group · A')] }), active: null, week: {}, dayPlan: {},
+        coachPeople: [{ id: 'p1', name: 'Sam', kind: 'member', days: {} }] }
+      installDom()
+      await act(async () => { root.render(React.createElement(Workout)) })
+      expect([...container.querySelectorAll('.list .tt')].map(x => x.textContent)).toEqual(['Push'])
+    } finally { mocks.user = was; Object.defineProperty(globalThis, 'localStorage', { value: ls, configurable: true, writable: true }) }
+  })
+
   it('shows no folder headers when no routine has a folder', async () => {
     await start([r('a', 'Push'), r('b', 'Pull')])
     expect(container.querySelectorAll('.plan-folder').length).toBe(0)

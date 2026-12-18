@@ -159,6 +159,28 @@ test('an older app keeps the fields it does not know everywhere: settings, entri
   assert.equal(next.workouts[0].newer, 'x');
 });
 
+// MJH Training fork, Coach mode: the roster and the sets kept for a member with no account are two
+// plain settings an older app knows nothing of. An older app's push without them leaves them be.
+test('an older app keeps the coach\'s roster and the sets kept for members (coachPeople, coachLog)', () => {
+  const cur = stored();
+  cur.coachPeople = [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: { 4: 'r1' } }];
+  cur.coachLog = { p1: [{ id: 'k1', d: '2026-12-17', unit: 'kg', entries: [{ id: 'sq', sets: [{ w: 40, r: 10, done: true }] }] }] };
+  cur.edited = { ...(cur.edited || {}), coachPeople: NOW - 4000, coachLog: NOW - 4000 };
+  const next = clone(cur);
+  delete next.coachPeople; delete next.coachLog;
+  next.restSec = 120;
+  stampPut(cur, next, { overRead: true, stamped: false, now: NOW });
+  assert.deepEqual(next.coachPeople, cur.coachPeople);
+  assert.deepEqual(next.coachLog, cur.coachLog);
+  assert.equal(next.restSec, 120);
+  // Never mixed into the workouts.
+  assert.deepEqual(next.workouts.map(w => w.id), cur.workouts.map(w => w.id));
+  // And an older app that read them and sends them back as they were changes nothing.
+  const back = clone(cur);
+  stampPut(cur, back, { overRead: true, stamped: false, now: NOW });
+  assert.deepEqual(back.coachLog, cur.coachLog);
+});
+
 test('a set taken out of the middle is not guessed at, and the app\'s own pushes are left as sent', () => {
   const cur = stored();
   cur.workouts[0].entries = [{ id: 'bench', sets: [{ w: 1, max: true }, { w: 2 }, { w: 3, max: true }] }];

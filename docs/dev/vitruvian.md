@@ -1034,6 +1034,9 @@ filed one workout per set for oneself.
 Pure state machine: `frontend/src/lib/machine-rotation.ts` (tests beside it). The screen:
 `views/VitruvianTrainer.jsx` with `components/VitruvianTogether.jsx`.
 
+The circuit chooser and "Run a routine…" use the shared routine picker, and Coach mode can hand a
+routine (and a person) to this screen: `docs/dev/coach-modes.md` (owner, 2026-12-17).
+
 - 1 to 6 people: Me, coached members (admins), people let in to the studio with the live session's
   code, guests.
 - **Partner**: sets alternate A, B, A, B on the same exercise, N sets each.

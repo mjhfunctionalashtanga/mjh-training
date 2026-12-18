@@ -446,6 +446,35 @@ export function fingerprintOf(S, touched) {
   return out;
 }
 
+// What an entry holds, without what changes on every write by itself: the sync stamps, the
+// trainer's label (`_by`, with its time) and when a copy was made (`origin.at`).
+const VOLATILE = new Set(['_ts', '_f', '_u', '_by', 't']);
+const plainOf = v => JSON.stringify(v ?? null, (k, x) => {
+  if (VOLATILE.has(k)) return undefined;
+  if (k === 'origin' && isMap(x)) { const { at, ...rest } = x; return rest; }
+  return x;
+});
+const entryAt = (S, l, key) => (l === 'week' ? (isMap(S.week) ? S.week[key] ?? null : null) : l === 'programmes' ? programmeAt(S, key) : snapshot(S, l, key));
+
+/**
+ * Whether `ops` would change anything in `S` (worked out on a copy; `S` is not touched): false when
+ * every entry they touch would hold exactly what it holds now. The same routine sent again to the
+ * same weekday changes nothing: POST /api/trainer/assign then writes nothing and tells no one.
+ * An op that cannot apply counts as a change (the real write then says why).
+ */
+export function opsChange(S, ops, { by } = {}) {
+  const base = isMap(S) ? S : {};
+  let recs, after;
+  try {
+    after = clone(base);
+    recs = applyOps(after, ops, { by, t: 1 });
+  } catch { return true; }
+  return recs.some(r => r.touched.some(({ list: l, key }) => plainOf(entryAt(base, l, key)) !== plainOf(entryAt(after, l, key))));
+}
+
+/** The same ops, compared without when they were made (`origin.at`): a suggestion sent again is the same one. */
+export const sameOps = (a, b) => plainOf(a) === plainOf(b);
+
 /** The member's Undo: every restore of an inverse, newest first, stamped at `t` so it wins.
  *  A programme the member is running is never taken away under them: end it first. */
 export function applyRestores(S, restores, { t }) {

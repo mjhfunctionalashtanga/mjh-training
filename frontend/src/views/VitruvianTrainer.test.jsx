@@ -1559,6 +1559,32 @@ describe('training together on one machine', () => {
     expect(host.textContent).not.toContain('Save to a routine')
   }, 40_000)
 
+  it('a guest who is a member on your roster (Coach mode, no account): their set is kept for them on your account, never in your workouts', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+    // The guest's name is the roster member's (the name a handed-over session gives the guest).
+    useStore.getState().update(s => { s.coachPeople = [{ id: 'p1', name: 'Guest 1', kind: 'member', place: null, days: {} }]; s.coachLog = {} })
+    await connected()
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    await liftASet()
+    await tick(50)
+    expect(own()).toHaveLength(1)
+    await liftASet()
+    await tick(50)
+    expect(host.textContent).toContain('Kept for Guest 1 on your account.')
+    expect(host.textContent).not.toContain('Guest sets are not saved')
+    const kept = useStore.getState().S.coachLog.p1
+    expect(kept).toHaveLength(1)
+    expect(kept[0].unit).toBe('kg')
+    expect(kept[0].entries.flatMap(e => e.sets)).toHaveLength(1)
+    expect(kept[0].entries[0].sets[0].r).toBeGreaterThan(0)
+    // Nothing of it in your own history or the session workout.
+    expect(own()).toHaveLength(1)
+    expect(useStore.getState().S.active.entries.flatMap(e => e.sets)).toHaveLength(1)
+  }, 40_000)
+
   it('an unpaired phone (no account, 2026-12-12): Group with a guest on this phone works, and the server is never asked for anything', async () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     useStore.setState({ user: null })
