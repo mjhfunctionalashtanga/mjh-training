@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Prints what "Pick for me" builds from a few made-up workouts (src/lib/pick-for-me-samples.test-helper.js)
+// for each equipment pick and time, so a coach can read every swap. Writes nothing.
+//
+//   node scripts/pick-for-me-sample.mjs            every workout, every pick, at 45 min, plus the time table
+//   node scripts/pick-for-me-sample.mjs --all      every pick at every time, in full
+//   node scripts/pick-for-me-sample.mjs --md       the same as the default, as Markdown for docs/dev/pick-for-me.md
+import { EXDB } from '../src/lib/exercises-data.js'
+import { buildVariant, MINUTE_CHOICES } from '../src/lib/pick-for-me.ts'
+import { makeLibrary } from '../src/lib/movement-model.ts'
+import { SAMPLES, PICKS } from '../src/lib/pick-for-me-samples.test-helper.js'
+
+const all = process.argv.includes('--all')
+const md = process.argv.includes('--md')
+const lib = makeLibrary(EXDB)
+const nm = id => lib.movement(String(id))?.name ?? String(id)
+const out = []
+const say = s => out.push(s)
+
+const slotLine = s => {
+  const rx = s.mode === 'time' ? `${s.sets ?? 1} × ${s.sec} s` : s.mode === 'cardio' ? `${s.sets ?? 1} × ${s.min} min` : `${s.sets ?? 1} × ${s.vitruvian?.reps && !s.reps ? s.vitruvian.reps : s.reps ?? '?'}`
+  const side = s.side ? ' (per side total)' : ''
+  const where = s.sg ? `[${s.sgName || s.sg}${s.sgCircuit?.rounds ? `, ${s.sgCircuit.rounds} rounds` : ''}] ` : ''
+  const vit = s.vitruvian ? ` · Vitruvian ${s.vitruvian.mode}` : ''
+  const tempo = s.tempo ? ` · tempo ${s.tempo}` : ''
+  return `${where}${nm(s.id)}: ${rx}${side}${vit}${tempo}`
+}
+
+for (const w of SAMPLES) {
+  say(md ? `\n### ${w.name}\n` : `\n=== ${w.name}`)
+  say(md ? '```' : '')
+  for (const s of w.ex) say(`  ${slotLine(s)}`)
+  say(md ? '```' : '')
+  for (const pick of PICKS) {
+    const times = all ? MINUTE_CHOICES : [45]
+    for (const minutes of times) {
+      const v = buildVariant(w, { equipment: pick, minutes, exercises: EXDB })
+      say(md ? `\n**${v.workout.name}** (${v.minutes.before} → ${v.minutes.after} min, ${v.minutes.fit})\n` : `\n--- ${v.workout.name}  (${v.minutes.before} → ${v.minutes.after} min, ${v.minutes.fit})`)
+      if (md) say('```')
+      if (!v.swaps.length) say('  (nothing to swap)')
+      for (const sw of v.swaps) say(`  ${sw.reason === 'none' ? '!! ' : ''}${sw.text}`)
+      if (v.dropped.length) say(`  dropped to fit: ${v.dropped.map(nm).join(', ')}`)
+      if (all) for (const s of v.workout.ex) say(`    ${slotLine(s)}`)
+      if (md) say('```')
+    }
+  }
+  // The time table: each pick at each time.
+  say(md ? '\nTime fitting (estimated minutes for 20 / 30 / 45 / 60):\n' : '\n  time fitting:')
+  if (md) say('| Pick | 20 | 30 | 45 | 60 |\n|---|---|---|---|---|')
+  for (const pick of PICKS) {
+    const cells = MINUTE_CHOICES.map(m => {
+      const v = buildVariant(w, { equipment: pick, minutes: m, exercises: EXDB })
+      const rounds = [...new Set(v.workout.ex.filter(s => s.sgCircuit?.rounds && s.sgCircuit.mode === 'circuit').map(s => `${s.sgName}:${s.sgCircuit.rounds}`))]
+      const sets = v.workout.ex.filter(s => !s.sgCircuit).map(s => s.sets ?? 1).join('/')
+      return `${v.minutes.after}${v.minutes.fit === 'ok' ? '' : ' (' + v.minutes.fit + ')'} ${rounds.length ? 'rounds ' + rounds.map(r => r.split(':')[1]).join('/') : 'sets ' + sets}${v.dropped.length ? ` −${v.dropped.length}` : ''}`
+    })
+    say(md ? `| ${pick.join(' + ')} | ${cells.join(' | ')} |` : `  ${pick.join('+').padEnd(20)} ${cells.join('  |  ')}`)
+  }
+}
+console.log(out.join('\n'))
