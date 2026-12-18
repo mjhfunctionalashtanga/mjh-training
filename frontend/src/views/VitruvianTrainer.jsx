@@ -758,6 +758,11 @@ function Trainer({ pass }) {
     // The band the last set learned is only the lift's yardstick for the same person on the same
     // exercise, and the same side (the other side may sit on the other cable).
     lastSetKey.current = `${p?.who?.id ?? meId}|${res.exId}|${p?.side ?? ''}`
+    // The rest is information, not a lock (owner 2026-12-18: "It can interrupt their rest if it wants
+    // to"): Lift to start arms for whoever is up as soon as the machine is free, after Auto's usual
+    // short gap; the rest keeps counting on the card and the board and stops when they grab. A
+    // group circuit with stations still asks "Arm for <Name>"; Quick keeps its own rest timer.
+    if (autoNext && !autoNext.tap && !quick) autoNext = { ...autoNext, restSec: 0 }
     autoDo({ type: 'set-ended', at: Date.now(), normal, next: autoNext })
     // Quick's rest timer: after any set with reps in (a STOP too); it only shows and sounds.
     if (quick && AUTO_LOG.has(r.reason) && r.working >= 1) quickRestBegin.current?.(Date.now())
@@ -797,16 +802,16 @@ function Trainer({ pass }) {
         if (!(selClass && circuitId === selClass.id && selPart && !selPart.stations.length && classSel.part + 1 < selClass.parts.length)) return null
         const first = r0.people[0]
         if (was && first && first.id === was.id) return { restSec: partRest(), classNext: true }
-        // Taking turns (no stations): the first person rests out their own rest, then the lift arms for them.
+        // Taking turns (no stations): the lift arms for the first person, no tap (their rest only shows; onFinished).
         return ownRests && first ? { restSec: restLeftOf(restsRef.current, first.id, Date.now()), who: first.name, classNext: true } : { restSec: 0, tap: true, who: first?.name ?? null, classNext: true }
       }
       const nxt = onMachine(after)
       if (!nxt) return { restSec: 0, tap: true, who: null }
       // The same person on their other side: straight on (the short gap only), not a full rest.
       if (was && nxt.id === was.id) return { restSec: halfway ? 0 : selClass && circuitId === selClass.id ? partRest() : Number(S.restSec) || 0 }
-      // Someone else (owner 2026-12-18, each their own rest): taking turns, the lift arms for them
-      // once THEIR rest is over (at once when it already is); a group circuit with stations still
-      // waits for "Arm for <Name>".
+      // Someone else (owner 2026-12-18): taking turns, the lift arms for them without a tap (their
+      // own rest shows on the card and board; onFinished arms after the short gap, mid-rest); a group
+      // circuit with stations still waits for "Arm for <Name>".
       return ownRests ? { restSec: restLeftOf(restsRef.current, nxt.id, Date.now()), who: nxt.name } : { restSec: 0, tap: true, who: nxt.name }
     }
     // Quick: "Lift to start" after the short gap; the rest timer (QuickRest.jsx) runs beside it.

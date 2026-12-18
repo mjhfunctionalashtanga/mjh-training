@@ -1549,17 +1549,21 @@ It only shows: Start, Lift to start (Auto) and how sets start are unchanged.
 
 **Each person's own rest when taking turns.** A person's rest starts when THEIR set ends (not on
 a Left half) and lasts the part's rest (or the profile's). The board shows each waiting person's
-own countdown, the card says "Sam · ready in 0:20" / "Sam · ready". With Auto, in a rotation
-without stations, the lift arms for the next person when their rest is over, or at once (after
-the usual 2 s gap) when it already is: the "Arm for <Name>" tap is gone there. A group circuit
-with stations still waits for that tap. The same person's other side keeps the 2 s gap. Solo is
-one timer from the end of the set. UNVERIFIED at the machine.
+own countdown; beside the card's big time it says "Sam · Left", then "Sam · Left · ready" (the
+TV's line keeps "ready in 0:20"). The rest is information, not a lock (owner, 2026-12-18: "It can
+interrupt their rest if it wants to"): with Auto, Lift to start arms for whoever is up as soon as
+the machine is free, after Auto's usual 2 s gap, mid-rest or not, and their rest stops when they
+grab. In a rotation without stations the "Arm for <Name>" tap is gone; a group circuit with
+stations still waits for it. The same person's other side keeps the 2 s gap. Solo and a Group
+class work the same way (one timer from the end of the set, shown on the card). Quick keeps its
+own rest timer. UNVERIFIED at the machine.
 
 **Said aloud** (`S.vitSpeakUpNext`, "Say what is next" in the trainer settings and in Coaching
 defaults; unset, it follows Voice rep sounds): once per exercise, queued behind what is being
-said, cut when a set starts. "Next: goblet squat. 3 sets of 8, 90 seconds rest. All sets of one
-exercise, resting between sets. Vitruvian TUT. The slower the better. …" The catalogue cues are
-said only in the language they are written in; the coach's own always.
+said, cut when a set starts, and brief: "Next: goblet squat. TUT, 3 sets of 8, 90 seconds rest."
+then the first cue only when the voice cues are on. A circuit or a machine superset is said as the
+part: "Next: circuit 2, 3 rounds. First: goblet squat." The format and mode lines are not said.
+The catalogue cues are said only in the language they are written in; the coach's own always.
 
 **On the TV** (`TvState.upNext`, `TrainerTVPlugin.swift` `applyUpNext`): between sets the card
 replaces the camera: name, who and side, the Vitruvian line, the mode's line, the rest big in its
