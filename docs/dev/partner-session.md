@@ -267,8 +267,9 @@ it is their turn on the host's machine the TV and the lift view show "♥ 142" b
 set results carry the bpm and zone, and their heart points count on "Most work".
 
 - **Their choice, on their own iPhone.** "Share my heart rate" on the joined screen (the join screen
-  once let in, and the trainer's session panel), with the words "Your heart rate shows on the studio
-  TV and board while you're in this session." Off by default, one tap, remembered on that device per
+  once let in, and the trainer's session panel), with the words "Everyone in this session sees your
+  heart rate, on the studio TV, the board and their phones." Off by default, one tap, remembered on
+  that device per
   person (`mjh_together_heart_v1:<uid>`). Not shown on the web or Android: no heart rate to share there.
 - **How it is measured: the way the app already does** (`lib/phone-workout.js`). Both the phone's
   own workout session (iOS 26, heart-rate AirPods) and the Apple Watch app run for a workout in
@@ -297,8 +298,10 @@ set results carry the bpm and zone, and their heart points count on "Most work".
 - **The host's phone** (`VitruvianTrainer.jsx`): when a studio joiner is on the machine, the heart
   shown, sent as the live count and put on their result is **theirs** (`lib/together.ts joinerHeart`,
   fresh within 20 s by the server's clock), or none: never the host phone's own reading under their
-  name. Members and guests on the host's machine still show the host phone's reading as before (an
-  open question: that reading is the host's). The readings seen during their set go into the set
+  name. **Anyone else on the machine** (a joiner not sharing, a member, a guest, a client logged
+  for) shows **no heart rate** and their set gets no bpm, zone or heart points (owner, 2026-12-18):
+  the host phone's reading is the host's, shown only for the host's own sets. A set's result takes
+  the heart only when it belongs to that same lifter. The readings seen during a joiner's set go into the set
   saved into their history as `hr: {avg, max}` (`/workouts`; `api/trainers/ops.js logSet` keeps
   `hr` now, for coach logging too).
 - **Finished from anywhere.** A Finish of the carrier with nothing of their own in it (the watch's
@@ -314,7 +317,7 @@ set results carry the bpm and zone, and their heart points count on "Most work".
   host's own sets, so everyone in the session (people at home included) sees "♥ 142" and the heart
   points on the board, like any lifter's. Nothing else is stored beyond the set's heart rate in their
   own history and the bpm and zone on their session results (gone with the session). The consent
-  words name the studio TV and board only.
+  words say so.
 
 ## Leaderboard
 
@@ -334,7 +337,9 @@ numbers. One set scores:
 - **Echo: 1 point per 10 kg of the set's peak** (both cables);
 - **the heart: each minute of the set scores its heart-rate zone, 1 to 5.** The zone is worked out on
   the lifter's own phone (`hrZone`, from their birth year, which never leaves the phone); the
-  session gets the bpm and the zone. No reading, no heart points.
+  session gets the bpm and the zone. No reading, no heart points. On the host's machine only the
+  host's own sets and a studio joiner's shared heart rate count: never the host phone's reading for
+  anyone else.
 
 A person's points are the sum, rounded at the end; ties share a rank. The columns: points, reps, kg
 moved, the best Echo peak, heart points. Weights are kg on the wire and in the file; each screen

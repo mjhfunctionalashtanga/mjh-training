@@ -6480,6 +6480,6 @@ export default {
   "Save {0}'s weights": "Gem vægte for {0}",
   "{0}'s routine is in their own app: change it there.": "{0}s rutine er i deres egen app: ret den der.",
   "Share my heart rate": "Del min puls",
-  "Your heart rate shows on the studio TV and board while you’re in this session.": "Din puls vises på studiets tv og tavlen, mens du er med i denne session.",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Alle i denne session ser din puls, på studiets tv, tavlen og deres telefoner.",
   "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Hold appen åben, og hav dit Apple Watch eller AirPods med pulsmåling på.",
 }

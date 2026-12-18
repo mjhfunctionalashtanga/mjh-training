@@ -6536,6 +6536,6 @@ export default {
   "Save {0}'s weights": "Išsaugoti svorius: {0}",
   "{0}'s routine is in their own app: change it there.": "Rutina ({0}) yra jo paties programėlėje: keisk ją ten.",
   "Share my heart rate": "Bendrinti mano pulsą",
-  "Your heart rate shows on the studio TV and board while you’re in this session.": "Kol esate šioje sesijoje, jūsų pulsas rodomas studijos televizoriuje ir lentelėje.",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Visi šioje sesijoje mato jūsų pulsą: studijos televizoriuje, lentelėje ir savo telefonuose.",
   "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Laikykite šią programėlę atidarytą ir dėvėkite Apple Watch arba pulsą matuojančias AirPods.",
 }

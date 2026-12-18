@@ -716,7 +716,9 @@ function Trainer({ pass }) {
     // The live session gets the set after it is logged; a failure there never touches the set.
     if (AUTO_LOG.has(r.reason) && r.working >= 1) {
       try {
-        const h = heartRef.current
+        // The heart only when it is this lifter's own (yours, or a joiner's shared one): never across people.
+        const h0 = heartRef.current
+        const h = h0 && h0.of === (p?.who?.id ?? meId) ? h0 : null
         // "Most improved": the exercise, and the best before the session only for your OWN set, from
         // your own history (never this device's history for someone else's set: they get the
         // first-set yardstick instead).
@@ -1541,16 +1543,18 @@ function Trainer({ pass }) {
     return () => { off(); clearInterval(iv) }
   }, [])
   const ownHeart = heartView(activeWorkout, liveHr, { birthYear }, Date.now())
-  // Whose heart shows (owner, 2026-12-18): a studio joiner on the machine shows THEIR shared heart
-  // rate ("Share my heart rate" on their own phone, lib/together.ts joinerHeart; the zone from their
-  // own birth year, worked out on their phone), or none: never this phone's under their name. Anyone
-  // else (you, a member, a guest) as before.
+  // Whose heart shows (owner, 2026-12-18): this phone's reading is the host's own, so it shows only
+  // for the host's own sets. A studio joiner on the machine shows THEIR shared heart rate ("Share my
+  // heart rate" on their own phone, lib/together.ts joinerHeart; the zone from their own birth year,
+  // worked out on their phone). Anyone else on the machine (a joiner not sharing, a member, a guest,
+  // a client logged for) shows none, and their set gets no bpm, zone or heart points.
   const joinerHr = cur?.kind === 'partner' ? joinerHeart(sess.snap, cur.id, sess.offset.now()) : null
-  const heart = cur?.kind === 'partner'
-    ? (joinerHr ? { bpm: joinerHr.bpm, live: true, text: `♥ ${joinerHr.bpm}`, zone: joinerHr.zone, color: joinerHr.zone ? ZONE_COLORS[joinerHr.zone] ?? null : null } : null)
-    : ownHeart
+  const heart = !cur || cur.kind === 'me' ? ownHeart
+    : joinerHr ? { bpm: joinerHr.bpm, live: true, text: `♥ ${joinerHr.bpm}`, zone: joinerHr.zone, color: joinerHr.zone ? ZONE_COLORS[joinerHr.zone] ?? null : null }
+      : null
   const heartRef = useRef(null)
-  heartRef.current = heart
+  // Kept with whose it is: a set's result takes it only for that same lifter.
+  heartRef.current = heart ? { ...heart, of: cur ? cur.id : meId } : null
   // A joiner's readings during their set, for the set's heart rate in their history (fileSet).
   useEffect(() => { if (running) hrAcc.current = { id: cur?.id ?? null, list: [] } }, [running])
   useEffect(() => {

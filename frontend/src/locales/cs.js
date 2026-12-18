@@ -6506,6 +6506,6 @@ export default {
   "Save {0}'s weights": "Uložit váhy: {0}",
   "{0}'s routine is in their own app: change it there.": "Rutina ({0}) je v jeho vlastní aplikaci: změň ji tam.",
   "Share my heart rate": "Sdílet můj tep",
-  "Your heart rate shows on the studio TV and board while you’re in this session.": "Dokud jste v této session, váš tep se ukazuje na televizi ve studiu a na žebříčku.",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Všichni v této session vidí váš tep, na televizi ve studiu, na žebříčku i ve svých telefonech.",
   "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Nechte tuto aplikaci otevřenou a mějte na sobě Apple Watch nebo AirPods, které měří tep.",
 }

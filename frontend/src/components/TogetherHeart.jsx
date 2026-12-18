@@ -69,7 +69,7 @@ export function HeartShareToggle({ meId }) {
   return <div className="lrow" data-heart-share={on ? 'on' : 'off'} style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '12px 0' }}>
     <div style={{ flex: 1 }}>
       <div className="lrow-t" style={{ fontWeight: 700 }}>{t('Share my heart rate')}</div>
-      <div className="sub" data-heart-consent>{t('Your heart rate shows on the studio TV and board while you’re in this session.')}</div>
+      <div className="sub" data-heart-consent>{t('Everyone in this session sees your heart rate, on the studio TV, the board and their phones.')}</div>
       {on && <div className="sub" data-heart-now>{hr ? `♥ ${hr.bpm}` : t('Keep this app open, with your Apple Watch or heart-rate AirPods on.')}</div>}
     </div>
     <Switch checked={on} onChange={flip} aria-label={t('Share my heart rate')} />

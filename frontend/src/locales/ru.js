@@ -6544,6 +6544,6 @@ export default {
   "Save {0}'s weights": "Сохранить веса: {0}",
   "{0}'s routine is in their own app: change it there.": "Программа ({0}) в его собственном приложении: меняй её там.",
   "Share my heart rate": "Делиться моим пульсом",
-  "Your heart rate shows on the studio TV and board while you’re in this session.": "Пока вы в этой сессии, ваш пульс виден на телевизоре в студии и в таблице.",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Все в этой сессии видят ваш пульс: на телевизоре в студии, в таблице и на своих телефонах.",
   "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Не закрывайте приложение и наденьте Apple Watch или AirPods, которые измеряют пульс.",
 }

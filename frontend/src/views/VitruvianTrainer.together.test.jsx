@@ -378,6 +378,39 @@ describe('one code: someone here in the studio', () => {
     expect(server.posted('/workouts').at(-1).body.workout.entries[0].sets[0].hr).toBeUndefined()
   }, 30_000)
 
+  it('a guest on the machine: no heart at all (this phone\'s reading is the host\'s); the host\'s own set keeps it', async () => {
+    await hostIt()
+    noteWatchHeartRate({ bpm: 99, at: Date.now() })
+    await server.publish({ now: Date.now() })
+    // The host alone first: their own set carries this phone's reading, as always.
+    await click('[data-start]')
+    await tick(3100)
+    let target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target; i++) await rep()
+    await tick(50)
+    expect(server.posted('/results').at(-1).body.result.bpm).toBe(99)
+    const lives = server.posted('/live').length
+    const results = server.posted('/results').length
+    // Now only a guest on the machine.
+    noteWatchHeartRate({ bpm: 101, at: Date.now() })
+    await click('[data-add-guest]')
+    if ($('[data-person="u1"]')?.getAttribute('aria-pressed') === 'true') await click('[data-person="u1"]')
+    await click('[data-together-start]')
+    await tick(50)
+    expect($('[data-on-now]').textContent).toMatch(/Guest/)
+    await click('[data-start]')
+    await tick(3100)
+    target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target; i++) await rep()
+    await tick(50)
+    const guestLives = server.posted('/live').slice(lives).map(p => p.body.live).filter(Boolean)
+    expect(guestLives.length).toBeGreaterThan(0)
+    expect(guestLives.some(l => l.bpm || l.zone)).toBe(false)
+    const guestResults = server.posted('/results').slice(results)
+    expect(guestResults.length).toBeGreaterThan(0)
+    expect(guestResults.some(r => r.body.result.bpm || r.body.result.zone)).toBe(false)
+  }, 40_000)
+
   it('someone who leaves before the start is unpicked; the chips are only ever offered, never started', async () => {
     const landed = await hostIt()
     const before = landed.length

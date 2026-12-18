@@ -6540,6 +6540,6 @@ export default {
   "Save {0}'s weights": "Guardar os pesos de {0}",
   "{0}'s routine is in their own app: change it there.": "A rotina de {0} está na app dessa pessoa: muda-a lá.",
   "Share my heart rate": "Partilhar o meu ritmo cardíaco",
-  "Your heart rate shows on the studio TV and board while you’re in this session.": "O teu ritmo cardíaco aparece na TV do estúdio e na tabela enquanto estiveres nesta sessão.",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Toda a gente nesta sessão vê o teu ritmo cardíaco, na TV do estúdio, na tabela e nos telemóveis.",
   "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Mantém esta app aberta, com o Apple Watch ou uns AirPods que medem o ritmo cardíaco postos.",
 }

@@ -6595,6 +6595,6 @@ export default {
   "Save {0}'s weights": "احفظ أوزان {0}",
   "{0}'s routine is in their own app: change it there.": "روتين {0} في تطبيقه الخاص: غيّره هناك.",
   "Share my heart rate": "شارك معدل نبضات قلبي",
-  "Your heart rate shows on the studio TV and board while you’re in this session.": "يظهر معدل نبضات قلبك على تلفاز الاستوديو ولوحة النتائج ما دمت في هذه الجلسة.",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "يرى كل من في هذه الجلسة معدل نبضات قلبك، على تلفاز الاستوديو ولوحة النتائج وهواتفهم.",
   "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "أبقِ هذا التطبيق مفتوحًا، مع ارتداء Apple Watch أو سماعات AirPods التي تقيس النبض.",
 }

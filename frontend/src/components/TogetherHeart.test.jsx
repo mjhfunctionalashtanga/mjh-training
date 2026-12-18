@@ -168,6 +168,17 @@ describe('Share my heart rate', () => {
     expect(tg.heart).toHaveBeenCalledWith(SID, { bpm: 128 })
   })
 
+  it('the consent says who sees it: everyone in the session, on the TV, the board and their phones', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const src = readFileSync(resolve(process.cwd(), 'src/components/TogetherHeart.jsx'), 'utf8')
+    const words = 'Everyone in this session sees your heart rate, on the studio TV, the board and their phones.'
+    expect(src).toContain(`t('${words}')`)
+    expect(words).not.toMatch(/\u2014/)
+    const { default: de } = await import('../locales/de.js')
+    expect(de[words]).toBe('Alle in dieser Session sehen deinen Puls, auf dem Studio-TV, der Bestenliste und ihren Handys.')
+  })
+
   it('the switch is not drawn on the web (no heart rate to share there)', async () => {
     const host = document.createElement('div')
     const root = createRoot(host)
