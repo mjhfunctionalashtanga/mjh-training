@@ -4948,6 +4948,9 @@ export const PT_BR_OVERRIDES = {
   "Save my weights": "Salvar meus pesos",
   "Save {0}'s weights": "Salvar os pesos de {0}",
   "{0}'s routine is in their own app: change it there.": "A rotina de {0} está no app dessa pessoa: mude lá.",
+  "Share my heart rate": "Compartilhar minha frequência cardíaca",
+  "Your heart rate shows on the studio TV and board while you’re in this session.": "Sua frequência cardíaca aparece na TV do estúdio e no placar enquanto você estiver nesta sessão.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Deixe este app aberto, com o Apple Watch ou AirPods que medem a frequência cardíaca.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

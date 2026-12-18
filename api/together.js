@@ -16,6 +16,8 @@
  *   POST /api/together/sessions/{id}/live        the lifter's own device: the live count (or null)
  *   POST /api/together/sessions/{id}/results     the lifter's own device: one finished set
  *   POST /api/together/sessions/{id}/workouts    the host saves a studio joiner's set into THEIR history
+ *   POST /api/together/sessions/{id}/heart       a studio joiner's own phone: their heart rate now, when they
+ *                                                chose "Share my heart rate" (memory only, the host's answer only)
  *   POST /api/together/sessions/{id}/leave       someone who joined leaves
  *   POST /api/together/sessions/{id}/end         the host ends it
  *
@@ -52,10 +54,12 @@ import { OrgError } from './trainers/org-store.js';
 
 export const TOGETHER = Object.freeze({
   ttlMs: 3 * 3600000, codeLength: 6, maxRemote: 4, maxStudio: 6, maxStudioJoined: 5, maxResults: 120, waitMaxSec: 25, liveStaleMs: 30000, maxPending: 8,
+  // A studio joiner's shared heart rate: kept in memory this long after their phone last sent it.
+  heartStaleMs: 20000,
   maxSegs: 400, maxSegSec: 3600, maxClockSec: 4 * 3600,
 });
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const TOGETHER_PATH = /^\/api\/together\/sessions\/(ts_[A-Za-z0-9_-]{16})(\/people|\/turn|\/admit|\/clock|\/live|\/results|\/workouts|\/leave|\/end)?$/;
+export const TOGETHER_PATH = /^\/api\/together\/sessions\/(ts_[A-Za-z0-9_-]{16})(\/people|\/turn|\/admit|\/clock|\/live|\/results|\/workouts|\/heart|\/leave|\/end)?$/;
 const MODES = new Set(['oldSchool', 'pump', 'tut', 'tutBeast', 'eccentricOnly', 'echo', 'justLift']);
 const PHASES = new Set(['countdown', 'calibrating', 'working']);
 const STATUS = new Set(['on', 'next', 'stations', 'rest', 'done']);
@@ -186,6 +190,8 @@ export function togetherRoutes({
     studioSeq: Number(d.studioSeq) || (d.people || []).filter(p => p?.where === 'studio').length,
     // The clock keeps its server times: a restart mid-circuit picks up where the clock is.
     clock: d.clock && Array.isArray(d.clock.segs) ? d.clock : null,
+    // Shared heart rates are memory only: a restart starts with none, the phones send again.
+    heart: new Map(),
   });
   try {
     const kept = store.load();
@@ -235,6 +241,8 @@ export function togetherRoutes({
     return { user, s, who };
   }
 
+  /** A studio joiner's shared heart rate while it is fresh, else null. */
+  const heartOf = (s, uid) => { const h = s.heart?.get(uid); return h && now() - h.t <= TOGETHER.heartStaleMs ? h : null; };
   const liveView = s => {
     const out = {};
     for (const [k, l] of s.live) if (now() - l.t <= TOGETHER.liveStaleMs) out[k] = l.v;
@@ -273,7 +281,12 @@ export function togetherRoutes({
         waiting: [...s.pending.values()].map(w => ({ wk: w.wk, name: w.name, at: w.at, where: w.where === 'studio' ? 'studio' : 'home' })),
         // The people let in to take turns on the host's machine: the host's phone adds them to its
         // rotation by this id (as the old partner session did) and may save their sets to their history.
-        joiners: [...s.joinedStudio.entries()].map(([uid, j]) => ({ id: uid, firstName: j.name, unit: unitOf(uid) })),
+        // With their heart rate when they share it ("Share my heart rate" on their own phone): the
+        // reading and how old it is (ms) as this answer is written. Nobody else's answer has it.
+        joiners: [...s.joinedStudio.entries()].map(([uid, j]) => {
+          const h = heartOf(s, uid);
+          return { id: uid, firstName: j.name, unit: unitOf(uid), ...(h ? { heart: { bpm: h.bpm, ...(h.zone ? { zone: h.zone } : {}), age: Math.max(0, now() - h.t) } } : {}) };
+        }),
       } : {}),
       people, order: s.order.slice(), turn: s.turn, turnAt: s.turnAt, cls: s.cls, live: liveView(s),
       board: leaderboard(people, s.results), improved: improvedBoard(people, s.results),
@@ -308,7 +321,7 @@ export function togetherRoutes({
       const s = {
         id: 'ts_' + rand(12).toString('base64url'), code: newCode(), hostId: user.id, created: t, expires: t + TOGETHER.ttlMs, ended: false,
         rev: 1, seq: 0, remote: new Map(), people: [], order: [], turn: null, turnAt: 0, cls: null, results: new Map(), live: new Map(),
-        pending: new Map(), declined: new Set(), studioSeq: 0, joinedStudio: new Map(),
+        pending: new Map(), declined: new Set(), studioSeq: 0, joinedStudio: new Map(), heart: new Map(),
       };
       sessions.set(s.id, s);
       save();
@@ -596,6 +609,34 @@ export function togetherRoutes({
       }
     },
 
+    // A studio joiner's heart rate (owner, 2026-12-18): their own phone sends it while they chose
+    // "Share my heart rate" on it, about every 5 s; the host's phone uses it for their live count,
+    // the TV and their sets' heart points when they are on the machine. Only someone let in to the
+    // studio, only for themselves, only while the session is live. Memory only (never in
+    // together.json), forgotten after heartStaleMs without a new one, on leave and at the end; only
+    // the host's answer carries it. `bpm: null` takes it back at once.
+    'POST /api/together/sessions/{id}/heart': async (req, res) => {
+      const m = member(req, res); if (!m) return;
+      const { s, user, who } = m;
+      if (!live(s)) return json(res, 403, { error: 'the session has ended', code: 'ended' });
+      if (who !== 'studio') return json(res, 403, { error: 'only someone in the studio shares a heart rate here', code: 'not-yours' });
+      const wait = budgets.take('together.heart', user.id);
+      if (wait) return tooMany(res, wait);
+      const body = await readBody(req);
+      if (body.bpm === null) {
+        if (s.heart.delete(user.id)) bump(s, { persist: false });
+        return json(res, 200, { ok: true });
+      }
+      const bpm = bounded(body.bpm, 30, 250, { int: true });
+      if (bpm === null) return json(res, 400, { error: 'bpm is 30 to 250, or null', code: 'bad-heart' });
+      const zone = bounded(body.zone, 1, 5, { int: true });
+      const was = heartOf(s, user.id);
+      s.heart.set(user.id, { bpm, ...(zone !== null ? { zone } : {}), t: now() });
+      // Waking every long poll only when the host would draw something new.
+      if (!was || was.bpm !== bpm || (was.zone ?? null) !== zone) bump(s, { persist: false });
+      json(res, 200, { ok: true });
+    },
+
     'POST /api/together/sessions/{id}/leave': async (req, res) => {
       const m = member(req, res, { waitingToo: true }); if (!m) return;
       const { s, user, who } = m;
@@ -610,6 +651,7 @@ export function togetherRoutes({
       // host's rotation's; it goes when the host's phone takes them off.
       if (who === 'studio') {
         s.joinedStudio.delete(user.id);
+        s.heart.delete(user.id);
         bump(s);
         audit(req, 'together.leave', { user, msg: s.id });
         return json(res, 200, { ok: true });
@@ -626,6 +668,7 @@ export function togetherRoutes({
 
     'POST /api/together/sessions/{id}/end': async (req, res) => {
       const m = member(req, res, { hostOnly: true }); if (!m) return;
+      m.s.heart.clear();
       if (!m.s.ended) { m.s.ended = true; audit(req, 'together.end', { user: m.user, msg: m.s.id }); bump(m.s); }
       json(res, 200, { ok: true, id: m.s.id });
     },

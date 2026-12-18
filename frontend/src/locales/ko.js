@@ -6539,4 +6539,7 @@ export default {
   "Save my weights": "내 무게 저장",
   "Save {0}'s weights": "{0}님 무게 저장",
   "{0}'s routine is in their own app: change it there.": "{0}님의 루틴은 본인 앱에 있어요. 거기서 바꿔 주세요.",
+  "Share my heart rate": "내 심박수 공유",
+  "Your heart rate shows on the studio TV and board while you’re in this session.": "이 세션에 있는 동안 심박수가 스튜디오 TV와 순위표에 표시됩니다.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "이 앱을 열어 두고 Apple Watch나 심박수를 재는 AirPods를 착용하세요.",
 }

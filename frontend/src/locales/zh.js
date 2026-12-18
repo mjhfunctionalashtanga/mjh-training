@@ -6539,4 +6539,7 @@ export default {
   "Save my weights": "保存我的重量",
   "Save {0}'s weights": "保存 {0} 的重量",
   "{0}'s routine is in their own app: change it there.": "{0} 的训练计划在其自己的应用里：请在那里修改。",
+  "Share my heart rate": "共享我的心率",
+  "Your heart rate shows on the studio TV and board while you’re in this session.": "在本次训练中，你的心率会显示在工作室电视和排行榜上。",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "请保持本应用打开，并戴上 Apple Watch 或可测心率的 AirPods。",
 }

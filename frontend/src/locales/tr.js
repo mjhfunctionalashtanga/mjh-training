@@ -6539,4 +6539,7 @@ export default {
   "Save my weights": "Ağırlıklarımı kaydet",
   "Save {0}'s weights": "{0} için ağırlıkları kaydet",
   "{0}'s routine is in their own app: change it there.": "{0} adlı kişinin rutini kendi uygulamasında: orada değiştir.",
+  "Share my heart rate": "Nabzımı paylaş",
+  "Your heart rate shows on the studio TV and board while you’re in this session.": "Bu oturumda olduğun sürece nabzın stüdyo TV’sinde ve tabloda görünür.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Bu uygulamayı açık tut ve Apple Watch’unu ya da nabız ölçen AirPods’unu tak.",
 }

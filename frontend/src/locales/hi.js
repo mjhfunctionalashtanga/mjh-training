@@ -6539,4 +6539,7 @@ export default {
   "Save my weights": "मेरे वज़न सहेजें",
   "Save {0}'s weights": "{0} के वज़न सहेजें",
   "{0}'s routine is in their own app: change it there.": "{0} का रूटीन उनके अपने ऐप में है: वहीं बदलें।",
+  "Share my heart rate": "मेरी हृदय गति साझा करें",
+  "Your heart rate shows on the studio TV and board while you’re in this session.": "जब तक आप इस सत्र में हैं, आपकी हृदय गति स्टूडियो के टीवी और बोर्ड पर दिखती है।",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "यह ऐप खुला रखें, और अपनी Apple Watch या हृदय गति मापने वाले AirPods पहने रखें।",
 }

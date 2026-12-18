@@ -10,7 +10,7 @@ vi.mock('./health-sync.js', () => ({
   onHealthChange: cb => { health.listeners.add(cb); return () => health.listeners.delete(cb) },
 }))
 
-import { phoneSessionPlan, setSessionDeadline, liveHrPatches, noteRest, isLiveWorkout, startPhoneWorkout, liveHeartRate, _setPhonePluginForTest, FRESH_START_MS, WATCH_GRACE_MS } from './phone-workout.js'
+import { phoneSessionPlan, setSessionDeadline, liveHrPatches, noteRest, isLiveWorkout, startPhoneWorkout, liveHeartRate, noteWatchHeartRate, onLiveHeartRate, _setPhonePluginForTest, FRESH_START_MS, WATCH_GRACE_MS } from './phone-workout.js'
 import { applyEvents, watchClaimed, _resetWatchSync } from './watch-sync.js'
 import { writeWatchStatus } from './watch-settings.js'
 
@@ -357,5 +357,24 @@ describe('the session with the workout', () => {
     expect(p.start).not.toHaveBeenCalled()
     expect(p.recover).not.toHaveBeenCalled()
     stop()
+  })
+})
+
+describe('the Apple Watch\'s live reading', () => {
+  it('shows like the phone session\'s own: the newer one wins, nothing implausible or old', () => {
+    _setPhonePluginForTest(null)
+    const heard = vi.fn()
+    const off = onLiveHeartRate(heard)
+    const now = Date.now()
+    noteWatchHeartRate({ bpm: 131.6, at: now - 1000 })
+    expect(liveHeartRate(now)).toEqual({ bpm: 132, at: now - 1000 })
+    noteWatchHeartRate({ bpm: 120, at: now - 5000 }) // older: kept out
+    noteWatchHeartRate({ bpm: 400, at: now })
+    noteWatchHeartRate({ bpm: 120, at: now - 120_000 })
+    expect(liveHeartRate(now)).toEqual({ bpm: 132, at: now - 1000 })
+    expect(heard).toHaveBeenCalledTimes(1)
+    noteWatchHeartRate({ bpm: 140, at: now })
+    expect(liveHeartRate(now).bpm).toBe(140)
+    off()
   })
 })

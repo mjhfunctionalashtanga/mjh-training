@@ -35,6 +35,7 @@ import { EXIDX } from './lib/exercises.js'
 import { readWatchPrefs, readWatchStatus } from './lib/watch-settings.js'
 import { startWatchRelay } from './lib/watch-relay.js'
 import { startPhoneWorkout, setSessionDeadline } from './lib/phone-workout.js'
+import { useHeartShare } from './components/TogetherHeart.jsx'
 import { stampWorkout } from './lib/sync-merge.js'
 import { logWeighIn } from './lib/bodyweight.js'
 import { startWidgetSync } from './lib/widgets.js'
@@ -553,6 +554,8 @@ export default function App() {
   const boot = useStore(s => s.boot)
   const ready = useStore(s => s.ready)
   useEffect(() => { boot() }, [boot])
+  // A studio joiner's "Share my heart rate" (components/TogetherHeart.jsx): nothing until they chose it.
+  useHeartShare(useStore(s => s.user?.id) || null)
   useEffect(() => { prefetchViews() }, [])
   // Android system back — sheet, then page, then press-again-to-exit (see lib/back.js)
   useEffect(() => {

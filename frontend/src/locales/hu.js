@@ -6542,4 +6542,7 @@ export default {
   "Save my weights": "Súlyaim mentése",
   "Save {0}'s weights": "{0} súlyainak mentése",
   "{0}'s routine is in their own app: change it there.": "{0} rutinja a saját alkalmazásában van: ott módosítsd.",
+  "Share my heart rate": "A pulzusom megosztása",
+  "Your heart rate shows on the studio TV and board while you’re in this session.": "Amíg ebben a sessionben vagy, a pulzusod látszik a stúdió tévéjén és a ranglistán.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Hagyd nyitva ezt az appot, és viseld az Apple Watchot vagy a pulzust mérő AirPodsot.",
 }

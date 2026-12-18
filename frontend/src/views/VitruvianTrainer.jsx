@@ -47,7 +47,7 @@ import { Button, Row, Section, Segmented, Stepper, Switch } from '../components/
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { useTogether, useClockStep, TogetherPanel, TogetherTurn, TogetherBoard, TogetherWaiting, TogetherClock, TOGETHER_SESSION_CSS } from '../components/TogetherSession.jsx'
 import { clockSegments } from '../lib/together-clock.ts'
-import { tvTogether, resultOf, studioOf, bestSetWork } from '../lib/together.ts'
+import { tvTogether, resultOf, studioOf, bestSetWork, joinerHeart, hrOfReadings } from '../lib/together.ts'
 import { classesOf, routinePlanOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
 import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg, CoachFlash, CoachCuesSetting, CoachCuesSlot, sayCue } from '../components/VitruvianMachine.jsx'
@@ -674,12 +674,20 @@ function Trainer({ pass }) {
     }
     const workout = markSide(remoteWorkoutOf(res, { id: p.workoutId, exerciseId: res.exId, unit: who.unit, routineId: p.routineId }), p.side)
     if (!workout) return false
+    // A studio joiner who shares their heart rate: the readings seen during the set go with it into
+    // their history (lib/heart-rate.js's { avg, max }), nothing else of it is kept.
+    if (who.kind === 'partner') {
+      const hr = hrAcc.current.id === who.id ? hrOfReadings(hrAcc.current.list) : null
+      if (hr) for (const e of workout.entries || []) for (const st of e.sets || []) st.hr = hr
+    }
     // Coach mode only: a member whose switch is off gets the set kept in the coach's own history.
     return sendFor(who, workout, who.kind === 'member' ? () => logOwn(res) : null, who.kind === 'member' ? res : null)
   }
 
   const exRef = useRef(exId)
   exRef.current = val.exId
+  /** The shared heart readings of the studio joiner on the machine during the set running (or last run). */
+  const hrAcc = useRef({ id: null, list: [] })
   const onFinished = r => {
     const p = pendingRef.current
     pendingRef.current = null
@@ -1532,9 +1540,22 @@ function Trainer({ pass }) {
     const iv = setInterval(() => setLiveHr(liveHeartRate()), 5000)
     return () => { off(); clearInterval(iv) }
   }, [])
-  const heart = heartView(activeWorkout, liveHr, { birthYear }, Date.now())
+  const ownHeart = heartView(activeWorkout, liveHr, { birthYear }, Date.now())
+  // Whose heart shows (owner, 2026-12-18): a studio joiner on the machine shows THEIR shared heart
+  // rate ("Share my heart rate" on their own phone, lib/together.ts joinerHeart; the zone from their
+  // own birth year, worked out on their phone), or none: never this phone's under their name. Anyone
+  // else (you, a member, a guest) as before.
+  const joinerHr = cur?.kind === 'partner' ? joinerHeart(sess.snap, cur.id, sess.offset.now()) : null
+  const heart = cur?.kind === 'partner'
+    ? (joinerHr ? { bpm: joinerHr.bpm, live: true, text: `♥ ${joinerHr.bpm}`, zone: joinerHr.zone, color: joinerHr.zone ? ZONE_COLORS[joinerHr.zone] ?? null : null } : null)
+    : ownHeart
   const heartRef = useRef(null)
   heartRef.current = heart
+  // A joiner's readings during their set, for the set's heart rate in their history (fileSet).
+  useEffect(() => { if (running) hrAcc.current = { id: cur?.id ?? null, list: [] } }, [running])
+  useEffect(() => {
+    if (running && cur?.kind === 'partner' && joinerHr && hrAcc.current.id === cur.id) hrAcc.current.list.push(joinerHr.bpm)
+  }, [running, joinerHr?.bpm, sess.snap?.rev])
   const parts = countParts(count, machine.warmupTarget)
   const phase = liftPhase({ running, countdown, calibrating: parts.calibrating })
   const kgShown = running ? loadedKg : val.mode === 'echo' ? null : val.kgPerCable

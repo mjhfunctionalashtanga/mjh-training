@@ -223,6 +223,7 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
             }
         }
         health.onStatus = { [weak self] in self?.sendStatus() }
+        health.onLiveReading = { [weak self] bpm, at in self?.sendLiveHeartRate(bpm, at: at) }
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         if !isDemo { center.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
@@ -1751,6 +1752,26 @@ final class SessionStore: NSObject, ObservableObject, WCSessionDelegate, UNUserN
     }
 
     /// What the phone's Settings → Apple Watch shows about this watch.
+    /// When the live heart rate last went to the phone, and what it was.
+    private var liveHrSentAt = Date.distantPast
+    private var liveHrSent: Double = 0
+
+    /// The live heart rate to the phone while this workout runs (lib/phone-workout.js
+    /// noteWatchHeartRate): the trainer's TV, and a studio joiner's "Share my heart rate", show it as
+    /// it is now, not only each set's. A plain message, only while the phone is in reach, at most
+    /// every 5 s (every 15 s when it holds still); never queued: an old reading is no use later.
+    func sendLiveHeartRate(_ bpm: Double, at: Date) {
+        guard !isDemo, state.workout != nil, WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else { return }
+        let now = Date()
+        let since = now.timeIntervalSince(liveHrSentAt)
+        guard since >= 5, abs(bpm - liveHrSent) >= 2 || since >= 15 else { return }
+        liveHrSentAt = now
+        liveHrSent = bpm
+        session.sendMessage(["liveHr": bpm, "at": at.timeIntervalSince1970 * 1000], replyHandler: nil, errorHandler: nil)
+    }
+
     func sendStatus() {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let r = Plan.routinesReport(state.ready, hash: state.routinesHash, file: routines)

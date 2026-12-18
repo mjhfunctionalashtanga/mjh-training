@@ -6471,4 +6471,7 @@ export default {
   "Save my weights": "自分の重量を保存",
   "Save {0}'s weights": "{0}さんの重量を保存",
   "{0}'s routine is in their own app: change it there.": "{0}さんのルーティンはご本人のアプリにあります。そちらで変更してください。",
+  "Share my heart rate": "心拍数を共有",
+  "Your heart rate shows on the studio TV and board while you’re in this session.": "このセッションに参加している間、あなたの心拍数がスタジオのテレビとボードに表示されます。",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "このアプリを開いたまま、Apple Watch か心拍数を測れる AirPods を着けておいてください。",
 }

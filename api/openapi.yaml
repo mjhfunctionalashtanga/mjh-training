@@ -6128,6 +6128,12 @@ paths:
                                 rpe: { type: number }
                                 failure: { type: boolean }
                                 src: { type: string, maxLength: 24 }
+                                hr:
+                                  type: object
+                                  description: 'The set''s heart rate in whole beats a minute (25 to 250, `max` at least `avg`).'
+                                  properties:
+                                    avg: { type: integer }
+                                    max: { type: integer }
                                 vitruvian: { type: object }
       responses:
         '200':
@@ -7332,6 +7338,64 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/together/sessions/{id}/heart:
+    post:
+      tags: [data]
+      operationId: togetherSessionHeart
+      summary: 'Together session: a studio joiner shares their heart rate (their own phone)'
+      description: >-
+        Someone let in to the studio, who switched on "Share my heart rate" on their own phone, sends their
+        heart rate about every 5 s (`bpm`, and the zone their phone worked out from their own birth year).
+        Only for themselves, only while the session is live. Kept in memory only (never in the session
+        file), forgotten 20 s after the last one, when they leave and when the session ends; only the host's
+        answer carries it (`joiners[].heart`), for their live count, the TV and their sets' heart points.
+        `bpm: null` takes it back at once. Budget `together.heart` (1200 an hour).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^ts_[A-Za-z0-9_-]{16}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bpm]
+              properties:
+                bpm: { type: integer, nullable: true, minimum: 30, maximum: 250 }
+                zone: { type: integer, minimum: 1, maximum: 5 }
+      responses:
+        '200':
+          description: Kept (or taken back).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+        '400':
+          description: '`bad-heart`: bpm is not 30 to 250 or null.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: '`ended`, `waiting` (not let in yet), or `not-yours` (not someone let in to the studio: the host, someone at home).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`no-session` (also for anyone not in it).'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate-limited`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/together/sessions/{id}/leave:
     post:
       tags: [data]
@@ -7639,13 +7703,21 @@ components:
           type: array
           description: >-
             The host only. People let in to the studio: the host's device adds them to its rotation by `id` and
-            may save their sets into their own history (`/workouts`). First name and unit only.
+            may save their sets into their own history (`/workouts`). First name and unit only, and `heart`
+            while they share their heart rate (`/heart`).
           items:
             type: object
             properties:
               id: { type: string }
               firstName: { type: string }
               unit: { type: string, enum: [kg, lb] }
+              heart:
+                type: object
+                description: Their latest shared heart rate, and how old it was (ms) when this answer was written.
+                properties:
+                  bpm: { type: integer }
+                  zone: { type: integer, minimum: 1, maximum: 5 }
+                  age: { type: integer }
         people:
           type: array
           items:

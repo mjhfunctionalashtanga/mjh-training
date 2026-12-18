@@ -14,6 +14,7 @@ import { useStore } from '../store/useStore.js'
 import { Button } from '../components/ui.jsx'
 import { JOINED_KEY, togetherApi, createChannel } from '../lib/together.ts'
 import { WhereChoice, joinConsent } from '../components/TogetherSession.jsx'
+import { HeartShareToggle } from '../components/TogetherHeart.jsx'
 
 const clean = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
 
@@ -88,6 +89,8 @@ export default function TogetherJoin({ canTrain = false, defaultWhere = null }) 
       {state === 'waiting'
         ? <p style={{ fontSize: 20 }} data-waiting={where || 'home'}>{studio ? t('Waiting for {0} to let you in.', preview.host) : t('Waiting for {0} to let you in. Open the trainer on this phone: it shows when you are in.', preview.host)}</p>
         : <p style={{ fontSize: 20 }} data-joined={where || 'home'}>{studio ? t('You are in. Train on {0}’s screen; your sets land in your history.', preview.host) : t('You are in. Open the trainer on this phone: it shows whose turn it is, and you start your own sets.')}</p>}
+      {/* In the studio, once let in: their heart rate on the TV and the board, if they want (off by default). */}
+      {studio && state === 'joined' && <HeartShareToggle meId={meId} />}
       {/* In the studio they lift on the host's machine: this phone needs no trainer. */}
       {!studio && (canTrain
         ? <Button variant="primary" onClick={() => nav('/vitruvian')} data-open-trainer>{t('Open the trainer')}</Button>

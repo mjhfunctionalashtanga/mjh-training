@@ -6504,4 +6504,7 @@ export default {
   "Save my weights": "Simpan bebanku",
   "Save {0}'s weights": "Simpan beban {0}",
   "{0}'s routine is in their own app: change it there.": "Rutinitas {0} ada di aplikasinya sendiri: ubah di sana.",
+  "Share my heart rate": "Bagikan detak jantungku",
+  "Your heart rate shows on the studio TV and board while you’re in this session.": "Detak jantungmu tampil di TV studio dan papan skor selama kamu ada di sesi ini.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Biarkan aplikasi ini terbuka, dengan Apple Watch atau AirPods pengukur detak jantung terpasang.",
 };

@@ -28,8 +28,13 @@ export interface ImprovedRow { key: string, name: string, where: Where, num?: nu
 /** `where`: what the person said when they asked: here in the studio (the host's machine) or at home (their own). */
 export type JoinWhere = 'studio' | 'home'
 export interface Waiting { wk: string, name: string, at: number, where?: JoinWhere }
-/** Someone let in to the studio (the host's answer only): added to the host's rotation by `id`, their sets saved to their history. */
-export interface Joiner { id: string, firstName: string, unit: 'kg' | 'lb' }
+/**
+ * Someone let in to the studio (the host's answer only): added to the host's rotation by `id`, their
+ * sets saved to their history. `heart`: their heart rate while they share it from their own phone
+ * ("Share my heart rate"), with how old it was (ms) when the answer was written.
+ */
+export interface JoinerHeart { bpm: number, zone?: number, age: number }
+export interface Joiner { id: string, firstName: string, unit: 'kg' | 'lb', heart?: JoinerHeart }
 export interface TogetherClass { name: string, part: number, parts: number, round: number, rounds: number, stations: string[] }
 /**
  * `remote`: let in from home (their own machine); `studio`: let in to take turns on the host's machine
@@ -88,6 +93,8 @@ export function togetherApi(api: ApiFn) {
     admit: (id: string, wk: string, admit: boolean) => post(`${at(id)}/admit`, { wk, admit }) as Promise<Snapshot>,
     live: (id: string, key: string | null, live: TogetherLive | null) => post(`${at(id)}/live`, { ...(key ? { key } : {}), live }),
     result: (id: string, key: string | null, result: TogetherResult) => post(`${at(id)}/results`, { ...(key ? { key } : {}), result }),
+    /** A studio joiner's own phone: their heart rate now (null: taken back). */
+    heart: (id: string, h: { bpm: number, zone?: number } | null) => post(`${at(id)}/heart`, h ? { bpm: h.bpm, ...(h.zone ? { zone: h.zone } : {}) } : { bpm: null }),
     leave: (id: string) => post(`${at(id)}/leave`, {}),
     end: (id: string) => post(`${at(id)}/end`, {}),
   }
@@ -318,10 +325,70 @@ export function joinersOf(s: Snapshot | null): Joiner[] {
   for (const j of s.joiners) {
     if (!j || typeof j.id !== 'string' || !j.id || j.id.length > 80 || out.some(x => x.id === j.id)) continue
     const name = typeof j.firstName === 'string' ? j.firstName.trim().slice(0, 40) : ''
-    out.push({ id: j.id, firstName: name || 'Partner', unit: j.unit === 'lb' ? 'lb' : 'kg' })
+    const heart = cleanJoinerHeart(j.heart)
+    out.push({ id: j.id, firstName: name || 'Partner', unit: j.unit === 'lb' ? 'lb' : 'kg', ...(heart ? { heart } : {}) })
     if (out.length >= 5) break
   }
   return out
+}
+
+// ---------------------------------------------------------------------------------------------
+// A studio joiner's shared heart rate (owner, 2026-12-18). Their own phone sends it (createHeartShare
+// below); the host's phone shows it for them when they are on the machine, exactly where the host's
+// own heart rate goes (the live count, the TV, their set's bpm and zone). DISPLAY ONLY, like the rest.
+
+/** How often a joiner's phone sends its reading. */
+export const HEART_SHARE_MS = 5000
+/** A reading older than this (on the phone that measured it, or as the host sees it) is not shown or sent. */
+export const HEART_FRESH_MS = 20000
+/** The joiner's own choice, "Share my heart rate", per signed-in person on this device ('1': on). Off by default. */
+export const HEART_SHARE_KEY = 'mjh_together_heart_v1'
+
+const intIn = (v: unknown, lo: number, hi: number): number | null => {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : NaN
+  return n >= lo && n <= hi ? n : null
+}
+function cleanJoinerHeart(h: unknown): JoinerHeart | null {
+  if (!h || typeof h !== 'object') return null
+  const o = h as Record<string, unknown>
+  const bpm = intIn(o.bpm, 30, 250)
+  const age = intIn(o.age, 0, 3600000)
+  if (bpm === null || age === null) return null
+  const zone = intIn(o.zone, 1, 5)
+  return { bpm, ...(zone !== null ? { zone } : {}), age }
+}
+
+/**
+ * A studio joiner's heart rate as the host shows it now, or null: only theirs (by account id), only
+ * while fresh. `serverNow`: the server's time on this device (the clock's offset), so the age keeps
+ * counting between answers.
+ */
+export function joinerHeart(s: Snapshot | null, uid: string | null | undefined, serverNow: number): { bpm: number, zone: number | null } | null {
+  if (!uid) return null
+  const j = joinersOf(s).find(x => x.id === uid)
+  if (!j?.heart || typeof s?.now !== 'number') return null
+  const age = serverNow - (s.now - j.heart.age)
+  if (!(age <= HEART_FRESH_MS)) return null
+  return { bpm: j.heart.bpm, zone: j.heart.zone ?? null }
+}
+
+/** What a joiner's phone sends from its reading (`{ bpm, at }`, phone-workout.js liveHeartRate), or null when it is not fresh. */
+export function heartToSend(reading: { bpm?: unknown, at?: unknown } | null | undefined, now: number, zoneOf: (bpm: number) => number | null): { bpm: number, zone?: number } | null {
+  const bpm = intIn(reading?.bpm, 30, 250)
+  const at = typeof reading?.at === 'number' ? reading.at : NaN
+  if (bpm === null || !(now - at <= HEART_FRESH_MS) || at - now > 5000) return null
+  const zone = intIn(zoneOf(bpm), 1, 5)
+  return { bpm, ...(zone !== null ? { zone } : {}) }
+}
+
+/** The answers after which a joiner's phone stops sharing for that session: it is over, or they are not in the studio. */
+export const heartStops = (e: unknown): boolean => ['no-session', 'ended', 'not-yours'].includes(codeOf(e))
+
+/** `{ avg, max }` of the readings the host saw during a set (lib/heart-rate.js's shape), or null. */
+export function hrOfReadings(list: number[]): { avg: number, max: number } | null {
+  const ok = list.filter(b => Number.isFinite(b) && b >= 25 && b <= 250)
+  if (!ok.length) return null
+  return { avg: Math.round(ok.reduce((a, b) => a + b, 0) / ok.length), max: Math.round(Math.max(...ok)) }
 }
 
 export const yourTurn = (s: Snapshot | null): boolean => !!s && !s.ended && s.role === 'remote' && !!s.you && s.turn === s.you

@@ -117,6 +117,13 @@ function logSet(s, where) {
   if (s.rir != null && s.rpe != null) throw bad(`${where}: give rir or rpe, not both`);
   if (s.failure === true) out.failure = true;
   if (s.src != null) { if (typeof s.src !== 'string' || !SRC.test(s.src)) throw bad(`${where}.src is a short word`); out.src = s.src; }
+  // The set's heart rate, as the app keeps it (frontend lib/heart-rate.js): { avg, max } in whole
+  // beats a minute. A studio joiner who shares theirs gets it on the sets the host saves for them.
+  if (s.hr != null) {
+    const avg = Math.round(+s.hr?.avg), max = Math.round(+s.hr?.max);
+    if (!isMap(s.hr) || !finite(avg, 25, 250) || !finite(max, 25, 250) || max < avg) throw bad(`${where}.hr is { avg, max }, 25 to 250 beats a minute`);
+    out.hr = { avg, max };
+  }
   return { ...out, ...opt('vitruvian', machineSettings(s.vitruvian, where)) };
 }
 /**

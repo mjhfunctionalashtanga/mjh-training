@@ -6532,4 +6532,7 @@ export default {
   "Save my weights": "儲存我的重量",
   "Save {0}'s weights": "儲存 {0} 的重量",
   "{0}'s routine is in their own app: change it there.": "{0} 的訓練計畫在對方自己的 App 裡：請在那裡修改。",
+  "Share my heart rate": "分享我的心率",
+  "Your heart rate shows on the studio TV and board while you’re in this session.": "在本次訓練期間，你的心率會顯示在工作室電視和排行榜上。",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "請保持本 App 開啟，並戴上 Apple Watch 或可測心率的 AirPods。",
 }

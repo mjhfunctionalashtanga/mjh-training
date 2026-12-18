@@ -28,6 +28,8 @@ final class WorkoutManager: NSObject, ObservableObject, HKWorkoutSessionDelegate
     func setDemoHeartRate(_ v: Double) { heartRate = v }
     /// A session runs and no reading has come yet.
     var measuring: Bool { running && heartRate == nil }
+    /// Every new newest reading (bpm, its time), for the phone's live heart rate (SessionStore).
+    var onLiveReading: ((Double, Date) -> Void)?
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -327,6 +329,7 @@ final class WorkoutManager: NSObject, ObservableObject, HKWorkoutSessionDelegate
             samples.insert(r, at: lo)
         }
         guard let last = samples.last?.1 else { return }
+        if let lastAt = samples.last?.0 { onLiveReading?(last, lastAt) }
         let now = Date()
         if heartRate == nil || abs((heartRate ?? 0) - last) >= 5 || now.timeIntervalSince(shownAt) >= 4 {
             if heartRate != last { heartRate = last }

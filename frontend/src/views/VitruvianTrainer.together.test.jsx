@@ -17,6 +17,7 @@ const { useStore } = await import('../store/useStore.js')
 const { useUI } = await import('../store/useUI.js')
 const { default: VitruvianTrainer } = await import('./VitruvianTrainer.jsx')
 const { setTrainerTVPlugin } = await import('../lib/trainer-tv.ts')
+const { noteWatchHeartRate } = await import('../lib/phone-workout.js')
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const HOST = { id: 'u1', name: 'Michael Hall', admin: true }
@@ -332,6 +333,51 @@ describe('one code: someone here in the studio', () => {
     expect(server.posted('/results').at(-1).body).toMatchObject({ key: 's1', result: { reps: target } })
   }, 30_000)
 
+  it('Sam shares his heart rate: his live count, his result and his history get HIS bpm and zone, never this phone\'s', async () => {
+    const landed = await hostIt()
+    // This phone's own wearer is at 99: that is never shown or sent under Sam's name.
+    noteWatchHeartRate({ bpm: 99, at: Date.now() })
+    const heart = bpm => ({ joiners: [{ ...SAM, heart: { bpm, zone: 4, age: 500 } }], now: Date.now() })
+    await server.publish(heart(142))
+    await click('[data-together-start]')
+    await tick(50)
+    const before = landed.length
+    await click('[data-start]')
+    await tick(3100)
+    await server.publish(heart(150))
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target - 1; i++) await rep()
+    await server.publish(heart(158))
+    await rep()
+    await tick(50)
+    const lives = server.posted('/live').map(p => p.body.live).filter(Boolean)
+    expect(lives.some(l => l.bpm === 150 && l.zone === 4)).toBe(true)
+    expect(lives.some(l => l.bpm === 99)).toBe(false)
+    expect(server.posted('/results').at(-1).body).toMatchObject({ key: 's1', result: { bpm: 158, zone: 4 } })
+    const set = server.posted('/workouts').at(-1).body.workout.entries[0].sets[0]
+    expect(set.hr).toEqual({ avg: 150, max: 158 })
+    // A reading that goes stale (20 s without a new one) is no longer shown for him.
+    await tick(25_000)
+    expect(JSON.stringify(server.posted('/live').at(-1)?.body.live ?? null)).not.toMatch(/"bpm":99/)
+    expect(landed.length).toBeGreaterThan(before) // his set ran on the machine as any set does
+  }, 40_000)
+
+  it('Sam without a shared heart rate: no bpm for him, not even this phone\'s', async () => {
+    await hostIt()
+    noteWatchHeartRate({ bpm: 99, at: Date.now() })
+    await server.publish({ joiners: [SAM], now: Date.now() })
+    await click('[data-together-start]')
+    await tick(50)
+    await click('[data-start]')
+    await tick(3100)
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target; i++) await rep()
+    await tick(50)
+    expect(server.posted('/live').some(p => p.body.live?.bpm)).toBe(false)
+    expect(server.posted('/results').at(-1).body.result.bpm).toBeUndefined()
+    expect(server.posted('/workouts').at(-1).body.workout.entries[0].sets[0].hr).toBeUndefined()
+  }, 30_000)
+
   it('someone who leaves before the start is unpicked; the chips are only ever offered, never started', async () => {
     const landed = await hostIt()
     const before = landed.length
@@ -602,6 +648,10 @@ describe('safety: nothing from the channel reaches the machine', () => {
     { joiners: [{ id: 'u7', firstName: 'Sam', unit: 'stone', start: true, kgPerCable: 100 }, { id: '', firstName: 'x' }, null, { id: 'u7' }, { id: 'u9', firstName: 1e9 }] },
     { waiting: [{ wk: 'w3', name: 'Sam', at: 3, where: 'studio', start: true }], joiners: 'nope' },
     { role: 'studio', you: 's1', joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg' }] },
+    { role: 'host', joiners: [] },
+    // A shared heart rate, made up and broken: display only, whatever it says.
+    { now: Date.now(), joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg', heart: { bpm: 1e9, zone: 99, age: -5, start: true, stop: true } }] },
+    { now: 'x', joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg', heart: 'nope' }, { id: 'u1', firstName: 'Michael', heart: { bpm: 200, zone: 5, age: 0, kgPerCable: 100 } }] },
     { role: 'host', joiners: [] },
   ]
   // Failures a live channel survives (a redeploy's 502, a proxy's bare 401 or 404, no answer); the

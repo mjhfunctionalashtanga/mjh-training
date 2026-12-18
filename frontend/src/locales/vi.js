@@ -6505,4 +6505,7 @@ export default {
   "Save my weights": "Lưu mức tạ của tôi",
   "Save {0}'s weights": "Lưu mức tạ của {0}",
   "{0}'s routine is in their own app: change it there.": "Bài tập của {0} nằm trong ứng dụng của họ: hãy đổi ở đó.",
+  "Share my heart rate": "Chia sẻ nhịp tim của tôi",
+  "Your heart rate shows on the studio TV and board while you’re in this session.": "Nhịp tim của bạn hiện trên TV và bảng xếp hạng của phòng tập khi bạn còn trong buổi này.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Hãy để ứng dụng này mở, và đeo Apple Watch hoặc AirPods đo nhịp tim.",
 };
