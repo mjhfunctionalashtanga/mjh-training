@@ -688,7 +688,8 @@ function Trainer({ pass }) {
     // Training together, a weight mode: the weight this person really lifted, for "Save … weights".
     if (res.logged && p?.who && rotRef.current && typeof r.kgPerCable === 'number' && r.kgPerCable > 0 && !isJustLift(res.exId)) {
       const wp = weightPlans.current.get(`${p.who.id}|${res.exId}`)
-      liftedNow.current.set(`${p.who.id}|${res.exId}`, { personId: p.who.id, kind: p.who.kind, name: wp?.name || p.who.name, exId: res.exId, kgPerCable: r.kgPerCable, mode: r.mode, saveTo: wp?.saveTo || null })
+      // By slot too: the same exercise in two parts of a routine is two slots to save.
+      liftedNow.current.set(`${p.who.id}|${res.exId}|${wp?.saveTo ? `${wp.saveTo.routineId}|${wp.saveTo.slot}` : ''}`, { personId: p.who.id, kind: p.who.kind, name: wp?.name || p.who.name, exId: res.exId, kgPerCable: r.kgPerCable, mode: r.mode, saveTo: wp?.saveTo || null })
     }
     // Quick (owner, 2026-12-17): an open set rested at the bottom ('rest') goes on too (quick-rest.ts).
     const quick = wayRef.current === 'quick' && !rotRef.current
@@ -1234,11 +1235,14 @@ function Trainer({ pass }) {
       : base?.routineId ? (routines || []).find(r => r?.id === base.routineId) : null
     const slotIdx = own?.routineId ? own.slot : base?.slot
     const slotCfg = slotRt?.ex?.[slotIdx] || null
-    // Your set on a roster member's routine (training together with them): their slot is not yours,
-    // so it neither outranks what you lifted nor takes your weights.
-    const theirs = c.kind === 'me' && !!slotRt && !!memberNamed(S0.coachPeople, String(slotRt.name || '').split(' · ')[0])
-    const saveTo = c.kind === 'me' && own?.routineId && !theirs ? { routineId: own.routineId, slot: own.slot }
-      : cp && base?.routineId && routinesOf(routines, cp.name).some(r => r.id === base.routineId) ? { routineId: base.routineId, slot: base.slot } : null
+    // Only a slot that is this person's own may outrank what they lifted or take their weights: your
+    // own routine (not a class's, which every guest starts from, nor a roster member's), a roster
+    // member's routine of yours named for them, a linked member's own routine (no save time, no Save).
+    const mineOnly = c.kind === 'me' && !!slotRt && collectionOf(slotRt, { coach: true, people: memberNames(S0.coachPeople) }).collection === 'own'
+    const forThem = !!cp && !!base?.routineId && routinesOf(routines, cp.name).some(r => r.id === base.routineId)
+    const saveTo = mineOnly && own?.routineId ? { routineId: own.routineId, slot: own.slot }
+      : forThem ? { routineId: base.routineId, slot: base.slot } : null
+    const ownSlot = mineOnly || forThem || (c.kind === 'member' && !!own?.routineId)
     let kgStart
     let echo = null
     if (mode0 === 'echo') {
@@ -1248,7 +1252,7 @@ function Trainer({ pass }) {
     } else {
       const wp = planWeight({
         exId: ex0, mode: mode0, sets: past, unit: unitOf(c.unit), cap: capC,
-        slotKg: v?.kgPerCable ?? null, slotSavedAt: theirs ? null : slotSavedAtOf(slotRt),
+        slotKg: v?.kgPerCable ?? null, slotSavedAt: ownSlot ? slotSavedAtOf(slotRt) : null,
         slot: slotCfg ? { sets: slotCfg.sets, reps: v?.reps ?? slotCfg.reps, repsMin: slotCfg.repsMin, prog: slotCfg.prog, inc: slotCfg.inc } : (v?.reps ? { reps: v.reps } : null),
         routineProg: slotRt?.prog ?? null, progDefault: S0.progDefault ?? null,
       })
@@ -1347,6 +1351,12 @@ function Trainer({ pass }) {
     const why = !wp ? '' : wp.plan.capped ? t("the machine's most") : wp.plan.kind === 'deload' ? t('eased back') : wp.plan.kind === 'slot' && wp.plan.last ? t('from the routine') : ''
     return [last, t('Today {0}', w(p.choice.kgPerCable)), why].filter(Boolean).join(' · ')
   }
+  const saveBlock = saveRows().length > 0 ? <div className="vt-row" data-save-weights>
+    {saveRows().map(x => (x.canSave
+      ? <Button key={x.personId} onClick={() => saveWeights(x.personId)} disabled={weightsSaved.has(x.personId)} data-save-weights-for={x.personId}>
+        {x.kind === 'me' ? t('Save my weights') : t("Save {0}'s weights", x.name)}</Button>
+      : <span key={x.personId} className="sub" data-weights-not-saved={x.personId}>{t("{0}'s routine is in their own app: change it there.", x.name)}</span>))}
+  </div> : null
   const endTogether = () => { setRot(null); setHeld(null); setLast(null); setSessionSides(null) }
   /** Skip: the next person on, and their side said. */
   const skipTurn = () => {
@@ -2070,12 +2080,7 @@ function Trainer({ pass }) {
     {/* Done when nothing is left: the session, or a class's last circuit (before that, Next circuit
         goes on; the back above still leaves at any time). */}
     {rot && finished(rot) && !running && countdown === null && !(selClass && circuitId === selClass.id && classSel.part + 1 < selClass.parts.length) && <div className="vt-pad">
-      {saveRows().length > 0 && <div className="vt-row" data-save-weights>
-        {saveRows().map(x => (x.canSave
-          ? <Button key={x.personId} onClick={() => saveWeights(x.personId)} disabled={weightsSaved.has(x.personId)} data-save-weights-for={x.personId}>
-            {x.kind === 'me' ? t('Save my weights') : t("Save {0}'s weights", x.name)}</Button>
-          : <span key={x.personId} className="sub" data-weights-not-saved={x.personId}>{t("{0}'s routine is in their own app: change it there.", x.name)}</span>))}
-      </div>}
+      {saveBlock}
       <Button variant="primary" className="vt-start" onClick={() => { endTogether(); leave() }} data-finish>{t('Done')}</Button>
     </div>}
 
@@ -2155,6 +2160,7 @@ function Trainer({ pass }) {
         {(sh.q.trim() || sh.picked) && !sh.shown.length && <div className="vt-pad sub" data-shelf-none>{t('No class matches that.')}</div>}
       </Section>)}
       {shownWay === 'group' && !rot && selClass && (shownView === 'lift' || selClass.parts.length > 1) && <ClassPartBar cls={selClass} part={classSel.part} onNext={manual(nextCircuit)} onList={shownView === 'lift' && classes.length ? manual(() => setView('classes')) : null} auto={shownView === 'lift' ? autoSwitch : null} />}
+      {stationsShown && shownView === 'lift' && held && classSel.part + 1 >= selClass.parts.length && saveBlock}
       {stationsShown && shownView === 'lift' && <StationsOnlyCard part={selPart} nameOf={id => nameOf(id, null)}
         people={held ? held.people.map(c => c.name) : null}
         onDone={held && classSel.part + 1 >= selClass.parts.length ? manual(() => { endTogether(); leave() }) : null} />}

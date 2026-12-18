@@ -1218,8 +1218,12 @@ doesn't require a weight, but TUT, Old School, Pump are helpful." Pure helper:
   last save (`_f.ex`, else `_ts`), when the save time is unknown (a member's routine comes without
   one), or when the slot holds what was lifted (on its 0.5 kg grid). (2) The slot's weight when it was
   saved after the last session with another weight: the coach typed it in and meant it. (3) The
-  slot's weight when nothing was lifted, else 5 kg. Your own set on a roster member's routine
-  (training together with them) never takes their slot's save time or their slot as a Save target.
+  slot's weight when nothing was lifted, else 5 kg. The save time counts only for a slot that is the
+  person's own (your own routine; a roster member's routine named for them); a class's slot or a
+  roster member's slot used for your set has none, so what you lifted wins. A linked member's top
+  weights carry no mode and may come from other kit (a gym's cable stack), so their own slot comes
+  first there, as before. The save time is the routine's, not the slot's: editing another slot of the
+  routine after a session also makes this slot's weight win (shown as "from the routine").
 - **Built on.** The app's own engine, `lib/progression.js` `nextPrescription`, over the last 8
   sessions (one per day, so a member's one-set-per-workout log reads as one session), in weight per
   cable in the person's unit. The rule: the slot's `prog`, else the routine's, else the profile's
@@ -1233,10 +1237,11 @@ doesn't require a weight, but TUT, Old School, Pump are helpful." Pure helper:
 - **The board**, under each person: "Last time 18 kg × 10 · Today 20.5 kg" in their unit ("· eased
   back", "· from the routine" when that is why). Today is the weight on their settings now, so a
   stepper nudge before the set shows.
-- **Save**: when everyone is done (the Done view), a "Save Sam's weights" / "Save my weights" tap per
+- **Save**: when everyone is done (the Done view, or a last stations-only part's card), a "Save Sam's weights" / "Save my weights" tap per
   person writes the weight each exercise was last lifted at this session into the slot it came from:
   only `kgPerCable` (0.5 kg steps), the mode, reps, cues and sides stay; not an Echo slot or one set to
-  another mode family. You: your own routine's slot. A roster member: the coach's routine named for
+  another mode family. You: your own routine's slot (never a class's, which every guest starts from,
+  nor a roster member's). A roster member: the coach's routine named for
   them ("Sam · …") when that is the one loaded. A linked member: not saved ("Sam's routine is in their
   own app: change it there."). `POST /api/trainer/ops` `routine.put` exists, but it replaces the
   routine's `ex` whole and the trainer only has the trimmed `tv/members` copy, so sending it back

@@ -124,6 +124,9 @@ describe('vit-weights: preload and build on', () => {
     const lines = [{ d: '2026-12-10', start: 5, exercises: [{ id: EX, sets: 3, topW: 44 }] }]
     const p = planWeight({ exId: EX, mode: 'oldSchool', sets: setsFromLines(lines, EX, 'kg'), unit: 'kg', cap: CAP })
     expect(p).toMatchObject({ kind: 'hold', todayKg: 22, last: { kgPerCable: 22, reps: null } })
+    // With a slot of their own: the slot first (the line may be a gym's cable stack).
+    const q = planWeight({ exId: EX, mode: 'oldSchool', sets: setsFromLines(lines, EX, 'kg'), unit: 'kg', cap: CAP, slotKg: 15 })
+    expect(q).toMatchObject({ kind: 'slot', todayKg: 15, last: { kgPerCable: 22 } })
   })
 
   it('rows from other kit (not the machine) are left out', () => {

@@ -114,6 +114,28 @@ describe('real weights, built on', () => {
     expect($(`[data-save-weights-for="${samRow}"]`).disabled).toBe(true)
   }, 40_000)
 
+  it('a class routine: your weights are not offered to save onto it (every guest starts from it)', async () => {
+    const cls = { id: 'class-1', name: 'Class 001 · Rows', ex: [{ id: '0861', sets: 1, reps: 8, vitruvian: vit(10) }] }
+    useStore.getState().update(s => { s.routines = [cls] })
+    handToTrainer({ routineId: 'class-1', person: { name: 'Alex' }, withMe: true })
+    await mount()
+    await tick(20)
+    await click('[data-connect]')
+    await tick(100)
+    await click('[data-together-start]')
+    const [meRow, alexRow] = [...host.querySelectorAll('[data-board-row]')].map(r => r.dataset.boardRow)
+    // Alex has no history and is not on the roster: the class slot's weight.
+    expect(line(alexRow)).toBe('Today 10 kg')
+    expect(line(meRow)).toBe('Last time 12 kg × 8 · Today 14.5 kg')
+    await liftASet()
+    await tick(50)
+    await liftASet()
+    await tick(50)
+    expect($('[data-finish]')).not.toBeNull()
+    expect($('[data-save-weights]')).toBeNull()
+    expect(useStore.getState().S.routines[0].ex[0].vitruvian.kgPerCable).toBe(10)
+  }, 40_000)
+
   it('a slot saved after the last session with another weight wins, and the board says it is the routine\'s', async () => {
     useStore.getState().update(s => { s.routines = [{ ...samRows, _ts: Date.parse('2026-12-12T09:00:00Z'), _f: { ex: Date.parse('2026-12-12T09:00:00Z') } }] })
     handToTrainer({ routineId: 'sam-rows', person: { name: 'Sam' } })

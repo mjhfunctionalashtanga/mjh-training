@@ -21,6 +21,8 @@
 //   2. The routine slot's saved weight when it was saved after the last session and differs from it:
 //      a coach who typed a new weight into the slot (or tapped "Save … weights") meant it. Shown as is.
 //   3. The slot's weight when nothing was lifted; else 5 kg.
+//   A linked member's top weights carry no mode (they may be from other kit): their slot comes first.
+//   The save time is passed only for a slot that is the person's own (not a class's).
 // The cap (the machine's most per cable) clamps whatever comes out; `capped` says so.
 //
 // Built on: the app's own progression engine (lib/progression.js nextPrescription) over the
@@ -243,6 +245,9 @@ export function planWeight(o: PlanInput): WeightPlan {
   // Compared on the slot's own 0.5 kg grid: whole pounds are saved as the nearest 0.5 kg.
   if (slotKg && savedAt && savedAt > lastAt && Math.abs(slotKg - Math.round(last.kgPerCable * 2) / 2) > 0.01) return finish(slotKg, 'slot', 'slot', last)
 
+  // A source that cannot say it was the machine (a linked member's top weight may be a gym's cable
+  // stack): their own slot first, as before; else the weight as last lifted.
+  if (slotKg && lastSets.every(s => s.mode === null)) return finish(slotKg, 'slot', 'slot', last)
   // Reps unknown (a linked member's line): the weight as last lifted.
   if (lastSets.some(s => s.reps == null)) return finish(last.kgPerCable, 'hold', 'lifted', last)
 
