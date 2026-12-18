@@ -1513,6 +1513,59 @@ Michael's own test device. Never on a client.
       question of switching the flag on for supervised sessions. Clients sign a waiver naming the
       software as unofficial and coach-supervised.
 
+## Up next (owner, 2026-12-18)
+
+Between sets, in a plan (a Solo routine or shelf workout, a Group class or handed routine, people
+taking turns, a stations-only part), the trainer shows a card for what comes next
+(`components/UpNextCard.jsx`, built in `views/VitruvianTrainer.jsx`, pure parts in
+`lib/up-next.ts` and `lib/up-next-cues.ts`). It is gone as soon as a set or its countdown starts.
+It only shows: Start, Lift to start (Auto) and how sets start are unchanged.
+
+- **The exercise:** its name and the app's own picture (`<Media>`, so the animation quality
+  setting applies; nothing for a custom exercise without one).
+- **The machine's mode, Vitruvian exercises only:** a small "Vitruvian" tag, the mode and the
+  weight exactly as the trainer shows it for that mode, then the mode's line in the owner's words:
+  Old School "Like a barbell. The same weight up and down.", TUT (and TUT Beast) "The slower the
+  better.", Pump "The faster the better.", Eccentric "Control the descent. No weight on the way
+  up.", Echo "Matches your effort, so you can only go so fast." No "up to" or "max" wording.
+  A station off the machine never shows a mode.
+- **The format, any exercise:** the plan line (`planLine`: format, sets × reps or time, rest,
+  about how long; circuits through `lib/circuit-copy.js`), and what the format means with the
+  part's own numbers (`formatExplainer`: straight sets, superset or tri-set/giant set, circuit,
+  AMRAP, EMOM, intervals, run/walk). There is no "for time" format in the app, so none here.
+- **Cues:** the coach's own ("Your cues" in the exercise sheet, `slot.ownCues`, up to 4 lines of
+  80 characters, carried in plan files, dropped when the slot's exercise is replaced), else 3 or 4
+  shortened from the catalogue steps (`cuesFor`: English is trimmed by rules; other languages get
+  their first three sentences, cut at a word).
+- **The rest:** a big countdown in Quick's colours (green, amber "Rest's up" at 0:00 for 15 s,
+  then red "Too long"; `restClock`, checked against `quick-rest.ts`).
+
+**Each person's own rest when taking turns.** A person's rest starts when THEIR set ends (not on
+a Left half) and lasts the part's rest (or the profile's). The board shows each waiting person's
+own countdown, the card says "Sam · ready in 0:20" / "Sam · ready". With Auto, in a rotation
+without stations, the lift arms for the next person when their rest is over, or at once (after
+the usual 2 s gap) when it already is: the "Arm for <Name>" tap is gone there. A group circuit
+with stations still waits for that tap. The same person's other side keeps the 2 s gap. Solo is
+one timer from the end of the set. UNVERIFIED at the machine.
+
+**Said aloud** (`S.vitSpeakUpNext`, "Say what is next" in the trainer settings and in Coaching
+defaults; unset, it follows Voice rep sounds): once per exercise, queued behind what is being
+said, cut when a set starts. "Next: goblet squat. 3 sets of 8, 90 seconds rest. All sets of one
+exercise, resting between sets. Vitruvian TUT. The slower the better. …" The catalogue cues are
+said only in the language they are written in; the coach's own always.
+
+**On the TV** (`TvState.upNext`, `TrainerTVPlugin.swift` `applyUpNext`): between sets the card
+replaces the camera: name, who and side, the Vitruvian line, the mode's line, the rest big in its
+colour, the plan, the format line, the cues; the app's own 180 px still when the page names one
+(`exercise-media/still/<id>.webp` from the app bundle, nothing else). The moving demo stays on the
+phone. The set starting brings the camera and count back. `-MJHTrainerTVDemoUpNext YES` shows a
+sample.
+
+Not there yet: a running EMOM minute clock or AMRAP time left (the trainer runs no clock for
+those; the card shows their plan line and meaning), handle or cable positions (not in the
+catalogue), and catalogue steps that name a side ("right foot forward") even when the trainer
+starts on the left.
+
 ## Sources and licences
 
 - `protocol.ts` and the stall rule in `safety.ts` are ported from
