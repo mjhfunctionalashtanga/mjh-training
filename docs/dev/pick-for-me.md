@@ -15,6 +15,7 @@ This round is the engine only: pure helpers with tests, no UI, no storage.
 | The movement model: pattern, family, muscles, one-sided, equipment class, complexity | `frontend/src/lib/movement-model.ts` |
 | The coach's swap lists and the ranking | `frontend/src/lib/exercise-swap.ts` |
 | Prescription translation and fitting to a time | `frontend/src/lib/prescription.ts` |
+| How: supersets, AMRAP, EMOM, timed circuits | `frontend/src/lib/workout-format.ts` |
 | `buildVariant`, `equipmentTags`, the program shape, `pickFor` | `frontend/src/lib/pick-for-me.ts` |
 | Made-up sample workouts (no real person's) | `frontend/src/lib/pick-for-me-samples.test-helper.js` |
 | The sample printed (below) | `node frontend/scripts/pick-for-me-sample.mjs [--all] [--md]` |
@@ -195,6 +196,53 @@ When not given, `group` is `isGroupWorkout(workout)`: the workout is a class **b
 routine list files it under Classes ("Class 003 · …", "Small group …"). Not by its shape: the coach's
 one-person workouts are 3 circuits × 4 stations too. `continuity.group` keeps what it was built for.
 
+## How × With × Duration
+
+Owner, 2026-12-18, the final picker: three independent choices. `buildVariant(workout, { how, with,
+minutes, kit?, saved?, … })`, `pickFor({ …, how, with, minutes, kit? })`. Every combination builds
+(tested: 4 sample workouts × 5 formats × 3 kits × 5 lengths, plus Free reign).
+
+**How** (`lib/workout-format.ts`, in the app's own shapes so the trainer, the circuit player and Up
+next read them like any routine):
+
+| how | What it does | Shape |
+|---|---|---|
+| `sets` | the structure as it is (the old `regular`) | as saved |
+| `superset` | pairs exercises that do not compete: push with pull, then upper with lower, then core; a main lift takes an accessory before another main lift; the warm-up stays first; leftovers are straight sets | `sg`, `sgName` "Superset n", `sgRest` 60 to 120 s after each pair, the same sets on both |
+| `amrap` | 1 block up to 20 min, 2 up to 40, else 3, up to 5 stations each (main lifts kept first), the time split between them as caps; reps as prescribed, cardio a minute | `sgCircuit: { mode: 'amrap', cap }`, 1 row a station |
+| `emom` | 1 to 3 blocks of 2 to 4 stations, one station a minute, whole rounds; work sized to about 40 s (tempo, else 3 s a rep, 4 for a main lift; both sides counted), the rest of the minute is rest | `sgCircuit: { mode: 'emom', every: 60, count }`, rows = count ÷ stations |
+| `timed` | 1 to 3 blocks of up to 5 stations, 40 s on, 20 s off, rounds sized to the time, a 60 s break between blocks; every station by the clock | `sgCircuit: { mode: 'intervals', work: 40, rest: 20, rounds, after }`, `mode: 'time'` |
+| `free` | Free reign: nothing built (`buildVariant` returns null, `pickFor` kind `'free'`) | |
+
+Competing (`competes`): the same family of movement, the same main muscle, or one's main muscle a
+helper of the other's (a bench press and a triceps extension), or two big lower-body lifts (a squat
+and a deadlift). A class redone in a format is no longer a class (the one-machine-per-circuit rule
+applies to `sets` only).
+
+**With**:
+
+- `none` (No equipment): body weight only, same structure; a pull-up bar only with `kit: ['pullupBar']`.
+- `vitruvian` (Vitruvian only): every loaded piece on the machine, one person (no class rule).
+- `presets` (My presets, the default when nothing else is said): `defaultKit(workout, saved)`, what
+  the coach's saved Studio version of the step uses ("… · Studio · …" or `continuity.where`), else his
+  other saved versions of it (not ones Pick for me built), else the step's own routine; its pull-up
+  bar too. `equipment: [...]` (the earlier chips) still works and means the choices.
+
+**Duration** 15, 20, 30, 45, 60 (`MINUTE_CHOICES`), within ±10% (at least 2 min) by the estimate of
+what was built, for every How. Sets: accessories down to 1 set first, main lifts to 2, then the
+trailing accessory blocks go (the first two blocks of work stay), then a main lift to 1 set, last of
+all the warm-up. Longer: a set more on each main lift first, up to 5; then longer rests (a
+superset's rest up to 150 s, a lift's own up to 180 s). Circuits: their rounds, counts or caps.
+
+`resolveWhere('gym' | 'studio' | 'home', saved, exercises)` stays in the engine (a gym: everything
+but the Vitruvian, its cable stack runs any Vitruvian exercise with the machine settings off; the
+studio: Vitruvian, rower, bells, body weight plus what his saved Studio versions use; home: bells and
+body weight), `buildVariant({ where })`; the picker does not ask it.
+
+`pickFor` uses a saved version only in the format asked for (`formatOf`: `continuity.how`, else its
+clocks, else "Superset" in the name); a saved one in that format but another length is fitted to
+the time, still that format. A saved version counts as the same length within the same ±10%.
+
 ## The program shape (for the UI round)
 
 ```ts
@@ -291,8 +339,8 @@ pick at every time: estimated minutes, then circuit rounds or sets per block; "�
   cable bench press: 3 × 8 · Vitruvian tut
   cable seated row: 3 × 10 · Vitruvian echo
   cable romanian deadlift: 3 × 10 · Vitruvian oldSchool
-  [Arms] cable lateral raise: 3 × 12 · Vitruvian pump
-  [Arms] cable curl: 3 × 12 · Vitruvian oldSchool
+  [Arms, rest 60 s] cable lateral raise: 3 × 12 · Vitruvian pump
+  [Arms, rest 60 s] cable curl: 3 × 12 · Vitruvian oldSchool
   front plank: 3 × 45 s
 ```
 
@@ -369,13 +417,13 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 
 | Pick | 20 | 30 | 45 | 60 |
 |---|---|---|---|---|
-| vitruvian | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
-| weights | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
-| bodyweight | 20 sets 1/1/2/2/2/2 −3 | 32 sets 1/1/4/2/2/2/2/2/1 | 45 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/4/4/4/3/3/3 |
-| rowing | 20 sets 1/1/2/2/2/2 −3 | 32 sets 1/1/4/2/2/2/2/2/1 | 45 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/4/4/4/3/3/3 |
-| weights + rowing | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
-| vitruvian + weights | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
-| bodyweight + pull-up bar | 20 sets 1/1/2/2/2/2 −3 | 33 sets 1/1/4/3/2/2/2/2/1 | 43 sets 1/1/4/3/3/3/3/3/3 | 55 sets 1/1/5/4/4/4/4/4/3 |
+| vitruvian | 14 sets 1/1/2/2/2 −4 | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
+| weights | 14 sets 1/1/2/2/2 −4 | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
+| bodyweight | 16 sets 1/1/2/2/2 −4 | 20 sets 1/1/2/2/2/2 −3 | 32 sets 1/1/4/2/2/2/2/2/1 | 45 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/4/4/4/3/3/3 |
+| rowing | 16 sets 1/1/2/2/2 −4 | 20 sets 1/1/2/2/2/2 −3 | 32 sets 1/1/4/2/2/2/2/2/1 | 45 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/4/4/4/3/3/3 |
+| weights + rowing | 14 sets 1/1/2/2/2 −4 | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
+| vitruvian + weights | 14 sets 1/1/2/2/2 −4 | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
+| bodyweight + pull-up bar | 16 sets 1/1/2/2/2 −4 | 20 sets 1/1/2/2/2/2 −3 | 33 sets 1/1/4/3/2/2/2/2/1 | 43 sets 1/1/4/3/3/3/3/3/3 | 55 sets 1/1/5/4/4/4/4/4/3 |
 
 ### Class 003 · Studio · 45 min
 
@@ -482,14 +530,14 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 
 | Pick | 20 | 30 | 45 | 60 |
 |---|---|---|---|---|
-| vitruvian | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
-| weights | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
-| bodyweight | 20 rounds 2/1/1 | 32 rounds 3/2/2 | 40 rounds 3/3/3 | 57 rounds 5/4/4 |
-| rowing | 20 rounds 2/1/1 | 32 rounds 3/2/2 | 40 rounds 3/3/3 | 57 rounds 5/4/4 |
-| weights + rowing | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
-| vitruvian + weights | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
-| bodyweight + pull-up bar | 20 rounds 2/1/1 | 32 rounds 3/2/2 | 40 rounds 3/3/3 | 57 rounds 5/4/4 |
-| vitruvian (one person alone) | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
+| vitruvian | 15 rounds 1/1/1 | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
+| weights | 15 rounds 1/1/1 | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
+| bodyweight | 15 rounds 1/1/1 | 20 rounds 2/1/1 | 32 rounds 3/2/2 | 40 rounds 3/3/3 | 57 rounds 5/4/4 |
+| rowing | 15 rounds 1/1/1 | 20 rounds 2/1/1 | 32 rounds 3/2/2 | 40 rounds 3/3/3 | 57 rounds 5/4/4 |
+| weights + rowing | 15 rounds 1/1/1 | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
+| vitruvian + weights | 15 rounds 1/1/1 | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
+| bodyweight + pull-up bar | 15 rounds 1/1/1 | 20 rounds 2/1/1 | 32 rounds 3/2/2 | 40 rounds 3/3/3 | 57 rounds 5/4/4 |
+| vitruvian (one person alone) | 15 rounds 1/1/1 | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
 
 ### Sam · Glutes A · Gym
 
@@ -498,8 +546,8 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
   barbell hip thrust: 4 × 8
   dumbbell bulgarian split squat: 3 × 20 (per side total)
   cable standing hip thrust: 3 × 12 · Vitruvian tut
-  [Finisher] cable donkey kickback: 3 × 24 (per side total) · Vitruvian oldSchool
-  [Finisher] cable standing hip abduction v. 3: 3 × 30 (per side total) · Vitruvian oldSchool
+  [Finisher, rest 45 s] cable donkey kickback: 3 × 24 (per side total) · Vitruvian oldSchool
+  [Finisher, rest 45 s] cable standing hip abduction v. 3: 3 × 30 (per side total) · Vitruvian oldSchool
   cable pull through: 3 × 12
 ```
 
@@ -579,13 +627,13 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 
 | Pick | 20 | 30 | 45 | 60 |
 |---|---|---|---|---|
-| vitruvian | 20 sets 2/2/2/2 −3 | 31 sets 2/3/2/2/1/1/2 | 49 sets 2/4/3/3/3/3/3 | 55 sets 2/5/4/3/3/3/3 |
-| weights | 20 sets 2/2/2/2 −3 | 30 sets 2/2/2/2/2/2 −1 | 50 sets 2/4/3/3/3/3/3 | 55 sets 2/5/4/3/3/3/3 |
-| bodyweight | 22 sets 2/2/2/2 −3 | 28 sets 2/3/3/2 −3 | 49 sets 2/4/3/2/2/2/2 | 60 sets 2/4/3/3/3/3/3 |
-| rowing | 20 sets 1/1/2/2 −4 | 28 sets 1/2/2/2/2 −3 | 48 sets 1/2/3/2/2/2/2/2 | 66 sets 1/2/4/3/3/3/3/3 |
-| weights + rowing | 22 sets 1/2/2/2 −4 | 28 sets 1/2/3/2/2 −3 | 49 sets 1/2/4/3/3/2/2/2 | 56 sets 1/2/4/3/3/3/3/3 |
-| vitruvian + weights | 20 sets 2/2/2/2 −3 | 33 sets 2/4/2/2/1/1/2 | 48 sets 2/4/3/3/3/3/3 | 55 sets 2/5/4/4/3/3/3 |
-| bodyweight + pull-up bar | 22 sets 2/2/2/2 −3 | 28 sets 2/3/3/2 −3 | 49 sets 2/4/3/2/2/2/2 | 60 sets 2/4/3/3/3/3/3 |
+| vitruvian | 17 sets 2/2/2 −4 | 20 sets 2/2/2/2 −3 | 31 sets 2/3/2/2/1/1/2 | 49 sets 2/4/3/3/3/3/3 | 55 sets 2/5/4/3/3/3/3 |
+| weights | 16 sets 2/2/2 −4 | 20 sets 2/2/2/2 −3 | 30 sets 2/2/2/2/2/2 −1 | 50 sets 2/4/3/3/3/3/3 | 55 sets 2/5/4/3/3/3/3 |
+| bodyweight | 17 sets 2/2/2 −4 | 22 sets 2/2/2/2 −3 | 28 sets 2/3/3/2 −3 | 49 sets 2/4/3/2/2/2/2 | 60 sets 2/4/3/3/3/3/3 |
+| rowing | 17 sets 1/2/1/1 −4 | 21 sets 1/2/1/2 −4 | 28 sets 1/2/2/2/2 −3 | 48 sets 1/2/3/2/2/2/2/2 | 66 sets 1/2/4/3/3/3/3/3 |
+| weights + rowing | 17 sets 1/2/1/1 −4 | 22 sets 1/2/2/2 −4 | 28 sets 1/2/3/2/2 −3 | 49 sets 1/2/4/3/3/2/2/2 | 56 sets 1/2/4/3/3/3/3/3 |
+| vitruvian + weights | 16 sets 2/2/2 −4 | 20 sets 2/2/2/2 −3 | 33 sets 2/4/2/2/1/1/2 | 48 sets 2/4/3/3/3/3/3 | 55 sets 2/5/4/4/3/3/3 |
+| bodyweight + pull-up bar | 17 sets 2/2/2 −4 | 22 sets 2/2/2/2 −3 | 28 sets 2/3/3/2 −3 | 49 sets 2/4/3/2/2/2/2 | 60 sets 2/4/3/3/3/3/3 |
 
 ### Upper Push Pull B
 
@@ -594,10 +642,10 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
   lying lat pulldown: 4 × 10 · Vitruvian oldSchool
   dumbbell incline bench press: 3 × 10
   cable one arm bent over row: 3 × 20 (per side total) · Vitruvian eccentricOnly
-  [Chest and back] cable standing fly: 3 × 12
-  [Chest and back] cable lying face pull: 3 × 15
-  [Arms] dumbbell standing triceps extension: 3 × 12
-  [Arms] dumbbell hammer curl: 3 × 12
+  [Chest and back, rest 60 s] cable standing fly: 3 × 12
+  [Chest and back, rest 60 s] cable lying face pull: 3 × 15
+  [Arms, rest 60 s] dumbbell standing triceps extension: 3 × 12
+  [Arms, rest 60 s] dumbbell hammer curl: 3 × 12
   cable horizontal pallof press: 3 × 20 (per side total)
 ```
 
@@ -684,10 +732,92 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 
 | Pick | 20 | 30 | 45 | 60 |
 |---|---|---|---|---|
-| vitruvian | 22 sets 2/2/2/2/1/1/1/1 −1 | 33 sets 4/3/2/2/1/1/1/1/1 | 50 sets 4/4/3/3/3/3/2/2/2 | 54 sets 4/4/3/3/3/3/3/3/3 |
-| weights | 22 sets 2/2/2/2/1/1/1/1 −1 | 32 sets 4/3/2/2/1/1/1/1/1 | 48 sets 4/4/3/3/3/3/2/2/2 | 55 sets 5/4/3/3/3/3/3/3/3 |
-| bodyweight | 19 sets 2/2/2/2 −5 | 33 sets 2/2/2/2/2/2/2/2/1 | 49 sets 4/4/3/3/2/2/2/2/1 | 58 sets 4/4/3/3/3/3/3/3/3 |
-| rowing | 20 sets 1/2/2/2 −6 | 31 sets 1/2/2/2/2/2/2 −3 | 50 sets 1/4/4/2/2/2/2/2/2/1 | 64 sets 1/4/4/3/3/3/3/3/3/3 |
-| weights + rowing | 18 sets 1/2/2/2 −6 | 33 sets 1/3/2/2/2/1/1/1/1/1 | 50 sets 1/4/4/3/3/2/2/2/2/1 | 58 sets 1/4/4/3/3/3/3/3/3/3 |
-| vitruvian + weights | 22 sets 2/2/2/2/1/1/1/1 −1 | 33 sets 4/3/2/2/1/1/1/1/1 | 50 sets 4/4/3/3/3/3/2/2/2 | 54 sets 4/4/3/3/3/3/3/3/3 |
-| bodyweight + pull-up bar | 18 sets 2/2/2/2 −5 | 31 sets 2/2/2/2/2/2/2/2/1 | 50 sets 4/4/3/3/3/3/2/2/1 | 55 sets 4/4/3/3/3/3/3/3/3 |
+| vitruvian | 17 sets 2/2/2/2 −5 | 22 sets 2/2/2/2/1/1/1/1 −1 | 33 sets 4/3/2/2/1/1/1/1/1 | 50 sets 4/4/3/3/3/3/2/2/2 | 54 sets 4/4/3/3/3/3/3/3/3 |
+| weights | 17 sets 2/2/2/2 −5 | 22 sets 2/2/2/2/1/1/1/1 −1 | 32 sets 4/3/2/2/1/1/1/1/1 | 48 sets 4/4/3/3/3/3/2/2/2 | 55 sets 5/4/3/3/3/3/3/3/3 |
+| bodyweight | 14 sets 2/2/2 −6 | 19 sets 2/2/2/2 −5 | 33 sets 2/2/2/2/2/2/2/2/1 | 49 sets 4/4/3/3/2/2/2/2/1 | 58 sets 4/4/3/3/3/3/3/3/3 |
+| rowing | 15 sets 1/2/2 −7 | 20 sets 1/2/2/2 −6 | 31 sets 1/2/2/2/2/2/2 −3 | 50 sets 1/4/4/2/2/2/2/2/2/1 | 64 sets 1/4/4/3/3/3/3/3/3/3 |
+| weights + rowing | 14 sets 1/2/2 −7 | 18 sets 1/2/2/2 −6 | 33 sets 1/3/2/2/2/1/1/1/1/1 | 50 sets 1/4/4/3/3/2/2/2/2/1 | 58 sets 1/4/4/3/3/3/3/3/3/3 |
+| vitruvian + weights | 17 sets 2/2/2/2 −5 | 22 sets 2/2/2/2/1/1/1/1 −1 | 33 sets 4/3/2/2/1/1/1/1/1 | 50 sets 4/4/3/3/3/3/2/2/2 | 54 sets 4/4/3/3/3/3/3/3/3 |
+| bodyweight + pull-up bar | 13 sets 2/2/2 −6 | 18 sets 2/2/2/2 −5 | 31 sets 2/2/2/2/2/2/2/2/1 | 50 sets 4/4/3/3/3/3/2/2/1 | 55 sets 4/4/3/3/3/3/3/3/3 |
+
+## How × With × Duration
+
+
+**Strength A · Supersets · 45 min** (from "Strength A · Studio · 45 min": how superset, with presets; 41 → 41 min, ok)
+
+```
+  [Warm-up] world's greatest stretch: 1 × 6 (per side total)
+  [Warm-up] jumping jack: 1 × 60 s
+  [Superset 1, rest 90 s] cable goblet squat: 5 × 10 · Vitruvian oldSchool
+  [Superset 1, rest 90 s] cable lateral raise: 5 × 12 · Vitruvian pump
+  [Superset 2, rest 90 s] cable bench press: 4 × 8 · Vitruvian tut
+  [Superset 2, rest 90 s] cable seated row: 4 × 10 · Vitruvian echo
+  [Superset 3, rest 90 s] cable romanian deadlift: 3 × 10 · Vitruvian oldSchool
+  [Superset 3, rest 90 s] cable curl: 3 × 12 · Vitruvian oldSchool
+  front plank: 3 × 45 s
+```
+
+**Upper Push Pull B · Vitruvian only · Supersets · 30 min** (from "Upper Push Pull B": how superset, with vitruvian; 54 → 32 min, ok)
+
+```
+  [Superset 1, rest 120 s] cable bench press: 4 × 6
+  [Superset 1, rest 120 s] lying lat pulldown: 4 × 10 · Vitruvian oldSchool
+  [Superset 2, rest 90 s] cable incline bench press: 3 × 10
+  [Superset 2, rest 90 s] cable one arm bent over row: 3 × 20 (per side total) · Vitruvian eccentricOnly
+  [Superset 3, rest 60 s] cable standing fly: 2 × 12
+  [Superset 3, rest 60 s] cable lying face pull: 2 × 15
+  [Superset 4, rest 60 s] cable standing neutral grip overhead triceps extension: 1 × 12
+  [Superset 4, rest 60 s] cable horizontal pallof press: 1 × 20 (per side total)
+  cable hammer curl: 1 × 12
+```
+
+**Strength A · No equipment · AMRAP · 20 min** (from "Strength A · Studio · 45 min": how amrap, with none; 41 → 21 min, ok)
+
+```
+  [Warm-up] world's greatest stretch: 1 × 6 (per side total)
+  [Warm-up] jumping jack: 1 × 60 s
+  [AMRAP 1] air squat: 1 × 15  {AMRAP 18 min}
+  [AMRAP 1] push-up: 1 × 12 · tempo 3-0-1-0  {AMRAP 18 min}
+  [AMRAP 1] bodyweight row in doorway: 1 × 13 · tempo 3-0-1-0  {AMRAP 18 min}
+  [AMRAP 1] hip thrusts: 1 × 13  {AMRAP 18 min}
+  [AMRAP 1] pike push up: 1 × 9  {AMRAP 18 min}
+  dropped to fit: lying biceps curl with towel, front plank
+```
+
+**Sam · Glutes A · EMOM · 30 min** (from "Sam · Glutes A · Gym": how emom, with presets; 45 → 33 min, ok)
+
+```
+  [Warm-up] band lateral walk: 2 × 20
+  [EMOM 1] barbell hip thrust: 5 × 8  {EMOM 15 min}
+  [EMOM 1] dumbbell bulgarian split squat: 5 × 10 (per side total)  {EMOM 15 min}
+  [EMOM 1] cable standing hip thrust: 5 × 10 · Vitruvian tut  {EMOM 15 min}
+  [EMOM 2] cable donkey kickback: 5 × 12 (per side total) · Vitruvian oldSchool  {EMOM 14 min}
+  [EMOM 2] cable standing hip abduction v. 3: 5 × 12 (per side total) · Vitruvian oldSchool  {EMOM 14 min}
+  [EMOM 2] cable pull through: 5 × 10  {EMOM 14 min}
+```
+
+**Class 003 · No equipment · Timed · 45 min** (from "Class 003 · Studio · 45 min": how timed, with none; 39 → 50 min, ok)
+
+```
+  [Timed 1] air squat: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 1] hip thrusts: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 1] push-up: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 1] jumping jack: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 2] bodyweight row in doorway: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 2] bodyweight rear lunge: 4 × 40 s (per side total)  {40/20 s × 4, 60 s after}
+  [Timed 2] mountain climber: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 2] front plank: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 3] pike push up: 4 × 40 s  {40/20 s × 4}
+  [Timed 3] bodyweight single leg deadlift: 4 × 40 s  {40/20 s × 4}
+  [Timed 3] high knee run: 4 × 40 s  {40/20 s × 4}
+  [Timed 3] dead bug: 4 × 40 s  {40/20 s × 4}
+```
+
+**Upper Push Pull B · No equipment · 15 min** (from "Upper Push Pull B": how sets, with none; 54 → 14 min, ok)
+
+```
+  push-up: 2 × 10
+  sliding floor pulldown on towel: 2 × 13
+  decline push-up: 2 × 15
+  dropped to fit: dead bug, close-grip push-up, lying biceps curl with towel, push up (on knees), prone y raise, one arm towel row
+```

@@ -191,6 +191,12 @@ interface Block { sg: string | null, name: string, clock: { mode: string } | nul
 
 const WARM = /\b(warm[- ]?up|warmup|prep|primer|mobility|activation)\b/i
 
+/** A warm-up block: named so, all mobility, or a lone cardio piece that opens the session (the opening row). */
+export function isWarmBlock(b: { sg: string | null, name: string, slots: Slot[] }, index: number, moveOf: (slot: Slot) => Movement | null): boolean {
+  return WARM.test(b.name) || b.slots.every(s => moveOf(s)?.pattern === 'mobility')
+    || (index === 0 && !b.sg && b.slots.every(s => s.mode === 'cardio' && moveOf(s)?.pattern === 'conditioning'))
+}
+
 export interface FitResult {
   ex: Slot[]
   before: number
@@ -211,6 +217,29 @@ export const toleranceOf = (target: number) => Math.max(2, Math.round(target * 0
  * The workout's slots scaled to `target` minutes. `moveOf(slot)` tells the main lifts from the
  * accessories (MAIN_PATTERNS). Never mutates `ex`.
  */
+/** One step longer rest on the work blocks of sets; false when none can rest longer. */
+function longerRest(slots: Slot[], blocks: Block[], units: ReadonlyArray<{ block: number, warm: boolean, kind: string }>): boolean {
+  let moved = false
+  for (const u of units) {
+    if (u.warm || u.kind !== 'sets') continue
+    const b = blocks[u.block]
+    if (!b) continue
+    if (b.sg && b.idx.length > 1) {
+      const now = num((slots[b.idx[0] as number] as Slot).sgRest) || 90
+      if (now >= 150) continue
+      for (const i of b.idx) (slots[i] as Slot).sgRest = now + 15
+      moved = true
+    } else {
+      const s = slots[b.idx[0] as number] as Slot
+      const now = num(s.restSec) || 90
+      if (now >= 180 || s.mode === 'cardio') continue
+      s.restSec = now + 15
+      moved = true
+    }
+  }
+  return moved
+}
+
 export function fitMinutes(ex: readonly Slot[], target: number, moveOf: (slot: Slot) => Movement | null): FitResult {
   let slots: Slot[] = ex.map(s => ({ ...s, ...(s.sgCircuit && typeof s.sgCircuit === 'object' ? { sgCircuit: { ...(s.sgCircuit as object) } } : {}) }))
   const before = minutesOf(slots)
@@ -220,8 +249,7 @@ export function fitMinutes(ex: readonly Slot[], target: number, moveOf: (slot: S
   type Unit = { block: number, warm: boolean, main: boolean, orig: number, cur: number, floor: number, cap: number, kind: 'rounds' | 'count' | 'cap' | 'sets' }
   const unitsOf = (list: Slot[]): Unit[] => (blocksOf({ ex: list }) as Block[]).map((b, i) => {
     // A warm-up: named so, all mobility, or a lone cardio piece that opens the session (the opening row).
-    const warm = WARM.test(b.name) || b.slots.every(s => moveOf(s)?.pattern === 'mobility')
-      || (i === 0 && !b.sg && b.slots.every(s => s.mode === 'cardio' && moveOf(s)?.pattern === 'conditioning'))
+    const warm = isWarmBlock(b, i, moveOf)
     const main = b.slots.some(s => { const m = moveOf(s); return !!m && MAIN_PATTERNS.has(m.pattern) })
     const c = (b.slots[0]?.sgCircuit ?? null) as Record<string, unknown> | null
     const mode = b.clock?.mode
@@ -265,6 +293,9 @@ export function fitMinutes(ex: readonly Slot[], target: number, moveOf: (slot: S
         const order = [...live].sort((a, b) => Number(a.main) - Number(b.main) || b.block - a.block)
         const acc = live.length > 2 ? order.find(x => x !== live[0] && x !== live[1]) : undefined
         if (!acc) {
+          // Then a main lift goes to one set (a 15-minute session)…
+          const one = live.find(x => x.kind === 'sets' && x.cur > 1)
+          if (one) { step(one, -1); continue }
           // Last of all, a warm-up of sets is shortened (never the opening row, never below 1 set).
           const w = units.find(x => x.warm && x.kind === 'sets' && x.cur > 1 && !blocks()[x.block]?.slots.every(sl => sl.mode === 'cardio'))
           if (!w) break
@@ -283,7 +314,15 @@ export function fitMinutes(ex: readonly Slot[], target: number, moveOf: (slot: S
       step(u, -1)
     } else {
       u = live.filter(x => x.cur < x.cap).sort((a, b) => Number(b.main) - Number(a.main) || (a.cur - a.orig) - (b.cur - b.orig) || a.cur / a.orig - b.cur / b.orig || a.block - b.block)[0]
-      if (!u) break
+      if (!u) {
+        // Every block at its most sets: longer rests, 15 s at a time (a superset's rest after each
+        // pair up to 150 s, a lift's own up to 180 s), keeping whichever side of the target is closer.
+        const keep = slots.map(sl => ({ ...sl }))
+        if (!longerRest(slots, blocks(), units)) break
+        const e1 = err()
+        if (Math.sign(e1) !== Math.sign(e0) && e1 !== 0) { if (Math.abs(e1) > Math.abs(e0)) slots = keep; break }
+        continue
+      }
       step(u, +1)
     }
     const e1 = err()

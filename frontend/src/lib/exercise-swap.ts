@@ -254,20 +254,21 @@ export const CROSS: Readonly<Partial<Record<Pattern, readonly Pattern[]>>> = Obj
 /**
  * The equipment closest to each class, nearest first: where a swap from it looks first. A cable or
  * machine exercise goes to the Vitruvian, then dumbbells; the rower to body-weight conditioning.
+ * A gym's cable stack and lever machines come in only where they are at hand (Where: Gym).
  */
 export const EQ_NEAR: Readonly<Record<EqClass, readonly EqClass[]>> = Object.freeze({
-  vitruvian: ['vitruvian', 'dumbbell', 'kettlebell', 'barbell', 'bodyweight', 'rower'],
-  cable: ['vitruvian', 'dumbbell', 'kettlebell', 'barbell', 'bodyweight', 'rower'],
-  machine: ['vitruvian', 'dumbbell', 'barbell', 'kettlebell', 'bodyweight', 'rower'],
-  band: ['vitruvian', 'dumbbell', 'kettlebell', 'bodyweight', 'barbell', 'rower'],
-  dumbbell: ['dumbbell', 'kettlebell', 'vitruvian', 'barbell', 'bodyweight', 'rower'],
-  kettlebell: ['kettlebell', 'dumbbell', 'vitruvian', 'barbell', 'bodyweight', 'rower'],
-  barbell: ['barbell', 'dumbbell', 'kettlebell', 'vitruvian', 'bodyweight', 'rower'],
-  bodyweight: ['bodyweight', 'dumbbell', 'kettlebell', 'vitruvian', 'barbell', 'rower'],
-  rower: ['rower', 'bodyweight', 'kettlebell', 'dumbbell', 'vitruvian', 'barbell'],
-  cardioMachine: ['rower', 'bodyweight', 'kettlebell', 'dumbbell', 'vitruvian', 'barbell'],
-  other: ['dumbbell', 'kettlebell', 'vitruvian', 'barbell', 'bodyweight', 'rower'],
-  unknown: ['bodyweight', 'dumbbell', 'kettlebell', 'vitruvian', 'barbell', 'rower'],
+  vitruvian: ['vitruvian', 'cable', 'dumbbell', 'kettlebell', 'barbell', 'machine', 'bodyweight', 'rower'],
+  cable: ['vitruvian', 'cable', 'dumbbell', 'kettlebell', 'barbell', 'machine', 'bodyweight', 'rower'],
+  machine: ['vitruvian', 'cable', 'dumbbell', 'barbell', 'machine', 'kettlebell', 'bodyweight', 'rower'],
+  band: ['vitruvian', 'cable', 'dumbbell', 'kettlebell', 'bodyweight', 'barbell', 'machine', 'rower'],
+  dumbbell: ['dumbbell', 'kettlebell', 'vitruvian', 'cable', 'barbell', 'machine', 'bodyweight', 'rower'],
+  kettlebell: ['kettlebell', 'dumbbell', 'vitruvian', 'cable', 'barbell', 'machine', 'bodyweight', 'rower'],
+  barbell: ['barbell', 'machine', 'dumbbell', 'kettlebell', 'vitruvian', 'cable', 'bodyweight', 'rower'],
+  bodyweight: ['bodyweight', 'dumbbell', 'kettlebell', 'vitruvian', 'cable', 'barbell', 'machine', 'rower'],
+  rower: ['rower', 'bodyweight', 'kettlebell', 'dumbbell', 'vitruvian', 'cable', 'barbell', 'machine'],
+  cardioMachine: ['rower', 'bodyweight', 'kettlebell', 'dumbbell', 'vitruvian', 'cable', 'barbell', 'machine'],
+  other: ['dumbbell', 'kettlebell', 'vitruvian', 'cable', 'barbell', 'machine', 'bodyweight', 'rower'],
+  unknown: ['bodyweight', 'dumbbell', 'kettlebell', 'vitruvian', 'cable', 'barbell', 'machine', 'rower'],
 })
 
 /** Names a coach would not hand a member as a swap: camera angles, odd props, odd variants. */

@@ -14,14 +14,16 @@
 // member who picked it wants to row. Pure: no clock, no randomness, the same input gives the same
 // workout, and its id is worked out from what it was built from.
 import {
-  isMachineSlot, makeLibrary, slotEquipment, type EqClass, type ExLike, type Library, type Movement,
+  EQ_CLASSES, isMachineSlot, makeLibrary, slotEquipment, type EqClass, type ExLike, type Library, type Movement,
 } from './movement-model.ts'
 import { CLASSES_OF_CHOICE, EQUIP_CHOICES, KIT, choiceOfClass, hash, rankSubstitutes, type EquipChoice, type Kit } from './exercise-swap.ts'
-import { fitMinutes, minutesOf, rxText, translateSlot, type Prescription, type RoutineLike, type Slot } from './prescription.ts'
-import { bucketOf, collectionOf } from './routine-tags.js'
+import { fitMinutes, minutesOf, rxText, toleranceOf, translateSlot, type Prescription, type RoutineLike, type Slot } from './prescription.ts'
+import { collectionOf } from './routine-tags.js'
+import { HOWS, HOW_LABEL, cleanHow, formatOf, formatWorkout, type How } from './workout-format.ts'
 
-export { EQUIP_CHOICES, KIT, type EquipChoice, type Kit }
-export const MINUTE_CHOICES = [20, 30, 45, 60] as const
+export { EQUIP_CHOICES, KIT, HOWS, HOW_LABEL, cleanHow, formatOf, type EquipChoice, type Kit, type How }
+export type { Formatted } from './workout-format.ts'
+export const MINUTE_CHOICES = [15, 20, 30, 45, 60] as const
 
 /** The catalogue id of the rower (catalogue "rowing (with rowing machine)"). */
 export const ROWER_ID = '1161'
@@ -29,6 +31,96 @@ export const ROWER_ID = '1161'
 /** The words a variant's name carries, by choice (names are the coach's, in English, like his routines). */
 export const CHOICE_LABEL: Readonly<Record<EquipChoice, string>> = Object.freeze({ vitruvian: 'Vitruvian', weights: 'Weights', bodyweight: 'Bodyweight', rowing: 'Rowing' })
 export const KIT_LABEL: Readonly<Record<Kit, string>> = Object.freeze({ pullupBar: 'Pull-up bar' })
+
+/** "With" (owner, 2026-12-18), apart from "How?": No equipment (body weight; a pull-up bar only with
+ *  the kit flag), Vitruvian only (all loaded work on the machine), My presets (the coach's own kit for
+ *  the step, defaultKit). */
+export const WITHS = ['none', 'vitruvian', 'presets'] as const
+export type With = (typeof WITHS)[number]
+export const WITH_LABEL: Readonly<Record<With, string>> = Object.freeze({ none: 'No equipment', vitruvian: 'Vitruvian only', presets: '' })
+const cleanWith = (v: unknown): With | null => (typeof v === 'string' && (WITHS as readonly string[]).includes(v) ? v as With : null)
+
+/** "Where are you?" (owner, 2026-12-18; no longer asked by the picker, kept for the engine). */
+export const WHERES = ['gym', 'studio', 'home'] as const
+export type Where = (typeof WHERES)[number]
+export const WHERE_LABEL: Readonly<Record<Where, string>> = Object.freeze({ gym: 'Gym', studio: 'Studio', home: 'Home' })
+/** What each place has. A gym: everything but the Vitruvian; the studio: the Vitruvian, the rower,
+ *  bells and body weight (more when the coach's saved Studio versions use more); home: bells and body
+ *  weight, a pull-up bar only when the member says so (`kit`). */
+export const WHERE_CLASSES: Readonly<Record<Where, readonly EqClass[]>> = Object.freeze({
+  gym: ['barbell', 'dumbbell', 'kettlebell', 'cable', 'machine', 'bodyweight', 'rower', 'cardioMachine', 'band'],
+  studio: ['vitruvian', 'rower', 'kettlebell', 'dumbbell', 'bodyweight'],
+  home: ['dumbbell', 'kettlebell', 'bodyweight'],
+})
+const WHERE_KIT: Readonly<Record<Where, readonly Kit[]>> = Object.freeze({ gym: ['pullupBar'], studio: [], home: [] })
+
+export interface WhereKit {
+  where: Where
+  /** The equipment classes there. */
+  classes: EqClass[]
+  /** The picker's choices they come to (for the name and continuity). */
+  equipment: EquipChoice[]
+  kit: Kit[]
+  /** Classes and kit read from the coach's saved versions for that place (the studio). */
+  inferred: EqClass[]
+}
+
+/** A saved version for a place: its continuity says so, or its name has the place ("… · Studio · 45 min"). */
+const isFor = (rt: RoutineLike, where: Where) =>
+  (rt.continuity as { where?: unknown } | undefined)?.where === where
+  || String(rt.name ?? '').split(SEP).some(seg => seg.trim().toLowerCase() === where)
+
+/** The equipment classes and kit some routines use (body weight always). */
+function kitOf(rts: readonly RoutineLike[], lib: Library): { classes: Set<EqClass>, kit: Set<Kit> } {
+  const classes = new Set<EqClass>(['bodyweight'])
+  const kit = new Set<Kit>()
+  for (const rt of rts) {
+    for (const s of rt.ex ?? []) {
+      if (!s || s.id == null) continue
+      const m = lib.movement(String(s.id))
+      if (m?.needsBar) kit.add('pullupBar')
+      if (!isMachineSlot(s) && alwaysKept(m)) continue
+      const eq = slotEquipment(s, m)
+      if (eq === 'unknown' || eq === 'other') continue
+      classes.add(eq)
+    }
+  }
+  return { classes, kit }
+}
+
+/**
+ * My presets (owner, 2026-12-18): the kit a step is done with when nothing else is said. What the
+ * coach's saved Studio version of the step uses, else his other saved versions of it, else the
+ * step's own routine.
+ */
+export function defaultKit(workout: RoutineLike, saved: readonly RoutineLike[], exercises: readonly ExLike[]): { classes: EqClass[], kit: Kit[], from: 'studio' | 'saved' | 'routine' } {
+  const lib = makeLibrary(exercises)
+  const others = saved.filter(rt => String(rt.id) !== String(workout.id))
+  const studio = others.filter(rt => isFor(rt, 'studio'))
+  // His own versions, not ones Pick for me built (they carry `continuity`).
+  const coach = others.filter(rt => !rt.continuity)
+  const use = studio.length ? studio : coach.length ? coach : [workout]
+  const found = kitOf(use, lib)
+  return { classes: EQ_CLASSES.filter(c => found.classes.has(c)), kit: KIT.filter(k => found.kit.has(k)), from: studio.length ? 'studio' : coach.length ? 'saved' : 'routine' }
+}
+
+/**
+ * What a place has. The studio also has whatever the coach's saved Studio versions use (a bike, a
+ * band, a medicine ball, a pull-up bar), read from their slots; `exercises` to read them by.
+ */
+export function resolveWhere(where: Where, savedVersions: readonly RoutineLike[] = [], exercises: readonly ExLike[] = []): WhereKit {
+  const classes = new Set<EqClass>(WHERE_CLASSES[where] ?? [])
+  const kit = new Set<Kit>(WHERE_KIT[where] ?? [])
+  const inferred = new Set<EqClass>()
+  if (where === 'studio' && savedVersions.length && exercises.length) {
+    const found = kitOf(savedVersions.filter(rt => isFor(rt, where)), makeLibrary(exercises))
+    for (const k of found.kit) kit.add(k)
+    for (const c of found.classes) { if (!classes.has(c)) inferred.add(c); classes.add(c) }
+  }
+  const list = EQ_CLASSES.filter(c => classes.has(c))
+  const equipment = EQUIP_CHOICES.filter(c => CLASSES_OF_CHOICE[c].some(k => classes.has(k)))
+  return { where, classes: list, equipment, kit: KIT.filter(k => kit.has(k)), inferred: EQ_CLASSES.filter(c => inferred.has(c)) }
+}
 
 /** Where a variant came from, for the program to count it as the same step. */
 export interface Continuity {
@@ -42,6 +134,10 @@ export interface Continuity {
   kit: Kit[]
   /** Built for a group (a class): at most one Vitruvian station per circuit. */
   group: boolean
+  /** The place and the format picked ("Where are you?", "How?"), when they were. */
+  where?: Where
+  how?: How
+  with?: With
   minutes: number
 }
 
@@ -70,8 +166,17 @@ export interface Variant {
 }
 
 export interface BuildOptions {
-  equipment: readonly EquipChoice[]
+  /** The choices picked. With `where`, they narrow what the place has (empty: all of it). */
+  equipment?: readonly EquipChoice[]
   minutes: number
+  /** "Where are you?": what the place has (resolveWhere), `saved` the coach's versions to read the studio from. */
+  where?: Where
+  saved?: readonly RoutineLike[]
+  /** "How?": 'sets' keeps the structure ('regular' reads as it);
+   *  'superset', 'amrap', 'emom', 'timed' redo it; 'free' builds nothing (null). */
+  how?: How | 'regular'
+  /** "With": 'none', 'vitruvian' or 'presets'. Absent: `equipment` when given, else 'presets'. */
+  with?: With
   /** Kit at hand besides the equipment (KIT): ['pullupBar']. Absent: none. */
   kit?: readonly Kit[]
   /**
@@ -93,15 +198,23 @@ export interface BuildOptions {
 
 const SEP = ' · '
 /** Name parts a variant replaces: an equipment, a place or a length. */
-const NAME_NOISE = /^(vitruvian|weights?|bodyweight|body weight|rowing|dumbbells?|kettlebells?|barbell|pull-?up bar|studio|home|gym|\d{1,3}\s*min)$/i
+const NAME_NOISE = /^(vitruvian|vitruvian only|weights?|bodyweight|body weight|no equipment|rowing|dumbbells?|kettlebells?|barbell|pull-?up bar|studio|home|gym|regular|sets|supersets?|amrap|emom|timed|\d{1,3}\s*min)$/i
 /** A name part made only of those, joined by "+" ("Weights + Rowing"). */
 const isNoise = (seg: string) => seg.split('+').every(p => NAME_NOISE.test(p.trim()))
 
 /** "Starting Strength B · Studio · 45 min" + Bodyweight, 30 → "Starting Strength B · Bodyweight · 30 min". */
-export function variantName(name: string, equipment: readonly EquipChoice[], minutes: number, kit: readonly Kit[] = []): string {
+export function variantName(name: string, equipment: readonly EquipChoice[], minutes: number, kit: readonly Kit[] = [], place?: { where?: Where, how?: How, with?: With }): string {
   const kept = String(name || '').split(SEP).map(s => s.trim()).filter(s => s && !isNoise(s))
-  const label = [...EQUIP_CHOICES.filter(c => equipment.includes(c)).map(c => CHOICE_LABEL[c]), ...KIT.filter(k => kit.includes(k)).map(k => KIT_LABEL[k])].join(' + ')
-  return [...(kept.length ? kept : ['Workout']), label, `${minutes} min`].filter(Boolean).join(SEP)
+  // A place speaks for its equipment ("Gym"); else the choices ("Weights + Rowing"). A kit the place
+  // has anyway (a gym's bar) is not repeated.
+  const where = place?.where
+  const kitLabels = KIT.filter(k => kit.includes(k) && !(where && WHERE_KIT[where].includes(k))).map(k => KIT_LABEL[k])
+  const label = [...(where ? [WHERE_LABEL[where]] : EQUIP_CHOICES.filter(c => equipment.includes(c)).map(c => CHOICE_LABEL[c])), ...kitLabels].join(' + ')
+  const how = place?.how ? HOW_LABEL[place.how] : ''
+  // No equipment and Vitruvian only say what is used; the choice is not said twice.
+  const w = place?.with && place.with !== 'presets' ? WITH_LABEL[place.with] : ''
+  const say = w ? [w, ...kitLabels].join(' + ') : label
+  return [...(kept.length ? kept : ['Workout']), say, how, `${minutes} min`].filter(Boolean).join(SEP)
 }
 
 /** The classes a set of choices allows. */
@@ -160,22 +273,53 @@ export function equipmentTags(rt: RoutineLike | null | undefined, exercises: rea
 const inClock = (s: Slot) => !!s.sg && !!s.sgCircuit && typeof s.sgCircuit === 'object'
 
 /** The workout redone for the equipment and the time picked. */
-export function buildVariant(workout: RoutineLike, opts: BuildOptions): Variant {
+export function buildVariant(workout: RoutineLike, opts: BuildOptions): Variant | null {
+  const how: How = cleanHow(opts.how)
+  // Free reign: an open session, nothing to build.
+  if (how === 'free') return null
   const lib = makeLibrary(opts.exercises)
-  const equipment = cleanChoices(opts.equipment)
-  const allowed = allowedClasses(equipment)
-  const kit = cleanKit(opts.kit)
+  const picked = cleanChoices(opts.equipment)
+  const place = opts.where && (WHERES as readonly string[]).includes(opts.where) ? resolveWhere(opts.where, opts.saved ?? [], opts.exercises) : null
+  // What is at hand: No equipment and Vitruvian only say it; else a place, else the choices, else
+  // My presets (defaultKit).
+  const withIs: With | null = cleanWith(opts.with) ?? (place || picked.length ? null : 'presets')
+  const auto = withIs === 'presets' ? defaultKit(workout, opts.saved ?? [], opts.exercises) : null
+  let allowed = withIs === 'none' ? new Set<EqClass>(['bodyweight'])
+    : withIs === 'vitruvian' ? new Set<EqClass>(['vitruvian'])
+      : place ? new Set<EqClass>(place.classes)
+        : auto ? new Set<EqClass>(auto.classes)
+          : allowedClasses(picked)
+  if (place && picked.length && !withIs) {
+    const narrowed = new Set([...allowed].filter(c => allowedClasses(picked).has(c) || c === 'bodyweight'))
+    if ([...narrowed].some(c => c !== 'bodyweight')) allowed = narrowed
+  }
+  const equipment = withIs === 'none' ? ['bodyweight' as EquipChoice] : withIs === 'vitruvian' ? ['vitruvian' as EquipChoice]
+    : place || auto ? EQUIP_CHOICES.filter(c => CLASSES_OF_CHOICE[c].some(k => allowed.has(k))) : picked
+  // The pull-up bar: with the flag, at a gym, or when the step's own kit has one (never for No equipment unless flagged).
+  const kit = KIT.filter(k => cleanKit(opts.kit).includes(k) || !!place?.kit.includes(k) || !!auto?.kit.includes(k))
   const kitSet = new Set<Kit>(kit)
-  const group = opts.group ?? isGroupWorkout(workout)
+  // One Vitruvian station per circuit is a class's rule; a format redone for one person is not a class.
+  // Vitruvian only is one person on the machine.
+  const group = how === 'sets' && withIs !== 'vitruvian' ? opts.group ?? isGroupWorkout(workout) : false
+  // The rower takes a conditioning station only when Rowing was picked, not because the place has one.
+  const rowing = picked.includes('rowing') && allowed.has('rower')
+  // A gym's cable stack runs any cable exercise, the Vitruvian's too: same exercise, no machine settings.
+  const onStack = allowed.has('cable') && !allowed.has('vitruvian')
   const bodyweightAlways = opts.bodyweightAlways !== false
   const fallback = new Set<EqClass>(bodyweightAlways ? ['bodyweight'] : [])
   const can = (eq: EqClass) => allowed.has(eq) || fallback.has(eq)
   const src: Slot[] = (workout.ex ?? []).filter((s): s is Slot => !!s && s.id != null).map(s => ({ ...s, id: String(s.id) }))
   const moves = src.map(moveOfSlot(lib))
   // Which slots stay: the member can do them as they are.
+  const toStack = new Set<number>()
   const keep = src.map((s, i) => {
     const m = moves[i] ?? null
-    if (isMachineSlot(s)) return allowed.has('vitruvian')
+    if (isMachineSlot(s)) {
+      if (allowed.has('vitruvian')) return true
+      if (onStack && m) toStack.add(i)
+      return false
+    }
+    if (onStack && m?.eq === 'vitruvian') return true
     // No bar: a pull-up (or anything that hangs from one) goes to a bar-free pull.
     if (m?.needsBar && !kitSet.has('pullupBar')) return false
     if (alwaysKept(m)) return true
@@ -183,7 +327,7 @@ export function buildVariant(workout: RoutineLike, opts: BuildOptions): Variant 
   })
   // Rowing picked: the rower takes the first conditioning station of each block it is not in yet.
   const rowHere = new Set<number>()
-  if (allowed.has('rower') && lib.movement(ROWER_ID)) {
+  if (rowing && lib.movement(ROWER_ID)) {
     const seenBlocks = new Set<string>()
     src.forEach((s, i) => {
       const m = moves[i]
@@ -212,6 +356,13 @@ export function buildVariant(workout: RoutineLike, opts: BuildOptions): Variant 
   const out: Slot[] = src.map((s, i) => {
     const m = moves[i] ?? null
     if (keep[i] || !m) return { ...s }
+    if (toStack.has(i)) {
+      // The same exercise on the gym's cable stack: the machine settings off, a weight to choose.
+      const { slot, rx } = translateSlot(s, m, { ...m, eq: 'cable' }, { inClock: inClock(s) })
+      used.add(m.id)
+      swaps.push({ index: i, fromId: s.id, toId: m.id, from: m.name, to: m.name, reason: 'equipment', rx, text: `${m.name} → on the cable stack, ${rxText(rx)}` })
+      return slot
+    }
     const pick = rowHere.has(i)
       ? lib.movement(ROWER_ID)
       : rankSubstitutes(m, lib, { allowed: group && onMachine.has(blockOf(s, i)) ? offMachine : allowed, fallback, avoid: used, seed: opts.seed, kit: kitSet })[0]?.m ?? null
@@ -227,15 +378,24 @@ export function buildVariant(workout: RoutineLike, opts: BuildOptions): Variant 
   })
   // Rowing picked and still no rower: a 5-minute row opens the session.
   let ex = out
-  const opening = allowed.has('rower') && lib.movement(ROWER_ID) && !out.some(s => String(s.id) === ROWER_ID)
+  const opening = rowing && lib.movement(ROWER_ID) && !out.some(s => String(s.id) === ROWER_ID)
   if (opening) {
     const row: Slot = { id: ROWER_ID, sets: 1, mode: 'cardio', min: 5 }
     ex = [row, ...out]
     for (const sw of swaps) sw.index += 1
     swaps.unshift({ index: 0, fromId: '', toId: ROWER_ID, from: '', to: lib.movement(ROWER_ID)?.name ?? 'row', reason: 'added', rx: { sets: 1, min: 5, load: 'none' }, text: 'Opening row, 1 × 5 min' })
   }
-  // The time.
-  const fit = fitMinutes(ex, opts.minutes, moveOfSlot(lib))
+  // The format, then the time.
+  const fmt = formatWorkout(ex, how, opts.minutes, moveOfSlot(lib))
+  const fitted = fitMinutes(fmt.ex, opts.minutes, moveOfSlot(lib))
+  // An EMOM's rows follow its count after fitting (whole rounds of its stations).
+  for (const s of fitted.ex) {
+    const c = s.sgCircuit as { mode?: unknown, count?: unknown } | undefined
+    if (c?.mode !== 'emom') continue
+    const n = fitted.ex.filter(o => o.sg === s.sg).length
+    s.sets = Math.max(1, Math.ceil((Number(c.count) || n) / n))
+  }
+  const fit = { ...fitted, from: fitted.from.map(j => fmt.from[j] ?? -1), dropped: [...fmt.dropped, ...fitted.dropped] }
   // Swaps of slots left out go; the rest point at their slot's new place.
   const kept: Swap[] = []
   for (const sw of swaps) {
@@ -254,16 +414,19 @@ export function buildVariant(workout: RoutineLike, opts: BuildOptions): Variant 
     equipment,
     kit,
     group,
+    ...(place ? { where: place.where } : {}),
+    ...(opts.how != null ? { how } : {}),
+    ...(withIs ? { with: withIs } : {}),
     minutes: opts.minutes,
   }
   // Not inherited: the source's own tags, folder and id, its sync stamp (the store stamps a save)
   // and its origin (a copy from the library or a trainer; the variant is no such copy).
   const { tags: _tags, folder: _folder, id: _id, continuity: _c, equipment: _e, kit: _k, _ts: _stamp, origin: _origin, ...rest } = workout as RoutineLike & Record<string, unknown>
-  const key = `${continuity.sourceId}|${equipment.join('+')}|${kit.join('+')}|${group ? 'group' : ''}|${opts.minutes}|${opts.seed ?? ''}`
+  const key = `${continuity.sourceId}|${equipment.join('+')}|${kit.join('+')}|${group ? 'group' : ''}|${place?.where ?? ''}|${how}|${withIs ?? ''}|${opts.minutes}|${opts.seed ?? ''}`
   const built = {
     ...rest,
     id: `pick-${continuity.sourceId}-${hash(key).toString(36)}`,
-    name: variantName(String(workout.name ?? ''), equipment, opts.minutes, kit),
+    name: variantName(String(workout.name ?? ''), auto ? [] : equipment, opts.minutes, auto ? KIT.filter(k => cleanKit(opts.kit).includes(k)) : kit, { where: place?.where, how, with: withIs ?? undefined }),
     ex: fit.ex,
     continuity,
   }
@@ -326,7 +489,12 @@ export interface PickInput {
   routines: readonly SavedRoutine[]
   /** The person's logged workouts, any order. */
   history: readonly DoneLike[]
-  equipment: readonly EquipChoice[]
+  /** Choices picked (older picker); with none and no `with`, My presets. */
+  equipment?: readonly EquipChoice[]
+  /** "How?" (buildVariant `how`), default 'sets'. */
+  how?: How | 'regular'
+  /** "With" (buildVariant `with`). */
+  with?: With
   /** Kit at hand (KIT): ['pullupBar']. Absent: none. */
   kit?: readonly Kit[]
   /** Trained by a group (buildVariant `group`). Absent: a class by its name. */
@@ -342,8 +510,9 @@ export interface Pick {
   stepIndex: number
   workout: RoutineLike
   /** 'saved': a saved version fits as it is; 'scaled': a saved version that fits the equipment, fitted to the time;
-   *  'built': built from the step's workout; 'missing': the step's workout is not there. */
-  kind: 'saved' | 'scaled' | 'built' | 'missing'
+   *  'built': built from the step's workout; 'missing': the step's workout is not there;
+   *  'free': Free reign, an open session (an empty workout, nothing built). */
+  kind: 'saved' | 'scaled' | 'built' | 'missing' | 'free'
   /** The variant when one was made (scaled or built), with its swaps. */
   variant: Variant | null
   /** The step done last (null when nothing yet). */
@@ -415,39 +584,49 @@ export function pickFor(input: PickInput): Pick | null {
   const stepIndex = last == null ? 0 : (last + 1) % program.steps.length
   const step = program.steps[stepIndex]
   if (!step) return null
-  const equipment = cleanChoices(input.equipment)
-  const chosen = new Set(equipment)
-  const kit = cleanKit(input.kit)
-  const versions = versionsOf(step, input.routines)
-  // For a class, a saved version with two machine stations in a circuit does not fit as it is.
-  const source = input.routines.find(r => String(r.id) === step.workoutId)
-  const group = input.group ?? isGroupWorkout(source ?? null)
-  const lib = group ? makeLibrary(input.exercises) : null
+  const how = cleanHow(input.how)
   const where = last == null ? 'first step' : `after ${program.steps[last]?.label ?? program.steps[last]?.key}`
   const base = { step, stepIndex, lastStepIndex: last }
+  const label = step.label ?? step.key
+  if (how === 'free') return { ...base, workout: { id: 'free', name: HOW_LABEL.free, ex: [] }, kind: 'free', variant: null, reason: `${label} (${where}): free reign, an open session` }
+  const picked = cleanChoices(input.equipment)
+  const versions = versionsOf(step, input.routines)
+  const own = input.routines.find(r => String(r.id) === step.workoutId)
+  // What is at hand: No equipment and Vitruvian only say so, else the choices, else My presets.
+  const withIs: With | null = cleanWith(input.with) ?? (picked.length ? null : 'presets')
+  const auto = withIs === 'presets' && own ? defaultKit(own, versions, input.exercises) : null
+  const equipment: EquipChoice[] = withIs === 'none' ? ['bodyweight'] : withIs === 'vitruvian' ? ['vitruvian']
+    : auto ? EQUIP_CHOICES.filter(c => CLASSES_OF_CHOICE[c].some(k => auto.classes.includes(k))) : picked
+  const chosen = new Set(equipment)
+  const kit = KIT.filter(k => cleanKit(input.kit).includes(k) || (!!auto && auto.kit.includes(k)))
+  // For a class, a saved version with two machine stations in a circuit does not fit as it is.
+  const group = how === 'sets' && withIs !== 'vitruvian' ? input.group ?? isGroupWorkout(own ?? null) : false
+  const lib = group ? makeLibrary(input.exercises) : null
   const fits = versions.map(rt => {
     const tags = equipmentTags(rt, input.exercises)
     const okEq = !tags.other && tags.needs.every(c => chosen.has(c)) && tags.kit.every(k => kit.includes(k))
-      && (!lib || machinesPerCircuit(rt, lib) <= 1)
+      && (!lib || machinesPerCircuit(rt, lib) <= 1) && formatOf(rt) === how
     const min = minutesOf(rt.ex ?? [])
     const named = /(\d{1,3})\s*min\b/i.exec(String(rt.name ?? ''))
     const minutes = named ? Number(named[1]) : min
     // How much of today's pick it uses: a Vitruvian day on a Vitruvian version, not a push-up one.
     const uses = tags.needs.filter(c => chosen.has(c)).length
-    return { rt, okEq, sameTime: bucketOf(minutes) === bucketOf(input.minutes), uses, minutes }
+    return { rt, okEq, sameTime: Math.abs(minutes - input.minutes) <= toleranceOf(input.minutes), uses, minutes }
   })
   const byUse = (a: { uses: number }, b: { uses: number }) => b.uses - a.uses
   const exact = fits.filter(f => f.okEq && f.sameTime).sort(byUse)[0]
-  if (exact) return { ...base, workout: exact.rt, kind: 'saved', variant: null, reason: `${step.label ?? step.key} (${where}): saved version "${exact.rt.name}" fits` }
+  if (exact) return { ...base, workout: exact.rt, kind: 'saved', variant: null, reason: `${label} (${where}): saved version "${exact.rt.name}" fits` }
+  const common = { kit, group, minutes: input.minutes, exercises: input.exercises, step: step.key, programId: program.id, bodyweightAlways: input.bodyweightAlways, seed: input.seed, saved: versions }
   const eqOnly = fits.filter(f => f.okEq).sort(byUse)[0]
   if (eqOnly) {
-    const v = buildVariant(eqOnly.rt, { equipment, kit, group, minutes: input.minutes, exercises: input.exercises, step: step.key, programId: program.id, bodyweightAlways: input.bodyweightAlways, seed: input.seed })
-    v.continuity.sourceId = step.workoutId
-    v.workout.continuity.sourceId = step.workoutId
-    return { ...base, workout: v.workout, kind: 'scaled', variant: v, reason: `${step.label ?? step.key} (${where}): saved version "${eqOnly.rt.name}" fitted to ${input.minutes} min` }
+    // Its own structure (already in the format asked for), fitted to the time.
+    const v = buildVariant(eqOnly.rt, { ...common, equipment, how: 'sets' }) as Variant
+    const continuity: Continuity = { ...v.continuity, sourceId: step.workoutId, ...(input.how != null ? { how } : {}), ...(withIs ? { with: withIs } : {}) }
+    v.continuity = continuity
+    v.workout.continuity = continuity
+    return { ...base, workout: v.workout, kind: 'scaled', variant: v, reason: `${label} (${where}): saved version "${eqOnly.rt.name}" fitted to ${input.minutes} min` }
   }
-  const own = input.routines.find(r => String(r.id) === step.workoutId)
-  if (!own) return { ...base, workout: { id: step.workoutId, name: step.label ?? step.key, ex: [] }, kind: 'missing', variant: null, reason: `${step.label ?? step.key}: its workout is not there` }
-  const v = buildVariant(own, { equipment, kit, group, minutes: input.minutes, exercises: input.exercises, step: step.key, programId: program.id, bodyweightAlways: input.bodyweightAlways, seed: input.seed })
-  return { ...base, workout: v.workout, kind: 'built', variant: v, reason: `${step.label ?? step.key} (${where}): built from "${own.name}" for ${variantName('', equipment, input.minutes, kit).replace(/^Workout · /, '')}` }
+  if (!own) return { ...base, workout: { id: step.workoutId, name: label, ex: [] }, kind: 'missing', variant: null, reason: `${label}: its workout is not there` }
+  const v = buildVariant(own, { ...common, equipment: picked, how, ...(withIs ? { with: withIs } : {}) }) as Variant
+  return { ...base, workout: v.workout, kind: 'built', variant: v, reason: `${label} (${where}): built from "${own.name}" as "${v.workout.name}"` }
 }

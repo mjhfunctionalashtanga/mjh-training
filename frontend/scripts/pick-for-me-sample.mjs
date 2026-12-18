@@ -8,7 +8,7 @@
 import { EXDB } from '../src/lib/exercises-data.js'
 import { buildVariant, isGroupWorkout, MINUTE_CHOICES } from '../src/lib/pick-for-me.ts'
 import { makeLibrary } from '../src/lib/movement-model.ts'
-import { SAMPLES, PICKS } from '../src/lib/pick-for-me-samples.test-helper.js'
+import { SAMPLES, PICKS, STRENGTH_DAY as STRENGTH, UPPER_DAY as UPPER, GLUTE_DAY as GLUTES, CLASS_DAY as CLASS } from '../src/lib/pick-for-me-samples.test-helper.js'
 
 const all = process.argv.includes('--all')
 const md = process.argv.includes('--md')
@@ -25,10 +25,18 @@ const labelOf = r => `${r.equipment.join(' + ')}${r.kit?.length ? ' + pull-up ba
 const out = []
 const say = s => out.push(s)
 
+const clockLine = s => {
+  const c = s.sgCircuit
+  if (!c || s !== s) return ''
+  if (c.mode === 'amrap') return `  {AMRAP ${c.cap / 60} min}`
+  if (c.mode === 'emom') return `  {EMOM ${c.count} min}`
+  if (c.mode === 'intervals') return `  {${c.work}/${c.rest} s × ${c.rounds}${c.after ? `, ${c.after} s after` : ''}}`
+  return ''
+}
 const slotLine = s => {
   const rx = s.mode === 'time' ? `${s.sets ?? 1} × ${s.sec} s` : s.mode === 'cardio' ? `${s.sets ?? 1} × ${s.min} min` : `${s.sets ?? 1} × ${s.vitruvian?.reps && !s.reps ? s.vitruvian.reps : s.reps ?? '?'}`
   const side = s.side ? ' (per side total)' : ''
-  const where = s.sg ? `[${s.sgName || s.sg}${s.sgCircuit?.rounds ? `, ${s.sgCircuit.rounds} rounds` : ''}] ` : ''
+  const where = s.sg ? `[${s.sgName || s.sg}${s.sgCircuit?.rounds && s.sgCircuit.mode === 'circuit' ? `, ${s.sgCircuit.rounds} rounds` : ''}${s.sgRest && !s.sgCircuit ? `, rest ${s.sgRest} s` : ''}] ` : ''
   const vit = s.vitruvian ? ` · Vitruvian ${s.vitruvian.mode}` : ''
   const tempo = s.tempo ? ` · tempo ${s.tempo}` : ''
   return `${where}${nm(s.id)}: ${rx}${side}${vit}${tempo}`
@@ -66,5 +74,19 @@ for (const w of SAMPLES) {
     })
     say(md ? `| ${labelOf(run)} | ${cells.join(' | ')} |` : `  ${labelOf(run).padEnd(34)} ${cells.join('  |  ')}`)
   }
+}
+// How × With × Duration: the workout restructured, in full.
+const COMBOS = [
+  [STRENGTH, 'superset', 'presets', 45], [UPPER, 'superset', 'vitruvian', 30], [STRENGTH, 'amrap', 'none', 20],
+  [GLUTES, 'emom', 'presets', 30], [CLASS, 'timed', 'none', 45], [UPPER, 'sets', 'none', 15],
+]
+say(md ? '\n## How × With × Duration\n' : '\n\n##### How × With × Duration')
+for (const [w, how, wi, minutes] of COMBOS) {
+  const v = buildVariant(w, { how, with: wi, minutes, exercises: EXDB })
+  say(md ? `\n**${v.workout.name}** (from "${w.name}": how ${how}, with ${wi}; ${v.minutes.before} → ${v.minutes.after} min, ${v.minutes.fit})\n` : `\n--- ${v.workout.name}  (how ${how}, with ${wi}; ${v.minutes.before} → ${v.minutes.after} min, ${v.minutes.fit})`)
+  if (md) say('```')
+  for (const s of v.workout.ex) say(`  ${slotLine(s)}${clockLine(s)}`)
+  if (v.dropped.length) say(`  dropped to fit: ${v.dropped.map(nm).join(', ')}`)
+  if (md) say('```')
 }
 console.log(out.join('\n'))
