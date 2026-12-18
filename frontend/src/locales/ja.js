@@ -6140,6 +6140,7 @@ export default {
   "No class matches that.": "該当するクラスはありません。",
   "Circuit {0} of {1}": "サーキット {0}/{1}",
   "Next circuit": "次のサーキット",
+  "No machine in this part.": "このパートではマシンを使いません。",
   "{0} supersets": "スーパーセット {0} 組",
   "Vitruvian only": "Vitruvian のみ",
   "Guest sets are not saved. Make an account to keep these.": "ゲストのセットは保存されません。残すにはアカウントを作成してください。",

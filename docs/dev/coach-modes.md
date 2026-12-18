@@ -125,8 +125,28 @@ where }` (additive; "Change tags" in the preview). Each tag set by hand wins.
   station beside the circuit's machine slot). A plain machine slot: its sets, taking turns (Partner),
   "Exercise 2 of 4". Next circuit / Next exercise moves on with the same people; with Auto a plain
   exercise moves on by itself once everyone's sets are in, a circuit waits for its stations and the
-  tap, as a class does. Plain slots the machine does not run, and circuits with no machine slot, are
-  left out (as Solo leaves them). **Train together with <name>** also
+  tap, as a class does.
+  **Stations-only parts** (owner 2026-12-18, "stations-only step"): nothing is left out. A circuit
+  with no machine slot is one part with its stations and rounds; plain slots the machine does not
+  run, one after the other (a plain superset's together, keeping its name), are one part of their
+  stations, each with its own sets and reps or time. Such a part has no machine slot (`stationsOnly`,
+  slot -1, no exercise): the trainer shows its stations ("No machine in this part.", its rounds, who
+  is training) and the part bar's Next; no exercise or weight loads, the Set card and Start are
+  hidden, `start()` refuses (a tap, a voice "start set" and Auto's grab alike), Auto is not offered
+  there and its chain ends on reaching one (no rest, no "Lift to start"), and Connect is untouched.
+  Start training on a stations-only first part keeps the people (`held`, no rotation: there is
+  nothing to take turns on); a machine part finishing into one ends its rotation and keeps its
+  people; Next out of it starts the next machine part's rotation with them. Done ends a last one.
+  Labels count by kind: "Circuit 2 of 3" among the routine's circuits (with or without the
+  machine; a routine with one circuit shows its name), "Exercise 1 of 2" among its plain machine
+  exercises, an unnamed plain group before anything on the machine is "Warm-up", any other is its
+  name or its exercises. Next says Next circuit when a circuit comes next, else Next exercise.
+  Not logged: a stations-only part's stations are shown, not ticked, so nothing is saved for them
+  (class circuit stations are still logged when ticked on the rotation board). The live session
+  gets the part (routine name, "Warm-up" or the circuit, its name) and its stations in `cls`; its
+  line on the TV still says "Circuit n of N" counting every part (`classLine`), and the studio
+  people are not published during such a part (no rotation): both left for later.
+  **Train together with <name>** also
   hands `withMe: true`: you are picked first, then them, so Start is the only tap left. It never
   connects and never starts a set; the safety flow is untouched. Test: `VitruvianTrainer.handoff.test.jsx`.
 

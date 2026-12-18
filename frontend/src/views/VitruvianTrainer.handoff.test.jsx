@@ -152,9 +152,9 @@ describe('a routine handed over from Coach mode', () => {
     const group = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Group circuit')
     expect(group.getAttribute('aria-pressed')).toBe('true')
     await click('[data-together-start]')
-    // The warm-up's other slot is everyone's station; its plain slot (no machine) is left out, as in Solo.
+    // The warm-up's other slot is everyone's station; its plain slot (no machine) comes after it, as a stations-only part.
     expect(host.querySelectorAll('[data-station^="u1:"]')).toHaveLength(1)
-    expect($('[data-next-circuit]')).toBeNull()
+    expect($('[data-next-circuit]').textContent).toBe('Next exercise')
     expect(fake.command.landed).toEqual([])
   })
 
@@ -178,10 +178,18 @@ describe('a routine handed over from Coach mode', () => {
     handToTrainer({ routineId: 'sam-45', person: { name: 'Sam' }, withMe: true })
     await mount()
     await tick(20)
+    // The plain warm-up first: its stations, no set, no weight; Start training keeps the people.
+    expect($('[data-class-part]').textContent).toContain('Warm-up')
+    expect($('[data-stations-only]')).not.toBeNull()
+    expect($('[data-kg]')).toBeNull()
+    expect($('[data-start]')).toBeNull()
+    await click('[data-together-start]')
+    expect($('[data-together-start]')).toBeNull()
+    expect($('[data-stations-only-note]').textContent).toContain('Sam')
+    await click('[data-next-circuit]')
     expect($('[data-class-part]').textContent).toContain('Circuit 1 of 3')
     expect($('[data-class-part]').textContent).toContain('Warm up')
     expect($('[data-kg]').textContent).toBe('5')
-    await click('[data-together-start]')
     const stationsOf = () => [...host.querySelectorAll('[data-station^="u1:"]')].length
     expect(stationsOf()).toBe(3)
     expect([...host.querySelectorAll('[data-board-row]')].map(r => r.textContent).join(' ')).toContain('0 of 3')
@@ -223,6 +231,15 @@ describe('a routine handed over from Coach mode', () => {
     expect($('[data-on-now]').textContent).toBe('On now: Sam')
     await liftASet()
     await tick(50)
+    // The plain slot with no machine between them: its stations, and Auto stops there (no Lift to start).
+    expect($('[data-stations-only-row="0001"]').textContent).toContain('3 × 12')
+    expect($('[data-on-now]')).toBeNull()
+    const landed = fake.command.landed.length
+    await tick(5000)
+    expect($('[data-lift-to-start]')).toBeNull()
+    expect($('[data-auto]')).toBeNull()
+    expect(fake.command.landed.length).toBe(landed)
+    await click('[data-next-circuit]')
     expect($('[data-class-part]').textContent).toContain('Exercise 2 of 2')
     expect($('[data-on-now]').textContent).toBe('On now: Me')
     expect($('[data-kg]').textContent).toBe('8.5')
@@ -247,7 +264,8 @@ describe('a routine handed over from Coach mode', () => {
     await tick(50)
     await liftASet()
     await tick(50)
-    expect($('[data-class-part]').textContent).toContain('Circuit 2 of 2')
+    // The routine's one circuit: its name (counted among circuits, not among all parts).
+    expect($('[data-class-part]').textContent).toContain('Finisher')
     expect($('[data-kg]').textContent).toBe('9')
     expect(host.querySelectorAll('[data-station^="u1:"]')).toHaveLength(1)
     expect([...host.querySelectorAll('[data-board-row]')].map(r => r.textContent).join(' ')).toContain('0 of 2')
@@ -294,9 +312,55 @@ describe('a routine handed over from Coach mode', () => {
     await tick(50)
     expect($('[data-class-part]').textContent).toContain('Exercise 1 of 2')
     await click('[data-next-circuit]')
+    expect($('[data-stations-only]')).not.toBeNull()
+    await click('[data-next-circuit]')
     expect($('[data-class-part]').textContent).toContain('Exercise 2 of 2')
     expect($('[data-kg]').textContent).toBe('8.5')
     expect($('[data-on-now]').textContent).toBe('On now: Me')
+  }, 40_000)
+
+  it('Train together: a plain warm-up (stations only) connected with Auto on arms nothing; Next goes to the machine circuit', async () => {
+    const cfg = { mode: 'circuit', rounds: 2, gap: 0 }
+    const client = { id: 'sam-wu', name: 'Sam · Warm-up first', ex: [
+      { id: '0002', sets: 1, mode: 'time', sec: 180 },
+      { id: '0003', sets: 2, reps: 10 },
+      { id: '0004', sets: 3, reps: 12, sg: 'a', sgName: 'Glutes', sgCircuit: cfg },
+      { id: '0005', sets: 3, reps: 10, sg: 'a', sgName: 'Glutes', sgCircuit: cfg },
+      { id: '0861', sets: 2, reps: 8, vitruvian: vit(7.5), sg: 'b', sgName: 'Back', sgCircuit: cfg },
+      { id: '0001', sets: 2, mode: 'time', sec: 40, sg: 'b', sgName: 'Back', sgCircuit: cfg },
+    ] }
+    useStore.getState().update(s => { s.routines = [studio, plain, client] })
+    handToTrainer({ routineId: 'sam-wu', person: { name: 'Sam' }, withMe: true })
+    await mount()
+    await tick(20)
+    await click('[data-connect]')
+    await tick(100)
+    expect($('[data-class-part]').textContent).toContain('Warm-up')
+    expect($('[data-stations-only-row="0002"]').textContent).toContain('180 s')
+    expect($('[data-stations-only-row="0003"]').textContent).toContain('2 × 10')
+    await click('[data-together-start]')
+    const landed = fake.command.landed.length
+    await tick(5000)
+    expect($('[data-start]')).toBeNull()
+    expect($('[data-lift-to-start]')).toBeNull()
+    expect($('[data-auto]')).toBeNull()
+    expect(fake.command.landed.length).toBe(landed)
+    // The circuit with no machine: its stations and rounds, still nothing on the machine.
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('Circuit 1 of 2')
+    expect($('[data-class-part]').textContent).toContain('Glutes')
+    expect($('[data-stations-only-note]').textContent).toContain('2 rounds')
+    expect($('[data-next-circuit]').textContent).toBe('Next circuit')
+    await tick(3000)
+    expect($('[data-lift-to-start]')).toBeNull()
+    expect(fake.command.landed.length).toBe(landed)
+    // The machine circuit: the same two people, its station, the slot's weight.
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('Circuit 2 of 2')
+    expect($('[data-kg]').textContent).toBe('7.5')
+    expect(host.querySelectorAll('[data-board-row]')).toHaveLength(2)
+    expect(host.querySelectorAll('[data-station^="u1:"]')).toHaveLength(1)
+    expect($('[data-stations-only]')).toBeNull()
   }, 40_000)
 
   it('is taken once: opening the trainer again loads nothing', async () => {

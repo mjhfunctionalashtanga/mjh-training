@@ -100,16 +100,53 @@ describe('trainer classes', () => {
     ] }
     expect(classOf(rt, machine)).toBeNull()
     const plan = routinePlanOf(rt, machine)
-    expect(plan.parts.map(p => [p.name, p.slot, p.exId, p.rounds, p.stations.length, !!p.plain])).toEqual([
-      ['Warm up', 1, '0861', 3, 3, false], ['', 5, '0861', 4, 0, true], ['Strength', 6, '0862', 3, 2, false],
+    // In the routine's order, nothing left out: the plain warm-up and the circuit with no machine
+    // slot are stations-only parts (no machine slot, nothing to load).
+    expect(plan.handed).toBe(true)
+    expect(plan.parts.map(p => [p.name, p.slot, p.exId, p.rounds, p.stations.length, !!p.plain, !!p.stationsOnly])).toEqual([
+      ['', -1, '', 1, 1, false, true], ['Warm up', 1, '0861', 3, 3, false, false], ['', 5, '0861', 4, 0, true, false],
+      ['Strength', 6, '0862', 3, 2, false, false], ['Core', -1, '', 3, 2, false, true],
     ])
-    expect(plan.parts[2].stations[1]).toEqual({ id: '5', reps: 0, sec: 45 })
+    expect(plan.parts[0].stations).toEqual([{ id: 'bw', reps: 10, sec: 0, sets: 1 }])
+    expect(plan.parts[3].stations[1]).toEqual({ id: '5', reps: 0, sec: 45 })
+    // Counted by kind: the circuits among the circuits (the one with no machine too), the plain
+    // machine exercise among those; the plain group before anything on the machine is the warm-up.
+    expect(plan.parts.map(p => [p.pos.kind, p.pos.n, p.pos.of])).toEqual([
+      ['warmup', 0, 0], ['circuit', 1, 3], ['exercise', 1, 1], ['circuit', 2, 3], ['circuit', 3, 3],
+    ])
     // Two machine slots in one circuit: a part each, the stations with the first.
     const two = { id: 'p2', name: 'Two', ex: [...grp('a', 'A', cfg, '0861', ['1']), { id: '0862', sg: 'a', sgCircuit: cfg, vitruvian: { v: 1 } }] }
     expect(routinePlanOf(two, machine).parts.map(p => [p.exId, p.stations.length])).toEqual([['0861', 1], ['0862', 0]])
     expect(routinePlanOf({ id: 'n', ex: [{ id: 'bw', sets: 3 }] }, machine)).toBeNull()
+    // Nothing on the machine at all: not a plan.
+    expect(routinePlanOf({ id: 'n2', ex: [{ id: 'bw', reps: 10 }, { id: 'x', sg: 'c', sgName: 'Core', sgCircuit: cfg }, { id: 'y', sg: 'c', sgName: 'Core', sgCircuit: cfg }] }, machine)).toBeNull()
     // A cable exercise with no settings beside the circuit's machine slot stays a station.
     const cable = e => machine(e) || e.id === '1'
-    expect(routinePlanOf(rt, cable, machine).parts[0].stations.map(s => s.id)).toEqual(['1', '2', '3'])
+    expect(routinePlanOf(rt, cable, machine).parts[1].stations.map(s => s.id)).toEqual(['1', '2', '3'])
+  })
+
+  it('a client routine shaped as the real ones: plain warm-up slots, a circuit with no machine, circuits with it, a plain finish', () => {
+    const cfg = { mode: 'circuit', rounds: 3, gap: 15 }
+    const v = { v: 1, mode: 'oldSchool', reps: 12, kgPerCable: 10 }
+    const rt = { id: 'c1', name: 'Client · Day 1', ex: [
+      { id: 'w1', sets: 1, sec: 180, mode: 'time' }, { id: 'w2', sets: 1, reps: 10 }, { id: 'w3', sets: 2, sec: 15, mode: 'time' },
+      { id: 'a1', sets: 3, reps: 10, sg: 'a', sgName: 'A · Glutes', sgCircuit: cfg }, { id: 'a2', sets: 3, reps: 12, sg: 'a', sgName: 'A · Glutes', sgCircuit: cfg },
+      { id: '0861', sets: 3, reps: 12, vitruvian: v, sg: 'b', sgName: 'B · Back', sgCircuit: cfg }, { id: 'b2', sets: 3, reps: 6, sg: 'b', sgName: 'B · Back', sgCircuit: cfg },
+      { id: 'p1', sets: 2, reps: 5, sg: 's', sgName: 'Strength pair' }, { id: 'p2', sets: 2, reps: 1, sg: 's', sgName: 'Strength pair' },
+      { id: '0862', sets: 3, reps: 8, vitruvian: v },
+      { id: 'cd', sets: 1, sec: 180, mode: 'time' },
+    ] }
+    const plan = routinePlanOf(rt, machine)
+    expect(plan.parts.map(p => [p.pos.kind, p.name, p.stationsOnly ? p.stations.map(s => s.id).join('+') : p.exId, p.rounds])).toEqual([
+      ['warmup', '', 'w1+w2+w3', 1],
+      ['circuit', 'A · Glutes', 'a1+a2', 3],
+      ['circuit', 'B · Back', '0861', 3],
+      // A plain superset with nothing on the machine keeps its name.
+      ['stations', 'Strength pair', 'p1+p2', 1],
+      ['exercise', '', '0862', 3],
+      ['stations', '', 'cd', 1],
+    ])
+    expect(plan.parts[0].stations[2]).toEqual({ id: 'w3', reps: 0, sec: 15, sets: 2 })
+    expect(plan.parts.filter(p => p.stationsOnly).every(p => p.slot === -1 && p.exId === '')).toBe(true)
   })
 })

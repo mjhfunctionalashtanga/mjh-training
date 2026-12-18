@@ -6173,6 +6173,7 @@ export default {
   "No class matches that.": "Tidak ada kelas yang cocok.",
   "Circuit {0} of {1}": "Sirkuit {0} dari {1}",
   "Next circuit": "Sirkuit berikutnya",
+  "No machine in this part.": "Tidak ada mesin di bagian ini.",
   "{0} supersets": "{0} superset",
   "Vitruvian only": "Hanya Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Set tamu tidak disimpan. Buat akun untuk menyimpannya.",

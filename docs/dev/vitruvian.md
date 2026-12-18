@@ -1178,7 +1178,9 @@ The circuit chooser and "Run a routine…" use the shared routine picker, and Co
 routine (and a person) to this screen: `docs/dev/coach-modes.md` (owner, 2026-12-17). A routine handed over to
 train together that is not a class runs whole, as a class's parts (`lib/trainer-classes.ts`
 `routinePlanOf`: each circuit with its stations and rounds, each plain machine exercise taking turns,
-Next circuit / Next exercise or Auto moving on; owner 2026-12-18).
+Next circuit / Next exercise or Auto moving on; owner 2026-12-18). Its parts with nothing on the
+machine (a plain warm-up, a circuit with no machine slot) are stations-only: shown with Next, never
+loaded, started or armed (`start()` refuses, Auto off there); see coach-modes.md.
 
 - 1 to 6 people: Me, coached members (admins), people let in to the studio with the live session's
   code, guests.

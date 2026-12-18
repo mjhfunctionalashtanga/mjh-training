@@ -6148,6 +6148,7 @@ export default {
   "No class matches that.": "Intet hold passer til det.",
   "Circuit {0} of {1}": "Runde {0} af {1}",
   "Next circuit": "Næste runde",
+  "No machine in this part.": "Ingen maskine i denne del.",
   "{0} supersets": "{0} supersæt",
   "Vitruvian only": "Kun Vitruvian",
   "Guest sets are not saved. Make an account to keep these.": "Gæsters sæt gemmes ikke. Opret en konto for at beholde dem.",

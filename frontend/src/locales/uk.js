@@ -6204,6 +6204,7 @@ export default {
   "No class matches that.": "Таких занять немає.",
   "Circuit {0} of {1}": "Коло {0} з {1}",
   "Next circuit": "Наступне коло",
+  "No machine in this part.": "У цій частині без тренажера.",
   "Side {0}": "Сторона {0}",
   "{0} supersets": "Суперсетів: {0}",
   "Vitruvian only": "Лише Vitruvian",

@@ -4616,6 +4616,7 @@ export const PT_BR_OVERRIDES = {
   "No class matches that.": "Nenhuma aula corresponde.",
   "Circuit {0} of {1}": "Circuito {0} de {1}",
   "Next circuit": "Próximo circuito",
+  "No machine in this part.": "Sem máquina nesta parte.",
   "Side {0}": "Lado {0}",
   "{0} supersets": "{0} supersséries",
   "Vitruvian only": "Só Vitruvian",

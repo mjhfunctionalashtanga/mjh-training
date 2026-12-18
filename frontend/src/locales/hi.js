@@ -6207,6 +6207,7 @@ export default {
   "No class matches that.": "कोई क्लास मेल नहीं खाती।",
   "Circuit {0} of {1}": "सर्किट {0} / {1}",
   "Next circuit": "अगला सर्किट",
+  "No machine in this part.": "इस हिस्से में मशीन नहीं है।",
   "Side {0}": "पक्ष {0}",
   "{0} supersets": "{0} सुपरसेट",
   "Vitruvian only": "केवल Vitruvian",

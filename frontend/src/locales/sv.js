@@ -6254,6 +6254,7 @@ export default {
   "No class matches that.": "Inget pass matchar.",
   "Circuit {0} of {1}": "Cirkel {0} av {1}",
   "Next circuit": "Nästa cirkel",
+  "No machine in this part.": "Ingen maskin i den här delen.",
   "Side {0}": "Sida {0}",
   "{0} supersets": "{0} superset",
   "Vitruvian only": "Bara Vitruvian",

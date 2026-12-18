@@ -6200,6 +6200,7 @@ export default {
   "No class matches that.": "沒有符合的課程。",
   "Circuit {0} of {1}": "第 {0} 個循環，共 {1} 個",
   "Next circuit": "下一個循環",
+  "No machine in this part.": "這一部分不用機器。",
   "Side {0}": "第 {0} 側",
   "{0} supersets": "{0} 組超級組",
   "Vitruvian only": "僅 Vitruvian",
