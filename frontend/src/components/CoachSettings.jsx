@@ -15,8 +15,7 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { nav } from '../lib/nav.js'
 import { showsDashboard } from '../lib/trainer-api.js'
-import { coachCuesOf } from '../lib/vitruvian/coach-cues.ts'
-import { sidesModeOf } from '../lib/sides-mode.ts'
+import { coachCuesSetting, sidesModeOf } from '../lib/sides-mode.ts'
 import { Row, Section, Segmented } from './ui.jsx'
 
 const ui = () => useUI.getState()
@@ -35,7 +34,7 @@ function CoachSettingsSheet({ onMembers }) {
   const update = useStore(s => s.update)
   const admin = user?.admin === true
   const dashboard = showsDashboard(config)
-  const cues = coachCuesOf(S)
+  const cues = coachCuesSetting(S)
   const sides = sidesModeOf(S)
   const sideOptions = [{ value: 'both', label: t('Both sides, then switch') }, { value: 'alternate', label: t('Alternate by side') }]
   return <div data-coach-settings-sheet>

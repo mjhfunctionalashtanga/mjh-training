@@ -13,3 +13,16 @@ export type SidesMode = typeof SIDES_MODES[number]
 export function sidesModeOf(S: { vitSidesMode?: unknown } | null | undefined): SidesMode {
   return S?.vitSidesMode === 'alternate' ? 'alternate' : 'both'
 }
+
+// The Coaching cues default, read for Coach settings outside the Vitruvian folder (the gate,
+// lib/vitruvian/gate.test.js, lets only a few files import it). A copy of coachCuesOf in
+// lib/vitruvian/coach-cues.ts: change both together (sides-mode.test.js compares them).
+export const COACH_CUE_MODES = ['on', 'up', 'off'] as const
+export type CoachCueMode = typeof COACH_CUE_MODES[number]
+
+/** S.vitCoachCues as set, else ON when the rep sounds are Voice, else OFF. */
+export function coachCuesSetting(S: { vitCoachCues?: unknown, vitRepSounds?: unknown } | null | undefined): CoachCueMode {
+  const v = S?.vitCoachCues
+  if (typeof v === 'string' && (COACH_CUE_MODES as readonly string[]).includes(v)) return v as CoachCueMode
+  return S?.vitRepSounds === 'voice' ? 'on' : 'off'
+}

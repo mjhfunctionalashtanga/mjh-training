@@ -26,3 +26,15 @@ describe('sides on one-sided exercises (S.vitSidesMode)', () => {
     expect(mergeStates(old, next).vitSidesMode).toBe('alternate')
   })
 })
+
+import { coachCuesSetting, COACH_CUE_MODES } from './sides-mode.ts'
+import { coachCuesOf, COACH_MODES } from './vitruvian/coach-cues.ts'
+
+describe('coachCuesSetting, the copy of coachCuesOf', () => {
+  it('reads every input the same way as the Vitruvian original', () => {
+    expect([...COACH_CUE_MODES]).toEqual([...COACH_MODES])
+    const cases = [null, undefined, {}, { vitCoachCues: 'on' }, { vitCoachCues: 'up' }, { vitCoachCues: 'off' }, { vitCoachCues: 'loud' },
+      { vitRepSounds: 'voice' }, { vitRepSounds: 'beep' }, { vitCoachCues: 'off', vitRepSounds: 'voice' }, { vitCoachCues: 3, vitRepSounds: 'voice' }]
+    for (const S of cases) expect(coachCuesSetting(S)).toBe(coachCuesOf(S))
+  })
+})
