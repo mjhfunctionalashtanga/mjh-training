@@ -6470,4 +6470,13 @@ export default {
   "{0}, left side": "{0}, venstre side",
   "{0}, right side": "{0}, højre side",
   "Sides": "Sider",
+  "Last time {0} × {1}": "Sidst {0} × {1}",
+  "Last time {0}": "Sidst {0}",
+  "Today {0}": "I dag {0}",
+  "the machine's most": "maskinens maksimum",
+  "eased back": "sat ned",
+  "from the routine": "fra rutinen",
+  "Save my weights": "Gem mine vægte",
+  "Save {0}'s weights": "Gem vægte for {0}",
+  "{0}'s routine is in their own app: change it there.": "{0}s rutine er i deres egen app: ret den der.",
 }

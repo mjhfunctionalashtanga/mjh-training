@@ -6496,4 +6496,13 @@ export default {
   "{0}, left side": "{0}, bên trái",
   "{0}, right side": "{0}, bên phải",
   "Sides": "Hai bên",
+  "Last time {0} × {1}": "Lần trước {0} × {1}",
+  "Last time {0}": "Lần trước {0}",
+  "Today {0}": "Hôm nay {0}",
+  "the machine's most": "mức tối đa của máy",
+  "eased back": "đã giảm bớt",
+  "from the routine": "từ bài tập",
+  "Save my weights": "Lưu mức tạ của tôi",
+  "Save {0}'s weights": "Lưu mức tạ của {0}",
+  "{0}'s routine is in their own app: change it there.": "Bài tập của {0} nằm trong ứng dụng của họ: hãy đổi ở đó.",
 };

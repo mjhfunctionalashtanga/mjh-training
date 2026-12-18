@@ -75,7 +75,7 @@ const SIDES_ORDER = [
  * tick. `sides` (a one-sided exercise, lib/machine-sides.ts): { mode, onMode, disabled }, the order
  * for this session, one tap. A row's `side` ('L' | 'R') shows beside its status.
  */
-export function RotationBoard({ rows, stations, stationName, onMark, isMarked, onSkip, onEnd, canSkip, upNextText, onNowText, waitingText, sides = null }) {
+export function RotationBoard({ rows, stations, stationName, onMark, isMarked, onSkip, onEnd, canSkip, upNextText, onNowText, waitingText, sides = null, weightLine = null }) {
   return <div className="vt-board" data-board>
     {onNowText && <div className="vt-on" data-on-now>{onNowText}</div>}
     {upNextText && <div className="vt-next" data-up-next>{upNextText}</div>}
@@ -93,6 +93,8 @@ export function RotationBoard({ rows, stations, stationName, onMark, isMarked, o
           ? t('Station {0} · {1}', r.station + 1, stationName(stations[r.station])) : statusText(r.status)}{r.side ? ` · ${r.side === 'L' ? t('Left') : t('Right')}` : ''}</span>
         <span className="vt-bsets">{t('{0} of {1}', r.sets, r.of)}</span>
         <span className="vt-blast">{r.lastReps != null ? t('Last: {0} reps', r.lastReps) : ''}</span>
+        {/* Real weights, built on (lib/vit-weights.ts): "Last time 18 kg × 10 · Today 19 kg". */}
+        {weightLine && r.status !== 'done' && weightLine(r.id) ? <span className="vt-bweight sub" data-weight-line={r.id}>{weightLine(r.id)}</span> : null}
         {stations.length > 0 && r.status !== 'done' && <span className="vt-bstations">
           {stations.map((s, i) => <button key={i} type="button" className={'vt-chip small' + (isMarked(r.id, i) ? ' on' : '')} aria-pressed={isMarked(r.id, i)}
             data-station={`${r.id}:${i}`} onClick={() => onMark(r.id, i)}>{stationName(s)}</button>)}
@@ -129,5 +131,6 @@ export const TOGETHER_CSS = `
 .vt-brow.on { color: var(--acc); font-weight: 800; }
 .vt-brow.done { opacity: .5; }
 .vt-bname { font-weight: 700; }
+.vt-bweight { grid-column: 1 / -1; font-size: 17px; margin-top: -4px; }
 .vt-bstations { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 `

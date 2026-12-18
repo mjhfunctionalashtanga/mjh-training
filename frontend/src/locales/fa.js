@@ -6496,4 +6496,13 @@ export default {
   "{0}, left side": "{0}، سمت چپ",
   "{0}, right side": "{0}، سمت راست",
   "Sides": "سمت‌ها",
+  "Last time {0} × {1}": "دفعه قبل {0} × {1}",
+  "Last time {0}": "دفعه قبل {0}",
+  "Today {0}": "امروز {0}",
+  "the machine's most": "بیشترین وزن دستگاه",
+  "eased back": "سبک‌تر شد",
+  "from the routine": "از روتین",
+  "Save my weights": "وزن‌هایم را ذخیره کن",
+  "Save {0}'s weights": "وزن‌های {0} را ذخیره کن",
+  "{0}'s routine is in their own app: change it there.": "روتین {0} در برنامهٔ خودش است: همان‌جا تغییرش بده.",
 }

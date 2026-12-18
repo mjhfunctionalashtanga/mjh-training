@@ -6533,4 +6533,13 @@ export default {
   "{0}, left side": "{0}, bal oldal",
   "{0}, right side": "{0}, jobb oldal",
   "Sides": "Oldalak",
+  "Last time {0} × {1}": "Legutóbb {0} × {1}",
+  "Last time {0}": "Legutóbb {0}",
+  "Today {0}": "Ma {0}",
+  "the machine's most": "a gép maximuma",
+  "eased back": "visszavéve",
+  "from the routine": "a rutinból",
+  "Save my weights": "Súlyaim mentése",
+  "Save {0}'s weights": "{0} súlyainak mentése",
+  "{0}'s routine is in their own app: change it there.": "{0} rutinja a saját alkalmazásában van: ott módosítsd.",
 }

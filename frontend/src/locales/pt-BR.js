@@ -4939,6 +4939,15 @@ export const PT_BR_OVERRIDES = {
   "{0}, left side": "{0}, lado esquerdo",
   "{0}, right side": "{0}, lado direito",
   "Sides": "Lados",
+  "Last time {0} × {1}": "Da última vez {0} × {1}",
+  "Last time {0}": "Da última vez {0}",
+  "Today {0}": "Hoje {0}",
+  "the machine's most": "o máximo da máquina",
+  "eased back": "aliviado",
+  "from the routine": "da rotina",
+  "Save my weights": "Salvar meus pesos",
+  "Save {0}'s weights": "Salvar os pesos de {0}",
+  "{0}'s routine is in their own app: change it there.": "A rotina de {0} está no app dessa pessoa: mude lá.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

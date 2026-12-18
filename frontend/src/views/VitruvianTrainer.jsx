@@ -39,7 +39,7 @@ import { cleanCircuit } from '../lib/circuit.js'
 import { buildLoggedWorkout, appendLoggedWorkout } from '../lib/log-workout.js'
 import {
   newRotation, onMachine, setStarted, setCancelled, skip, adjust, markStation, stationDone, finished,
-  board, removePerson, startingKg, lastTopW, slotMatches, routinesWith, stationWorkout,
+  board, removePerson, startingKg, slotMatches, routinesWith, stationWorkout,
   whoIsWhere,
 } from '../lib/machine-rotation.ts'
 import { isOneSided, sidesModeFor, sideOf, sidedFinish, sidedUpNext, sidedBoard, resetSide, ownSideAfter, classSide, repsPerSide, markSide, sidePhrase } from '../lib/machine-sides.ts'
@@ -64,8 +64,9 @@ import { useCatalogue } from '../components/RoutineFinder.jsx'
 import { previewRoutine } from '../components/RoutinePreview.jsx'
 import { useAppMode } from '../components/app-mode.js'
 import { groupItems, ownOnly } from '../lib/routine-finder.js'
-import { memberNames, memberNamed } from '../lib/coach-roster.js'
-import { withSet } from '../lib/coach-log.js'
+import { memberNames, memberNamed, routinesOf } from '../lib/coach-roster.js'
+import { withSet, cleanCoachLog } from '../lib/coach-log.js'
+import { planWeight, setsFromWorkouts, setsFromCoachLog, setsFromLines, lastEcho, slotSavedAtOf, modeFamily } from '../lib/vit-weights.ts'
 import { collectionOf } from '../lib/routine-tags.js'
 import { takeHandoff } from '../lib/trainer-handoff.js'
 import { effectiveRoutines } from '../lib/history.js'
@@ -244,16 +245,6 @@ const newId = () => `vt_${Date.now().toString(36)}_${Math.random().toString(36).
 let trainersMounted = 0
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
-/** The newest logged top weight of an exercise in one's own history (both cables together, profile unit). */
-function ownTopW(workouts, exId) {
-  for (let i = (workouts || []).length - 1; i >= 0; i--) {
-    const e = (workouts[i]?.entries || []).find(x => String(x?.id) === String(exId))
-    const w = e ? Math.max(0, ...(e.sets || []).filter(s => s?.done).map(s => Number(s.w) || 0)) : 0
-    if (w > 0) return w
-  }
-  return null
-}
-
 /** The first routine slot of `exId` carrying runnable Vitruvian settings, with where it is. */
 function slotSettings(routines, exId) {
   for (const rt of routines || []) {
@@ -330,6 +321,13 @@ function Trainer({ pass }) {
   const [lines, setLines] = useState([])
   const [waiting, setWaiting] = useState(0)
   const peopleData = useRef(new Map())
+  /** Each person's weight plan for an exercise (lib/vit-weights.ts), by `${id}|${exId}`: the board's
+   *  "Last time … · Today …" and the slot "Save … weights" may write to. Filled by choiceFor. */
+  const weightPlans = useRef(new Map())
+  /** What each person lifted this session (training together), the last set per exercise: what
+   *  "Save … weights" writes. Emptied when a session starts. */
+  const liftedNow = useRef(new Map())
+  const [weightsSaved, setWeightsSaved] = useState(() => new Set())
   const outbox = useRef([])
   const stationLogged = useRef(new Set())
   const pendingRef = useRef(null)
@@ -687,6 +685,11 @@ function Trainer({ pass }) {
     pendingRef.current = null
     const res = { ...r, exId: p?.exId ?? exRef.current, logged: false, pending: p }
     if (AUTO_LOG.has(r.reason) && r.working >= 1) res.logged = fileSet(res, p)
+    // Training together, a weight mode: the weight this person really lifted, for "Save … weights".
+    if (res.logged && p?.who && rotRef.current && typeof r.kgPerCable === 'number' && r.kgPerCable > 0 && !isJustLift(res.exId)) {
+      const wp = weightPlans.current.get(`${p.who.id}|${res.exId}`)
+      liftedNow.current.set(`${p.who.id}|${res.exId}`, { personId: p.who.id, kind: p.who.kind, name: wp?.name || p.who.name, exId: res.exId, kgPerCable: r.kgPerCable, mode: r.mode, saveTo: wp?.saveTo || null })
+    }
     // Quick (owner, 2026-12-17): an open set rested at the bottom ('rest') goes on too (quick-rest.ts).
     const quick = wayRef.current === 'quick' && !rotRef.current
     const normal = endedNormally(r) || (quick && quickEndedNormally(r))
@@ -1207,20 +1210,54 @@ function Trainer({ pass }) {
   }
   const toggle = id => setPicked(ids => (ids.includes(id) ? ids.filter(x => x !== id) : ids.length < 6 ? [...ids, id] : ids))
 
-  /** A person's starting settings for `exId`: their own routine slot, else their last top weight, else 5 kg; within their cap. */
+  /** A person's starting settings for `exId`: what they really lifted last time, built on (lib/vit-weights.ts), else their routine slot, else 5 kg; within their cap. */
   // `base`: a class circuit's machine slot (partBase). Your own settings then come from THAT slot,
   // never from the first routine that happens to have the same exercise (another class).
+  // Each person's plan (last time, today, where Save writes) goes into weightPlans for the board.
   const choiceFor = (c, base = null) => {
     const ex0 = base ? base.exId : exId
+    const S0 = useStore.getState().S
     const data = c.kind === 'me' ? { routines, workouts: null } : peopleData.current.get(c.id) || {}
     const own = c.kind === 'me' && base?.v ? { v: base.v, routineId: base.routineId, slot: base.slot } : slotSettings(data.routines, ex0)
-    const top = c.kind === 'me' ? ownTopW(useStore.getState().S.workouts, ex0) : lastTopW(data.workouts, ex0)
     const v = own?.v || base?.v
     const capC = machine.capFor(c.id)
-    const kgRaw = startingKg({ slotKg: v?.kgPerCable ?? null, lastTopW: top, unit: c.unit, cap: capC })
-    const kgStart = floorToUnit(kgRaw, unitOf(c.unit), capC)
+    const mode0 = v ? v.mode : mode
+    // Where their past sets are: your history, a roster member's kept sets, a linked member's lines.
+    const cp = rosterGuest(c)
+    const today = localDay()
+    const past = (c.kind === 'me' ? setsFromWorkouts(S0.workouts, ex0, unitOf(c.unit))
+      : cp ? setsFromCoachLog(cleanCoachLog(S0.coachLog)[cp.id], ex0)
+        : c.kind === 'member' ? setsFromLines(data.workouts, ex0, unitOf(c.unit)) : []).filter(x => x.d !== today)
+    // The slot the weight would come from (and Save writes to): your own; a roster member's routine
+    // of yours when the loaded one is named for them; never a linked member's or a class's for a guest.
+    const slotRt = own?.routineId ? (c.kind === 'me' ? routines : data.routines)?.find(r => r?.id === own.routineId)
+      : base?.routineId ? (routines || []).find(r => r?.id === base.routineId) : null
+    const slotIdx = own?.routineId ? own.slot : base?.slot
+    const slotCfg = slotRt?.ex?.[slotIdx] || null
+    // Your set on a roster member's routine (training together with them): their slot is not yours,
+    // so it neither outranks what you lifted nor takes your weights.
+    const theirs = c.kind === 'me' && !!slotRt && !!memberNamed(S0.coachPeople, String(slotRt.name || '').split(' · ')[0])
+    const saveTo = c.kind === 'me' && own?.routineId && !theirs ? { routineId: own.routineId, slot: own.slot }
+      : cp && base?.routineId && routinesOf(routines, cp.name).some(r => r.id === base.routineId) ? { routineId: base.routineId, slot: base.slot } : null
+    let kgStart
+    let echo = null
+    if (mode0 === 'echo') {
+      echo = lastEcho(past)
+      kgStart = floorToUnit(startingKg({ slotKg: v?.kgPerCable ?? null, lastTopW: null, unit: c.unit, cap: capC }), unitOf(c.unit), capC)
+      weightPlans.current.delete(`${c.id}|${ex0}`)
+    } else {
+      const wp = planWeight({
+        exId: ex0, mode: mode0, sets: past, unit: unitOf(c.unit), cap: capC,
+        slotKg: v?.kgPerCable ?? null, slotSavedAt: theirs ? null : slotSavedAtOf(slotRt),
+        slot: slotCfg ? { sets: slotCfg.sets, reps: v?.reps ?? slotCfg.reps, repsMin: slotCfg.repsMin, prog: slotCfg.prog, inc: slotCfg.inc } : (v?.reps ? { reps: v.reps } : null),
+        routineProg: slotRt?.prog ?? null, progDefault: S0.progDefault ?? null,
+      })
+      kgStart = floorToUnit(wp.todayKg, unitOf(c.unit), capC)
+      weightPlans.current.set(`${c.id}|${ex0}`, { plan: wp, todayKg: kgStart, saveTo, name: cp ? cp.name : c.name, kind: c.kind, unit: unitOf(c.unit) })
+    }
     return {
-      exId: ex0, mode: v ? v.mode : mode, reps: v?.reps ?? reps, kgPerCable: kgStart, echoLevel: v?.echoLevel ?? echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v?.eccentricPct ?? ecc),
+      exId: ex0, mode: mode0, reps: v?.reps ?? reps, kgPerCable: kgStart,
+      echoLevel: echo?.echoLevel ?? v?.echoLevel ?? echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, echo?.eccentricPct ?? v?.eccentricPct ?? ecc),
       // Only your own slot is ever a place to save to.
       routineId: c.kind === 'me' ? own?.routineId ?? null : null, slot: c.kind === 'me' ? own?.slot ?? null : null,
     }
@@ -1235,6 +1272,8 @@ function Trainer({ pass }) {
     // the machine; Next takes them to the first machine part. Started by this tap, as below.
     if (onStationsPart && selClass && circuitId === selClass.id) {
       setHeld({ people: people.map(c => ({ id: c.id, name: c.name, kind: c.kind, unit: c.unit })), pattern: pat })
+      liftedNow.current = new Map()
+      setWeightsSaved(new Set())
       rearmFirstLift()
       return
     }
@@ -1257,11 +1296,56 @@ function Trainer({ pass }) {
       const r = newRotation({ pattern: pat, people: people.map(c => ({ id: c.id, name: c.name, kind: c.kind, unit: c.unit, choice: choiceFor(c, base) })), setsEach, stations })
       setRot(r)
       stationLogged.current = new Set()
+      liftedNow.current = new Map()
+      setWeightsSaved(new Set())
       // Started by this tap: the first set may start by lifting the handles (Auto), and who is on says their side.
       rearmFirstLift()
       const first = onMachine(r)
       if (first && oneSidedFor(first)) sayTurn('L', first.name)
     } catch (e) { setSetupProblem(e?.message || String(e)) }
+  }
+  /**
+   * "Save {name}'s weights" (owner 2026-12-18), only on that tap: the weight each exercise was last
+   * lifted at this session goes into the slot it came from (your own routine's; a roster member's
+   * routine of yours). Only the kg per cable changes, in the shape's 0.5 kg steps; the mode, reps,
+   * cues and sides stay. Not an Echo slot, not a slot set to another mode family.
+   */
+  const saveWeights = personId => {
+    const items = [...liftedNow.current.values()].filter(x => x.personId === personId && x.saveTo)
+    const names = new Set()
+    update(st => {
+      for (const x of items) {
+        if (!slotMatches(st.routines, x.saveTo.routineId, x.saveTo.slot, x.exId)) continue
+        const rt = st.routines.find(r => r?.id === x.saveTo.routineId)
+        const e = rt.ex[x.saveTo.slot]
+        const v = cleanVitruvianSettings(e.vitruvian)
+        if (!v || v.mode === 'echo' || modeFamily(v.mode) !== modeFamily(x.mode)) continue
+        e.vitruvian = { ...e.vitruvian, kgPerCable: Math.max(0.5, Math.round(x.kgPerCable * 2) / 2) }
+        names.add(rt.name || '')
+      }
+    })
+    setWeightsSaved(s0 => new Set([...s0, personId]))
+    toast(names.size ? t('Saved on {0}', [...names].join(', ')) : t('No routine has this exercise yet.'))
+  }
+  /** Who "Save … weights" is offered for: one row a person who lifted a weight this session. */
+  const saveRows = () => {
+    const by = new Map()
+    for (const x of liftedNow.current.values()) {
+      const was = by.get(x.personId)
+      by.set(x.personId, { personId: x.personId, kind: x.kind, name: x.name, canSave: !!(was?.canSave || x.saveTo) })
+    }
+    return [...by.values()].filter(x => x.canSave || x.kind === 'member')
+  }
+  /** The board's weight line for one person: "Last time 18 kg × 10 · Today 19 kg". */
+  const weightLine = id => {
+    const p = rot?.people.find(x => x.id === id)
+    if (!p || p.choice.mode === 'echo') return ''
+    const wp = weightPlans.current.get(`${id}|${p.choice.exId}`)
+    const u = unitOf(p.unit)
+    const w = kgv => `${fmtWeight(kgv, u)} ${u}`
+    const last = wp?.plan.last ? (wp.plan.last.reps != null ? t('Last time {0} × {1}', w(wp.plan.last.kgPerCable), wp.plan.last.reps) : t('Last time {0}', w(wp.plan.last.kgPerCable))) : ''
+    const why = !wp ? '' : wp.plan.capped ? t("the machine's most") : wp.plan.kind === 'deload' ? t('eased back') : wp.plan.kind === 'slot' && wp.plan.last ? t('from the routine') : ''
+    return [last, t('Today {0}', w(p.choice.kgPerCable)), why].filter(Boolean).join(' · ')
   }
   const endTogether = () => { setRot(null); setHeld(null); setLast(null); setSessionSides(null) }
   /** Skip: the next person on, and their side said. */
@@ -1980,11 +2064,18 @@ function Trainer({ pass }) {
       upNextText={sNext ? t('Up next: {0}, {1}', nextSide ? `${sNext.person.name} · ${sideWord(nextSide)}` : sNext.person.name, describe(sNext.person)) : ''}
       sides={sidesShown ? { mode: sidesMode, onMode: m => setSessionSides(m), disabled: running || countdown !== null } : null}
       waitingText={!cur && !finished(rot) ? t('Nobody can take the machine yet: finish your stations.') : ''}
+      weightLine={weightLine}
     />}
 
     {/* Done when nothing is left: the session, or a class's last circuit (before that, Next circuit
         goes on; the back above still leaves at any time). */}
     {rot && finished(rot) && !running && countdown === null && !(selClass && circuitId === selClass.id && classSel.part + 1 < selClass.parts.length) && <div className="vt-pad">
+      {saveRows().length > 0 && <div className="vt-row" data-save-weights>
+        {saveRows().map(x => (x.canSave
+          ? <Button key={x.personId} onClick={() => saveWeights(x.personId)} disabled={weightsSaved.has(x.personId)} data-save-weights-for={x.personId}>
+            {x.kind === 'me' ? t('Save my weights') : t("Save {0}'s weights", x.name)}</Button>
+          : <span key={x.personId} className="sub" data-weights-not-saved={x.personId}>{t("{0}'s routine is in their own app: change it there.", x.name)}</span>))}
+      </div>}
       <Button variant="primary" className="vt-start" onClick={() => { endTogether(); leave() }} data-finish>{t('Done')}</Button>
     </div>}
 

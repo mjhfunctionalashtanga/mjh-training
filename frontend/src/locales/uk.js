@@ -6527,4 +6527,13 @@ export default {
   "{0}, left side": "{0}, ліва сторона",
   "{0}, right side": "{0}, права сторона",
   "Sides": "Сторони",
+  "Last time {0} × {1}": "Минулого разу {0} × {1}",
+  "Last time {0}": "Минулого разу {0}",
+  "Today {0}": "Сьогодні {0}",
+  "the machine's most": "максимум тренажера",
+  "eased back": "полегшено",
+  "from the routine": "з програми",
+  "Save my weights": "Зберегти мої ваги",
+  "Save {0}'s weights": "Зберегти ваги: {0}",
+  "{0}'s routine is in their own app: change it there.": "Програма ({0}) у його власному застосунку: змінюй її там.",
 }

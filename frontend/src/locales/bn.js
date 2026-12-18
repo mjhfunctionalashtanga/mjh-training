@@ -6609,4 +6609,13 @@ export default {
   "{0}, left side": "{0}, বাম দিক",
   "{0}, right side": "{0}, ডান দিক",
   "Sides": "দুই দিক",
+  "Last time {0} × {1}": "গতবার {0} × {1}",
+  "Last time {0}": "গতবার {0}",
+  "Today {0}": "আজ {0}",
+  "the machine's most": "মেশিনের সর্বোচ্চ",
+  "eased back": "একটু কমানো হয়েছে",
+  "from the routine": "রুটিন থেকে",
+  "Save my weights": "আমার ওজন সংরক্ষণ করুন",
+  "Save {0}'s weights": "{0}-এর ওজন সংরক্ষণ করুন",
+  "{0}'s routine is in their own app: change it there.": "{0}-এর রুটিন তাঁর নিজের অ্যাপে আছে: সেখানে বদলান।",
 }

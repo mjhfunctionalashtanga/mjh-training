@@ -6530,4 +6530,13 @@ export default {
   "{0}, left side": "{0}，左侧",
   "{0}, right side": "{0}，右侧",
   "Sides": "左右两侧",
+  "Last time {0} × {1}": "上次 {0} × {1}",
+  "Last time {0}": "上次 {0}",
+  "Today {0}": "今天 {0}",
+  "the machine's most": "器械上限",
+  "eased back": "已减轻",
+  "from the routine": "来自训练计划",
+  "Save my weights": "保存我的重量",
+  "Save {0}'s weights": "保存 {0} 的重量",
+  "{0}'s routine is in their own app: change it there.": "{0} 的训练计划在其自己的应用里：请在那里修改。",
 }

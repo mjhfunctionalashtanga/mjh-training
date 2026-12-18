@@ -72,6 +72,9 @@ at the very most). Never in `S.workouts`, the session workout, stats, records or
 guests ("Guest 2" added in the trainer): not saved, as before.
 
 - The member's sheet shows "Sets kept for them": date, exercise, "3 × 10 × 40 kg".
+- The Vitruvian trainer reads them back: their weight starts from what they lifted last time, built
+  on, and "Save Sam's weights" after the session writes it into their routine (docs/dev/vitruvian.md,
+  "Real weights, built on").
 - Linked to their account: **Move their sets to their account** sends them with the existing
   `POST /api/trainer/member/workouts` (the member's "My coach may log my workouts" switch, not plans
   at "Change directly"), one workout per day in their unit, an id worked out from the sets' ids (a

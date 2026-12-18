@@ -6530,4 +6530,13 @@ export default {
   "{0}, left side": "{0}, sol taraf",
   "{0}, right side": "{0}, sağ taraf",
   "Sides": "Taraflar",
+  "Last time {0} × {1}": "Geçen sefer {0} × {1}",
+  "Last time {0}": "Geçen sefer {0}",
+  "Today {0}": "Bugün {0}",
+  "the machine's most": "makinenin en fazlası",
+  "eased back": "hafifletildi",
+  "from the routine": "rutinden",
+  "Save my weights": "Ağırlıklarımı kaydet",
+  "Save {0}'s weights": "{0} için ağırlıkları kaydet",
+  "{0}'s routine is in their own app: change it there.": "{0} adlı kişinin rutini kendi uygulamasında: orada değiştir.",
 }

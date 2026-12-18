@@ -6523,4 +6523,13 @@ export default {
   "{0}, left side": "{0}，左側",
   "{0}, right side": "{0}，右側",
   "Sides": "左右兩側",
+  "Last time {0} × {1}": "上次 {0} × {1}",
+  "Last time {0}": "上次 {0}",
+  "Today {0}": "今天 {0}",
+  "the machine's most": "器材上限",
+  "eased back": "已減輕",
+  "from the routine": "來自訓練計畫",
+  "Save my weights": "儲存我的重量",
+  "Save {0}'s weights": "儲存 {0} 的重量",
+  "{0}'s routine is in their own app: change it there.": "{0} 的訓練計畫在對方自己的 App 裡：請在那裡修改。",
 }

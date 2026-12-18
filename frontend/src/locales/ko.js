@@ -6530,4 +6530,13 @@ export default {
   "{0}, left side": "{0}, 왼쪽",
   "{0}, right side": "{0}, 오른쪽",
   "Sides": "좌우",
+  "Last time {0} × {1}": "지난번 {0} × {1}",
+  "Last time {0}": "지난번 {0}",
+  "Today {0}": "오늘 {0}",
+  "the machine's most": "기계 최대치",
+  "eased back": "가볍게 조정",
+  "from the routine": "루틴에서",
+  "Save my weights": "내 무게 저장",
+  "Save {0}'s weights": "{0}님 무게 저장",
+  "{0}'s routine is in their own app: change it there.": "{0}님의 루틴은 본인 앱에 있어요. 거기서 바꿔 주세요.",
 }

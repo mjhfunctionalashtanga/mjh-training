@@ -6496,4 +6496,13 @@ export default {
   "{0}, left side": "{0}, levá strana",
   "{0}, right side": "{0}, pravá strana",
   "Sides": "Strany",
+  "Last time {0} × {1}": "Minule {0} × {1}",
+  "Last time {0}": "Minule {0}",
+  "Today {0}": "Dnes {0}",
+  "the machine's most": "maximum stroje",
+  "eased back": "ubráno",
+  "from the routine": "z rutiny",
+  "Save my weights": "Uložit moje váhy",
+  "Save {0}'s weights": "Uložit váhy: {0}",
+  "{0}'s routine is in their own app: change it there.": "Rutina ({0}) je v jeho vlastní aplikaci: změň ji tam.",
 }

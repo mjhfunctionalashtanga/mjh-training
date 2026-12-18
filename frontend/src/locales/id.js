@@ -6495,4 +6495,13 @@ export default {
   "{0}, left side": "{0}, sisi kiri",
   "{0}, right side": "{0}, sisi kanan",
   "Sides": "Sisi",
+  "Last time {0} × {1}": "Terakhir {0} × {1}",
+  "Last time {0}": "Terakhir {0}",
+  "Today {0}": "Hari ini {0}",
+  "the machine's most": "maksimum mesin",
+  "eased back": "dikurangi",
+  "from the routine": "dari rutinitas",
+  "Save my weights": "Simpan bebanku",
+  "Save {0}'s weights": "Simpan beban {0}",
+  "{0}'s routine is in their own app: change it there.": "Rutinitas {0} ada di aplikasinya sendiri: ubah di sana.",
 };

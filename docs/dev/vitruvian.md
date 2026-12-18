@@ -1190,8 +1190,8 @@ loaded, started or armed (`start()` refuses, Auto off there); see coach-modes.md
   machine and the stations; the host ticks each person's stations on the board, and a round closes
   when that person's stations and machine set are done. A ticked station is logged for that person
   once per round (`stationWorkout`).
-- Each person keeps their own settings and weight (their slot, else their last top weight, else
-  5 kg) and the host can change them before Start; while a set runs, that person's settings are
+- Each person keeps their own settings and weight (what they really lifted last time, built on;
+  else their slot; else 5 kg: "Real weights, built on" below) and the host can change them before Start; while a set runs, that person's settings are
   locked. Every set goes through the full flow: plan check, 3-2-1, the 100 kg maximum,
   STOP. Rest is shared (the next person is on as soon as the last set ends).
 - The board, in big type for a tablet across the room: "On now", "Up next: Andrea, 8 × 12 kg/cable,
@@ -1200,6 +1200,47 @@ loaded, started or armed (`start()` refuses, Auto off there); see coach-modes.md
 - Where each set goes: Me → one's own history; a member → coach mode above; someone let in to the
   studio → `POST /api/together/sessions/{id}/workouts` (their own history); a guest → nowhere, with
   "Guest sets are not saved. Make an account to keep these."
+
+### Real weights, built on (owner, 2026-12-18)
+
+"It would be cool if the user's real weights could be pre loaded and built on", "unlike Echo, which
+doesn't require a weight, but TUT, Old School, Pump are helpful." Pure helper:
+`frontend/src/lib/vit-weights.ts` (tests beside it); the screen calls it from `choiceFor`.
+
+- **Where last time comes from.** You: your history, only rows done on the machine (`src:
+  'vitruvian'` with their settings). A roster member with no account (a named guest): the sets kept
+  for them, `S.coachLog`. A linked member: their `tv/members` workout lines, which carry only the top
+  weight (no reps, no mode), so their weight is preloaded and held, never stepped. Today's sets are
+  not "last time". Sets of the same mode family only: TUT and TUT Beast together, every other weight
+  mode on its own. Echo is never a weight: an Echo exercise keeps its slot's settings, or your last
+  Echo level and eccentric % when there are Echo sets.
+- **Precedence.** (1) The last lifted, built on, when the session is newer than the routine slot's
+  last save (`_f.ex`, else `_ts`), when the save time is unknown (a member's routine comes without
+  one), or when the slot holds what was lifted (on its 0.5 kg grid). (2) The slot's weight when it was
+  saved after the last session with another weight: the coach typed it in and meant it. (3) The
+  slot's weight when nothing was lifted, else 5 kg. Your own set on a roster member's routine
+  (training together with them) never takes their slot's save time or their slot as a Save target.
+- **Built on.** The app's own engine, `lib/progression.js` `nextPrescription`, over the last 8
+  sessions (one per day, so a member's one-set-per-workout log reads as one session), in weight per
+  cable in the person's unit. The rule: the slot's `prog`, else the routine's, else the profile's
+  default (linear unless changed). The step per cable is half the exercise's step (the slot's `inc`,
+  else the app's default: 5 kg / 10 lb for back and legs, 2.5 kg / 5 lb otherwise), floored to the
+  machine's grid (0.5 kg, or whole pounds), one grid step at least. Every set at its rep target: up a
+  step (18 kg × 10, 10, 10 → 20.5 kg on a row). A miss: the same weight. Misses in a row (three under
+  linear): eased back (the engine's deload). Off: as last lifted.
+- **The cap** (`machine.capFor`, the protocol's 100 kg per cable; there is no per-person or first-set
+  cap since 2026-12-11, checked) clamps it; the board then says "the machine's most".
+- **The board**, under each person: "Last time 18 kg × 10 · Today 20.5 kg" in their unit ("· eased
+  back", "· from the routine" when that is why). Today is the weight on their settings now, so a
+  stepper nudge before the set shows.
+- **Save**: when everyone is done (the Done view), a "Save Sam's weights" / "Save my weights" tap per
+  person writes the weight each exercise was last lifted at this session into the slot it came from:
+  only `kgPerCable` (0.5 kg steps), the mode, reps, cues and sides stay; not an Echo slot or one set to
+  another mode family. You: your own routine's slot. A roster member: the coach's routine named for
+  them ("Sam · …") when that is the one loaded. A linked member: not saved ("Sam's routine is in their
+  own app: change it there."). `POST /api/trainer/ops` `routine.put` exists, but it replaces the
+  routine's `ex` whole and the trainer only has the trimmed `tv/members` copy, so sending it back
+  would strip the member's slot fields; left out. Nothing is ever saved without the tap.
 
 ### Sides: one-sided exercises (owner, 2026-12-18)
 

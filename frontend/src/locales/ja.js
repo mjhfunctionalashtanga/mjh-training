@@ -6462,4 +6462,13 @@ export default {
   "{0}, left side": "{0}、左側",
   "{0}, right side": "{0}、右側",
   "Sides": "左右",
+  "Last time {0} × {1}": "前回 {0} × {1}",
+  "Last time {0}": "前回 {0}",
+  "Today {0}": "今日 {0}",
+  "the machine's most": "マシンの上限",
+  "eased back": "軽めに戻しました",
+  "from the routine": "ルーティンから",
+  "Save my weights": "自分の重量を保存",
+  "Save {0}'s weights": "{0}さんの重量を保存",
+  "{0}'s routine is in their own app: change it there.": "{0}さんのルーティンはご本人のアプリにあります。そちらで変更してください。",
 }

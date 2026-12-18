@@ -6550,4 +6550,13 @@ export default {
   "{0}, left side": "{0}, linke Seite",
   "{0}, right side": "{0}, rechte Seite",
   "Sides": "Seiten",
+  "Last time {0} × {1}": "Letztes Mal {0} × {1}",
+  "Last time {0}": "Letztes Mal {0}",
+  "Today {0}": "Heute {0}",
+  "the machine's most": "das Maximum der Maschine",
+  "eased back": "zurückgenommen",
+  "from the routine": "aus der Routine",
+  "Save my weights": "Meine Gewichte speichern",
+  "Save {0}'s weights": "Gewichte von {0} speichern",
+  "{0}'s routine is in their own app: change it there.": "Die Routine von {0} ist in der eigenen App: dort ändern.",
 }

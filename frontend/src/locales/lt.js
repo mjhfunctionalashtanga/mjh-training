@@ -6526,4 +6526,13 @@ export default {
   "{0}, left side": "{0}, kairė pusė",
   "{0}, right side": "{0}, dešinė pusė",
   "Sides": "Pusės",
+  "Last time {0} × {1}": "Praėjusį kartą {0} × {1}",
+  "Last time {0}": "Praėjusį kartą {0}",
+  "Today {0}": "Šiandien {0}",
+  "the machine's most": "aparato maksimumas",
+  "eased back": "sumažinta",
+  "from the routine": "iš rutinos",
+  "Save my weights": "Išsaugoti mano svorius",
+  "Save {0}'s weights": "Išsaugoti svorius: {0}",
+  "{0}'s routine is in their own app: change it there.": "Rutina ({0}) yra jo paties programėlėje: keisk ją ten.",
 }

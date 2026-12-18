@@ -6577,4 +6577,13 @@ export default {
   "{0}, left side": "{0}, vänster sida",
   "{0}, right side": "{0}, höger sida",
   "Sides": "Sidor",
+  "Last time {0} × {1}": "Förra gången {0} × {1}",
+  "Last time {0}": "Förra gången {0}",
+  "Today {0}": "I dag {0}",
+  "the machine's most": "maskinens maxvikt",
+  "eased back": "sänkt",
+  "from the routine": "från rutinen",
+  "Save my weights": "Spara mina vikter",
+  "Save {0}'s weights": "Spara vikter för {0}",
+  "{0}'s routine is in their own app: change it there.": "{0}s rutin finns i deras egen app: ändra den där.",
 }

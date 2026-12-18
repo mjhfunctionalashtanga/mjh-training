@@ -6530,4 +6530,13 @@ export default {
   "{0}, left side": "{0}, बाईं ओर",
   "{0}, right side": "{0}, दाईं ओर",
   "Sides": "दोनों तरफ़",
+  "Last time {0} × {1}": "पिछली बार {0} × {1}",
+  "Last time {0}": "पिछली बार {0}",
+  "Today {0}": "आज {0}",
+  "the machine's most": "मशीन की अधिकतम सीमा",
+  "eased back": "थोड़ा कम किया",
+  "from the routine": "रूटीन से",
+  "Save my weights": "मेरे वज़न सहेजें",
+  "Save {0}'s weights": "{0} के वज़न सहेजें",
+  "{0}'s routine is in their own app: change it there.": "{0} का रूटीन उनके अपने ऐप में है: वहीं बदलें।",
 }

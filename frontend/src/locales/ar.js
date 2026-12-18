@@ -6585,4 +6585,13 @@ export default {
   "{0}, left side": "{0}، الجانب الأيسر",
   "{0}, right side": "{0}، الجانب الأيمن",
   "Sides": "الجانبان",
+  "Last time {0} × {1}": "آخر مرة {0} × {1}",
+  "Last time {0}": "آخر مرة {0}",
+  "Today {0}": "اليوم {0}",
+  "the machine's most": "أقصى ما تحمله الآلة",
+  "eased back": "تخفيف",
+  "from the routine": "من الروتين",
+  "Save my weights": "احفظ أوزاني",
+  "Save {0}'s weights": "احفظ أوزان {0}",
+  "{0}'s routine is in their own app: change it there.": "روتين {0} في تطبيقه الخاص: غيّره هناك.",
 }

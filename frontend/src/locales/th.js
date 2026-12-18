@@ -6541,4 +6541,13 @@ export default {
   "{0}, left side": "{0} ข้างซ้าย",
   "{0}, right side": "{0} ข้างขวา",
   "Sides": "ข้าง",
+  "Last time {0} × {1}": "ครั้งก่อน {0} × {1}",
+  "Last time {0}": "ครั้งก่อน {0}",
+  "Today {0}": "วันนี้ {0}",
+  "the machine's most": "สูงสุดของเครื่อง",
+  "eased back": "ลดลงแล้ว",
+  "from the routine": "จากรูทีน",
+  "Save my weights": "บันทึกน้ำหนักของฉัน",
+  "Save {0}'s weights": "บันทึกน้ำหนักของ {0}",
+  "{0}'s routine is in their own app: change it there.": "รูทีนของ {0} อยู่ในแอปของเขาเอง: เปลี่ยนที่นั่น",
 }

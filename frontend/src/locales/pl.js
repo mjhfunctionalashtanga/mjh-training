@@ -6530,4 +6530,13 @@ export default {
   "{0}, left side": "{0}, lewa strona",
   "{0}, right side": "{0}, prawa strona",
   "Sides": "Strony",
+  "Last time {0} × {1}": "Ostatnio {0} × {1}",
+  "Last time {0}": "Ostatnio {0}",
+  "Today {0}": "Dziś {0}",
+  "the machine's most": "maksimum maszyny",
+  "eased back": "zmniejszono",
+  "from the routine": "z planu",
+  "Save my weights": "Zapisz moje ciężary",
+  "Save {0}'s weights": "Zapisz ciężary: {0}",
+  "{0}'s routine is in their own app: change it there.": "Plan ({0}) jest w jego własnej aplikacji: zmień go tam.",
 }
