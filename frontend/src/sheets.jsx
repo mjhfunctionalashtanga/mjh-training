@@ -144,6 +144,8 @@ import { checkinMode, withForm, readForm, goLighter, canGoLighter, LIGHTER_KINDS
 import { sleepHoursOn } from './lib/vitals.js'
 import DailyCheckin from './components/DailyCheckin.jsx'
 import { HIDDEN } from './brand.js'
+import { markDiscarded } from './lib/watch-sync.js'
+import { doneRows } from './lib/trainer-session.ts'
 
 const S = () => useStore.getState().S
 const update = (...a) => useStore.getState().update(...a)
@@ -4859,6 +4861,16 @@ function doFinishWorkout({ end: endAt, auto, kcal } = {}) {
   const st = S()
   const A = st.active
   if (!A) return
+  // The empty "Live session" that only carried a studio joiner's shared heart rate
+  // (components/TogetherHeart.jsx): their sets are saved into their history by the host's phone and
+  // reach Apple Health from there, so a Finish from anywhere (the watch, "Still training?", the
+  // button) drops it unsaved instead of adding an empty workout.
+  if (A.heartShare && !doneRows(A)) {
+    markDiscarded(A.id)
+    update(s => { if (s.active?.id === A.id) s.active = null })
+    useUI.getState().stopRest()
+    return
+  }
   const past = !!A.backfill
   // A workout logged into the past is held against the history before it, the way an edit of a
   // saved one is (rebuildPrHistory, below): it gains a badge it leads with, and a later session

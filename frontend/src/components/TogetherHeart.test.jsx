@@ -121,6 +121,36 @@ describe('Share my heart rate', () => {
     expect(discard).not.toHaveBeenCalled()
   })
 
+  it('ended while nothing was sent (no reading, the app away): asked again after 30 s, the carrier discarded', async () => {
+    setup()
+    joinStudio()
+    writeHeartShare('u7', true)
+    await share.tick()
+    const A = useStore.getState().S.active
+    expect(A.heartShare).toBe(SID)
+    reading = null
+    clock = t0 + 10_000
+    await share.tick()
+    expect(tg.get).toHaveBeenCalledTimes(1)
+    tg.get.mockRejectedValueOnce(Object.assign(new Error('gone'), { status: 404, data: { code: 'no-session' } }))
+    clock = t0 + 31_000
+    await share.tick()
+    expect(tg.get).toHaveBeenCalledTimes(2)
+    expect(discard).toHaveBeenCalledWith(A.id)
+    expect(useStore.getState().S.active).toBeNull()
+  })
+
+  it('a Finish from anywhere (the watch, "Still training?") drops an empty carrier instead of saving it', async () => {
+    setup()
+    joinStudio()
+    writeHeartShare('u7', true)
+    await share.tick()
+    const { finishWorkoutNow } = await import('../sheets.jsx')
+    finishWorkoutNow({ end: t0 + 1000, auto: 'idle' })
+    expect(useStore.getState().S.active).toBeNull()
+    expect(useStore.getState().S.workouts).toEqual([])
+  })
+
   it('still waiting for "Let in": nothing started, asked again at most every 15 s', async () => {
     setup({ role: 'waiting' })
     joinStudio()

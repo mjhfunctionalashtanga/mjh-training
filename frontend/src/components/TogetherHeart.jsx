@@ -87,6 +87,7 @@ export function createHeartShare({ meId, tg, store, reading = liveHeartRate, dis
   const inStudio = new Set()   // sessions where the server let this person in to the studio
   let sharing = null           // the session a reading last went to (taken back when it stops)
   let askedAt = -Infinity
+  let heardAt = -Infinity      // the server last said they are in (a reading taken, or the session asked)
 
   const update = fn => store.getState().update(fn)
   const startCarrier = sid => {
@@ -122,15 +123,23 @@ export function createHeartShare({ meId, tg, store, reading = liveHeartRate, dis
         askedAt = now()
         const s = await Promise.resolve(tg.get(sid)).catch(e => { if (heartStops(e)) dead.add(sid); return null })
         if (s?.ended) dead.add(sid)
-        if (s?.role === 'studio' && !s.ended) inStudio.add(sid)
+        if (s?.role === 'studio' && !s.ended) { inStudio.add(sid); heardAt = now() }
         if (!inStudio.has(sid)) { if (dead.has(sid)) stop(); return }
+      } else if (now() - heardAt > 30000) {
+        // Nothing sent for a while (no reading, the app was away): still in? A session that ended
+        // meanwhile must not leave the carrier and the watch's workout running.
+        heardAt = now()
+        const s = await Promise.resolve(tg.get(sid)).catch(e => { if (heartStops(e)) dead.add(sid); return null })
+        if (s?.ended) dead.add(sid)
+        if (dead.has(sid)) { stop(); return }
+        if (s && s.role !== 'studio') { inStudio.delete(sid); return }
       }
       startCarrier(sid)
       if (!visible()) return
       const S = store.getState().S
       const h = heartToSend(reading(), now(), bpm => hrZone(bpm, S))
       if (!h) return
-      try { await tg.heart(sid, h); sharing = sid } catch (e) {
+      try { await tg.heart(sid, h); sharing = sid; heardAt = now() } catch (e) {
         if (heartStops(e)) { dead.add(sid); stop() } else if (e?.data?.code === 'waiting') inStudio.delete(sid)
       }
     } finally { busy = false }

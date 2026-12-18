@@ -632,8 +632,9 @@ export function togetherRoutes({
       const zone = bounded(body.zone, 1, 5, { int: true });
       const was = heartOf(s, user.id);
       s.heart.set(user.id, { bpm, ...(zone !== null ? { zone } : {}), t: now() });
-      // Waking every long poll only when the host would draw something new.
-      if (!was || was.bpm !== bpm || (was.zone ?? null) !== zone) bump(s, { persist: false });
+      // Waking every long poll only when the host would draw something new, or every 10 s or so for a
+      // steady reading, so the host's copy (fresh for 20 s) never runs out under a long poll.
+      if (!was || was.bpm !== bpm || (was.zone ?? null) !== zone || now() - was.t >= 10000) bump(s, { persist: false });
       json(res, 200, { ok: true });
     },
 

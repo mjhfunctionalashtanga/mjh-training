@@ -283,14 +283,17 @@ set results carry the bpm and zone, and their heart points count on "Most work".
 - **Sent** (`components/TogetherHeart.jsx`, mounted once in `App.jsx`): about every 5 s while the
   app is open and in front, only a reading under 20 s old, with the zone worked out on their phone
   from their own birth year (`hrZone`; no birth year: no zone, no heart points, as for anyone). It
-  stops for good on our server's `ended`, `no-session` or `not-yours`; a locked phone sends nothing
-  until it is opened again (the carrier keeps the screen awake by the app's usual rule).
+  stops for good on our server's `ended`, `no-session` or `not-yours`, and asks the session again
+  after 30 s without a send, so a session that ended while the phone was away still ends the
+  carrier. **Only while the app is in front**: a locked phone or another app in front sends nothing
+  until it is opened again. The app's usual keep-awake for a workout in progress applies, which lets
+  the screen lock after 15 quiet minutes (`lib/wakelock-quiet.js`).
 - **The server** (`POST /api/together/sessions/{id}/heart {bpm, zone?}`, `bpm: null` takes it back):
   only someone let in to the studio, only for themselves, only while live; budget `together.heart`
   1200/h. Kept **in memory only** (never in `together.json`; a restart forgets it), forgotten 20 s
   after the last one, on leave and at the end. Only the host's answer carries it:
-  `joiners[].heart: {bpm, zone?, age}`. A new value wakes the long polls; the same value again does
-  not.
+  `joiners[].heart: {bpm, zone?, age}`. A new value wakes the long polls, and a steady one every
+  10 s or so (the host's copy is fresh for 20 s, as long as a long poll may wait).
 - **The host's phone** (`VitruvianTrainer.jsx`): when a studio joiner is on the machine, the heart
   shown, sent as the live count and put on their result is **theirs** (`lib/together.ts joinerHeart`,
   fresh within 20 s by the server's clock), or none: never the host phone's own reading under their
@@ -298,15 +301,20 @@ set results carry the bpm and zone, and their heart points count on "Most work".
   open question: that reading is the host's). The readings seen during their set go into the set
   saved into their history as `hr: {avg, max}` (`/workouts`; `api/trainers/ops.js logSet` keeps
   `hr` now, for coach logging too).
+- **Finished from anywhere.** A Finish of the carrier with nothing of their own in it (the watch's
+  Finish, "Still training?", the Finish button) drops it unsaved too (`sheets.jsx doFinishWorkout`).
 - **Apple Health, no double save.** The sets the host saves into their history arrive on their phone
   as one workout per set and go to Apple Health the way every workout in their history does (Apple
   Health switch on). So when sharing stops (switched off, they leave, the session ends) the empty
   "Live session" is **discarded**, not saved: no extra workout in the app, none in Apple Health, the
   watch told it was discarded (`markDiscarded`). If they logged something of their own into it
   meanwhile, it stays for their own Finish.
-- **Privacy.** The bpm and zone go to the server and from there to the host's phone and TV only;
-  nothing else is stored beyond the set's heart rate in their own history and the bpm and zone on
-  their session results (gone with the session).
+- **Privacy.** The bpm and zone go to the server, which hands them to the host's phone only. While
+  the joiner lifts, the host's phone puts them on the live count and the result, exactly as for the
+  host's own sets, so everyone in the session (people at home included) sees "♥ 142" and the heart
+  points on the board, like any lifter's. Nothing else is stored beyond the set's heart rate in their
+  own history and the bpm and zone on their session results (gone with the session). The consent
+  words name the studio TV and board only.
 
 ## Leaderboard
 
