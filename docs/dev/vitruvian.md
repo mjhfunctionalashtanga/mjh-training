@@ -74,8 +74,8 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
    0xFF itself is sent only for an open set, asked for explicitly (`SetPlan.open`); a missing or 0
    rep count is refused, never read as "no limit".
 6. **Not allowed yet:** progression/regression (its meaning is unverified, see below). The
-   machine's own Just Lift mode (no rep target) runs only from Quick's Start set with "No limit"
-   ("Just Lift" below), and the session ends it.
+   machine's own Just Lift mode (no rep target) runs only from a Quick set with "No limit" (its
+   Start set, or Auto's grab in Quick: "Auto" below) ("Just Lift" below), and the session ends it.
 7. **Command log.** Every command written or attempted is kept with time, lifter, weight and whether
    it was delivered, for incident review.
 
@@ -393,7 +393,8 @@ tapped. Now one line (`lib/vitruvian/position-line.ts` `classPosition`, `soloPos
 `positionLine`: the position, then the exercise, without "Cable") shows big over the 3-2-1 and the
 live count (`data-count-where`, `data-live-where`), on the camera overlay (`data-overlay-where`) and
 on the TV in `where` (empty there during a set before; between turns it is still who is where). A
-class or shelf workout in Group or Solo, and a Solo routine; Quick has none. Tests:
+class or shelf workout in Group or Solo, and a Solo routine; Quick has none (between Quick sets the
+camera and TV show the rest timer instead, "Quick's rest timer" below). Tests:
 `position-line.test.js`; screen: "the camera mirror and the TV" (shelf in Group and Solo, a class of
 two circuits), "Quick · Solo · Group" (a Solo routine).
 
@@ -422,8 +423,8 @@ when it is written, the load ramps in over the 3 calibration reps), so **arming 
 sees the lift**. Phoenix (read for the idea only, `HandleStateDetector.kt`) does the same in its app.
 
 - **The switch.** "Auto" on the set bar beside Next set (Solo's routine bar, the class and shelf
-  bar, a rotation's own row), kept on this device (`mjh_vitruvian_auto_v1`), **on** unless switched
-  off. Quick and Just Lift are unchanged, and the workout's machine panel keeps one tap per set.
+  bar, a rotation's own row, and Quick's card), kept on this device (`mjh_vitruvian_auto_v1`), **on**
+  unless switched off. The workout's machine panel keeps one tap per set.
 - **The chain** (`lib/vitruvian/auto.ts`, a pure reducer: off, resting, tap, waiting). The first set
   of a run is a Start tap (3-2-1) as before. A set that ended **normally** (the release delivered, and
   reason `complete`, or `stall` with at least one working rep, which is filed like a normal end;
@@ -482,7 +483,59 @@ sample while a release may land; the kept link's hidden; the learned range), and
 `VitruvianTrainer.test.jsx` "Auto" (set end, step, rest, wait, jitter and drift send nothing, the
 grab sends the next step's exact frame; the Go cue; the next set and its round rest; each cancel
 path; voice stop; leaving; hidden and back; a Start tap while waiting; the server away; the switch
-off; Quick unchanged; a rotation that needs "Arm for Guest 1").
+off; Quick with the switch off; a rotation that needs "Arm for Guest 1"), and "Quick: the rest
+timer between sets, and Lift to start" (below).
+
+### Quick uses Auto too (owner, 2026-12-17)
+
+"Getting on the machine starts the reps, you don't have to push Start set." With the switch on:
+
+- **The first set is "Lift to start" as well** (a rule change: everywhere else the first set of a
+  run is still a Start tap). Armed **once** when Quick can take a set (`machine.canStart`: connected,
+  the session there, nothing running), through `autoStep` `lift-to-start` (off → the 2 s gap →
+  waiting), so the handles settle first. STOP, space, Escape, voice "stop", Cancel, the page hidden
+  or an alarm end it **and it stays ended**: it arms again only after a new connection, coming back
+  to Quick, or the switch turned off and on. Start set stays on the card and still works (its
+  3-2-1; a tap cancels the wait).
+- **After a Quick set** the chain goes on when it ended normally: `complete`, a `stall` with a
+  working rep, or an open set ("No limit", Quick's default) ended with the handles held at the bottom
+  (`rest`, with a working rep; `quick-rest.ts` `quickEndedNormally`; `endedNormally` itself is
+  unchanged for plans). The chain's own rest is only the 2 s gap (`autoNextAfter` returns 0; no
+  "Resting · 0:02" or Skip rest shown in Quick); then the handle watch runs **while the rest timer
+  is still counting**, so a lift starts the next set at once, mid-rest or long after (the timer just
+  clears). Never after STOP (the timer still runs then, but nothing is armed).
+- Every check is the same as any Auto grab: the plan check, the first-set and step-up caps,
+  `confirm`, `startSet`, no 3-2-1. STOP, gate, deload and the BLE frames are untouched
+  (`gate.test.js` unchanged). Switch off: Quick is the Start tap per set, as before.
+
+### Quick's rest timer (owner, 2026-12-17)
+
+"In Quick, it would be great if a timer ran between rest. User can pick the rest, it goes from green
+(rest) to red (too long!)." `lib/vitruvian/quick-rest.ts` (pure, `quick-rest.test.js`),
+`components/QuickRest.jsx` (`useQuickRest`, the panel and the chips; it reaches `lib/vitruvian` only
+through `VitruvianMachine.jsx`, the gate's boundary).
+
+- **When:** a Quick set (your own, no rotation) ends with at least one working rep, any way that
+  logs it (the target, the handles at rest, a stall, or STOP). It is cleared by the next set's
+  countdown or start (a tap, voice, or Auto's grab), by leaving Quick, or by **Hide timer**.
+- **The length:** chips **60 s · 90 s · 2:00 · 3:00** on Quick's card and on the timer, 90 s by
+  default, kept on this device (`mjh_vitruvian_quick_rest_v1`; anything else reads as 90). A pick
+  during a rest changes that rest.
+- **What it shows,** on a wall clock (a late timer never stretches it), drawn again only when the
+  second or the stage changes: **Rest** counting down in green (`#30d158`); at 0:00 **Rest’s up** in
+  amber (`#ff9f0a`), counting up "+0:05"; from +0:15 **Too long** in red (`#ff453a`). The word, the
+  colour and the "+" all change, so it does not rely on colour alone. Big on the lift view (a
+  coloured card, the time at 72 px), and in the count's place on the camera overlay and the TV
+  (`big` = the time, `line` = the word, `color` = the stage; the TV's existing fields, no Swift
+  change).
+- **The sound at 0:00,** once per rest: "Rest’s up" spoken (queued, never cutting a word) when the
+  rep sounds are Voice; otherwise two short soft beeps (with the rep sounds Off too). It waits while
+  the web's speech is talking (the phone apps' own voice cannot be asked) and is skipped if 0:00
+  went by more than 5 s ago (the page was away). It never starts a set, changes the load or sends
+  anything.
+
+**UNVERIFIED:** how the amber and red read on the TV across a room and on the camera overlay, and
+whether +0:15 of amber is the right grace.
 
 **UNVERIFIED on the machine** (every threshold above, in "What is a guess" too): what the positions
 read with the handles resting in their docks, how much they wander unloaded, and how fast a real
