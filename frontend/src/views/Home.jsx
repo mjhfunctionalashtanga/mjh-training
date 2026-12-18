@@ -73,6 +73,8 @@ export default function Home() {
   const todayRoutines = effectiveRoutines(S, todayISO())
   const routine = todayRoutines[0] || null
   const todayName = todayRoutines.map(r => r.name).join(' + ')
+  // Today is one step of your program: its name ("Day 2 · Squat + core") and its versions as chips.
+  const todayStep = todayRoutines.length === 1 ? stepOf(S, routine.id) : null
   // A fulfilled pin (a coach session pinned to today and since done) reads as no override.
   const todayOvr = S.dayPlan[todayISO()] !== undefined && pinState(S, S.dayPlan[todayISO()], todayISO(), todayISO()) !== 'done'
   // An open editor on a saved workout (lib/session-edit.js) holds S.active too, but it is not a
@@ -244,7 +246,7 @@ export default function Home() {
             <span className="lrow-i" style={{ background: 'var(--surface-3)' }}><Icon name="checkCircle" style={{ color: 'var(--green)' }} /></span>
             <div style={{ minWidth: 0 }}>
               <div className="lbl2">{t('Today')} · {t('{0} of {1}', String(i + 1), String(doneRows.length))}</div>
-              <div className="ttl">{w.name ? t('{0} (done)', w.name) : t('Workout done')}</div>
+              <div className="ttl">{w.name ? t('{0} (done)', label(w.name)) : t('Workout done')}</div>
             </div>
           </div>
           <span className="tag" style={{ color: 'var(--green)', background: 'color-mix(in srgb,var(--green) 16%,transparent)' }}>{t('Done')}</span>
@@ -259,8 +261,8 @@ export default function Home() {
           <div style={{ minWidth: 0 }}>
             <div className="lbl2">{t('Today')}</div>
             <div className="ttl">{S.active ? (editingSaved ? S.active.name : t('{0} (in progress)', S.active.name))
-              : doneToday ? (doneToday.name ? t('{0} (done)', doneToday.name) : t('Workout done'))
-              : routine ? todayName : t('Rest day')}{todayOvr && routine && !doneToday ? ' · ' + t('rescheduled') : ''}</div>
+              : doneToday ? (doneToday.name ? t('{0} (done)', label(doneToday.name)) : t('Workout done'))
+              : routine ? (todayStep ? todayStep.step.name : todayRoutines.map(r => label(r.name)).join(' + ')) : t('Rest day')}{todayOvr && routine && !doneToday ? ' · ' + t('rescheduled') : ''}</div>
             {next && !doneToday && <div className="ss">{t('Next session: {0}, {1}', t(DAYN[next.weekday]), next.routine.name)}</div>}
           </div>
         </div>
@@ -270,7 +272,7 @@ export default function Home() {
           : <Icon name="plus" className="chev" />}
       </div>}
       {/* Today is a step of your program: its versions, one tap apart (lib/step-programs.ts). */}
-      {!S.active && !doneToday && routine && (() => { const st = stepOf(S, routine.id); return st && <VersionChips programId={st.program.id} step={st.step} current={routine.id} /> })()}
+      {!S.active && !doneToday && routine && todayStep && <VersionChips programId={todayStep.program.id} step={todayStep.step} current={routine.id} />}
       {/* openNutrition's fasting window (lib/sister-nutrition.js), when this device is linked. */}
       <FastingLine />
       {/* The row above starts today's plan in one tap, and so does the Start button in the tab
