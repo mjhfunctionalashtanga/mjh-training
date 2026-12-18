@@ -6481,4 +6481,11 @@ export default {
   "Too long": "Quá lâu",
   "Rest between sets": "Nghỉ giữa các hiệp",
   "Hide timer": "Ẩn bộ hẹn giờ",
+  "Left side": "Bên trái",
+  "Right side": "Bên phải",
+  "{0}, left side": "{0}, bên trái",
+  "{0}, right side": "{0}, bên phải",
+  "Sides": "Hai bên",
+  "Both sides, then switch": "Làm cả hai bên rồi đổi",
+  "Alternate by side": "Luân phiên theo bên",
 };

@@ -6447,4 +6447,11 @@ export default {
   "Too long": "長すぎ",
   "Rest between sets": "セット間の休憩",
   "Hide timer": "タイマーを隠す",
+  "Left side": "左側",
+  "Right side": "右側",
+  "{0}, left side": "{0}、左側",
+  "{0}, right side": "{0}、右側",
+  "Sides": "左右",
+  "Both sides, then switch": "左右両方やってから交代",
+  "Alternate by side": "左右ごとに交代",
 }

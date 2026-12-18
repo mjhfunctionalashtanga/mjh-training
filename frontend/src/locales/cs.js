@@ -6481,4 +6481,11 @@ export default {
   "Too long": "Moc dlouho",
   "Rest between sets": "Pauza mezi sériemi",
   "Hide timer": "Skrýt časovač",
+  "Left side": "Levá strana",
+  "Right side": "Pravá strana",
+  "{0}, left side": "{0}, levá strana",
+  "{0}, right side": "{0}, pravá strana",
+  "Sides": "Strany",
+  "Both sides, then switch": "Obě strany, pak výměna",
+  "Alternate by side": "Střídat po stranách",
 }

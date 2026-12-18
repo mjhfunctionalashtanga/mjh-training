@@ -6518,4 +6518,11 @@ export default {
   "Too long": "Túl hosszú",
   "Rest between sets": "Pihenő a sorozatok között",
   "Hide timer": "Időzítő elrejtése",
+  "Left side": "Bal oldal",
+  "Right side": "Jobb oldal",
+  "{0}, left side": "{0}, bal oldal",
+  "{0}, right side": "{0}, jobb oldal",
+  "Sides": "Oldalak",
+  "Both sides, then switch": "Mindkét oldal, aztán csere",
+  "Alternate by side": "Oldalanként felváltva",
 }

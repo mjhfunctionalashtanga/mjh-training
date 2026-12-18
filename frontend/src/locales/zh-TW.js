@@ -6508,4 +6508,11 @@ export default {
   "Too long": "太久了",
   "Rest between sets": "組間休息",
   "Hide timer": "隱藏計時器",
+  "Left side": "左側",
+  "Right side": "右側",
+  "{0}, left side": "{0}，左側",
+  "{0}, right side": "{0}，右側",
+  "Sides": "左右兩側",
+  "Both sides, then switch": "兩側做完再換人",
+  "Alternate by side": "依側輪流",
 }

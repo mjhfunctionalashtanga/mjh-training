@@ -6570,4 +6570,11 @@ export default {
   "Too long": "طويلة جدًا",
   "Rest between sets": "الراحة بين المجموعات",
   "Hide timer": "إخفاء المؤقت",
+  "Left side": "الجانب الأيسر",
+  "Right side": "الجانب الأيمن",
+  "{0}, left side": "{0}، الجانب الأيسر",
+  "{0}, right side": "{0}، الجانب الأيمن",
+  "Sides": "الجانبان",
+  "Both sides, then switch": "الجانبان ثم التبديل",
+  "Alternate by side": "بالتناوب حسب الجانب",
 }

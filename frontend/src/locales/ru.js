@@ -6519,4 +6519,11 @@ export default {
   "Too long": "Слишком долго",
   "Rest between sets": "Отдых между подходами",
   "Hide timer": "Скрыть таймер",
+  "Left side": "Левая сторона",
+  "Right side": "Правая сторона",
+  "{0}, left side": "{0}, левая сторона",
+  "{0}, right side": "{0}, правая сторона",
+  "Sides": "Стороны",
+  "Both sides, then switch": "Обе стороны, потом смена",
+  "Alternate by side": "По очереди по сторонам",
 }

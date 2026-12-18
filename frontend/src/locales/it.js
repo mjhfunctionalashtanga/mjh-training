@@ -6525,4 +6525,11 @@ export default {
   "Too long": "Troppo lungo",
   "Rest between sets": "Recupero tra le serie",
   "Hide timer": "Nascondi timer",
+  "Left side": "Lato sinistro",
+  "Right side": "Lato destro",
+  "{0}, left side": "{0}, lato sinistro",
+  "{0}, right side": "{0}, lato destro",
+  "Sides": "Lati",
+  "Both sides, then switch": "Entrambi i lati, poi si cambia",
+  "Alternate by side": "Alternare per lato",
 }

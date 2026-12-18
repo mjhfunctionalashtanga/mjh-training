@@ -6515,4 +6515,11 @@ export default {
   "Too long": "Çok uzun",
   "Rest between sets": "Setler arası dinlenme",
   "Hide timer": "Zamanlayıcıyı gizle",
+  "Left side": "Sol taraf",
+  "Right side": "Sağ taraf",
+  "{0}, left side": "{0}, sol taraf",
+  "{0}, right side": "{0}, sağ taraf",
+  "Sides": "Taraflar",
+  "Both sides, then switch": "İki taraf, sonra değişim",
+  "Alternate by side": "Tarafa göre sırayla",
 }

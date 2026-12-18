@@ -510,6 +510,26 @@ timer between sets, and Lift to start" (below).
   `confirm`, `startSet`, no 3-2-1. STOP, gate, deload and the BLE frames are untouched
   (`gate.test.js` unchanged). Switch off: Quick is the Start tap per set, as before.
 
+### The first set in Solo and Group (owner, 2026-12-18)
+
+"Check out the start set in the panels, since we have the voice and the auto-start when you pick up
+handles." With Auto on, the first set of a run starts by lifting the handles there too, the same way
+as Quick (the same `lift-to-start` event, the same grab detector, the same `start({ auto: true })`
+path with every check and no 3-2-1):
+
+- **Solo**: once a routine or a shelf workout is picked (Solo with one exercise and no routine has no
+  Auto, so nothing arms there).
+- **Group**: once people train together (Start training), for whoever is "On now"; the card says who
+  (and which side). A class loaded with nobody picked yet arms nothing: people are still being set
+  up. Between different people the chain still asks "Arm for <Name>" as before.
+- Armed **once**, as in Quick: STOP, Cancel, hidden or an alarm end it for good; it arms again only
+  after a tap (Connect, a way, a routine, a class, Start training, the switch on again), never after
+  a set and never because the link came back.
+- While "Lift to start" waits (and during its 2 s gap, which shows no "Resting"), **Start set stays,
+  smaller** (`data-start-small`), for a tap; with Auto off it is the big button as before.
+- The workout's own machine panel (`VitruvianWorkoutPanel.jsx`) has no Auto: one Start tap per set,
+  unchanged.
+
 ### Quick's rest timer (owner, 2026-12-17)
 
 "In Quick, it would be great if a timer ran between rest. User can pick the rest, it goes from green
@@ -1174,6 +1194,33 @@ routine (and a person) to this screen: `docs/dev/coach-modes.md` (owner, 2026-12
 - Where each set goes: Me → one's own history; a member → coach mode above; someone let in to the
   studio → `POST /api/together/sessions/{id}/workouts` (their own history); a guest → nowhere, with
   "Guest sets are not saved. Make an account to keep these."
+
+### Sides: one-sided exercises (owner, 2026-12-18)
+
+`frontend/src/lib/machine-sides.ts` (tests beside it). A cable lunge, a single-arm row, a single-leg
+RDL is a **Left and a Right per set**:
+
+- **Which**: the routine slot's "per side" switch (`side: true`) or its own order
+  (`vitruvian.sides`), else the name: the catalogue's single arm / one leg / unilateral
+  (`isOneLimb`), plus lunges, split squats, step-ups, kickbacks (not two-arm or rope ones), woodchops,
+  Pallof presses, side bends, hip abduction. "Alternate" moves are not (both sides in one set).
+- **The order, people taking turns**: "Both sides, then switch" (A left, A right, B left, B right;
+  the default) or "Alternate by side" (A left, B left, A right, B right). The coach's setting
+  `S.vitSidesMode`, the slot's `vitruvian.sides` over it, and the board's **Sides** toggle over both
+  for the session. A side is half a set: "1 of 3", group rounds and Done count after the Right.
+  Each person keeps their weight for both sides. Two-sided exercises keep the rotation's turns.
+- **Solo**: Left, then Right, then the next set (the routine steps on after the Right); a "per side"
+  slot with no machine settings runs half its reps per side (its `reps` are both sides together).
+- **A class's one-sided move** is already two slots (`superset.side` 1 and 2): it is shown as Left and
+  Right, never expanded again (the class decides the order there).
+- **Shown and said**: "On now: Sam · Left", "Up next: Sam · Right, 8 × 12 kg/cable, Old School", the
+  row's status with its side, the countdown, the live view, the camera and the TV (`who`). With Voice
+  rep sounds: "Sam, left side" when a rotation starts or the turn moves, "Right side" after your left.
+- **Auto**: the same person's other side follows with the short gap only (no full rest); someone
+  else is "Arm for <Name>" as always. The learned handle band is kept per side.
+- **Logged**: each side is its own row tagged `side: 'L' | 'R'` (shown as Left / Right in the
+  workout), and the note says "Left side" or "Right side" (a server that keeps only known set fields
+  still has it there).
 
 ## Partner sessions (friends with an account): now the live session's studio side
 

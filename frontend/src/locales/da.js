@@ -6455,4 +6455,11 @@ export default {
   "Too long": "For længe",
   "Rest between sets": "Pause mellem sæt",
   "Hide timer": "Skjul timer",
+  "Left side": "Venstre side",
+  "Right side": "Højre side",
+  "{0}, left side": "{0}, venstre side",
+  "{0}, right side": "{0}, højre side",
+  "Sides": "Sider",
+  "Both sides, then switch": "Begge sider, så skift",
+  "Alternate by side": "Skift efter side",
 }

@@ -6512,4 +6512,11 @@ export default {
   "Too long": "Задовго",
   "Rest between sets": "Відпочинок між підходами",
   "Hide timer": "Сховати таймер",
+  "Left side": "Ліва сторона",
+  "Right side": "Права сторона",
+  "{0}, left side": "{0}, ліва сторона",
+  "{0}, right side": "{0}, права сторона",
+  "Sides": "Сторони",
+  "Both sides, then switch": "Обидві сторони, потім зміна",
+  "Alternate by side": "По черзі за сторонами",
 }

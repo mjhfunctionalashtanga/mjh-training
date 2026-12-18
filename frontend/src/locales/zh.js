@@ -6515,4 +6515,11 @@ export default {
   "Too long": "太久了",
   "Rest between sets": "组间休息",
   "Hide timer": "隐藏计时器",
+  "Left side": "左侧",
+  "Right side": "右侧",
+  "{0}, left side": "{0}，左侧",
+  "{0}, right side": "{0}，右侧",
+  "Sides": "左右两侧",
+  "Both sides, then switch": "两侧做完再换人",
+  "Alternate by side": "按侧轮流",
 }

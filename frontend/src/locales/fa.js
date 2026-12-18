@@ -6481,4 +6481,11 @@ export default {
   "Too long": "خیلی طولانی",
   "Rest between sets": "استراحت بین ست‌ها",
   "Hide timer": "پنهان کردن زمان‌سنج",
+  "Left side": "سمت چپ",
+  "Right side": "سمت راست",
+  "{0}, left side": "{0}، سمت چپ",
+  "{0}, right side": "{0}، سمت راست",
+  "Sides": "سمت‌ها",
+  "Both sides, then switch": "هر دو سمت، بعد تعویض",
+  "Alternate by side": "به نوبت برای هر سمت",
 }

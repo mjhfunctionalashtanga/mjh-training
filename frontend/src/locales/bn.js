@@ -6594,4 +6594,11 @@ export default {
   "Too long": "অনেক বেশি",
   "Rest between sets": "সেটের মাঝে বিশ্রাম",
   "Hide timer": "টাইমার লুকান",
+  "Left side": "বাম দিক",
+  "Right side": "ডান দিক",
+  "{0}, left side": "{0}, বাম দিক",
+  "{0}, right side": "{0}, ডান দিক",
+  "Sides": "দুই দিক",
+  "Both sides, then switch": "দুই দিক শেষ করে বদল",
+  "Alternate by side": "দিক ধরে পালা করে",
 }

@@ -6511,4 +6511,11 @@ export default {
   "Too long": "Per ilgai",
   "Rest between sets": "Poilsis tarp serijų",
   "Hide timer": "Slėpti laikmatį",
+  "Left side": "Kairė pusė",
+  "Right side": "Dešinė pusė",
+  "{0}, left side": "{0}, kairė pusė",
+  "{0}, right side": "{0}, dešinė pusė",
+  "Sides": "Pusės",
+  "Both sides, then switch": "Abi pusės, tada keičiamės",
+  "Alternate by side": "Pakaitomis pagal pusę",
 }

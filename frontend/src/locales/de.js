@@ -6535,4 +6535,11 @@ export default {
   "Too long": "Zu lang",
   "Rest between sets": "Pause zwischen Sätzen",
   "Hide timer": "Timer ausblenden",
+  "Left side": "Linke Seite",
+  "Right side": "Rechte Seite",
+  "{0}, left side": "{0}, linke Seite",
+  "{0}, right side": "{0}, rechte Seite",
+  "Sides": "Seiten",
+  "Both sides, then switch": "Beide Seiten, dann wechseln",
+  "Alternate by side": "Seite um Seite abwechseln",
 }

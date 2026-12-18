@@ -6515,4 +6515,11 @@ export default {
   "Too long": "बहुत लंबा",
   "Rest between sets": "सेट के बीच आराम",
   "Hide timer": "टाइमर छिपाएँ",
+  "Left side": "बाईं ओर",
+  "Right side": "दाईं ओर",
+  "{0}, left side": "{0}, बाईं ओर",
+  "{0}, right side": "{0}, दाईं ओर",
+  "Sides": "दोनों तरफ़",
+  "Both sides, then switch": "दोनों तरफ़, फिर बदलें",
+  "Alternate by side": "तरफ़ के हिसाब से बारी-बारी",
 }

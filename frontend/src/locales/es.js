@@ -6515,4 +6515,11 @@ export default {
   "Too long": "Demasiado",
   "Rest between sets": "Descanso entre series",
   "Hide timer": "Ocultar temporizador",
+  "Left side": "Lado izquierdo",
+  "Right side": "Lado derecho",
+  "{0}, left side": "{0}, lado izquierdo",
+  "{0}, right side": "{0}, lado derecho",
+  "Sides": "Lados",
+  "Both sides, then switch": "Ambos lados y luego cambio",
+  "Alternate by side": "Alternar por lado",
 }

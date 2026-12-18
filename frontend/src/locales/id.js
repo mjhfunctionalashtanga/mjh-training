@@ -6480,4 +6480,11 @@ export default {
   "Too long": "Terlalu lama",
   "Rest between sets": "Istirahat antar set",
   "Hide timer": "Sembunyikan timer",
+  "Left side": "Sisi kiri",
+  "Right side": "Sisi kanan",
+  "{0}, left side": "{0}, sisi kiri",
+  "{0}, right side": "{0}, sisi kanan",
+  "Sides": "Sisi",
+  "Both sides, then switch": "Kedua sisi, lalu ganti",
+  "Alternate by side": "Bergantian per sisi",
 };

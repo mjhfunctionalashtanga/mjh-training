@@ -6562,4 +6562,11 @@ export default {
   "Too long": "För länge",
   "Rest between sets": "Vila mellan set",
   "Hide timer": "Dölj timer",
+  "Left side": "Vänster sida",
+  "Right side": "Höger sida",
+  "{0}, left side": "{0}, vänster sida",
+  "{0}, right side": "{0}, höger sida",
+  "Sides": "Sidor",
+  "Both sides, then switch": "Båda sidor, sedan byte",
+  "Alternate by side": "Turas om per sida",
 }

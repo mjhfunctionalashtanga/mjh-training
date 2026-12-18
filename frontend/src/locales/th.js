@@ -6526,4 +6526,11 @@ export default {
   "Too long": "นานเกินไป",
   "Rest between sets": "พักระหว่างเซต",
   "Hide timer": "ซ่อนตัวจับเวลา",
+  "Left side": "ข้างซ้าย",
+  "Right side": "ข้างขวา",
+  "{0}, left side": "{0} ข้างซ้าย",
+  "{0}, right side": "{0} ข้างขวา",
+  "Sides": "ข้าง",
+  "Both sides, then switch": "ทำทั้งสองข้างแล้วค่อยสลับ",
+  "Alternate by side": "สลับกันทีละข้าง",
 }

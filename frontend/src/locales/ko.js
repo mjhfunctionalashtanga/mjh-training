@@ -6515,4 +6515,11 @@ export default {
   "Too long": "너무 길어요",
   "Rest between sets": "세트 사이 휴식",
   "Hide timer": "타이머 숨기기",
+  "Left side": "왼쪽",
+  "Right side": "오른쪽",
+  "{0}, left side": "{0}, 왼쪽",
+  "{0}, right side": "{0}, 오른쪽",
+  "Sides": "좌우",
+  "Both sides, then switch": "양쪽 다 하고 교대",
+  "Alternate by side": "한쪽씩 번갈아",
 }
