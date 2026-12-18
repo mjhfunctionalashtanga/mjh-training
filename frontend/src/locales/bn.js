@@ -6531,4 +6531,9 @@ export default {
   "Read the safety notes first.": "আগে নিরাপত্তা নোটগুলো পড়ুন।",
   "Needs an account": "অ্যাকাউন্ট দরকার",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "লাইভ সেশন একটি সার্ভারে চলে। শুরু করতে বা যোগ দিতে Settings-এ অ্যাপটিকে একটি সার্ভারের সঙ্গে যুক্ত করুন। এই ফোনের লোকেরা এটি ছাড়াও একসঙ্গে ট্রেন করতে পারে।",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "বিশ্রাম শেষ",
+  "Too long": "অনেক বেশি",
+  "Rest between sets": "সেটের মাঝে বিশ্রাম",
+  "Hide timer": "টাইমার লুকান",
 }

@@ -6448,4 +6448,9 @@ export default {
   "Read the safety notes first.": "Pirmiausia perskaityk saugos pastabas.",
   "Needs an account": "Reikia paskyros",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "Tiesioginė sesija veikia serveryje. Nustatymuose prijunk programėlę prie serverio, kad galėtum ją pradėti ar prisijungti. Žmonės šiame telefone gali treniruotis kartu ir be jos.",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Poilsis baigėsi",
+  "Too long": "Per ilgai",
+  "Rest between sets": "Poilsis tarp serijų",
+  "Hide timer": "Slėpti laikmatį",
 }

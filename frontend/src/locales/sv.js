@@ -6499,4 +6499,9 @@ export default {
   "Read the safety notes first.": "Läs säkerhetsanteckningarna först.",
   "Needs an account": "Kräver ett konto",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "En livesession körs på en server. Anslut appen till en i Inställningar för att starta eller gå med i en. Personer på den här telefonen kan träna tillsammans utan.",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Vilan är slut",
+  "Too long": "För länge",
+  "Rest between sets": "Vila mellan set",
+  "Hide timer": "Dölj timer",
 }

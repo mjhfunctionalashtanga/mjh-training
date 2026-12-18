@@ -6455,4 +6455,9 @@ export default {
   "Read the safety notes first.": "Először olvasd el a biztonsági tudnivalókat.",
   "Needs an account": "Fiók kell hozzá",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "Az élő munkamenet szerveren fut. A Beállításokban csatlakoztasd az appot egyhez, hogy indíthass vagy csatlakozhass. Az ezen a telefonon lévők nélküle is edzhetnek együtt.",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Vége a pihenőnek",
+  "Too long": "Túl hosszú",
+  "Rest between sets": "Pihenő a sorozatok között",
+  "Hide timer": "Időzítő elrejtése",
 }

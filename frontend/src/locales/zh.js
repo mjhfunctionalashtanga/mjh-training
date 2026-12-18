@@ -6452,4 +6452,9 @@ export default {
   "Read the safety notes first.": "请先阅读安全须知。",
   "Needs an account": "需要账户",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "直播课程在服务器上运行。在设置中将应用连接到服务器即可开始或加入。这部手机上的人不用它也能一起训练。",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "休息结束",
+  "Too long": "太久了",
+  "Rest between sets": "组间休息",
+  "Hide timer": "隐藏计时器",
 }

@@ -45,7 +45,12 @@ import {
   loadTrainerSettings, recordLoadedSet, MAX_KG_PER_CABLE, vitruvianEnabled, bluetoothAvailable, capInUnit,
   safetyAccepted, rememberSafety,
   createCableTracker, BAR_COLORS, createGrabDetector,
+  restView, restChipText, readQuickRest, writeQuickRest, QUICK_REST_CHOICES, QUICK_REST_UP_TONES,
 } from '../lib/vitruvian/control.ts'
+
+// Quick's rest timer (components/QuickRest.jsx) reaches lib/vitruvian through this file, the one
+// boundary components may use (gate.test.js): display and sound helpers only, nothing that sends.
+export { restView, restChipText, readQuickRest, writeQuickRest, QUICK_REST_CHOICES, QUICK_REST_UP_TONES }
 
 const GATE_RECHECK_MS = 30_000
 /** The release (protocol.ts releaseFrame): STOP's frame when there is no session to send it. */
@@ -69,7 +74,7 @@ function englishOnly() {
     return voices.length > 0 && !voices.some(v => voiceSpeaks(v.lang, speechLang()))
   } catch { return false }
 }
-function sayCue(p, queue = false) {
+export function sayCue(p, queue = false) {
   try {
     const S = useStore.getState().S
     const en = englishOnly()
@@ -78,7 +83,7 @@ function sayCue(p, queue = false) {
     void speak(text, { ...voiceOpts(S), queue, ...(en ? { lang: 'en-US' } : {}) })
   } catch { /* a cue never gets in the way of a set */ }
 }
-const playTones = tones => { for (const [f, d, w, peak] of tones) beep(true, f, d, w, peak) }
+export const playTones = tones => { for (const [f, d, w, peak] of tones) beep(true, f, d, w, peak) }
 const soundsNow = () => { try { return repSoundsOf(useStore.getState().S) } catch { return 'off' } }
 /** Set ends that get the finish sound (the safety stops have their own alarm). `rest`: an open set's end. */
 const FINISH_REASONS = new Set(['complete', 'user', 'stall', 'rest'])

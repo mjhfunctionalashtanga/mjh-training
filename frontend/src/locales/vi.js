@@ -6418,4 +6418,9 @@ export default {
   "Read the safety notes first.": "Hãy đọc lưu ý an toàn trước.",
   "Needs an account": "Cần tài khoản",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "Buổi tập trực tiếp chạy trên máy chủ. Kết nối ứng dụng với một máy chủ trong Cài đặt để bắt đầu hoặc tham gia. Mọi người trên điện thoại này vẫn có thể tập cùng nhau mà không cần nó.",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Hết giờ nghỉ",
+  "Too long": "Quá lâu",
+  "Rest between sets": "Nghỉ giữa các hiệp",
+  "Hide timer": "Ẩn bộ hẹn giờ",
 };

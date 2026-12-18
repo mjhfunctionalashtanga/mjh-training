@@ -6452,4 +6452,9 @@ export default {
   "Read the safety notes first.": "먼저 안전 안내를 읽어 주세요.",
   "Needs an account": "계정이 필요합니다",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "라이브 세션은 서버에서 실행됩니다. 시작하거나 참가하려면 설정에서 앱을 서버에 연결하세요. 이 휴대폰의 사람들은 없이도 함께 운동할 수 있습니다.",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "휴식 끝",
+  "Too long": "너무 길어요",
+  "Rest between sets": "세트 사이 휴식",
+  "Hide timer": "타이머 숨기기",
 }

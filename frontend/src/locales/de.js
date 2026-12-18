@@ -6472,4 +6472,9 @@ export default {
   "Read the safety notes first.": "Lies zuerst die Sicherheitshinweise.",
   "Needs an account": "Braucht ein Konto",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "Eine Live-Session läuft auf einem Server. Verbinde die App in den Einstellungen mit einem, um eine zu starten oder beizutreten. Leute an diesem Handy können auch ohne zusammen trainieren.",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Pause vorbei",
+  "Too long": "Zu lang",
+  "Rest between sets": "Pause zwischen Sätzen",
+  "Hide timer": "Timer ausblenden",
 }

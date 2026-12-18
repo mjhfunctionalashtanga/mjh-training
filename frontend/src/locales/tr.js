@@ -6452,4 +6452,9 @@ export default {
   "Read the safety notes first.": "Önce güvenlik notlarını oku.",
   "Needs an account": "Hesap gerekir",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "Canlı oturum bir sunucuda çalışır. Başlatmak veya katılmak için Ayarlar’dan uygulamayı bir sunucuya bağla. Bu telefondaki kişiler onsuz da birlikte antrenman yapabilir.",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Dinlenme bitti",
+  "Too long": "Çok uzun",
+  "Rest between sets": "Setler arası dinlenme",
+  "Hide timer": "Zamanlayıcıyı gizle",
 }

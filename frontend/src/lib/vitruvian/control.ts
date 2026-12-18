@@ -46,6 +46,8 @@ export { classPosition, soloPosition, positionLine } from './position-line.ts'
 // Auto (auto.ts, grab.ts; owner 2026-12-12): the chain through a plan, the plan's rest, and "Lift to
 // start". The grab detector only reads positions; the frame still goes through the hook's start.
 export { autoStep, AUTO_OFF, AUTO_MIN_GAP_MS, endedNormally, restLeft, fmtRest, classPartRest, soloStepRest, readAuto, writeAuto, type AutoState, type AutoEvent, type AutoNext } from './auto.ts'
+// Quick's rest timer (quick-rest.ts; owner 2026-12-17): display and sound only.
+export { restView, restChipText, cleanRestSec, quickEndedNormally, readQuickRest, writeQuickRest, QUICK_REST_CHOICES, QUICK_REST_DEFAULT, QUICK_REST_UP_TONES, QUICK_REST_COLORS, type RestView, type RestStage } from './quick-rest.ts'
 export { createGrabDetector, GRAB, type GrabDetector, type GrabState, type LearnedRange } from './grab.ts'
 export { clampKgPerCable }
 // The lifter's unit (units.ts): kg stays inside, lb at the edge, whole pounds, never over a cap.

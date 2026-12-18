@@ -4860,6 +4860,11 @@ export const PT_BR_OVERRIDES = {
   "Read the safety notes first.": "Leia primeiro as notas de segurança.",
   "Needs an account": "Precisa de uma conta",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "Uma sessão ao vivo roda em um servidor. Conecte o app a um em Ajustes para iniciar ou entrar em uma. As pessoas neste celular podem treinar juntas sem isso.",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Acabou o descanso",
+  "Too long": "Tempo demais",
+  "Rest between sets": "Descanso entre séries",
+  "Hide timer": "Ocultar timer",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

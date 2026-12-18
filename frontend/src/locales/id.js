@@ -6417,4 +6417,9 @@ export default {
   "Read the safety notes first.": "Baca catatan keselamatan dulu.",
   "Needs an account": "Perlu akun",
   "A live session runs on a server. Connect the app to one in Settings to start or join one. People on this phone can train together without it.": "Sesi langsung berjalan di server. Hubungkan aplikasi ke server di Pengaturan untuk memulai atau bergabung. Orang di ponsel ini tetap bisa berlatih bersama tanpanya.",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Istirahat selesai",
+  "Too long": "Terlalu lama",
+  "Rest between sets": "Istirahat antar set",
+  "Hide timer": "Sembunyikan timer",
 };
