@@ -49,7 +49,7 @@ import { clockSegments } from '../lib/together-clock.ts'
 import { tvTogether, resultOf, studioOf, bestSetWork } from '../lib/together.ts'
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
-import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg } from '../components/VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg, CoachFlash, CoachCuesSetting, CoachCuesSlot } from '../components/VitruvianMachine.jsx'
 import { LiftCamera, useTrainerTV, useRecordAudio } from '../components/LiftCamera.jsx'
 import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView, ZONE_COLORS } from '../lib/lift-camera.ts'
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
@@ -67,7 +67,7 @@ import {
   coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, echoLoadOf, markEchoLoad,
   cleanVitruvianSettings,
-  REP_SOUNDS, repSoundsOf, cablesForTv,
+  REP_SOUNDS, repSoundsOf, cablesForTv, slotCoachOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, nameLift, workoutOf, stillUnnamed, parseVoiceEntry, clampKgPerCable,
   unitOf, unitToKg, fmtWeight, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
@@ -354,6 +354,9 @@ function Trainer({ pass }) {
       unit,
       // A voice "start set" and Auto's grab: no 3-2-1 (the "Go" cue instead); every check still runs.
       countdown: opts?.voice !== true && opts?.auto !== true,
+      // Coaching cues: the exercise's own switch and tempo from the lifter's routine slot (coach-cues.ts).
+      coach: justLift ? null : slotCoachOf(!who || who.kind === 'me' ? routines : peopleData.current.get(who.id)?.routines,
+        val.exId, who ? (who.choice?.routineId != null ? { routineId: who.choice.routineId, slot: who.choice.slot } : null) : fromSlot),
       onArmed: () => {
         // Your own set (alone, or your turn in a rotation) runs inside the session workout, so the
         // phone's workout session (live heart rate) is already on while you lift.
@@ -712,7 +715,8 @@ function Trainer({ pass }) {
     let name = ''
     update(st => {
       const rt = (st.routines || []).find(r => r?.id === routineId)
-      if (rt && rt.ex?.[slot] && String(rt.ex[slot].id) === String(exId)) { rt.ex[slot].vitruvian = { ...v }; name = rt.name || '' }
+      // The slot's coaching cues switch (coach-cues.ts) stays: it is not on the lift view's settings.
+      if (rt && rt.ex?.[slot] && String(rt.ex[slot].id) === String(exId)) { const cues = rt.ex[slot].vitruvian?.cues; rt.ex[slot].vitruvian = { ...v, ...(cues ? { cues } : {}) }; name = rt.name || '' }
     })
     setFromSlot({ routineId, slot })
     toast(t('Saved on {0}', name))
@@ -1158,6 +1162,8 @@ function Trainer({ pass }) {
     heart: heart ? { text: heart.text, color: heart.color, live: heart.live } : null,
     // Between turns, who is where (a group circuit); during the countdown and the set, where the run is.
     where: whereText || runLine,
+    // A coaching cue flashed for a moment (coach-cues.ts), for training without sound.
+    cue: running ? machine.coachFlash?.text || '' : '',
   }
   // The camera shows only in the lift view (the same rule as shownView, below).
   const liftShown = !!(rot || running || countdown !== null || way !== 'group' || !classes.length || view === 'lift')
@@ -1461,6 +1467,7 @@ function Trainer({ pass }) {
           <Segmented options={REP_SOUNDS.map(m => ({ value: m, label: SOUND_NAMES[m]() }))} value={repSounds} onChange={m => update(s => { s.vitRepSounds = m })} />
         </div>
       </Section>
+      <CoachCuesSetting />
       {/* No calibration-reps setting (build 5 had "Warm-up reps" 1/2/3): the machine always does 3,
           and a frame saying fewer made a 10-rep set let go after 8 (safety.ts MACHINE_WARMUP_REPS). */}
 
@@ -1616,6 +1623,7 @@ function Trainer({ pass }) {
       {cur && <div className="vt-live-who">{cur.name}</div>}
       {runLine && <div className="vt-run-where" data-live-where>{runLine}</div>}
       <RepCounter count={count} warmupTarget={machine.warmupTarget} numAttr="data-reps" />
+      <CoachFlash flash={machine.coachFlash} />
       <div className="sub vt-center">
         {count.source === 'machine' ? t('counted by the machine') : t('counted from the handles')}
         {count.target == null && <>{' · '}{t('Rest the handles at the bottom to finish.')}</>}
@@ -1730,6 +1738,8 @@ function Trainer({ pass }) {
       {shownWay !== 'quick' && !rot && canSave && saveTargets.length > 0 && <Section>
         <Row icon="download" title={t('Save to a routine…')} onClick={openSaveSheet} accessory="chevron" />
       </Section>}
+      {/* The exercise's own coaching cues switch, on the routine slot its settings came from. */}
+      {shownWay !== 'quick' && !rot && fromSlot && !running && <CoachCuesSlot routineId={fromSlot.routineId} slot={fromSlot.slot} exId={exId} />}
       {rot && cur && cur.kind === 'member' && memberSlots.length > 0 && <Section title={t('Their plans')}>
         {memberSlots.map(x => <Row key={`${x.rt.id}-${x.i}`} icon="list" title={nameOf(x.e.id)} subtitle={x.rt.name} accessory="chevron"
           onClick={() => { cancelAuto(); const v = cleanVitruvianSettings(x.e.vitruvian); patch({ exId: x.e.id, mode: v.mode, reps: v.reps, ...(v.mode === 'echo' ? { echoLevel: v.echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v.eccentricPct) } : { kgPerCable: Math.min(cap, v.kgPerCable) }) }) }} />)}

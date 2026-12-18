@@ -137,6 +137,8 @@ export interface TvState {
   heart: { text: string, color: string | null, live: boolean } | null
   /** Group circuit, between turns: who is where, one person a line ("Ann: Station 2 · Bench"); during the countdown and the set, where the run is ("A1 · Round 2 of 3 · Side 1 · Bench press", vitruvian/position-line.ts); or ''. */
   where?: string
+  /** A coaching cue flashed for about a second during a set ("Up!", "Too deep"; vitruvian/coach-cues.ts), or ''. */
+  cue?: string
   /** The cable bars during a set (vitruvian/cable-bars.ts cablesForTv), or null. Sent at most every 100 ms. */
   cables?: { a: TvCableBar, b: TvCableBar, calibrated: boolean } | null
   /**

@@ -6263,6 +6263,16 @@ export default {
   "Tones": "Signalai",
   "Two more": "Dar du",
   "Last one": "Paskutinis",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "Aukštyn!",
+  "Too deep": "Per giliai",
+  "A little lower": "Šiek tiek žemiau",
+  "Slow that down": "Lėčiau",
+  "Good": "Gerai",
+  "Coaching cues": "Trenerio nurodymai",
+  "Up! only": "Tik „Aukštyn!“",
+  "Coaching cues for this exercise": "Trenerio nurodymai šiam pratimui",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "Darbinių pakartojimų metu, lyginant su technikos patikros pakartojimais: „Aukštyn!“ apačioje, „Per giliai“, „Šiek tiek žemiau“, „Lėčiau“ ir kartais „Gerai“. Ištariami, kai pakartojimų garsai nustatyti į Balsą, ir visada rodomi ekrane. Jie niekada nesustabdo ir nekeičia serijos.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Rankenos",

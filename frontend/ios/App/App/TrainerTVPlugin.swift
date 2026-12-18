@@ -529,7 +529,11 @@ final class TrainerTVView: UIView {
         bigLabel.text = str("big")
         bigLabel.textColor = color
         ofLabel.text = str("of")
-        lineLabel.text = str("line")
+        // A coaching cue ("Up!", "Too deep"; lib/vitruvian/coach-cues.ts) takes the count line's place
+        // for the second it is flashed, in green; then the line comes back.
+        let cue = str("cue")
+        lineLabel.text = cue.isEmpty ? str("line") : cue
+        lineLabel.textColor = cue.isEmpty ? .white : UIColor(red: 0.19, green: 0.82, blue: 0.35, alpha: 1)
         whereLabel.text = str("where")
         metaLabel.text = [str("kg"), str("mode")].filter { !$0.isEmpty }.joined(separator: "  ·  ")
         phaseBar.backgroundColor = color

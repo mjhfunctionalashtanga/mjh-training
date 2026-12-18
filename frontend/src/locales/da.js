@@ -6207,6 +6207,16 @@ export default {
   "Tones": "Toner",
   "Two more": "To mere",
   "Last one": "Sidste",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "Op!",
+  "Too deep": "For dybt",
+  "A little lower": "Lidt længere ned",
+  "Slow that down": "Langsommere",
+  "Good": "Godt",
+  "Coaching cues": "Coachingord",
+  "Up! only": "Kun »Op!«",
+  "Coaching cues for this exercise": "Coachingord for denne øvelse",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "Under arbejdsgentagelserne, målt mod dine teknik-tjek-gentagelser: »Op!« i bunden, »For dybt«, »Lidt længere ned«, »Langsommere« og nu og da »Godt«. Siges når gentagelseslydene er Stemme, og vises altid på skærmen. De stopper eller ændrer aldrig et sæt.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Håndtag",

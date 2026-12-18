@@ -6270,6 +6270,16 @@ export default {
   "Tones": "Hangjelzés",
   "Two more": "Még kettő",
   "Last one": "Az utolsó",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "Fel!",
+  "Too deep": "Túl mély",
+  "A little lower": "Kicsit lejjebb",
+  "Slow that down": "Lassabban",
+  "Good": "Jó",
+  "Coaching cues": "Edzői jelzések",
+  "Up! only": "Csak „Fel!”",
+  "Coaching cues for this exercise": "Edzői jelzések ehhez a gyakorlathoz",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "A munkaismétlések alatt, a technikaellenőrző ismétléseidhez mérve: „Fel!” lent, „Túl mély”, „Kicsit lejjebb”, „Lassabban”, és néha „Jó”. Kimondva, ha az ismétléshangok Hang módban vannak, és mindig látszanak a képernyőn. Soha nem állítanak meg és nem változtatnak meg egy sorozatot.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Fogantyúk",

@@ -6232,6 +6232,16 @@ export default {
   "Tones": "Nada",
   "Two more": "Dua lagi",
   "Last one": "Yang terakhir",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "Naik!",
+  "Too deep": "Terlalu dalam",
+  "A little lower": "Sedikit lebih rendah",
+  "Slow that down": "Pelan-pelan",
+  "Good": "Bagus",
+  "Coaching cues": "Arahan pelatih",
+  "Up! only": "Hanya “Naik!”",
+  "Coaching cues for this exercise": "Arahan pelatih untuk latihan ini",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "Selama repetisi kerja, dibandingkan dengan repetisi cek teknikmu: “Naik!” di bawah, “Terlalu dalam”, “Sedikit lebih rendah”, “Pelan-pelan”, dan sesekali “Bagus”. Diucapkan saat suara repetisi diatur ke Suara, dan selalu tampil di layar. Tidak pernah menghentikan atau mengubah set.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Pegangan",

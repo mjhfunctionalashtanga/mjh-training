@@ -6267,6 +6267,16 @@ export default {
   "Tones": "提示音",
   "Two more": "再两下",
   "Last one": "最后一下",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "起！",
+  "Too deep": "太深了",
+  "A little lower": "再低一点",
+  "Slow that down": "慢一点",
+  "Good": "很好",
+  "Coaching cues": "教练提示",
+  "Up! only": "仅“起！”",
+  "Coaching cues for this exercise": "此动作的教练提示",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "在正式次数中，对照你的动作检查次数：底部时“起！”、“太深了”、“再低一点”、“慢一点”，偶尔“很好”。 次数声音为语音时会说出来，并始终显示在屏幕上。它们从不停止或更改一组。",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "握把",

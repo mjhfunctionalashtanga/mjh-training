@@ -6233,6 +6233,16 @@ export default {
   "Tones": "Tiếng bíp",
   "Two more": "Thêm hai lần",
   "Last one": "Lần cuối",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "Lên!",
+  "Too deep": "Xuống quá sâu",
+  "A little lower": "Xuống thấp hơn chút",
+  "Slow that down": "Chậm lại",
+  "Good": "Tốt",
+  "Coaching cues": "Nhắc nhở huấn luyện",
+  "Up! only": "Chỉ “Lên!”",
+  "Coaching cues for this exercise": "Nhắc nhở huấn luyện cho bài tập này",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "Trong các lần lặp chính, so với các lần kiểm tra kỹ thuật của bạn: “Lên!” ở dưới đáy, “Xuống quá sâu”, “Xuống thấp hơn chút”, “Chậm lại” và thỉnh thoảng “Tốt”. Được đọc khi âm thanh lần lặp là Giọng nói, và luôn hiện trên màn hình. Không bao giờ dừng hay thay đổi một hiệp.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Tay cầm",

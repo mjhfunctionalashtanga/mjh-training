@@ -234,3 +234,16 @@ describe('the switches', () => {
     expect(PHRASES).toContain('Last one')
   })
 })
+
+describe('the spoken words are in every locale pack (they go through t() at run time)', () => {
+  it('each coaching word and countdown phrase', async () => {
+    const { readdirSync } = await import('node:fs')
+    const dir = new URL('../../locales/', import.meta.url)
+    const files = readdirSync(dir).filter(f => f.endsWith('.js'))
+    expect(files.length).toBe(26)
+    for (const f of files) {
+      const { default: pack } = await import(new URL(f, dir).href)
+      for (const k of [...Object.values(COACH_PHRASES), 'Two more', 'Last one']) expect(pack[k], `${f} ${k}`).toBeTruthy()
+    }
+  }, 30000)
+})

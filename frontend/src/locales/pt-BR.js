@@ -4675,6 +4675,16 @@ export const PT_BR_OVERRIDES = {
   "Tones": "Bipes",
   "Two more": "Mais duas",
   "Last one": "A última",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "Sobe!",
+  "Too deep": "Fundo demais",
+  "A little lower": "Um pouco mais para baixo",
+  "Slow that down": "Mais devagar",
+  "Good": "Bom",
+  "Coaching cues": "Dicas de treino",
+  "Up! only": "Só “Sobe!”",
+  "Coaching cues for this exercise": "Dicas de treino para este exercício",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "Durante as repetições de trabalho, comparadas com suas repetições de checagem de técnica: “Sobe!” embaixo, “Fundo demais”, “Um pouco mais para baixo”, “Mais devagar” e de vez em quando “Bom”. Faladas quando os sons das repetições estão em Voz, e sempre mostradas na tela. Nunca param nem mudam uma série.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Pegadores",
