@@ -4060,14 +4060,22 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect(landed.slice(sent).filter(isProgram)).toEqual([])
   }, 60_000)
 
-  it('Quick is unchanged: a set end starts nothing', async () => {
+  // Owner, 2026-12-17 ("getting on the machine starts the reps"): Quick has Auto now (the Quick
+  // describe near the end). With its switch off, a set end still starts nothing; only the rest timer runs.
+  it('Quick with Auto switched off: a set end starts nothing', async () => {
     known()
     await connected()
     await click('[data-way="quick"]')
-    expect($('[data-auto-switch]')).toBeNull()
+    expect($('[data-auto-switch]')).not.toBeNull()
+    await act(async () => { $('[data-auto-switch]').click() })
+    await tick(10)
+    expect($('[data-auto]')).toBeNull()
     await act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
     await liftASet()
     await tick(50)
+    expect($('[data-auto]')).toBeNull()
+    expect($('[data-quick-rest]')).not.toBeNull()
+    await tick(5000)
     expect($('[data-auto]')).toBeNull()
   }, 60_000)
 
@@ -4094,5 +4102,191 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     await grab()
     expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
     expect(host.querySelector('[data-live] .vt-live-who').textContent).toBe('Guest 1')
+  }, 60_000)
+})
+
+describe("Quick: the rest timer between sets, and \"Lift to start\" (owner, 2026-12-17)", () => {
+  beforeEach(() => { localStorage.setItem('mjh_vitruvian_way_v1', 'quick') })
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const autoOff = () => localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+  const isProgram = h => h !== RESET && !h.startsWith('50')
+  const reps = async n => { for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+  const grab = async () => {
+    for (let i = 0; i < 8; i++) { box.pos = 0; await tick(110) }
+    for (const p of [4, 10, 18, 28, 40, 52, 64]) { box.pos = p; await tick(110) }
+  }
+  const tenReps = () => act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
+  const stage = () => $('[data-quick-rest]')?.getAttribute('data-quick-rest') ?? null
+  const shown = () => [$('[data-quick-rest-label]').textContent, $('[data-quick-rest-time]').textContent]
+  function fakeTV() {
+    return {
+      status: vi.fn(async () => ({ supported: true, connected: true })),
+      update: vi.fn(async () => {}),
+      camera: vi.fn(async o => ({ on: !!o.on })),
+      addListener: vi.fn(() => ({ remove: vi.fn() })),
+    }
+  }
+  afterEach(() => setTrainerTVPlugin(null))
+
+  it('Auto off: green "Rest" counting down, "Rest’s up" (said with Voice) at 0:00, red "Too long" past it; on the TV too; the next Start clears it; a lift starts nothing', async () => {
+    known(); autoOff()
+    useStore.getState().update(s => { s.vitRepSounds = 'voice' })
+    const tv = fakeTV()
+    setTrainerTVPlugin(tv)
+    const tvNow = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    try {
+      const landed = await connected()
+      expect($('[data-quick-rest-pick]').getAttribute('data-quick-rest-pick')).toBe('90')
+      expect($('[data-auto-switch]')).not.toBeNull()
+      await tenReps()
+      await click('[data-start]')
+      await tick(3100)
+      await reps(13)
+      await tick(50)
+      expect($('[data-live]')).toBeNull()
+      expect(stage()).toBe('rest')
+      expect(shown()).toEqual(['Rest', '1:30'])
+      expect(tvNow()).toMatchObject({ big: '1:30', line: 'Rest', color: '#30d158', of: '' })
+      // Auto is off: no chain, and the handles lifted send nothing.
+      expect($('[data-auto]')).toBeNull()
+      const sent = landed.length
+      await grab()
+      expect(landed.slice(sent).filter(isProgram)).toEqual([])
+      said.mockClear()
+      await tick(90_000)
+      expect(stage()).toBe('up')
+      // The rest began as the set's release landed, a moment before this tick's start.
+      expect(shown()[0]).toBe('Rest’s up')
+      expect(shown()[1]).toMatch(/^(0:00|\+0:0[12])$/)
+      expect(said.mock.calls.map(c => c[0])).toEqual(['Rest’s up'])
+      expect(tvNow()).toMatchObject({ line: 'Rest’s up', color: '#ff9f0a' })
+      await tick(15_000)
+      expect(stage()).toBe('over')
+      expect(shown()[0]).toBe('Too long')
+      expect(shown()[1]).toMatch(/^\+0:1[5-7]$/)
+      expect(tvNow()).toMatchObject({ big: shown()[1], line: 'Too long', color: '#ff453a' })
+      await tick(60_000)
+      expect(shown()[1]).toMatch(/^\+1:1[5-7]$/)
+      expect(said.mock.calls.map(c => c[0])).toEqual(['Rest’s up'])
+      // The next set clears it (the tap is what starts it).
+      await click('[data-start]')
+      expect(stage()).toBeNull()
+      await tick(3100)
+      expect(stage()).toBeNull()
+      expect(tvNow().line).not.toBe('Too long')
+    } finally { said.mockRestore() }
+  }, 60_000)
+
+  it('the length is picked by chip and remembered on this device', async () => {
+    known(); autoOff()
+    await connected()
+    await act(async () => [...host.querySelectorAll('[data-quick-rest-pick] button')].find(b => b.textContent === '60 s').click())
+    expect(localStorage.getItem('mjh_vitruvian_quick_rest_v1')).toBe('60')
+    await tenReps()
+    await click('[data-start]')
+    await tick(3100)
+    await reps(13)
+    await tick(50)
+    expect(shown()).toEqual(['Rest', '1:00'])
+    // Picked during the rest: the same rest, the new length.
+    await act(async () => [...$('[data-quick-rest]').querySelectorAll('[data-quick-rest-pick] button')].find(b => b.textContent === '3:00').click())
+    await tick(2000)
+    expect(shown()[1]).toMatch(/^2:5\d$/)
+    // Kept: a fresh trainer screen starts from it.
+    for (const r of roots.splice(0)) await act(async () => r.unmount())
+    await mount()
+    expect($('[data-quick-rest-pick]').getAttribute('data-quick-rest-pick')).toBe('180')
+    expect(localStorage.getItem('mjh_vitruvian_quick_rest_v1')).toBe('180')
+  }, 60_000)
+
+  it('Auto on: the first set starts when the handles are lifted, no Start tap, no 3-2-1', async () => {
+    known()
+    const landed = await connected()
+    await tenReps()
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-lift-to-start]')).not.toBeNull()
+    const sent = landed.length
+    await grab()
+    expect($('[data-countdown]')).toBeNull()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
+    expect($('[data-live]')).not.toBeNull()
+  }, 60_000)
+
+  for (const [name, wait, want] of [['during the rest (still green)', 2600, 'rest'], ['after the rest (red)', 120_000, 'over']]) {
+    it(`Auto on: a lift ${name} starts the next set at once and clears the timer`, async () => {
+      known()
+      const landed = await connected()
+      await tenReps()
+      await tick(2600)
+      await grab()
+      await reps(3 + 10)
+      await tick(50)
+      expect($('[data-live]')).toBeNull()
+      await tick(wait)
+      expect(stage()).toBe(want)
+      expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+      // No "Resting · 0:02" or Skip rest in Quick: the timer is the rest.
+      expect($('[data-skip-rest]')).toBeNull()
+      const sent = landed.length
+      await grab()
+      expect(landed.slice(sent).filter(isProgram)).toHaveLength(1)
+      expect($('[data-live]')).not.toBeNull()
+      expect(stage()).toBeNull()
+    }, 60_000)
+  }
+
+  it('Auto on: an open set ("No limit") that ends with the handles at rest goes on the same way', async () => {
+    known()
+    const landed = await connected()
+    await tick(2600)
+    await grab()
+    await reps(3 + 4)
+    for (let i = 0; i < 70; i++) { box.pos = 0; await tick(110) }
+    expect($('[data-live]')).toBeNull()
+    expect(stage()).toBe('rest')
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toHaveLength(1)
+  }, 60_000)
+
+  it('STOP ends "Lift to start" for good: lifting afterwards sends nothing, and it does not come back by itself', async () => {
+    known()
+    const landed = await connected()
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    const sent = landed.length
+    await click('[data-stop]')
+    await tick(50)
+    expect($('[data-auto]')).toBeNull()
+    await grab()
+    await tick(4000)
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+    expect($('[data-live]')).toBeNull()
+    expect($('[data-auto]')).toBeNull()
+    // The Start tap still works.
+    expect($('[data-start]').disabled).toBe(false)
+  }, 60_000)
+
+  it('STOP during a set: the rest timer still runs, but no chain', async () => {
+    known()
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
+    await reps(3 + 2)
+    await click('[data-stop]')
+    await tick(50)
+    expect($('[data-live]')).toBeNull()
+    expect(stage()).toBe('rest')
+    expect($('[data-auto]')).toBeNull()
+    const sent = landed.length
+    await tick(3000)
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
   }, 60_000)
 })

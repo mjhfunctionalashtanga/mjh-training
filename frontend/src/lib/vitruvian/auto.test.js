@@ -111,3 +111,19 @@ describe('the switch', () => {
     expect(readAuto(s)).toBe(true)
   })
 })
+
+describe("Quick's first set: 'lift-to-start' (owner, 2026-12-17)", () => {
+  it('from nothing armed: the short gap, then "Lift to start"; a grab ends it', () => {
+    const r = autoStep(AUTO_OFF, { type: 'lift-to-start', at: 1000 })
+    expect(r).toEqual({ phase: 'resting', endsAt: 1000 + AUTO_MIN_GAP_MS, then: 'wait', who: null })
+    const w = autoStep(r, { type: 'tick', at: 1000 + AUTO_MIN_GAP_MS })
+    expect(w.phase).toBe('waiting')
+    expect(autoStep(w, { type: 'grab' })).toBe(AUTO_OFF)
+  })
+  it('never replaces a chain already running', () => {
+    const resting = { phase: 'resting', endsAt: 99_000, then: 'wait', who: null }
+    expect(autoStep(resting, { type: 'lift-to-start', at: 1 })).toBe(resting)
+    const waiting = { phase: 'waiting', who: null }
+    expect(autoStep(waiting, { type: 'lift-to-start', at: 1 })).toBe(waiting)
+  })
+})

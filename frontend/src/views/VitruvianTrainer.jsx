@@ -51,6 +51,7 @@ import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
 import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg, CoachFlash, CoachCuesSetting, CoachCuesSlot } from '../components/VitruvianMachine.jsx'
 import { LiftCamera, useTrainerTV, useRecordAudio } from '../components/LiftCamera.jsx'
+import { useQuickRest, QuickRestPanel, QuickRestChips, restLabel } from '../components/QuickRest.jsx'
 import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView, ZONE_COLORS } from '../lib/lift-camera.ts'
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
 import { isTrainerSession, canJoin, newTrainerSession, doneRows, sessionIdle, sessionEntryOf, appendToSession } from '../lib/trainer-session.ts'
@@ -72,7 +73,7 @@ import {
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, nameLift, workoutOf, stillUnnamed, parseVoiceEntry, clampKgPerCable,
   unitOf, unitToKg, fmtWeight, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
   parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang, voiceCommandStatus, classPosition, soloPosition, positionLine,
-  autoStep, AUTO_OFF, endedNormally, restLeft, fmtRest, classPartRest, soloStepRest, readAuto, writeAuto,
+  autoStep, AUTO_OFF, endedNormally, quickEndedNormally, restLeft, fmtRest, classPartRest, soloStepRest, readAuto, writeAuto,
 } from '../lib/vitruvian/control.ts'
 
 /** "Save to a routine…": the routines that contain the current exercise; one tap saves there. */
@@ -264,6 +265,8 @@ function Trainer({ pass }) {
   const outbox = useRef([])
   const stationLogged = useRef(new Set())
   const pendingRef = useRef(null)
+  /** Quick's rest timer: started when a set ends (set below, from useQuickRest). */
+  const quickRestBegin = useRef(null)
   // Auto (owner, 2026-12-12; lib/vitruvian/auto.ts): the chain through a routine, a class or a shelf
   // workout. `autoOn` is the switch (kept, on unless switched off); `auto` where the chain is.
   const [autoOn, setAutoOnState] = useState(readAuto)
@@ -582,8 +585,11 @@ function Trainer({ pass }) {
     pendingRef.current = null
     const res = { ...r, exId: p?.exId ?? exRef.current, logged: false, pending: p }
     if (AUTO_LOG.has(r.reason) && r.working >= 1) res.logged = fileSet(res, p)
+    // Quick (owner, 2026-12-17): an open set rested at the bottom ('rest') goes on too (quick-rest.ts).
+    const quick = wayRef.current === 'quick' && !rotRef.current
+    const normal = endedNormally(r) || (quick && quickEndedNormally(r))
     // Auto: what follows this set (its rest, or a tap for the next person), read BEFORE the plan moves on.
-    const autoNext = autoOnRef.current && endedNormally(r) ? autoNextAfter(r, res) : null
+    const autoNext = autoOnRef.current && normal ? autoNextAfter(r, res) : null
     // A Quick set logged as "Vitruvian lift": it can be named afterwards (and so can earlier ones).
     if (res.logged && isJustLift(res.exId) && (!p || p.who.kind === 'me') && ownLogRef.current) {
       const where = ownLogRef.current
@@ -610,7 +616,9 @@ function Trainer({ pass }) {
     if (autoNext && ((!rotRef.current && wayRef.current === 'group') || autoNext.classNext)) nextCircuit()
     // The band the last set learned is only the lift's yardstick for the same person on the same exercise.
     lastSetKey.current = `${p?.who?.id ?? meId}|${res.exId}`
-    autoDo({ type: 'set-ended', at: Date.now(), normal: endedNormally(r), next: autoNext })
+    autoDo({ type: 'set-ended', at: Date.now(), normal, next: autoNext })
+    // Quick's rest timer: after any set with reps in (a STOP too); it only shows and sounds.
+    if (quick && AUTO_LOG.has(r.reason) && r.working >= 1) quickRestBegin.current?.(Date.now())
     setLast(res)
   }
 
@@ -643,6 +651,8 @@ function Trainer({ pass }) {
       if (was && nxt.id === was.id) return { restSec: selClass && circuitId === selClass.id ? partRest() : Number(S.restSec) || 0 }
       return { restSec: 0, tap: true, who: nxt.name }
     }
+    // Quick: "Lift to start" after the short gap; the rest timer (QuickRest.jsx) runs beside it.
+    if (wayRef.current === 'quick') return { restSec: 0 }
     const run = soloRef.current
     if (wayRef.current === 'solo' && run) {
       if (!res.logged) return null
@@ -1013,7 +1023,7 @@ function Trainer({ pass }) {
   // Voice entry (owner, 2026-12-11): the mic fills in the weight and/or the exercise of the IDLE lift
   // view, nothing more. It never starts, stops or changes a set: it is off while a set or its
   // countdown runs, a result that arrives then is dropped, the weight goes through the set's cap
-  // (clampKgPerCable, safety.ts) and the plan check still runs at Start, which is still a tap.
+  // (clampKgPerCable, safety.ts) and the plan check still runs at Start (a tap, or Auto's grab).
 
   const voiceKind = useMemo(() => speechInputKind(), [])
   const [micOn, setMicOn] = useState(false)
@@ -1150,6 +1160,10 @@ function Trainer({ pass }) {
         : shownWay === 'solo' && soloRt && !solo.shelf ? soloPosition(solo, soloRt.steps) : ''
   const inSetNow = running || countdown !== null
   const runLine = inSetNow && (runPos || (shownWay !== 'quick' && val.exId)) ? positionLine(runPos, shownWay !== 'quick' && val.exId ? nameOf(val.exId) : '') : ''
+  // Quick's rest timer (components/QuickRest.jsx): on the lift view, and in the count's place on the
+  // camera and the TV between sets (the time, its word, green / amber / red).
+  const quickRest = useQuickRest({ on: shownWay === 'quick' && !rot, inSet: inSetNow, sounds: repSounds })
+  quickRestBegin.current = quickRest.begin
   const liftView = {
     big: countdown !== null ? String(countdown) : String(parts.big),
     of: countdown === null && parts.of !== null ? `/ ${parts.of}` : '',
@@ -1164,6 +1178,7 @@ function Trainer({ pass }) {
     where: whereText || runLine,
     // A coaching cue flashed for a moment (coach-cues.ts), for training without sound.
     cue: running ? machine.coachFlash?.text || '' : '',
+    ...(quickRest.view ? { big: quickRest.view.text, of: '', line: restLabel(quickRest.view.stage), color: quickRest.view.color } : {}),
   }
   // The camera shows only in the lift view (the same rule as shownView, below).
   const liftShown = !!(rot || running || countdown !== null || way !== 'group' || !classes.length || view === 'lift')
@@ -1357,7 +1372,7 @@ function Trainer({ pass }) {
   startRef.current = start
   const [autoNow, setAutoNow] = useState(() => Date.now())
   // Where Auto applies: a Solo routine or shelf workout, a Group class, or training together.
-  const autoHere = !!rot || (shownWay === 'solo' && !!solo && (!!solo.shelf ? selClass?.id === solo.routineId : !!soloRt))
+  const autoHere = !!rot || (shownWay === 'quick') || (shownWay === 'solo' && !!solo && (!!solo.shelf ? selClass?.id === solo.routineId : !!soloRt))
     || (shownWay === 'group' && !!selClass && view === 'lift')
   const setAutoOn = v => { setAutoOnState(v); writeAuto(v); if (!v) cancelAuto() }
   const autoSwitch = autoHere ? <AutoSwitch on={autoOn} onChange={setAutoOn} /> : null
@@ -1383,6 +1398,18 @@ function Trainer({ pass }) {
       onEnd: () => cancelAuto(),
     })
   }, [liftReady])
+  // Quick's first set (owner, 2026-12-17: "getting on the machine starts the reps"): "Lift to start"
+  // once the link can take a set, armed ONCE. STOP, hidden, an alarm or Cancel end it and it stays
+  // ended (a Start tap still works); it arms again only on a new connection, coming back to Quick or
+  // Auto switched on again. After a set that ended normally the chain goes on as everywhere.
+  const quickLiftWanted = shownWay === 'quick' && !rot && autoOn && connected
+  const quickLiftArmed = useRef(false)
+  useEffect(() => { if (!quickLiftWanted) quickLiftArmed.current = false }, [quickLiftWanted])
+  useEffect(() => {
+    if (!quickLiftWanted || !machine.canStart || quickLiftArmed.current) return
+    quickLiftArmed.current = true
+    autoDo({ type: 'lift-to-start', at: Date.now() })
+  }, [quickLiftWanted, machine.canStart])
   // Off, out of a plan, the page hidden, an alarm, the link gone: the chain ends and stays ended.
   useEffect(() => { if (!autoOn || !autoHere) cancelAuto() }, [autoOn, autoHere])
   useEffect(() => { if (alarm) cancelAuto() }, [alarm])
@@ -1397,12 +1424,12 @@ function Trainer({ pass }) {
   const autoPanel = auto.phase !== 'off' && !inSet ? <div className="vt-auto" role="status" data-auto={auto.phase}>
     {auto.phase === 'tap' && cur && <div className="vt-live-who">{cur.name}</div>}
     {autoWhere && <div className="vt-run-where" data-auto-where>{autoWhere}</div>}
-    {auto.phase === 'resting' && <>
+    {auto.phase === 'resting' && shownWay !== 'quick' && <>
       <div className="vt-auto-big" data-auto-rest={restLeft(auto, autoNow)}>{t('Resting · {0}', fmtRest(restLeft(auto, autoNow)))}</div>
       <Button onClick={() => autoDo({ type: 'skip-rest' })} data-skip-rest>{t('Skip rest')}</Button>
     </>}
     {(auto.phase === 'waiting' || auto.phase === 'resting') && <div className="vt-auto-what" data-auto-what>
-      {[val.mode === 'echo' ? '' : `${W(val.kgPerCable)} ${perCable}`, MODE_NAMES[val.mode] || '', val.mode === 'echo' ? '' : t('{0} reps', val.reps)].filter(Boolean).join(' · ')}
+      {[val.mode === 'echo' ? '' : `${W(val.kgPerCable)} ${perCable}`, MODE_NAMES[val.mode] || '', val.mode === 'echo' ? '' : shownWay === 'quick' && justLiftOpen ? t('No limit') : t('{0} reps', val.reps)].filter(Boolean).join(' · ')}
     </div>}
     {auto.phase === 'waiting' && <>
       <div className="vt-auto-big" data-lift-to-start>{t('Lift to start')}</div>
@@ -1616,6 +1643,7 @@ function Trainer({ pass }) {
     {rot && selClass && selClass.parts.length > 1 && circuitId === selClass.id ? <ClassPartBar cls={selClass} part={classSel.part} onNext={running || countdown !== null ? null : manual(nextCircuit)} auto={autoSwitch} />
       : rot && <div className="vt-part vt-auto-row" data-auto-rot>{autoSwitch}</div>}
 
+    {shownWay === 'quick' && !rot && <QuickRestPanel view={quickRest.view} len={quickRest.len} onPick={quickRest.pick} onDone={quickRest.clear} />}
     {autoPanel}
 
     {running ? <div className="vt-live" data-live>
@@ -1714,6 +1742,8 @@ function Trainer({ pass }) {
           {/* Just Lift's reps: no limit (an open set, the default) or the number below. */}
           <div data-just-lift-reps><Segmented options={[{ value: 'open', label: t('No limit') }, { value: 'reps', label: t('{0} reps', val.reps) }]}
             value={justLiftOpen ? 'open' : 'reps'} onChange={v => setJustLiftOpen(v === 'open')} /></div>
+          {!quickRest.view && <QuickRestChips len={quickRest.len} onPick={quickRest.pick} />}
+          {autoSwitch}
         </div>}
         {!rot && shownWay === 'quick' && noLogRow}
         {together && <div className="vt-pad sub">{exName}</div>}
