@@ -42,6 +42,9 @@ import { useKeptVitruvian } from '../lib/vitruvian-kept.js'
 import { isOn } from '../lib/modules.js'
 import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
 import { CoachHome, ModeSwitch, useAppMode, openBrowse, openSessionPreview } from '../components/CoachHome.jsx'
+import { calendarRange, addDays } from '../lib/plan-calendar.ts'
+import { runningProgram, stepOf } from '../lib/step-programs.ts'
+import { VersionChips, usePlanLabel, pickForMe, planDaySheet } from '../components/PlanSheets.jsx'
 
 // The same gate as App.jsx's /vitruvian route: the flag and Bluetooth here, for everyone (owner, 2026-12-12).
 const vitruvianHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
@@ -84,7 +87,11 @@ export default function Home() {
   // is the setting.
   const wkStart = new Date(today)
   wkStart.setDate(today.getDate() - weekDayOffset(today.getDay(), ws) + weekOffset * 7)
-  const doneDays = new Set(S.workouts.map(w => w.d))
+  // The week's days as the Plan calendar reads them (lib/plan-calendar.ts): done, planned (the
+  // loop's sessions laid ahead too), today. A tap opens the day, the same sheet as on Plan.
+  const label = usePlanLabel()
+  const wkFrom = isoOf(wkStart), wkTo = (() => { const e = new Date(wkStart); e.setDate(wkStart.getDate() + 6); return isoOf(e) })()
+  const cal = calendarRange(S, wkFrom, wkTo, todayISO())
   // The last session logged for today, if any — what the row below reports instead of asking
   // you to start the one you already did. Last wins, so a second session names itself. Only once
   // today's plan is covered, though: a freestyle session on a planned day, or the rotation's
@@ -99,10 +106,11 @@ export default function Home() {
   for (let i = 0; i < 7; i++) {
     const d = new Date(wkStart); d.setDate(wkStart.getDate() + i)
     const iso = isoOf(d)
-    const eff = effectiveRoutineIds(S, iso).length > 0, ovr = S.dayPlan[iso] !== undefined, done = doneDays.has(iso)
+    const day = cal[iso]
+    const eff = !!day?.planned.length, ovr = S.dayPlan[iso] !== undefined, done = day?.state === 'done'
     // A day off with a note (#261) reads as excused, not as a plan that went by.
     const dot = done ? ' done' : dayNoteOf(S, iso) ? ' noted' : ovr && eff ? ' ovr' : eff ? ' plan' : ''
-    strip.push(<div key={i} className={'wday' + (iso === todayISO() ? ' today' : '')} {...tappable(() => dayOverrideSheet(iso))}>
+    strip.push(<div key={i} className={'wday' + (iso === todayISO() ? ' today' : '')} {...tappable(() => planDaySheet(iso))}>
       <div className="lbl">{t(DAYS[d.getDay()])}</div><div className="num">{d.getDate()}</div><div className={'dot' + dot} /></div>)
   }
   const wkEnd = new Date(wkStart); wkEnd.setDate(wkStart.getDate() + 6)
@@ -111,6 +119,10 @@ export default function Home() {
   // A coach week (S.queue) read through the same tolerant reader QueueRow uses, so a malformed
   // queue from another client shows the weekday dots, never an empty card.
   const queue = queueView(S, todayISO())
+  // The next day after today with something planned: one line under the strip, a tap to Plan.
+  const ahead = calendarRange(S, addDays(todayISO(), 1), addDays(todayISO(), 21), todayISO())
+  const nextDay = Object.values(ahead).find(d => d.planned.length) || null
+  const program = runningProgram(S)
   // This card shows one thing or the other — QueueRow for a live queue, or Rotation chosen with
   // nothing built yet (S.scheduleMode), in which case there is no queue for QueueRow to render and
   // an empty-state card takes its place. Plan does the same in rotation mode: no weekday grid, only
@@ -186,7 +198,9 @@ export default function Home() {
       {/* A coach week runs by order, not by weekday, so its progress row stands in for the
           seven dots (components/QueueRow.jsx). The today row below stays as it is: the queue's
           next session reaches it through effectiveRoutineIds like any planned routine. */}
-      {rotating ? (queue ? <QueueRow S={S} today={todayISO()} onStart={onQueueStart} managed={managedQueue} /> : <div className="empty">
+      {/* MJH Training fork (owner, 2026-12-18): your own loop or program is the week strip and one
+          "Next" line, like a fixed week; a coach's week (a planner's queue) keeps its progress row. */}
+      {rotating && !managedQueue ? (queue ? <QueueRow S={S} today={todayISO()} onStart={onQueueStart} managed={managedQueue} /> : <div className="empty">
         {t('No rotation yet. Add routines to it in Plan.')}
         <div style={{ marginTop: 10 }}><Button size="sm" variant="tinted" onClick={() => nav('/plan')}>{t('Set up in Plan')}</Button></div>
       </div>) : <>
@@ -196,6 +210,10 @@ export default function Home() {
           <button className="iconbtn" style={{ width: 30, height: 30, fontSize: 'var(--fs-subhead)' }} onClick={() => setWeekOffset(w => w + 1)} aria-label={t('Next week')}><Icon name="chevronRight" /></button>
         </div>
         <div className="week">{strip}</div>
+        {nextDay && <button type="button" className="home-next" onClick={() => nav('/plan')} data-home-next>
+          <span className="grow">{t('Next: {0}', nextDay.planned.map(p => label(p.name, p)).join(' + ') + ' · ' + t(DAYS[new Date(nextDay.iso + 'T12:00:00').getDay()]))}</span>
+          <Icon name="chevronRight" className="chev" />
+        </button>}
       </>}
       {/* The week's plan as a countdown (#753, lib/week-left.js): "2 of 4 left this week". */}
       {left && <div className={'small dim wkleft' + (left.left > 0 ? '' : ' done')}>
@@ -251,6 +269,8 @@ export default function Home() {
           : routine ? <span className="row" style={{ gap: 8 }}><MiniBodyMap routines={todayRoutines} body={S.body} /><span className="tag acc">{t('Start')}</span></span>
           : <Icon name="plus" className="chev" />}
       </div>}
+      {/* Today is a step of your program: its versions, one tap apart (lib/step-programs.ts). */}
+      {!S.active && !doneToday && routine && (() => { const st = stepOf(S, routine.id); return st && <VersionChips programId={st.program.id} step={st.step} current={routine.id} /> })()}
       {/* openNutrition's fasting window (lib/sister-nutrition.js), when this device is linked. */}
       <FastingLine />
       {/* The row above starts today's plan in one tap, and so does the Start button in the tab
@@ -274,6 +294,16 @@ export default function Home() {
       </div>}
       <SeasonDeco spot="home-hero" />
     </div>
+
+    {/* No program running (MJH Training fork): what you did lately, and Pick for me, in place of a loop's card. */}
+    {!program && !S.active && S.workouts.length > 0 && <div className="card home-recent" data-home-recent>
+      <CardHead icon="history" title={t('Recent workouts')} action={<Button size="sm" variant="tinted" icon="sparkles" onClick={() => pickForMe({ iso: todayISO() })} data-pick-for-me>{t('Pick for me')}</Button>} />
+      <div className="list">{[...S.workouts].sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.start || 0) - (a.start || 0)).slice(0, 3).map(w =>
+        <div key={w.id ?? w.start} className="item" {...tappable(() => workoutDetailSheet(w))}>
+          <div className="grow"><div className="tt">{label(w.name || '') || t('Workout')}</div><div className="ss">{fmtDate(w.d, true)}</div></div>
+          <Icon name="chevronRight" className="chev" />
+        </div>)}</div>
+    </div>}
 
     {/* Christmas (lib/seasonal.js): the advent calendar's card, 1 to 24 December, from the theme's chunk. */}
     <SeasonDeco spot="home-advent" />

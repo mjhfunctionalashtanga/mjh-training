@@ -134,3 +134,11 @@
   color: var(--acc-ink, var(--acc)); font: inherit; font-size: 16px; cursor: pointer; }
 [dir="rtl"] .plan-back .icn { transform: scaleX(-1); }
 .plan-how { margin-top: 12px; }
+
+/* Home: the line under the week strip. */
+.home-next { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; padding: 8px 10px; border: 0; border-radius: 10px;
+  background: var(--surface-2); color: var(--label); font: inherit; font-size: 14px; font-weight: 500; text-align: start; cursor: pointer; }
+.home-next .grow { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-next .chev { color: var(--label-3, var(--label-2)); }
+[dir="rtl"] .home-next .chev { transform: scaleX(-1); }
+.home-recent .item .tt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
