@@ -6130,6 +6130,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "فرمان توقف به دستگاه نرسید. دوباره توقف را بزنید و دستگاه را با دست بررسی کنید.",
   "The weight is set for this set.": "وزن این ست تنظیم شده است.",
   "Vitruvian trainer": "مربی Vitruvian",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "بررسی فرم · {0} از {1}",
   "Save to a routine…": "ذخیره در یک برنامه…",
   "Save to a routine": "ذخیره در یک برنامه",

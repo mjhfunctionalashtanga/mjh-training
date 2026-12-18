@@ -6167,6 +6167,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Команда остановки не дошла до тренажёра. Нажми СТОП ещё раз и проверь тренажёр вручную.",
   "The weight is set for this set.": "Вес для этого подхода задан.",
   "Vitruvian trainer": "Тренажёр Vitruvian",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "Проверка техники · {0} из {1}",
   "Save to a routine…": "Сохранить в программу…",
   "Save to a routine": "Сохранить в программу",

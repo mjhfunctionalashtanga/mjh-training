@@ -6166,6 +6166,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "A leállítás nem jutott el a géphez. Nyomd meg újra a STOP gombot, és ellenőrizd a gépet kézzel.",
   "The weight is set for this set.": "A súly be van állítva erre a sorozatra.",
   "Vitruvian trainer": "Vitruvian edzőgép",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "Technika-ellenőrzés · {0}/{1}",
   "Save to a routine…": "Mentés egy rutinba…",
   "Save to a routine": "Mentés egy rutinba",

@@ -6174,6 +6174,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "คำสั่งหยุดไปไม่ถึงเครื่อง กดหยุดอีกครั้งและตรวจเครื่องด้วยมือ",
   "The weight is set for this set.": "ตั้งน้ำหนักสำหรับเซ็ตนี้แล้ว",
   "Vitruvian trainer": "เทรนเนอร์ Vitruvian",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "เช็กฟอร์ม · {0} จาก {1}",
   "Save to a routine…": "บันทึกลงรูทีน…",
   "Save to a routine": "บันทึกลงรูทีน",

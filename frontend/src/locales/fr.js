@@ -6163,6 +6163,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "L'arrêt n'a pas atteint la machine. Appuyez à nouveau sur STOP et vérifiez la machine à la main.",
   "The weight is set for this set.": "Le poids est réglé pour cette série.",
   "Vitruvian trainer": "Entraîneur Vitruvian",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "Vérif de technique · {0} sur {1}",
   "Save to a routine…": "Enregistrer dans une routine…",
   "Save to a routine": "Enregistrer dans une routine",

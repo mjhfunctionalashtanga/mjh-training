@@ -6156,6 +6156,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "停止指令沒有送達器材。請再按一次停止，並手動檢查器材。",
   "The weight is set for this set.": "這一組的重量已設定。",
   "Vitruvian trainer": "Vitruvian 訓練器",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "動作檢查 · {0}/{1}",
   "Save to a routine…": "儲存到課表…",
   "Save to a routine": "儲存到課表",
