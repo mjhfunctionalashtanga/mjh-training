@@ -1392,7 +1392,8 @@ function Trainer({ pass }) {
     // learns where the handles settle (a band from another move could sit well above the rest).
     const same = lastSetKey.current === `${lifterId}|${val.exId}`
     return machine.watchForLift({
-      range: same ? undefined : null,
+      // Quick has no exercise to match: the detector always learns where the handles settle.
+      range: same && wayRef.current !== 'quick' ? undefined : null,
       onGrab: () => { autoDo({ type: 'grab' }); startRef.current?.({ auto: true }) },
       // Ended any other way (STOP, hidden, a disconnect, a set started by hand): so is the chain.
       onEnd: () => cancelAuto(),
@@ -1400,16 +1401,17 @@ function Trainer({ pass }) {
   }, [liftReady])
   // Quick's first set (owner, 2026-12-17: "getting on the machine starts the reps"): "Lift to start"
   // once the link can take a set, armed ONCE. STOP, hidden, an alarm or Cancel end it and it stays
-  // ended (a Start tap still works); it arms again only on a new connection, coming back to Quick or
-  // Auto switched on again. After a set that ended normally the chain goes on as everywhere.
-  const quickLiftWanted = shownWay === 'quick' && !rot && autoOn && connected
+  // ended (a Start tap still works). It arms again only after something the user did: a Connect tap,
+  // coming back to Quick, or Auto switched on again; never because the link came back by itself.
+  // After a set that ended normally the chain goes on as everywhere.
+  const quickHere = shownWay === 'quick' && !rot
   const quickLiftArmed = useRef(false)
-  useEffect(() => { if (!quickLiftWanted) quickLiftArmed.current = false }, [quickLiftWanted])
+  useEffect(() => { if (!quickHere || !autoOn) quickLiftArmed.current = false }, [quickHere, autoOn])
   useEffect(() => {
-    if (!quickLiftWanted || !machine.canStart || quickLiftArmed.current) return
+    if (!quickHere || !autoOn || !connected || alarm || !machine.canStart || quickLiftArmed.current) return
     quickLiftArmed.current = true
     autoDo({ type: 'lift-to-start', at: Date.now() })
-  }, [quickLiftWanted, machine.canStart])
+  }, [quickHere, autoOn, connected, alarm, machine.canStart])
   // Off, out of a plan, the page hidden, an alarm, the link gone: the chain ends and stays ended.
   useEffect(() => { if (!autoOn || !autoHere) cancelAuto() }, [autoOn, autoHere])
   useEffect(() => { if (alarm) cancelAuto() }, [alarm])
@@ -1578,7 +1580,7 @@ function Trainer({ pass }) {
       {noLog && <span className="vt-nolog-badge" data-not-logging>{t('Not logging')}</span>}
       {connected
         ? <Button size="sm" onClick={disconnect} disabled={running}>{t('Disconnect')}</Button>
-        : <Button variant="primary" size="sm" onClick={connect} disabled={busy} data-connect>{busy ? t('Connecting…') : t('Connect')}</Button>}
+        : <Button variant="primary" size="sm" onClick={() => { quickLiftArmed.current = false; return connect() }} disabled={busy} data-connect>{busy ? t('Connecting…') : t('Connect')}</Button>}
     </div>
 
     {/* Voice start and stop: what it is doing right now, never "listening" when it is not, and off in one tap. */}

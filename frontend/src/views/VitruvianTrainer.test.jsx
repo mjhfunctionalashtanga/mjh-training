@@ -4273,6 +4273,34 @@ describe("Quick: the rest timer between sets, and \"Lift to start\" (owner, 2026
     expect($('[data-start]').disabled).toBe(false)
   }, 60_000)
 
+  for (const [name, act0] of [
+    ['the page hidden, then back', async () => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      await tick(50)
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    }],
+    ['the machine dropping the link (an alarm)', async () => { await act(async () => { fake.device.gatt.disconnect() }) }],
+    ['Cancel on the card', () => click('[data-auto-cancel]')],
+  ]) {
+    it(`${name} ends Quick's "Lift to start" and it does not come back by itself`, async () => {
+      known()
+      const landed = await connected()
+      await tick(2600)
+      expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+      const sent = landed.length
+      await act0()
+      await tick(5000)
+      await grab()
+      await tick(4000)
+      await grab()
+      expect(landed.slice(sent).filter(isProgram)).toEqual([])
+      expect($('[data-live]')).toBeNull()
+      expect($('[data-auto]')).toBeNull()
+    }, 60_000)
+  }
+
   it('STOP during a set: the rest timer still runs, but no chain', async () => {
     known()
     const landed = await connected()

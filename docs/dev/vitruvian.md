@@ -494,8 +494,10 @@ timer between sets, and Lift to start" (below).
   run is still a Start tap). Armed **once** when Quick can take a set (`machine.canStart`: connected,
   the session there, nothing running), through `autoStep` `lift-to-start` (off → the 2 s gap →
   waiting), so the handles settle first. STOP, space, Escape, voice "stop", Cancel, the page hidden
-  or an alarm end it **and it stays ended**: it arms again only after a new connection, coming back
-  to Quick, or the switch turned off and on. Start set stays on the card and still works (its
+  or an alarm end it **and it stays ended**: it arms again only after something the user does: a
+  Connect tap, coming back to Quick, or the switch turned off and on (never because the link came
+  back by itself, and not while an alarm shows). In Quick the grab detector always learns where the
+  handles settle (no exercise to match the last set's band to). Start set stays on the card and still works (its
   3-2-1; a tap cancels the wait).
 - **After a Quick set** the chain goes on when it ended normally: `complete`, a `stall` with a
   working rep, or an open set ("No limit", Quick's default) ended with the handles held at the bottom
