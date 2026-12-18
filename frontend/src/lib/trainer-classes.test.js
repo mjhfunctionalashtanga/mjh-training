@@ -108,5 +108,8 @@ describe('trainer classes', () => {
     const two = { id: 'p2', name: 'Two', ex: [...grp('a', 'A', cfg, '0861', ['1']), { id: '0862', sg: 'a', sgCircuit: cfg, vitruvian: { v: 1 } }] }
     expect(routinePlanOf(two, machine).parts.map(p => [p.exId, p.stations.length])).toEqual([['0861', 1], ['0862', 0]])
     expect(routinePlanOf({ id: 'n', ex: [{ id: 'bw', sets: 3 }] }, machine)).toBeNull()
+    // A cable exercise with no settings beside the circuit's machine slot stays a station.
+    const cable = e => machine(e) || e.id === '1'
+    expect(routinePlanOf(rt, cable, machine).parts[0].stations.map(s => s.id)).toEqual(['1', '2', '3'])
   })
 })

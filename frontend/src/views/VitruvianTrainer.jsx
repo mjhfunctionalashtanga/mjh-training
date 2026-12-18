@@ -712,7 +712,7 @@ function Trainer({ pass }) {
         // by everyone: the next one, the same people (nextCircuit), first one first. A circuit with
         // stations waits for its stations and the host's Next circuit, as before (its last round's
         // stations are ticked after the set).
-        if (!(selClass && circuitId === selClass.id && (selPart?.superset || selPart?.plain) && classSel.part + 1 < selClass.parts.length)) return null
+        if (!(selClass && circuitId === selClass.id && selPart && !selPart.stations.length && classSel.part + 1 < selClass.parts.length)) return null
         const first = r0.people[0]
         return was && first && first.id === was.id ? { restSec: partRest(), classNext: true } : { restSec: 0, tap: true, who: first?.name ?? null, classNext: true }
       }
@@ -856,7 +856,7 @@ function Trainer({ pass }) {
   // A routine that is not a class, handed over to train together (lib/trainer-classes.ts
   // routinePlanOf): run whole, as a class's parts. Only through classSel, which only useClass sets.
   const selClass = classSel ? classes.find(c => c.id === classSel.id)
-    || routinePlanOf((routines || []).find(r => r && String(r.id) === classSel.id), canRunSlot) : null
+    || routinePlanOf((routines || []).find(r => r && String(r.id) === classSel.id), canRunSlot, isMachineSlot) : null
   const selPart = selClass ? selClass.parts[classSel.part] || null : null
   /** The machine settings of a class circuit's machine slot, as a person's starting point. */
   const partBase = (cls, part) => {
@@ -874,7 +874,7 @@ function Trainer({ pass }) {
     const p = cls.parts[part]
     if (!rt || !p) return
     const e = rt.ex[p.slot]
-    if (cleanVitruvianSettings(e?.vitruvian)) usePlanned({ rt, e, i: p.slot })
+    if (isMachineSlot(e)) usePlanned({ rt, e, i: p.slot })
     // A cable slot with no machine settings (a handed routine's): the exercise and its reps, as Solo loads it.
     else patch({ exId: String(e.id), routineId: rt.id, slot: p.slot, ...(Number(e.reps) > 0 ? { reps: Math.min(30, repsPerSide(Number(e.reps), e)) } : {}) })
     const kept = p.superset && !rotRef.current ? supersetDial.current.get(`${cls.id}|${p.slot}`) : null
@@ -1071,7 +1071,7 @@ function Trainer({ pass }) {
       // parts (routinePlanOf) run by the same Group flow: a circuit with its stations and rounds, a
       // plain exercise taking turns for its sets, then the next, Next circuit or Auto moving on.
       // You are picked first, then them.
-      goGroup(!cls ? routinePlanOf(rt, canRunSlot) : null)
+      goGroup(!cls ? routinePlanOf(rt, canRunSlot, isMachineSlot) : null)
       if (h.withMe) setPicked(ids => (ids.includes(meId) ? ids : [meId, ...ids]))
       // Picked at once by name; a member's own account takes the place once the coach tools are
       // there (they come with the first /api/me, after the screen opens; the effect below).

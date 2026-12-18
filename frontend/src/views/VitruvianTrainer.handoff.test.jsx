@@ -253,6 +253,32 @@ describe('a routine handed over from Coach mode', () => {
     expect([...host.querySelectorAll('[data-board-row]')].map(r => r.textContent).join(' ')).toContain('0 of 2')
   }, 40_000)
 
+  it('Train together on a plain routine with a one-sided move: Left then Right for each, then exercise 2', async () => {
+    const sided = { id: 'own-4', name: 'Lunge then row', ex: [
+      { id: '0861', sets: 1, reps: 8, side: true, vitruvian: vit(6) },
+      { id: '0861', sets: 1, reps: 8, vitruvian: vit(8.5) },
+    ] }
+    useStore.getState().update(s => { s.routines = [studio, plain, sided] })
+    handToTrainer({ routineId: 'own-4', person: { name: 'Sam' }, withMe: true })
+    await mount()
+    await tick(20)
+    await click('[data-connect]')
+    await tick(100)
+    await click('[data-together-start]')
+    expect($('[data-sides-order]')).not.toBeNull()
+    const seen = []
+    for (let k = 0; k < 4; k++) {
+      seen.push($('[data-on-now]').textContent)
+      expect($('[data-class-part]').textContent).toContain('Exercise 1 of 2')
+      await liftASet()
+      await tick(50)
+    }
+    expect(seen).toEqual(['On now: Me · Left', 'On now: Me · Right', 'On now: Sam · Left', 'On now: Sam · Right'])
+    expect($('[data-class-part]').textContent).toContain('Exercise 2 of 2')
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+    expect($('[data-sides-order]')).toBeNull()
+  }, 60_000)
+
   it('Train together on a plain routine with Auto off: Next exercise after exercise 1\'s sets', async () => {
     localStorage.setItem('mjh_vitruvian_auto_v1', '0')
     useStore.getState().update(s => { s.routines = [studio, plain, twoMoves] })

@@ -121,7 +121,8 @@ where }` (additive; "Change tags" in the preview). Each tag set by hand wins.
   `trainer-classes.ts` `routinePlanOf` turns it into a class's parts, in order, and the Group class
   flow runs them (`useClass`, `nextCircuit`, the part bar). A circuit: its machine slot with the
   circuit's other slots as stations and its rounds (Group circuit; a second machine slot in the same
-  circuit is a part of its own, no stations). A plain machine slot: its sets, taking turns (Partner),
+  circuit is a part of its own, no stations; a cable exercise with no machine settings stays a
+  station beside the circuit's machine slot). A plain machine slot: its sets, taking turns (Partner),
   "Exercise 2 of 4". Next circuit / Next exercise moves on with the same people; with Auto a plain
   exercise moves on by itself once everyone's sets are in, a circuit waits for its stations and the
   tap, as a class does. Plain slots the machine does not run, and circuits with no machine slot, are
