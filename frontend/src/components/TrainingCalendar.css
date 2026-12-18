@@ -21,9 +21,9 @@
 .tcal-wrow.is-done { background: color-mix(in srgb, var(--acc) 12%, var(--surface)); }
 .tcal-wrow.is-today { box-shadow: inset 0 0 0 2px var(--acc); }
 .tcal-wday { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.tcal-wday .dw { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--label-2); }
-.tcal-wrow.is-today .dw { color: var(--acc-ink, var(--acc)); }
-.tcal-wday .dn { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tcal-wday .tcal-dw { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--label-2); }
+.tcal-wrow.is-today .tcal-dw { color: var(--acc-ink, var(--acc)); }
+.tcal-wday .tcal-dn { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tcal-items { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .tcal-pill { font-size: 13px; line-height: 1.25; padding: 4px 9px; border-radius: 8px; max-width: 100%;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

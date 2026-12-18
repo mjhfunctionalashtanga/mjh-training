@@ -587,6 +587,8 @@ function Library({ S, update, nav }) {
 
 function Routines({ S, update, nav, list: mine = S.routines, clients = [] }) {
   const [edit, setEdit] = useState(false)
+  // In a folder a row drops what the folder already says: its name, and yours ("Studio · Day 1 · Bench").
+  const me = String(useStore(s => s.user)?.name || '').trim().split(/\s+/)[0] || ''
   const [flash, setFlash] = useState(null)
   // Which folders are open on this device (lib/routine-folders.js), keyed by lower-case name.
   const [openFolders, setOpenFolders] = useState({})
@@ -658,7 +660,7 @@ function Routines({ S, update, nav, list: mine = S.routines, clients = [] }) {
             data={{ 'data-folder': g.folder || undefined, 'data-favs': g.fav || undefined }}>{(r, canSwipe) => {
           const row = <div className="item plan-routine" {...tappable(() => nav('/plan/r/' + r.id))}>
             <span className="lrow-i"><Icon name={glyphOf(r.emoji)} /></span>
-            <div className="grow"><div className="tt">{isFavRoutine(r) && <Icon name="starFill" className="fav-star" />}{g.folder && !g.clients ? shortName(r.name, { folder: g.folder }) : r.name}</div><div className="ss">{sub(r)}</div></div>
+            <div className="grow"><div className="tt">{isFavRoutine(r) && <Icon name="starFill" className="fav-star" />}{g.folder && !g.clients ? shortName(r.name, { folder: g.folder, person: me }) : r.name}</div><div className="ss">{sub(r)}</div></div>
             <MiniBodyMap routines={[r]} body={S.body} />
             <Icon name="chevronRight" className="chev" /></div>
           // Swipe (v1.3.11, Settings → Swipe actions): toward the start deletes with an Undo,

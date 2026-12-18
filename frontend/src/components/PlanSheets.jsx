@@ -417,10 +417,10 @@ const REVIEW_CSS = `
 .rv-open .tt { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .rv-open .ss { display: block; font-size: 13px; color: var(--label-2); }
 .rv-open[aria-expanded="true"] .chev { transform: rotate(90deg); }
-.rv-body { padding: 0 14px 12px 52px; }
-.rv-step { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 3px 0; }
+.rv-body { padding: 0 14px 12px; padding-inline-start: 56px; }
+.rv-step { display: flex; flex-direction: column; font-size: 14px; padding: 4px 0; }
 .rv-step b { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
-.rv-step span { color: var(--label-2); text-align: end; }
+.rv-step span { color: var(--label-2); font-size: 13px; }
 .rv-note { font-size: 13px; color: var(--label-2); padding-top: 4px; }
 .rv-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 0 4px; background: var(--bg-el, var(--bg)); }
 `

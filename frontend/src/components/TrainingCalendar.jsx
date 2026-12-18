@@ -34,7 +34,8 @@ function dayLabel(d, iso, today, label) {
   return bits.join(', ')
 }
 /** The one line a day cell can show: what was done, else what is planned. */
-const firstWord = (d, label) => (d?.done.length ? label(d.done[0].name) : d?.planned.length ? label(d.planned[0].name, d.planned[0]) : '')
+// A month cell has room for two short lines: the first part of the name ("Day 2" of "Day 2 · Squat").
+const firstWord = (d, label) => String(d?.done.length ? label(d.done[0].name) : d?.planned.length ? label(d.planned[0].name, d.planned[0]) : '').split(' · ')[0]
 
 function Cell({ iso, d, inMonth, today, sel, onOpen, label, mini }) {
   const cls = 'tcal-cell is-' + (d?.state || 'none') + (inMonth ? '' : ' is-out') + (iso === today ? ' is-today' : '') + (iso === sel ? ' is-sel' : '')
@@ -62,7 +63,7 @@ function WeekRow({ iso, d, today, onOpen, label }) {
   if (!d?.done.length) for (const p of d?.planned || []) items.push(<span key={'p' + p.routineId} className={'tcal-pill ' + (d.state === 'missed' ? 'is-missed' : 'is-planned')}>{label(p.name, p)}</span>)
   return <button type="button" className={'tcal-wrow is-' + (d?.state || 'none') + (iso === today ? ' is-today' : '')} onClick={() => onOpen(iso)}
     aria-label={dayLabel(d, iso, today, label)} data-cal-day={iso}>
-    <span className="tcal-wday" aria-hidden="true"><span className="dw">{iso === today ? t('Today') : t(DAYS[wd])}</span><span className="dn">{dateOf(iso).getDate()}</span></span>
+    <span className="tcal-wday" aria-hidden="true"><span className="tcal-dw">{iso === today ? t('Today') : t(DAYS[wd])}</span><span className="tcal-dn">{dateOf(iso).getDate()}</span></span>
     <span className="tcal-items" aria-hidden="true">{items.length ? items
       : <span className="tcal-none">{d?.state === 'rest' ? t('Rest day') : iso < today ? '' : t('Nothing planned')}</span>}</span>
     <Icon name="chevronRight" className="tcal-chev" />
