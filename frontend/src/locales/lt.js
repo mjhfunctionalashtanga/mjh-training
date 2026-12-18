@@ -6568,4 +6568,7 @@ export default {
   "First: {0}.": "Pirmiausia: {0}.",
   "Next: circuit {0}, {1} rounds.": "Toliau: ratas {0}, ratų: {1}.",
   "Next: superset {0}, {1} rounds.": "Toliau: superserija {0}, ratų: {1}.",
+  "Let people log their own sets": "Tegul kiekvienas registruoja savo serijas",
+  "Scan to log your sets": "Nuskenuok, kad registruotum savo serijas",
+  "They scan a code on their own phone and their sets land in their own history.": "Jie nuskenuoja kodą savo telefonu, ir jų serijos patenka į jų pačių istoriją.",
 }

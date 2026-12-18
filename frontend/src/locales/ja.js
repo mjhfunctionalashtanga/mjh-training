@@ -6504,4 +6504,7 @@ export default {
   "First: {0}.": "最初は: {0}。",
   "Next: circuit {0}, {1} rounds.": "次: サーキット{0}、{1}ラウンド。",
   "Next: superset {0}, {1} rounds.": "次: スーパーセット{0}、{1}ラウンド。",
+  "Let people log their own sets": "各自でセットを記録してもらう",
+  "Scan to log your sets": "スキャンしてセットを記録",
+  "They scan a code on their own phone and their sets land in their own history.": "自分のスマホでコードをスキャンすると、セットが自分の履歴に入ります。",
 }

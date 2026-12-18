@@ -155,7 +155,14 @@ export interface TvState {
    * absent during a set: the TV draws the camera and the count as before.
    */
   upNext?: TvUpNext | null
+  /**
+   * The join card while setting up (owner 2026-12-18; components/JoinQrCard.jsx): "Scan to log your
+   * sets", the live session's join link (the TV draws its QR), the code, who is in so far. Null
+   * once training starts and between sets.
+   */
+  joinQr?: TvJoinQr | null
 }
+export interface TvJoinQr { title: string, code: string, link: string, names: string[] }
 export interface TvUpNext { name: string, who: string, where: string, setup: string, explain: string, plan: string, format: string, cues: string[], image: string }
 /** One TV cable bar: fractions of the bar (-1: no band yet) and the fill's colour. */
 export interface TvCableBar { f: number, lo: number, hi: number, color: string }
@@ -167,6 +174,7 @@ const sameButHeart = (a: TvState, b: TvState): boolean => {
     // The together part is rebuilt from each snapshot: the same words are the same state.
     if (k === 'together') { if (a.together !== b.together && JSON.stringify(a.together ?? null) !== JSON.stringify(b.together ?? null)) return false; continue }
     // The Up next card is rebuilt on every draw too.
+    if (k === 'joinQr') { if (a.joinQr !== b.joinQr && JSON.stringify(a.joinQr ?? null) !== JSON.stringify(b.joinQr ?? null)) return false; continue }
     if (k === 'upNext') { if (a.upNext !== b.upNext && JSON.stringify(a.upNext ?? null) !== JSON.stringify(b.upNext ?? null)) return false; continue }
     if (a[k] !== b[k]) return false
   }

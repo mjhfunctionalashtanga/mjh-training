@@ -6572,4 +6572,7 @@ export default {
   "First: {0}.": "先做：{0}。",
   "Next: circuit {0}, {1} rounds.": "下一个：循环 {0}，{1} 轮。",
   "Next: superset {0}, {1} rounds.": "下一个：超级组 {0}，{1} 轮。",
+  "Let people log their own sets": "让每个人记录自己的组",
+  "Scan to log your sets": "扫码记录你的组",
+  "They scan a code on their own phone and their sets land in their own history.": "他们用自己的手机扫码，组会记到他们自己的历史里。",
 }

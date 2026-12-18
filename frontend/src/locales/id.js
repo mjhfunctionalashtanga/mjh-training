@@ -6537,4 +6537,7 @@ export default {
   "First: {0}.": "Pertama: {0}.",
   "Next: circuit {0}, {1} rounds.": "Berikutnya: sirkuit {0}, {1} putaran.",
   "Next: superset {0}, {1} rounds.": "Berikutnya: superset {0}, {1} putaran.",
+  "Let people log their own sets": "Biarkan semua mencatat set mereka sendiri",
+  "Scan to log your sets": "Pindai untuk mencatat set kamu",
+  "They scan a code on their own phone and their sets land in their own history.": "Mereka memindai kode di ponsel sendiri, dan set mereka masuk ke riwayat mereka sendiri.",
 };

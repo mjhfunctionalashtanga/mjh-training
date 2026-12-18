@@ -6627,4 +6627,7 @@ export default {
   "First: {0}.": "أولًا: {0}.",
   "Next: circuit {0}, {1} rounds.": "التالي: الدائرة {0}، {1} جولات.",
   "Next: superset {0}, {1} rounds.": "التالي: السوبرسِت {0}، {1} جولات.",
+  "Let people log their own sets": "دع كل شخص يسجّل مجموعاته",
+  "Scan to log your sets": "امسح الرمز لتسجيل مجموعاتك",
+  "They scan a code on their own phone and their sets land in their own history.": "يمسحون رمزًا بهاتفهم، وتُحفظ مجموعاتهم في سجلهم الخاص.",
 }

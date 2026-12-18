@@ -6619,4 +6619,7 @@ export default {
   "First: {0}.": "Först: {0}.",
   "Next: circuit {0}, {1} rounds.": "Nästa: cirkel {0}, {1} varv.",
   "Next: superset {0}, {1} rounds.": "Nästa: superset {0}, {1} varv.",
+  "Let people log their own sets": "Låt alla logga sina egna set",
+  "Scan to log your sets": "Skanna för att logga dina set",
+  "They scan a code on their own phone and their sets land in their own history.": "De skannar en kod med sin egen telefon och deras set hamnar i deras egen historik.",
 }

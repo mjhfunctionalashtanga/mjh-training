@@ -6538,4 +6538,7 @@ export default {
   "First: {0}.": "Nejdřív: {0}.",
   "Next: circuit {0}, {1} rounds.": "Dál: okruh {0}, kol: {1}.",
   "Next: superset {0}, {1} rounds.": "Dál: supersérie {0}, kol: {1}.",
+  "Let people log their own sets": "Ať si každý zapisuje své série",
+  "Scan to log your sets": "Naskenuj a zapisuj své série",
+  "They scan a code on their own phone and their sets land in their own history.": "Naskenují kód svým telefonem a jejich série se uloží do jejich vlastní historie.",
 }

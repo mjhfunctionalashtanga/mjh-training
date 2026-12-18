@@ -6512,4 +6512,7 @@ export default {
   "First: {0}.": "Først: {0}.",
   "Next: circuit {0}, {1} rounds.": "Næste: cirkel {0}, {1} runder.",
   "Next: superset {0}, {1} rounds.": "Næste: supersæt {0}, {1} runder.",
+  "Let people log their own sets": "Lad alle logge deres egne sæt",
+  "Scan to log your sets": "Scan for at logge dine sæt",
+  "They scan a code on their own phone and their sets land in their own history.": "De scanner en kode med deres egen telefon, og deres sæt lander i deres egen historik.",
 }

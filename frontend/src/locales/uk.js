@@ -6569,4 +6569,7 @@ export default {
   "First: {0}.": "Спершу: {0}.",
   "Next: circuit {0}, {1} rounds.": "Далі: коло {0}, кіл: {1}.",
   "Next: superset {0}, {1} rounds.": "Далі: суперсет {0}, кіл: {1}.",
+  "Let people log their own sets": "Нехай кожен записує свої підходи",
+  "Scan to log your sets": "Скануйте, щоб записувати свої підходи",
+  "They scan a code on their own phone and their sets land in their own history.": "Вони сканують код своїм телефоном, і їхні підходи потрапляють у їхню власну історію.",
 }

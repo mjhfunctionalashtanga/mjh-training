@@ -6651,4 +6651,7 @@ export default {
   "First: {0}.": "প্রথমে: {0}।",
   "Next: circuit {0}, {1} rounds.": "এরপর: সার্কিট {0}, {1} রাউন্ড।",
   "Next: superset {0}, {1} rounds.": "এরপর: সুপারসেট {0}, {1} রাউন্ড।",
+  "Let people log their own sets": "সবাইকে নিজের সেট নিজে লিখতে দিন",
+  "Scan to log your sets": "আপনার সেট লিখতে স্ক্যান করুন",
+  "They scan a code on their own phone and their sets land in their own history.": "তারা নিজের ফোনে একটি কোড স্ক্যান করে, আর তাদের সেট তাদের নিজের ইতিহাসে যায়।",
 }

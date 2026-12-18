@@ -6572,4 +6572,7 @@ export default {
   "First: {0}.": "먼저: {0}.",
   "Next: circuit {0}, {1} rounds.": "다음: 서킷 {0}, {1}라운드.",
   "Next: superset {0}, {1} rounds.": "다음: 슈퍼세트 {0}, {1}라운드.",
+  "Let people log their own sets": "각자 자기 세트를 기록하게 하기",
+  "Scan to log your sets": "스캔해서 내 세트 기록하기",
+  "They scan a code on their own phone and their sets land in their own history.": "각자 자기 휴대폰으로 코드를 스캔하면 세트가 자기 기록에 남습니다.",
 }

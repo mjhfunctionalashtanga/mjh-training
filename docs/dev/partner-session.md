@@ -258,6 +258,20 @@ The old partner session, inside the together session. Every capability it had is
   installed app from before still shows the old button until it updates; its calls to
   `/api/partner/*` answer 404.
 
+### The join QR while setting up (MJH Training, owner 2026-12-18)
+
+"Could a little QR code be used there again to help people sync? Not between sets, but when setting
+up." In Group, while picking who trains (before Start training), the trainer shows a join card
+(`components/JoinQrCard.jsx`): "Scan to log your sets", the session's join link as a QR, the
+6-character code, and who is in so far (the people picked and the studio people let in). The link is
+the session's own `url` with `?where=studio`, so `TogetherJoin` opens with "I'm here in the studio"
+picked; the host still lets each person in. With no live session yet the card is one button, "Let
+people log their own sets", which starts the session the usual way: it is never started by itself.
+The same card goes to the TV (`joinQr` in the TV state: title, code, link, names), where
+`TrainerTVPlugin.swift` draws the QR itself with CoreImage. Once training starts the card goes on
+both, and the session panel's own code block comes back (it is hidden while the card shows it).
+Nothing new between sets.
+
 ## Leaderboard
 
 **Two boards, side by side** (owner, 2026-12-11: "both"): **Most work** (below) and **Most

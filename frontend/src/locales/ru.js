@@ -6576,4 +6576,7 @@ export default {
   "First: {0}.": "Сначала: {0}.",
   "Next: circuit {0}, {1} rounds.": "Далее: круг {0}, кругов: {1}.",
   "Next: superset {0}, {1} rounds.": "Далее: суперсет {0}, кругов: {1}.",
+  "Let people log their own sets": "Пусть каждый записывает свои подходы",
+  "Scan to log your sets": "Отсканируйте, чтобы записывать свои подходы",
+  "They scan a code on their own phone and their sets land in their own history.": "Они сканируют код своим телефоном, и их подходы попадают в их собственную историю.",
 }

@@ -110,6 +110,41 @@ afterEach(async () => {
 })
 
 describe('the host', () => {
+  it('the join QR while setting up (owner 2026-12-18): a button to start the session, then the QR, the code and who is in, on the phone and the TV; gone once training starts', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    known('u1')
+    const tv = fakeTV()
+    setTrainerTVPlugin(tv)
+    const landed = await connected()
+    const last = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
+    // No live session yet: a button, never started by itself.
+    expect($('[data-join-qr="start"]')).not.toBeNull()
+    expect(server.posted('/api/together/sessions')).toHaveLength(0)
+    expect(last().joinQr ?? null).toBeNull()
+    await click('[data-join-qr-start]')
+    await tick(50)
+    expect(server.posted('/api/together/sessions')).toHaveLength(1)
+    // The QR is the session's join link, asking for "here in the studio".
+    expect($('[data-join-qr]').dataset.joinQr).toBe('ABC234')
+    expect($('[data-join-qr-link]').dataset.joinQrLink).toBe('http://x/#/together/ABC234?where=studio')
+    expect($('[data-join-qr-code]').textContent).toBe('ABC234')
+    expect($('[data-together-code]')).toBeNull()
+    expect(last().joinQr).toEqual({ title: 'Scan to log your sets', code: 'ABC234', link: 'http://x/#/together/ABC234?where=studio', names: expect.any(Array) })
+    // Someone lets in to the studio shows up by name as they arrive.
+    await server.publish({ people: [...server.snap.people, { key: 's2', ref: 'u2', name: 'Lea', where: 'studio' }] })
+    expect($('[data-join-qr-names]').textContent).toContain('Lea')
+    expect(last().joinQr.names).toContain('Lea')
+    // Start training: the card goes, on the phone and the TV; nothing reached the machine.
+    const before = landed.length
+    if (!$('[data-person="u1"]').getAttribute('aria-pressed').includes('true')) await click('[data-person="u1"]')
+    await click('[data-together-start]')
+    await tick(50)
+    expect($('[data-join-qr]')).toBeNull()
+    expect(last().joinQr ?? null).toBeNull()
+    expect($('[data-together-code]').dataset.togetherCode).toBe('ABC234')
+    expect(landed.slice(before).length).toBe(0)
+  }, 20_000)
+
   it('starts a session in Group: the code, the studio people go up, the board on the lift view and the TV', async () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u1')
@@ -119,7 +154,8 @@ describe('the host', () => {
     await click('[data-together-start-session]')
     await tick(50)
     expect(server.posted('/api/together/sessions')).toHaveLength(1)
-    expect($('[data-together-code]').dataset.togetherCode).toBe('ABC234')
+    // While setting up, the join card shows the code (the panel's own code block waits until training starts).
+    expect($('[data-join-qr]').dataset.joinQr).toBe('ABC234')
     // You are the studio: one person, your own ref.
     expect(server.posted('/people')[0].body.studio).toEqual([{ ref: 'u1', name: 'Michael Hall' }])
     // Lea joins from home and lifts once; the board comes with the snapshot.
@@ -292,7 +328,7 @@ describe('one code: someone here in the studio', () => {
     const landed = await hostIt()
     // No old partner button: the session's code is the one code.
     expect($('[data-partner-start]')).toBeNull()
-    expect($('[data-together-code]').dataset.togetherCode).toBe('ABC234')
+    expect($('[data-join-qr]').dataset.joinQr).toBe('ABC234')
     const before = landed.length
     await server.publish({ waiting: [{ wk: 'w1', name: 'Sam', at: 1, where: 'studio' }, { wk: 'w2', name: 'Lea', at: 2, where: 'home' }] })
     expect($('[data-waiting-wk="w1"] [data-waiting-where]').textContent).toBe('Sam wants to join in the studio')

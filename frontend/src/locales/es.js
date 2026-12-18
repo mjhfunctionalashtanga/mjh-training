@@ -6572,4 +6572,7 @@ export default {
   "First: {0}.": "Primero: {0}.",
   "Next: circuit {0}, {1} rounds.": "Siguiente: circuito {0}, {1} rondas.",
   "Next: superset {0}, {1} rounds.": "Siguiente: superserie {0}, {1} rondas.",
+  "Let people log their own sets": "Que cada uno registre sus series",
+  "Scan to log your sets": "Escanea para registrar tus series",
+  "They scan a code on their own phone and their sets land in their own history.": "Escanean un código con su propio móvil y sus series quedan en su propio historial.",
 }

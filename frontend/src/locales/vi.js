@@ -6538,4 +6538,7 @@ export default {
   "First: {0}.": "Trước tiên: {0}.",
   "Next: circuit {0}, {1} rounds.": "Tiếp theo: vòng {0}, {1} vòng.",
   "Next: superset {0}, {1} rounds.": "Tiếp theo: superset {0}, {1} vòng.",
+  "Let people log their own sets": "Để mọi người tự ghi hiệp của mình",
+  "Scan to log your sets": "Quét để ghi các hiệp của bạn",
+  "They scan a code on their own phone and their sets land in their own history.": "Họ quét mã bằng điện thoại của mình và các hiệp được lưu vào lịch sử của chính họ.",
 };

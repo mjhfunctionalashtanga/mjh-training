@@ -387,7 +387,7 @@ export function joinConsent(where, hostName) {
  * `account`: false with no server account (an unpaired phone): "Needs an account" instead. Anyone
  * signed in may start a session (owner, 2026-12-12; api/together.js mayHost).
  */
-export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true }) {
+export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true, codeShown = true }) {
   const [code, setCode] = useState('')
   const [peek, setPeek] = useState(null)
   const [where, setWhere] = useState(null)
@@ -461,7 +461,8 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, a
   const move = i => { const keys = s.order.slice(); [keys[i - 1], keys[i]] = [keys[i], keys[i - 1]]; tg.order(keys) }
   return <Section title={t('Live session')}>
     <div className="vt-pad" data-together-session={s.role}>
-      {host && s.code && <div className="vt-partner" data-together-code={s.code}>
+      {/* While setting up, the trainer's join card shows the code big (components/JoinQrCard.jsx). */}
+      {host && s.code && codeShown && <div className="vt-partner" data-together-code={s.code}>
         {s.url && <QrCanvas value={s.url} size={140} />}
         <div>
           <div className="vt-code">{s.code}</div>

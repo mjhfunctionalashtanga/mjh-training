@@ -6583,4 +6583,7 @@ export default {
   "First: {0}.": "เริ่มที่: {0}",
   "Next: circuit {0}, {1} rounds.": "ต่อไป: เซอร์กิต {0} {1} รอบ",
   "Next: superset {0}, {1} rounds.": "ต่อไป: ซูเปอร์เซ็ต {0} {1} รอบ",
+  "Let people log their own sets": "ให้ทุกคนบันทึกเซ็ตของตัวเอง",
+  "Scan to log your sets": "สแกนเพื่อบันทึกเซ็ตของคุณ",
+  "They scan a code on their own phone and their sets land in their own history.": "พวกเขาสแกนโค้ดด้วยโทรศัพท์ของตัวเอง และเซ็ตจะไปอยู่ในประวัติของตัวเอง",
 }

@@ -6565,4 +6565,7 @@ export default {
   "First: {0}.": "先做：{0}。",
   "Next: circuit {0}, {1} rounds.": "下一個：循環 {0}，{1} 輪。",
   "Next: superset {0}, {1} rounds.": "下一個：超級組 {0}，{1} 輪。",
+  "Let people log their own sets": "讓每個人記錄自己的組",
+  "Scan to log your sets": "掃碼記錄你的組",
+  "They scan a code on their own phone and their sets land in their own history.": "他們用自己的手機掃碼，組會記到他們自己的歷史裡。",
 }

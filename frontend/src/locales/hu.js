@@ -6575,4 +6575,7 @@ export default {
   "First: {0}.": "Először: {0}.",
   "Next: circuit {0}, {1} rounds.": "Következik: {0}. kör, {1} ismétlés.",
   "Next: superset {0}, {1} rounds.": "Következik: {0} szuperszett, {1} kör.",
+  "Let people log their own sets": "Mindenki a saját sorozatait naplózza",
+  "Scan to log your sets": "Szkenneld be a sorozataid naplózásához",
+  "They scan a code on their own phone and their sets land in their own history.": "A saját telefonjukkal beolvasnak egy kódot, és a sorozataik a saját előzményeikbe kerülnek.",
 }

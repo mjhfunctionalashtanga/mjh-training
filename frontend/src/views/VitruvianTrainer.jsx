@@ -47,7 +47,7 @@ import { Button, Row, Section, Segmented, Stepper, Switch } from '../components/
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { useTogether, useClockStep, TogetherPanel, TogetherTurn, TogetherBoard, TogetherWaiting, TogetherClock, TOGETHER_SESSION_CSS } from '../components/TogetherSession.jsx'
 import { clockSegments } from '../lib/together-clock.ts'
-import { tvTogether, resultOf, studioOf, bestSetWork } from '../lib/together.ts'
+import { tvTogether, resultOf, studioOf, bestSetWork, displayName } from '../lib/together.ts'
 import { classesOf, routinePlanOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
 import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg, CoachFlash, CoachCuesSetting, CoachCuesSlot, sayCue } from '../components/VitruvianMachine.jsx'
@@ -75,6 +75,7 @@ import { markDiscarded } from '../lib/watch-sync.js'
 import { finishWorkoutNow } from '../sheets.jsx'
 import { unlock } from '../lib/sound.js'
 import { UpNextCard } from '../components/UpNextCard.jsx'
+import { JoinQrCard, studioJoinLink } from '../components/JoinQrCard.jsx'
 import { cuesFor, cleanOwnCues } from '../lib/up-next-cues.ts'
 import { planLine, formatExplainer, setsText, modeExplainer, restStarted, restEnded, restLeftOf, restClockOf, readyLine, introText, speakUpNextOf } from '../lib/up-next.ts'
 import {
@@ -1787,7 +1788,13 @@ function Trainer({ pass }) {
     t, fmtLoad: kgv => `${fmtWeight(kgv, myUnit)} ${myUnit}`, fmtPerCable: kgv => `${fmtWeight(kgv, myUnit)} ${myUnit === 'lb' ? t('lb per cable') : t('kg per cable')}`,
     modeName: m => MODE_NAMES[m] || '', zoneColor: z => ZONE_COLORS[z] ?? null,
   }), [sess.snap, running || countdown !== null, myUnit, user?.name, clockStepKey])
-  const tv = useTrainerTV({ active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart, together: tvTogetherState,
+  // The join QR while setting up who trains (owner 2026-12-18: "not between sets, but when setting
+  // up"): Group, before Start training, on the phone and the TV; gone once training starts.
+  const setupShown = shownWay === 'group' && !running && countdown === null && !rot && !held
+  const joinHost = sess.snap?.role === 'host' && !sess.snap.ended && sess.snap.code ? { code: sess.snap.code, url: sess.snap.url || '' } : null
+  const joinNames = [...new Set([...pickedNames, ...(sess.snap?.people || []).filter(p => p.where === 'studio' && !p.gone).map(p => displayName(p, t))].filter(Boolean))]
+  const joinTv = setupShown && joinHost && joinHost.url ? { title: t('Scan to log your sets'), code: joinHost.code, link: studioJoinLink(joinHost.url), names: joinNames } : null
+  const tv = useTrainerTV({ joinQr: joinTv, active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart, together: tvTogetherState,
     // The Up next card, big, between sets (TrainerTVPlugin.swift): null during a set.
     upNext: upNext ? { name: upNext.name, who: upNext.who, where: upNext.where, setup: upNext.setup, explain: upNext.explain, plan: upNext.plan, format: upNext.format, cues: upNext.cues, image: upNext.image } : null })
   const overlay = { ...liftView, where: runLine, ...(echoKgText !== null ? { kg: echoKgText } : {}), time: running && setStart ? fmtElapsed(Math.max(clock, setStart) - setStart) : '' }
@@ -2239,7 +2246,8 @@ function Trainer({ pass }) {
         the connection line; the class, the exercise and the weights come after. Not during a set or
         its countdown: those keep their own view. */}
     {peopleFirst && <div style={{ display: 'contents' }} data-people-first>
-      <TogetherPanel account={!!user} tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} />
+      <TogetherPanel account={!!user} tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} codeShown={!setupShown} />
+      {setupShown && <JoinQrCard host={joinHost} canStart={!!user && !sess.joined} names={joinNames} onStart={() => sess.start()} />}
       {!rot && !held && togetherSetup}
     </div>}
     {/* The live session: whose turn, or "Your turn" for someone at home (words only: Start is theirs). */}

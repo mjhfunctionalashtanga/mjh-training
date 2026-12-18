@@ -6538,4 +6538,7 @@ export default {
   "First: {0}.": "اول: {0}.",
   "Next: circuit {0}, {1} rounds.": "بعدی: دور {0}، {1} دور.",
   "Next: superset {0}, {1} rounds.": "بعدی: سوپرست {0}، {1} دور.",
+  "Let people log their own sets": "بگذارید هر کس ست‌های خودش را ثبت کند",
+  "Scan to log your sets": "برای ثبت ست‌هایتان اسکن کنید",
+  "They scan a code on their own phone and their sets land in their own history.": "با گوشی خودشان یک کد را اسکن می‌کنند و ست‌هایشان در سابقهٔ خودشان ثبت می‌شود.",
 }

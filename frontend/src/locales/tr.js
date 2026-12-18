@@ -6572,4 +6572,7 @@ export default {
   "First: {0}.": "Önce: {0}.",
   "Next: circuit {0}, {1} rounds.": "Sıradaki: devre {0}, {1} tur.",
   "Next: superset {0}, {1} rounds.": "Sıradaki: süperset {0}, {1} tur.",
+  "Let people log their own sets": "Herkes kendi setlerini kaydetsin",
+  "Scan to log your sets": "Setlerini kaydetmek için tara",
+  "They scan a code on their own phone and their sets land in their own history.": "Kendi telefonlarıyla bir kodu tararlar ve setleri kendi geçmişlerine kaydedilir.",
 }

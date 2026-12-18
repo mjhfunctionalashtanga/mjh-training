@@ -1,5 +1,6 @@
 import AVFoundation
 import Capacitor
+import CoreImage
 import Foundation
 import Photos
 import UIKit
@@ -212,6 +213,10 @@ final class TrainerTV: NSObject {
             "heart": ["text": "♥ 142", "color": "#ff9f0a", "live": true],
         ]
         if let v = UserDefaults.standard.string(forKey: "MJHTrainerTVDemoTogether") { d["together"] = demoTogether(view: v) }
+        // `-MJHTrainerTVDemoJoin YES`: the join card while setting up.
+        if UserDefaults.standard.bool(forKey: "MJHTrainerTVDemoJoin") {
+            d["joinQr"] = ["title": "Scan to log your sets", "code": "K7Q2MX", "link": "https://example.org/#/together/K7Q2MX?where=studio", "names": ["Sam", "Alex"]] as [String: Any]
+        }
         // `-MJHTrainerTVDemoUpNext YES`: the Up next card between sets, with a rest running.
         if UserDefaults.standard.bool(forKey: "MJHTrainerTVDemoUpNext") {
             d["big"] = "0:42"; d["of"] = ""; d["line"] = "Sam · ready in 0:42"; d["color"] = "#30d158"; d["kg"] = ""; d["mode"] = ""; d["who"] = "Sam · Left"
@@ -481,6 +486,9 @@ final class TrainerTVView: UIView {
     private let upCues = UILabel()
     private let upImage = UIImageView()
     private var upImagePath = ""
+    /// The join card while setting up (owner 2026-12-18: a QR "when setting up", never between sets):
+    /// the page's `joinQr` { title, code, link, names }; null once training starts.
+    private let joinCard = TrainerTVJoinCard()
     var cameraRunning = false { didSet { updatePlaceholder() } }
 
     override init(frame: CGRect) {
@@ -532,6 +540,8 @@ final class TrainerTVView: UIView {
         canvas.addSubview(upImage)
         canvas.addSubview(strip)
         canvas.addSubview(board)
+        joinCard.isHidden = true
+        canvas.addSubview(joinCard)
         strip.isHidden = true
         board.isHidden = true
         ofLabel.textColor = UIColor(white: 0.75, alpha: 1)
@@ -597,6 +607,7 @@ final class TrainerTVView: UIView {
         }
         applyTogether(s["together"] as? [String: Any])
         applyUpNext(s["upNext"] as? [String: Any])
+        joinCard.apply(s["joinQr"] as? [String: Any])
         tick()
         updatePlaceholder()
         setNeedsLayout()
@@ -796,6 +807,8 @@ final class TrainerTVView: UIView {
         cableB.frame = CGRect(x: w - m - bw, y: h * 0.06, width: bw, height: h * 0.88)
         canvas.bringSubviewToFront(cableA)
         canvas.bringSubviewToFront(cableB)
+        joinCard.frame = canvas.bounds
+        canvas.bringSubviewToFront(joinCard)
         let vb = videoBox.bounds
         let ps = min(vb.width, vb.height) * 0.45
         placeholder.frame = CGRect(x: vb.midX - ps / 2, y: vb.midY - ps / 2, width: ps, height: ps)
@@ -1134,6 +1147,92 @@ final class TrainerTVBoard: UIView {
                 l.frame = CGRect(x: x, y: y + CGFloat(j) * rh, width: w - 8, height: rh)
                 x += w
             }
+        }
+    }
+}
+
+/// The join card on the TV while setting up (MJH Training, owner 2026-12-18): "Scan to log your
+/// sets", the live session's join link as a QR (drawn here with CoreImage, never fetched), its
+/// 6-character code, and who is in so far. Hidden when the page sends no `joinQr`.
+final class TrainerTVJoinCard: UIView {
+    private let title = UILabel()
+    private let qr = UIImageView()
+    private let code = UILabel()
+    private let names = UILabel()
+    private var link = ""
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .black
+        qr.backgroundColor = .white
+        qr.contentMode = .scaleAspectFit
+        qr.layer.magnificationFilter = .nearest
+        qr.layer.cornerRadius = 16
+        qr.clipsToBounds = true
+        addSubview(qr)
+        for l in [title, code, names] {
+            l.textColor = .white
+            l.textAlignment = .center
+            l.adjustsFontSizeToFitWidth = true
+            l.minimumScaleFactor = 0.3
+            addSubview(l)
+        }
+        names.numberOfLines = 3
+        names.textColor = UIColor(white: 0.8, alpha: 1)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    func apply(_ j: [String: Any]?) {
+        let str = { (k: String) in j?[k] as? String ?? "" }
+        let l = str("link")
+        isHidden = j == nil || l.isEmpty
+        guard !isHidden else { link = ""; qr.image = nil; return }
+        title.text = str("title")
+        code.text = str("code")
+        names.text = (j?["names"] as? [String] ?? []).filter { !$0.isEmpty }.joined(separator: ", ")
+        if l != link { link = l; qr.image = TrainerTVJoinCard.qrImage(l) }
+        setNeedsLayout()
+    }
+
+    /// The link as a QR, sharp at any size (scaled up as whole modules).
+    static func qrImage(_ text: String) -> UIImage? {
+        guard let f = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        f.setValue(Data(text.utf8), forKey: "inputMessage")
+        f.setValue("M", forKey: "inputCorrectionLevel")
+        guard let out = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 12, y: 12)),
+              let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
+        // A white quiet zone round it, so a phone camera finds it on a dark screen.
+        let m = CGFloat(cg.width) * 0.08
+        let size = CGSize(width: CGFloat(cg.width) + 2 * m, height: CGFloat(cg.height) + 2 * m)
+        let r = UIGraphicsImageRenderer(size: size)
+        return r.image { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            ctx.cgContext.interpolationQuality = .none
+            UIImage(cgImage: cg).draw(in: CGRect(x: m, y: m, width: CGFloat(cg.width), height: CGFloat(cg.height)))
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let w = bounds.width, h = bounds.height
+        let portrait = h > w
+        let side = min(w * (portrait ? 0.72 : 0.4), h * (portrait ? 0.45 : 0.62))
+        title.font = .systemFont(ofSize: max(20, min(w, h) * 0.07), weight: .heavy)
+        code.font = .monospacedDigitSystemFont(ofSize: max(24, min(w, h) * 0.1), weight: .heavy)
+        names.font = .systemFont(ofSize: max(16, min(w, h) * 0.045), weight: .semibold)
+        if portrait {
+            title.frame = CGRect(x: w * 0.06, y: h * 0.08, width: w * 0.88, height: h * 0.08)
+            qr.frame = CGRect(x: (w - side) / 2, y: h * 0.19, width: side, height: side)
+            code.frame = CGRect(x: w * 0.06, y: qr.frame.maxY + h * 0.03, width: w * 0.88, height: h * 0.1)
+            names.frame = CGRect(x: w * 0.06, y: code.frame.maxY + h * 0.02, width: w * 0.88, height: h * 0.14)
+        } else {
+            qr.frame = CGRect(x: w * 0.08, y: (h - side) / 2, width: side, height: side)
+            let x = qr.frame.maxX + w * 0.05, tw = w - x - w * 0.06
+            title.frame = CGRect(x: x, y: h * 0.2, width: tw, height: h * 0.14)
+            code.frame = CGRect(x: x, y: h * 0.38, width: tw, height: h * 0.18)
+            names.frame = CGRect(x: x, y: h * 0.6, width: tw, height: h * 0.2)
         }
     }
 }
