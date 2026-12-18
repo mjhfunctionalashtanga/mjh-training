@@ -6501,4 +6501,7 @@ export default {
   "At the top": "上で",
   "At the bottom": "下で",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "上で: 各回が折り返すときに数字が聞こえます。上の位置がわからないときは下で読み上げます。",
+  "First: {0}.": "最初は: {0}。",
+  "Next: circuit {0}, {1} rounds.": "次: サーキット{0}、{1}ラウンド。",
+  "Next: superset {0}, {1} rounds.": "次: スーパーセット{0}、{1}ラウンド。",
 }

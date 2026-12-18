@@ -6569,4 +6569,7 @@ export default {
   "At the top": "Üstte",
   "At the bottom": "Altta",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Üstte: her sayıyı tekrar yön değiştirirken duyarsın. Üst nokta anlaşılamazsa altta söylenir.",
+  "First: {0}.": "Önce: {0}.",
+  "Next: circuit {0}, {1} rounds.": "Sıradaki: devre {0}, {1} tur.",
+  "Next: superset {0}, {1} rounds.": "Sıradaki: süperset {0}, {1} tur.",
 }

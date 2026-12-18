@@ -6580,4 +6580,7 @@ export default {
   "At the top": "ด้านบน",
   "At the bottom": "ด้านล่าง",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "ด้านบน: คุณจะได้ยินแต่ละเลขตอนที่ครั้งนั้นกลับทิศ ถ้าจับจุดบนไม่ได้ จะพูดตอนด้านล่าง",
+  "First: {0}.": "เริ่มที่: {0}",
+  "Next: circuit {0}, {1} rounds.": "ต่อไป: เซอร์กิต {0} {1} รอบ",
+  "Next: superset {0}, {1} rounds.": "ต่อไป: ซูเปอร์เซ็ต {0} {1} รอบ",
 }

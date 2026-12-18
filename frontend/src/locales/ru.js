@@ -6573,4 +6573,7 @@ export default {
   "At the top": "Вверху",
   "At the bottom": "Внизу",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Вверху: каждое число звучит, когда повтор разворачивается. Если верх не определить, число звучит внизу.",
+  "First: {0}.": "Сначала: {0}.",
+  "Next: circuit {0}, {1} rounds.": "Далее: круг {0}, кругов: {1}.",
+  "Next: superset {0}, {1} rounds.": "Далее: суперсет {0}, кругов: {1}.",
 }

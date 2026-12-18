@@ -171,15 +171,29 @@ export const readyLine = (name: string, left: number): string =>
 // ---------------------------------------------------------------------------------------------
 // Said aloud: "Next: goblet squat. TUT, 3 sets of 8, 90 seconds rest. Hold the handle at your chest."
 
-export interface Intro { name: string, mode?: string, sets?: number, reps?: number, sec?: number, restSec?: number, format?: string, explain?: string, cues?: string[] }
+export interface Intro {
+  name: string, mode?: string, sets?: number, reps?: number, sec?: number, restSec?: number,
+  /** Said only when the trainer's voice cues are on: the first one. */
+  cues?: string[],
+  /** A circuit or superset part, said by itself: "Next: circuit 2, 3 rounds. First: goblet squat." */
+  group?: { kind: 'circuit' | 'superset', n: number | string, rounds: number } | null,
+}
 const restWords = (sec: number): string => (sec < 120 ? t('{0} seconds rest', sec) : t('{0} minutes rest', Math.round(sec / 30) / 2))
+/**
+ * Brief (owner 2026-12-18): the name, then the mode, sets and rest in one sentence, then at most
+ * the first cue. The format's and the mode's lines are on the card and the TV, never said.
+ */
 export function introText(p: Intro): string {
+  const end = (x: string) => x.replace(/[.!?。！？]+$/u, '')
+  const cue = (p.cues || []).map(end).find(Boolean)
+  if (p.group) {
+    const head = p.group.kind === 'superset' ? t('Next: superset {0}, {1} rounds.', p.group.n, p.group.rounds) : t('Next: circuit {0}, {1} rounds.', p.group.n, p.group.rounds)
+    return [head, t('First: {0}.', p.name), cue ? cue + '.' : ''].filter(Boolean).join(' ')
+  }
   const sets = Math.max(0, p.sets || 0)
   const amount = sets > 1 && (p.sec || 0) > 0 ? t('{0} sets of {1} seconds', sets, p.sec) : sets > 1 && (p.reps || 0) > 0 ? t('{0} sets of {1}', sets, p.reps) : ''
-  const plan = [amount, (p.restSec || 0) > 0 ? restWords(p.restSec as number) : ''].filter(Boolean).join(', ')
-  const cues = (p.cues || []).slice(0, 3).map(c => c.replace(/[.!?。！？]+$/u, '')).filter(Boolean)
-  // The format first (any exercise), then the machine's mode and its line (Vitruvian only).
-  return [t('Next: {0}', p.name), plan, p.format || '', p.mode ? `Vitruvian ${p.mode}` : '', p.mode ? p.explain || '' : '', ...cues].filter(Boolean).map(s => s.replace(/[.]+$/, '')).join('. ') + '.'
+  const plan = [p.mode || '', amount, (p.restSec || 0) > 0 ? restWords(p.restSec as number) : ''].filter(Boolean).join(', ')
+  return [t('Next: {0}', p.name), plan, cue || ''].filter(Boolean).map(end).join('. ') + '.'
 }
 
 /**

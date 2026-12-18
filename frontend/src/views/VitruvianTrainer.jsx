@@ -81,7 +81,7 @@ import {
   coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, echoLoadOf, markEchoLoad,
   cleanVitruvianSettings,
-  REP_SOUNDS, repSoundsOf, countAtOf, cablesForTv, slotCoachOf,
+  REP_SOUNDS, repSoundsOf, countAtOf, coachCuesOf, cablesForTv, slotCoachOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, nameLift, workoutOf, stillUnnamed, parseVoiceEntry, clampKgPerCable,
   unitOf, unitToKg, fmtWeight, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
@@ -1691,24 +1691,32 @@ function Trainer({ pass }) {
     about: upEx.missing ? '' : descFor(upEx),
     rest: upClock,
     ready: upReady,
+    restWho: rot && cur && upClock ? upWho : '',
     // Every station of a stations-only part, with what each one is.
     stations: stationsHere && selPart.stations.length > 1 ? selPart.stations.map(x => ({ id: x.id, name: nameOf(x.id, null), what: setsText(x.sets || 1, x.reps, x.sec) })) : [],
     // The TV shows the still the app ships (180 px), from the app's own files; never a custom one.
     image: !upEx.missing && !isCustomEx(upEx) && upEx.img ? imgSrc(upEx, figureOf(useStore.getState().S)) : '',
   } : null
   // Said once per exercise (a new part, a new step), never between the sides or the people taking
-  // turns on it: "Next: goblet squat. 3 sets of 8, 90 seconds rest. All sets of one exercise,
-  // resting between sets. Vitruvian TUT. The slower the better. …". Queued behind "Done"
+  // turns on it: "Next: goblet squat. TUT, 3 sets of 8, 90 seconds rest." (and the first cue). Queued behind "Done"
   // and "Sam, left side"; cut when a set starts (start(), below).
   const upKey = upNext ? [classHere || stationsHere ? `${selClass.id}:${classSel.part}` : soloStep ? `${solo.routineId}:${solo.step}` : rot ? 'rot' : '', upExId].join('|') : ''
   const introTimer = useRef(null)
   const introAt = useRef(0)
   const spokenKey = useRef('')
   const introRef = useRef('')
+  // A circuit (or a machine superset's first set) is said as the part: "Next: circuit 2, 3 rounds.
+  // First: goblet squat."
+  const upGroup = !upNext ? null
+    : upKind === 'superset' ? (selPart.superset && selPart.superset.round === 1 && /1$/.test(selPart.superset.tag) && selPart.superset.side !== 2
+      ? { kind: 'superset', n: selPart.superset.tag.replace(/\d+$/, ''), rounds: selPart.superset.rounds } : null)
+    : upKind === 'circuit' || (upKind === 'stations' && upGroupCfg) ? { kind: 'circuit', n: selPart?.pos?.kind === 'circuit' ? selPart.pos.n : (classSel?.part ?? 0) + 1, rounds: selPart?.rounds || 1 }
+    : null
   introRef.current = upNext ? introText({
-    name: upNext.name, mode: upMode, format: upNext.format, explain: upNext.explain, sets: upSets, reps: upReps, sec: upSec, restSec: upRest,
-    // The catalogue's cues only in the language being spoken; the coach's own always.
-    cues: upCues.source === 'own' || !upCues.english || getLang().startsWith('en') ? upCues.cues : [],
+    name: upNext.name, mode: upMode, sets: upSets, reps: upReps, sec: upSec, restSec: upRest, group: upGroup,
+    // The first cue only with the trainer's voice cues on; the catalogue's only in the language
+    // being spoken, the coach's own always.
+    cues: coachCuesOf(useStore.getState().S) === 'on' && (upCues.source === 'own' || !upCues.english || getLang().startsWith('en')) ? upCues.cues : [],
   }) : ''
   const cutIntro = () => {
     if (introTimer.current) { clearTimeout(introTimer.current); introTimer.current = null }

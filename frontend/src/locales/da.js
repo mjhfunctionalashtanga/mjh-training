@@ -6509,4 +6509,7 @@ export default {
   "At the top": "Oppe",
   "At the bottom": "Nede",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Oppe: du hører hvert tal, når gentagelsen vender. Kan toppen ikke ses, siges det nede.",
+  "First: {0}.": "Først: {0}.",
+  "Next: circuit {0}, {1} rounds.": "Næste: cirkel {0}, {1} runder.",
+  "Next: superset {0}, {1} rounds.": "Næste: supersæt {0}, {1} runder.",
 }

@@ -4146,7 +4146,9 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect(left).toBeGreaterThan(5)
     expect(left).toBeLessThan(20)
     expect($('[data-upnext-rest-time]').textContent).toBe(`0:${String(left).padStart(2, '0')}`)
-    expect($('[data-upnext-card] .un-rest-label').textContent).toBe(`Me · ready in 0:${String(left).padStart(2, '0')}`)
+    // Beside the big time: who and the stage, not the time again.
+    expect($('[data-upnext-rest-who]').textContent).toBe('Me')
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Rest')
     // Guest 1's own rest started as they got off.
     expect($('[data-board-rest="guest:' + $('[data-board-row^="guest:"]').dataset.boardRow.slice(6) + '"]').textContent).toMatch(/^Rest 0:(29|30)$/)
     sent = landed.length
@@ -4154,7 +4156,8 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect(landed.slice(sent).filter(isProgram)).toEqual([])
     await tick(left * 1000)
     expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
-    expect($('[data-upnext-card] .un-rest-label').textContent).toBe('Me · ready')
+    expect($('[data-upnext-rest-who]').textContent).toBe('Me · ready')
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Rest’s up')
     await settle()
     await grab()
     expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
@@ -4683,13 +4686,13 @@ describe('Up next: the card before each exercise, its rest, the TV and the words
     expect($('[data-upnext-card]').dataset.upnextCard).toBe('0861')
     expect($('[data-upnext-rest]').dataset.upnextRest).toBe('rest')
     expect($('[data-upnext-rest-time]').textContent).toMatch(/^0:4[45]$/)
-    expect($('.un-rest-label').textContent).toBe('Rest')
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Rest')
     await tick(45_000)
     expect($('[data-upnext-rest]').dataset.upnextRest).toBe('up')
-    expect($('.un-rest-label').textContent).toBe('Rest’s up')
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Rest’s up')
     await tick(16_000)
     expect($('[data-upnext-rest]').dataset.upnextRest).toBe('over')
-    expect($('.un-rest-label').textContent).toBe('Too long')
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Too long')
   }, 90_000)
 
   it('a set started and stopped before a working rep: the old rest is gone, no stale red clock', async () => {
@@ -4747,7 +4750,8 @@ describe('Up next: the card before each exercise, its rest, the TV and the words
       await tick(800)
       const intro = said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))
       expect(intro).toHaveLength(1)
-      expect(intro[0][0]).toMatch(/^Next: .+\. 2 sets of 3, 45 seconds rest\. All sets of one exercise, resting between sets\. Vitruvian TUT\. The slower the better\. /)
+      // Brief: name, mode, sets and rest; the first cue only with voice cues on (on with Voice).
+      expect(intro[0][0]).toMatch(/^Next: .+\. TUT, 2 sets of 3, 45 seconds rest\. [^.]+\.$/)
       expect(intro[0][1].queue).toBe(true)
       hushed.mockClear()
       await click('[data-start]')

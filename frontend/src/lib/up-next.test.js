@@ -91,13 +91,15 @@ describe('Up next: the rest clock', () => {
 
 describe('Up next: said aloud', () => {
   it('the name, the mode and plan, the rest, a few cues', () => {
-    expect(introText({ name: 'Goblet squat', mode: 'TUT', sets: 3, reps: 8, restSec: 90, cues: ['Back foot on the bench', 'Drop straight down.', 'Drive through the front heel', 'Fourth'] }))
-      .toBe('Next: Goblet squat. 3 sets of 8, 90 seconds rest. Vitruvian TUT. Back foot on the bench. Drop straight down. Drive through the front heel.')
-    expect(introText({ name: 'Goblet squat', mode: 'TUT', sets: 3, reps: 8, restSec: 90, format: 'All sets of one exercise, resting between sets.', explain: 'The slower the better.', cues: ['Sit down and back'] }))
-      .toBe('Next: Goblet squat. 3 sets of 8, 90 seconds rest. All sets of one exercise, resting between sets. Vitruvian TUT. The slower the better. Sit down and back.')
-    // Off the machine: the format, never a mode or its line.
-    expect(introText({ name: 'Kettlebell swing', sets: 3, reps: 15, explain: 'The slower the better.', format: 'Move through every station once, rest, then repeat for 3 rounds.' }))
-      .toBe('Next: Kettlebell swing. 3 sets of 15. Move through every station once, rest, then repeat for 3 rounds.')
+    // Brief (owner 2026-12-18): the name; the mode, sets and rest; at most the first cue.
+    expect(introText({ name: 'goblet squat', mode: 'TUT', sets: 3, reps: 8, restSec: 90 })).toBe('Next: goblet squat. TUT, 3 sets of 8, 90 seconds rest.')
+    expect(introText({ name: 'Goblet squat', mode: 'TUT', sets: 3, reps: 8, restSec: 90, cues: ['Back foot on the bench', 'Drop straight down.'] }))
+      .toBe('Next: Goblet squat. TUT, 3 sets of 8, 90 seconds rest. Back foot on the bench.')
+    // Off the machine: no mode.
+    expect(introText({ name: 'Kettlebell swing', sets: 3, reps: 15 })).toBe('Next: Kettlebell swing. 3 sets of 15.')
+    // A circuit or a superset, said as the part.
+    expect(introText({ name: 'goblet squat', mode: 'TUT', sets: 3, reps: 8, group: { kind: 'circuit', n: 2, rounds: 3 } })).toBe('Next: circuit 2, 3 rounds. First: goblet squat.')
+    expect(introText({ name: 'goblet squat', group: { kind: 'superset', n: 'A', rounds: 2 }, cues: ['Sit back.'] })).toBe('Next: superset A, 2 rounds. First: goblet squat. Sit back.')
     expect(introText({ name: 'Plank', sets: 2, sec: 45, restSec: 180 })).toBe('Next: Plank. 2 sets of 45 seconds, 3 minutes rest.')
     expect(introText({ name: 'Row' })).toBe('Next: Row.')
   })

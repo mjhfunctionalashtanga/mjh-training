@@ -6589,4 +6589,7 @@ export default {
   "At the top": "Oben",
   "At the bottom": "Unten",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Oben: Du hörst jede Zahl, wenn die Wiederholung umkehrt. Lässt sich der obere Punkt nicht erkennen, kommt sie unten.",
+  "First: {0}.": "Zuerst: {0}.",
+  "Next: circuit {0}, {1} rounds.": "Als Nächstes: Zirkel {0}, {1} Runden.",
+  "Next: superset {0}, {1} rounds.": "Als Nächstes: Supersatz {0}, {1} Runden.",
 }

@@ -6534,4 +6534,7 @@ export default {
   "At the top": "Di atas",
   "At the bottom": "Di bawah",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Di atas: kamu mendengar tiap angka saat repetisi berbalik. Jika titik atas tak terbaca, angka diucapkan di bawah.",
+  "First: {0}.": "Pertama: {0}.",
+  "Next: circuit {0}, {1} rounds.": "Berikutnya: sirkuit {0}, {1} putaran.",
+  "Next: superset {0}, {1} rounds.": "Berikutnya: superset {0}, {1} putaran.",
 };

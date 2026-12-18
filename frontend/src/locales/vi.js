@@ -6535,4 +6535,7 @@ export default {
   "At the top": "Ở trên",
   "At the bottom": "Ở dưới",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Ở trên: bạn nghe mỗi số khi lần lặp đổi chiều. Nếu không nhận ra điểm trên, số được đọc ở dưới.",
+  "First: {0}.": "Trước tiên: {0}.",
+  "Next: circuit {0}, {1} rounds.": "Tiếp theo: vòng {0}, {1} vòng.",
+  "Next: superset {0}, {1} rounds.": "Tiếp theo: superset {0}, {1} vòng.",
 };

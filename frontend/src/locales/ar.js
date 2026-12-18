@@ -6624,4 +6624,7 @@ export default {
   "At the top": "في الأعلى",
   "At the bottom": "في الأسفل",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "في الأعلى: تسمع كل رقم حين ينعكس التكرار. إن تعذّر تحديد الأعلى، يُقال في الأسفل.",
+  "First: {0}.": "أولًا: {0}.",
+  "Next: circuit {0}, {1} rounds.": "التالي: الدائرة {0}، {1} جولات.",
+  "Next: superset {0}, {1} rounds.": "التالي: السوبرسِت {0}، {1} جولات.",
 }

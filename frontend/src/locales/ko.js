@@ -6569,4 +6569,7 @@ export default {
   "At the top": "위에서",
   "At the bottom": "아래에서",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "위에서: 반복이 방향을 바꿀 때 숫자를 들려줍니다. 위 지점을 알 수 없으면 아래에서 말합니다.",
+  "First: {0}.": "먼저: {0}.",
+  "Next: circuit {0}, {1} rounds.": "다음: 서킷 {0}, {1}라운드.",
+  "Next: superset {0}, {1} rounds.": "다음: 슈퍼세트 {0}, {1}라운드.",
 }

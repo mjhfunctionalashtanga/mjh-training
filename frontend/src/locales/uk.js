@@ -6566,4 +6566,7 @@ export default {
   "At the top": "Угорі",
   "At the bottom": "Унизу",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Угорі: кожне число звучить, коли повтор розвертається. Якщо верх не визначити, число звучить унизу.",
+  "First: {0}.": "Спершу: {0}.",
+  "Next: circuit {0}, {1} rounds.": "Далі: коло {0}, кіл: {1}.",
+  "Next: superset {0}, {1} rounds.": "Далі: суперсет {0}, кіл: {1}.",
 }

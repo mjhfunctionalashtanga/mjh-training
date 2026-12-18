@@ -6616,4 +6616,7 @@ export default {
   "At the top": "Uppe",
   "At the bottom": "Nere",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Uppe: du hör varje siffra när repetitionen vänder. Går toppen inte att avgöra sägs den nere.",
+  "First: {0}.": "Först: {0}.",
+  "Next: circuit {0}, {1} rounds.": "Nästa: cirkel {0}, {1} varv.",
+  "Next: superset {0}, {1} rounds.": "Nästa: superset {0}, {1} varv.",
 }

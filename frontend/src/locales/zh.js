@@ -6569,4 +6569,7 @@ export default {
   "At the top": "在顶部",
   "At the bottom": "在底部",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "在顶部：每次动作折返时你就会听到数字。识别不到顶部时，在底部报数。",
+  "First: {0}.": "先做：{0}。",
+  "Next: circuit {0}, {1} rounds.": "下一个：循环 {0}，{1} 轮。",
+  "Next: superset {0}, {1} rounds.": "下一个：超级组 {0}，{1} 轮。",
 }

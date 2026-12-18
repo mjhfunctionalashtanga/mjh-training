@@ -6648,4 +6648,7 @@ export default {
   "At the top": "উপরে",
   "At the bottom": "নিচে",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "উপরে: রেপ ঘুরে আসার সময় প্রতিটি সংখ্যা শুনবেন। উপরের বিন্দু বোঝা না গেলে নিচে বলা হয়।",
+  "First: {0}.": "প্রথমে: {0}।",
+  "Next: circuit {0}, {1} rounds.": "এরপর: সার্কিট {0}, {1} রাউন্ড।",
+  "Next: superset {0}, {1} rounds.": "এরপর: সুপারসেট {0}, {1} রাউন্ড।",
 }

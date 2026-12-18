@@ -10,7 +10,7 @@ import { exOr } from '../lib/exercises.js'
 
 /**
  * `v`: { exId, name, about, who, where, setup, mode, weight, explain, plan, format, cues: string[], stations: [{ id, name, what }],
- * rest: { text, label, color } | null, ready: string }. `children`: what goes under it (Skip rest).
+ * rest: { text, label, color, stage } | null, restWho: string (taking turns: whose rest it is), ready: string (TV only) }. `children`: what goes under it (Skip rest).
  */
 export function UpNextCard({ v, children = null }) {
   if (!v) return null
@@ -21,13 +21,18 @@ export function UpNextCard({ v, children = null }) {
     <div className="un-top">
       <span className="un-eyebrow">{t('Up next')}{v.where ? <span className="un-where" data-upnext-where> · {v.where}</span> : null}</span>
       {/* The ready line names them already. */}
-      {v.who && !v.ready && <span className="un-who" data-upnext-who>{v.who}</span>}
+      {/* Taking turns, the rest box names them already. */}
+      {v.who && !v.restWho && <span className="un-who" data-upnext-who>{v.who}</span>}
     </div>
     {v.rest && <div className="un-rest" role="timer" aria-live="off" data-upnext-rest={v.rest.stage}>
-      <span className="un-rest-label">{v.ready || v.rest.label}</span>
+      {/* The big time says how long: beside it only who ("Sam · Left", "Sam · Left · ready" once it
+          is over) and the stage ("Rest", "Rest's up", "Too long"); "ready in 0:42" is for the board and TV. */}
+      <span className="un-rest-label">
+        {v.restWho && <span className="un-rest-who" data-upnext-rest-who>{v.rest.stage === 'rest' ? v.restWho : t('{0} · ready', v.restWho)}</span>}
+        <span className="un-rest-stage" data-upnext-rest-stage>{v.rest.label}</span>
+      </span>
       <span className="un-rest-big" data-upnext-rest-time>{v.rest.text}</span>
     </div>}
-    {!v.rest && v.ready && <div className="un-ready" data-upnext-ready>{v.ready}</div>}
     <div className={'un-body' + (media ? ' has-media' : '')}>
       {media && <div className="un-media" data-upnext-media><Media ex={ex} compact /></div>}
       <div className="un-main">
@@ -65,9 +70,10 @@ const UN_CSS = `
 .un-who { flex: none; max-width: 60%; font-size: 17px; font-weight: 800; border-radius: 999px; padding: 4px 12px; background: color-mix(in srgb, var(--acc) 14%, transparent); color: var(--acc); overflow-wrap: anywhere; text-align: end; }
 .un-rest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-radius: 16px; padding: 10px 16px; margin: 4px 0 12px;
   background: color-mix(in srgb, var(--un-rest) 16%, transparent); border: 2px solid var(--un-rest); transition: background-color .4s, border-color .4s; }
-.un-rest-label { flex: 1 1 140px; min-width: 0; font-size: 18px; font-weight: 800; color: var(--un-rest); overflow-wrap: anywhere; }
+.un-rest-label { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 18px; font-weight: 800; color: var(--un-rest); overflow-wrap: anywhere; }
+.un-rest-who { font-size: 20px; }
+.un-rest-stage { font-size: 15px; font-weight: 700; opacity: .9; }
 .un-rest-big { margin-inline-start: auto; font-size: 54px; font-weight: 800; line-height: 1; color: var(--un-rest); font-variant-numeric: tabular-nums; }
-.un-ready { font-size: 18px; font-weight: 800; color: var(--acc); margin: 2px 0 10px; }
 .un-body { display: grid; gap: 14px; align-items: center; }
 .un-body.has-media { grid-template-columns: minmax(96px, 34%) 1fr; }
 .un-media .exmedia { margin: 0; border-radius: 14px; overflow: hidden; max-height: 200px; }

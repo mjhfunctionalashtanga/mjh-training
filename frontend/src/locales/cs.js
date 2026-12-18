@@ -6535,4 +6535,7 @@ export default {
   "At the top": "Nahoře",
   "At the bottom": "Dole",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Nahoře: každé číslo uslyšíš, když se opakování obrací. Když horní bod nejde poznat, zazní dole.",
+  "First: {0}.": "Nejdřív: {0}.",
+  "Next: circuit {0}, {1} rounds.": "Dál: okruh {0}, kol: {1}.",
+  "Next: superset {0}, {1} rounds.": "Dál: supersérie {0}, kol: {1}.",
 }

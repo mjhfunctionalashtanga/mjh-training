@@ -6565,4 +6565,7 @@ export default {
   "At the top": "Viršuje",
   "At the bottom": "Apačioje",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Viršuje: kiekvieną skaičių girdite, kai pakartojimas apsisuka. Jei viršaus nepavyksta nustatyti, jis pasakomas apačioje.",
+  "First: {0}.": "Pirmiausia: {0}.",
+  "Next: circuit {0}, {1} rounds.": "Toliau: ratas {0}, ratų: {1}.",
+  "Next: superset {0}, {1} rounds.": "Toliau: superserija {0}, ratų: {1}.",
 }

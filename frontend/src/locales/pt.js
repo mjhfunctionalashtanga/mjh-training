@@ -6569,4 +6569,7 @@ export default {
   "At the top": "Em cima",
   "At the bottom": "Em baixo",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Em cima: ouves cada número quando a repetição inverte. Se o ponto alto não for detetado, é dito em baixo.",
+  "First: {0}.": "Primeiro: {0}.",
+  "Next: circuit {0}, {1} rounds.": "A seguir: circuito {0}, {1} voltas.",
+  "Next: superset {0}, {1} rounds.": "A seguir: supersérie {0}, {1} voltas.",
 }

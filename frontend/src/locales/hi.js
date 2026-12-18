@@ -6569,4 +6569,7 @@ export default {
   "At the top": "ऊपर",
   "At the bottom": "नीचे",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "ऊपर: रेप के मुड़ते ही आपको हर संख्या सुनाई देती है। ऊपर का बिंदु पता न चले तो वह नीचे बोली जाती है।",
+  "First: {0}.": "पहले: {0}।",
+  "Next: circuit {0}, {1} rounds.": "अगला: सर्किट {0}, {1} राउंड।",
+  "Next: superset {0}, {1} rounds.": "अगला: सुपरसेट {0}, {1} राउंड।",
 }

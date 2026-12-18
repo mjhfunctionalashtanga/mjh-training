@@ -6535,4 +6535,7 @@ export default {
   "At the top": "در بالا",
   "At the bottom": "در پایین",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "در بالا: هر عدد را وقتی تکرار برمی‌گردد می‌شنوید. اگر بالا تشخیص داده نشود، در پایین گفته می‌شود.",
+  "First: {0}.": "اول: {0}.",
+  "Next: circuit {0}, {1} rounds.": "بعدی: دور {0}، {1} دور.",
+  "Next: superset {0}, {1} rounds.": "بعدی: سوپرست {0}، {1} دور.",
 }
