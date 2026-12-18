@@ -16,9 +16,10 @@ import { sequenceOf, isSimpleSequence, segmentAt, rotationIds, REST } from './ro
 import { isoOf, todayISO } from './format.js'
 import { dayNoteOf } from './day-notes.js'
 import { runningProgram } from './step-programs.ts'
+import { offProgram } from './program-status.ts'
 import type { PState } from './step-programs.ts'
 
-export interface DayWorkout { id: string; name: string; workout: Record<string, unknown> }
+export interface DayWorkout { id: string; name: string; workout: Record<string, unknown>; /** Done while a program ran, and not one of its steps (lib/program-status.ts). */ off?: boolean }
 export interface PlannedItem {
   routineId: string
   name: string
@@ -107,7 +108,8 @@ export function calendarRange(S: CState, from: string, to: string, today = today
   for (const w of Array.isArray(S.workouts) ? S.workouts : []) {
     if (!isMap(w) || typeof w.d !== 'string' || w.d < from || w.d > to) continue
     const list = byDay.get(w.d) || []
-    list.push({ id: String(w.id ?? w.start ?? list.length), name: String(w.name || ''), workout: w })
+    const off = offProgram(S, w)
+    list.push({ id: String(w.id ?? w.start ?? list.length), name: String(w.name || ''), workout: w, ...(off ? { off } : {}) })
     byDay.set(w.d, list)
   }
   const ahead = to > today ? loopAhead(S, today, to) : {}

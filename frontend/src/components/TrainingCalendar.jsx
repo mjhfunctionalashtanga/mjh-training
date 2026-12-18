@@ -27,7 +27,7 @@ function dayLabel(d, iso, today, label) {
   const date = dateOf(iso).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
   const bits = [date]
   if (iso === today) bits.push(t('Today'))
-  if (d?.state === 'done') bits.push(t('Done') + ': ' + d.done.map(w => label(w.name)).join(', '))
+  if (d?.state === 'done') bits.push(t('Done') + ': ' + d.done.map(w => label(w.name) + (w.off ? ' (' + t('Off program') + ')' : '')).join(', '))
   else if (d?.state === 'planned') bits.push(t('Planned') + ': ' + d.planned.map(p => label(p.name, p)).join(', '))
   else if (d?.state === 'missed') bits.push(t('Missed'))
   else if (d?.state === 'rest') bits.push(t('Rest day'))
@@ -38,7 +38,9 @@ function dayLabel(d, iso, today, label) {
 const firstWord = (d, label) => String(d?.done.length ? label(d.done[0].name) : d?.planned.length ? label(d.planned[0].name, d.planned[0]) : '').split(' · ')[0]
 
 function Cell({ iso, d, inMonth, today, sel, onOpen, label, mini }) {
-  const cls = 'tcal-cell is-' + (d?.state || 'none') + (inMonth ? '' : ' is-out') + (iso === today ? ' is-today' : '') + (iso === sel ? ' is-sel' : '')
+  // A day trained only off program (lib/program-status.ts) wears the done colour, softer.
+  const off = !!d?.done.length && d.done.every(w => w.off)
+  const cls = 'tcal-cell is-' + (d?.state || 'none') + (off ? ' is-off' : '') + (inMonth ? '' : ' is-out') + (iso === today ? ' is-today' : '') + (iso === sel ? ' is-sel' : '')
   const word = mini ? '' : firstWord(d, label)
   return <button type="button" className={cls} onClick={() => onOpen(iso)} aria-label={dayLabel(d, iso, today, label)} data-cal-day={iso}>
     <span className="tcal-num" aria-hidden="true">{dateOf(iso).getDate()}</span>
@@ -59,7 +61,7 @@ function Month({ y, m, days, ws, today, sel, onOpen, label, mini }) {
 function WeekRow({ iso, d, today, onOpen, label }) {
   const wd = dateOf(iso).getDay()
   const items = []
-  for (const w of d?.done || []) items.push(<span key={'d' + w.id} className="tcal-pill is-done">{label(w.name)}</span>)
+  for (const w of d?.done || []) items.push(<span key={'d' + w.id} className={'tcal-pill is-done' + (w.off ? ' is-off' : '')}>{label(w.name)}</span>)
   if (!d?.done.length) for (const p of d?.planned || []) items.push(<span key={'p' + p.routineId} className={'tcal-pill ' + (d.state === 'missed' ? 'is-missed' : 'is-planned')}>{label(p.name, p)}</span>)
   return <button type="button" className={'tcal-wrow is-' + (d?.state || 'none') + (iso === today ? ' is-today' : '')} onClick={() => onOpen(iso)}
     aria-label={dayLabel(d, iso, today, label)} data-cal-day={iso}>
@@ -107,6 +109,7 @@ export default function TrainingCalendar({ rangeOf, label = n => n, ws = 1, toda
   }
   const inView = iso => view !== 'month' || dateOf(iso).getMonth() === a.getMonth()
   const doneN = Object.values(days).filter(d => d.state === 'done' && inView(d.iso)).length
+  const offN = Object.values(days).filter(d => inView(d.iso) && d.done.some(w => w.off)).length
   return <div className={'card tcal tcal--' + view} data-calendar={attr} data-cal-view={view}>
     <div className="tcal-nav">
       <button type="button" className="tcal-arrow" onClick={() => step(-1)} aria-label={t('Earlier')}><Icon name="chevronLeft" /></button>
@@ -120,6 +123,7 @@ export default function TrainingCalendar({ rangeOf, label = n => n, ws = 1, toda
     <div className="tcal-foot">
       <span className="tcal-key" aria-hidden="true">
         <span><i className="k is-done" />{t('Done')}</span><span><i className="k is-planned" />{t('Planned')}</span><span><i className="k is-missed" />{t('Missed')}</span>
+        {offN > 0 && <span><i className="k is-off" />{t('Off program')}</span>}
       </span>
       {view !== 'week' && <span className="tcal-sum">{tn('{0} day trained', '{0} days trained', doneN)}</span>}
     </div>

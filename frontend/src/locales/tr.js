@@ -6653,4 +6653,9 @@ export default {
   "{0} more": "{0} daha",
   "{0} step": "{0} adım",
   "{0} steps": "{0} adım",
+  // --- MJH Training: on program or off ---
+  "On program": "Programda",
+  "Off program": "Program dışı",
+  "Day {0} of {1}": "Gün {0}/{1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "Kitaplığından gün gün antrenman yapıyorsun. Bir program günlerini planlar ve sırasını korur.",
 }

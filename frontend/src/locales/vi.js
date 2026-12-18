@@ -6619,4 +6619,9 @@ export default {
   "{0} more": "Thêm {0}",
   "{0} step": "{0} bước",
   "{0} steps": "{0} bước",
+  // --- MJH Training: on program or off ---
+  "On program": "Đang theo chương trình",
+  "Off program": "Ngoài chương trình",
+  "Day {0} of {1}": "Ngày {0}/{1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "Bạn đang tập từ thư viện theo từng ngày. Một chương trình sẽ xếp ngày tập và giữ đúng thứ tự.",
 };

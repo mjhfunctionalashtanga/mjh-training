@@ -6664,4 +6664,9 @@ export default {
   "{0} more": "อีก {0}",
   "{0} step": "{0} ขั้น",
   "{0} steps": "{0} ขั้น",
+  // --- MJH Training: on program or off ---
+  "On program": "อยู่ในโปรแกรม",
+  "Off program": "นอกโปรแกรม",
+  "Day {0} of {1}": "วันที่ {0} จาก {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "คุณฝึกจากคลังทีละวัน โปรแกรมจะวางแผนวันให้และคงลำดับของมันไว้",
 }

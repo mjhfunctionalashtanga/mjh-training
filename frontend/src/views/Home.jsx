@@ -44,7 +44,7 @@ import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
 import { CoachHome, ModeSwitch, useAppMode, openBrowse, openSessionPreview } from '../components/CoachHome.jsx'
 import { calendarRange, addDays } from '../lib/plan-calendar.ts'
 import { runningProgram, stepOf } from '../lib/step-programs.ts'
-import { VersionChips, usePlanLabel, pickForMe, planDaySheet } from '../components/PlanSheets.jsx'
+import { VersionChips, usePlanLabel, pickForMe, planDaySheet, MyProgramPill } from '../components/PlanSheets.jsx'
 
 // The same gate as App.jsx's /vitruvian route: the flag and Bluetooth here, for everyone (owner, 2026-12-12).
 const vitruvianHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
@@ -194,6 +194,8 @@ export default function Home() {
         <CardHead icon="dumbbell" tint="var(--acc)" title={t('Vitruvian trainer')} open={{ onClick: () => nav('/vitruvian') }} action={<Icon name="chevronRight" className="chev" />} />
       </div>}
     </> : <>
+      {/* On program or off (owner 2026-12-18): one clear line before the week. */}
+      <div className="ppill-row"><MyProgramPill onOn={() => { try { sessionStorage.setItem('mjh_plan_focus', 'program') } catch { /* scrolls anyway */ } nav('/plan') }} /></div>
     <div className="card">
       {/* A running programme (lib/programmes.js) wrote this week's plan: where it stands, one tap from its screen. */}
       {progChip && <button type="button" className="chip ichip prog-chip" onClick={() => nav('/plan/programmes')}><Icon name="calendar" /><span>{progChip}</span></button>}

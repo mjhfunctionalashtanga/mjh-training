@@ -6593,4 +6593,9 @@ export default {
   "{0} more": "{0} mere",
   "{0} step": "{0} trin",
   "{0} steps": "{0} trin",
+  // --- MJH Training: on program or off ---
+  "On program": "På program",
+  "Off program": "Uden for program",
+  "Day {0} of {1}": "Dag {0} af {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "Du træner dag for dag fra dit bibliotek. Et program planlægger dine dage og holder sin rækkefølge.",
 }

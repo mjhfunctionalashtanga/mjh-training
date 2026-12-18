@@ -17,6 +17,7 @@ import { planOn, clearDay, canMove, moveItem, swapDay } from '../lib/plan-day.ts
 import {
   runningProgram, programsFor, startProgram, stopProgram, chooseVersion, chooseProgramVersion, stepStates, versionLabels,
 } from '../lib/step-programs.ts'
+import { programStatus } from '../lib/program-status.ts'
 import { proposePrograms, proposalKeys, applyProposal, undoProposal, isEmptyProposal } from '../lib/program-proposal.ts'
 import { queueOf } from '../lib/queue.js'
 import { workoutDetailSheet, dayOverrideSheet, confirmSheet } from '../sheets.jsx'
@@ -112,11 +113,12 @@ function setsLine(e, unit) {
   return [tn('{0} set', '{0} sets', sets.length), how].filter(Boolean).join(' · ')
 }
 
-function DoneCard({ w, unit, label }) {
+function DoneCard({ w, unit, label, off }) {
   const entries = (w.entries || []).filter(e => e && e.id != null)
   return <button type="button" className="pday-done item-open" style={{ display: 'block', width: '100%', textAlign: 'start', border: 0, font: 'inherit', color: 'inherit', cursor: 'pointer' }}
     onClick={() => workoutDetailSheet(w)} data-day-done={w.id}>
     <div className="row between"><span className="tt">{label(w.name) || t('Workout')}</span><Icon name="chevronRight" className="chev" /></div>
+    {off && <span className="pday-off" data-day-off>{t('Off program')}</span>}
     {entries.slice(0, 6).map((e, i) => <div key={i} className="pday-ex"><b>{exerciseNameText(exOr(String(e.id)))}</b><span>{setsLine(e, unit)}</span></div>)}
     {entries.length > 6 && <div className="pday-ex">{tn('{0} more exercise', '{0} more exercises', entries.length - 6)}</div>}
   </button>
@@ -128,7 +130,8 @@ function PlannedCard({ iso, p, close, today, label }) {
   const run = runningProgram(S)
   const step = p.step && run ? run.program.steps.find(st => st.id === p.step.stepId) : null
   const tags = rt ? routineTags(rt, exInfoOf(S.customEx)) : null
-  const sub = [step ? t('Step {0} of {1}', p.step.index + 1, run.program.steps.length) : null, step && p.step.label ? versionName(p.step.label) : null, tags ? tagLine(tags) : null].filter(Boolean).join(' · ')
+  // The version is on its chip below, so the line does not say it twice ("Studio · … · Studio").
+  const sub = [step ? t('Step {0} of {1}', p.step.index + 1, run.program.steps.length) : null, tags ? tagLine(tags) : null].filter(Boolean).join(' · ')
   const movable = canMove(S, p, today)
   return <div className="pday-plan" data-day-planned={p.routineId}>
     <div className="tt">{label(p.name, p)}</div>
@@ -157,7 +160,7 @@ function DaySheet({ iso, close }) {
   return <div data-day-sheet={iso}>
     <h3 className="pday-h">{iso === today ? t('Today') : fmtDate(iso, true)}</h3>
     <div className="pday-sub">{iso === today ? fmtDate(iso, true) : d.state === 'missed' ? t('Planned, not logged') : d.state === 'rest' ? t('Rest day') : past && !d.done.length ? t('Nothing logged') : ''}</div>
-    {d.done.map(w => <DoneCard key={w.id} w={w.workout} unit={S.unit} label={label} />)}
+    {d.done.map(w => <DoneCard key={w.id} w={w.workout} unit={S.unit} label={label} off={!!w.off} />)}
     {planned.map(p => <PlannedCard key={p.routineId + p.from} iso={iso} p={p} close={close} today={today} label={label} />)}
     {!d.done.length && !planned.length && !past && <div className="pday-plan">
       <div className="tt">{d.state === 'rest' ? t('A day off') : t('Nothing planned')}</div>
@@ -424,3 +427,43 @@ const REVIEW_CSS = `
 .rv-note { font-size: 13px; color: var(--label-2); padding-top: 4px; }
 .rv-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 0 4px; background: var(--bg-el, var(--bg)); }
 `
+
+/* --------------------------------- on or off program -------------------------------- */
+
+/** The status pill: "On program · name · Day n of N" (a tap goes to it) or "Off program" (a tap offers one). */
+export function ProgramPill({ status, onOn, onOff, attr = 'mine' }) {
+  const st = status
+  const text = st.on ? [t('On program'), st.name, st.day ? t('Day {0} of {1}', st.day, st.of) : null].filter(Boolean).join(' · ') : t('Off program')
+  const go = st.on ? onOn : onOff
+  const Tag = go ? 'button' : 'span'
+  return <Tag {...(go ? { type: 'button', onClick: go } : {})} className={'ppill ' + (st.on ? 'is-on' : 'is-off')} data-program-pill={attr} data-on={st.on ? '1' : '0'}>
+    <i className="ppill-dot" aria-hidden="true" /><span className="ppill-t">{text}</span>{go && <Icon name="chevronRight" className="chev" />}
+  </Tag>
+}
+
+/** Your own pill, read from the store. */
+export function MyProgramPill({ onOn }) {
+  const S = useStore(s => s.S)
+  return <ProgramPill status={programStatus(S, todayISO())} onOn={onOn} onOff={offProgramSheet} />
+}
+
+/** Off program: start one, find them in your plan, or let the app pick today's workout. */
+function OffProgram({ close }) {
+  const S = useStore(s => s.S)
+  const user = useStore(s => s.user)
+  const mine = programsFor(S)
+  const canSort = !mine.length && proposePrograms(S, { ownName: user?.name || '' }).programs.some(p => !p.person)
+  const row = (icon, title, sub, onClick, a) => <button type="button" className="item" onClick={onClick} data-off-action={a}>
+    <span className="lrow-i"><Icon name={icon} /></span><div className="grow"><div className="tt">{title}</div>{sub && <div className="ss">{sub}</div>}</div>
+    <Icon name="chevronRight" className="chev" /></button>
+  return <div data-off-program-sheet>
+    <h3 style={{ marginBottom: 4 }}>{t('Off program')}</h3>
+    <p className="sub" style={{ marginBottom: 12 }}>{t('You train from your library day by day. A program plans your days and keeps its order.')}</p>
+    <div className="list">
+      {mine.length > 0 && row('play', t('Start a program'), null, () => { close(); startProgramSheet() }, 'start')}
+      {canSort && row('folder', t('Find programs in my plan'), null, () => { close(); reviewSheet() }, 'sort')}
+      {row('sparkles', t('Pick for me'), t('A workout that fits today'), () => { close(); pickForMe({ iso: todayISO() }) }, 'pick')}
+    </div>
+  </div>
+}
+export const offProgramSheet = () => ui().openSheet(close => <OffProgram close={close} />)

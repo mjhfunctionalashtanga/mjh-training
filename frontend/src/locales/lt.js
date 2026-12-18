@@ -6649,4 +6649,9 @@ export default {
   "{0} more": { one: "dar {0}", few: "dar {0}", many: "dar {0}", other: "dar {0}" },
   "{0} step": "{0} žingsnis",
   "{0} steps": { one: "{0} žingsnis", few: "{0} žingsniai", many: "{0} žingsnio", other: "{0} žingsnių" },
+  // --- MJH Training: on program or off ---
+  "On program": "Pagal treniruočių planą",
+  "Off program": "Ne pagal treniruočių planą",
+  "Day {0} of {1}": "{0} diena iš {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "Treniruojatės iš bibliotekos diena po dienos. Treniruočių planas suplanuoja jūsų dienas ir laikosi savo eilės.",
 }

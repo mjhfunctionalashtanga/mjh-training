@@ -5062,6 +5062,11 @@ export const PT_BR_OVERRIDES = {
   "{0} more": "Mais {0}",
   "{0} step": "{0} passo",
   "{0} steps": "{0} passos",
+  // --- MJH Training: on program or off ---
+  "On program": "No programa",
+  "Off program": "Fora do programa",
+  "Day {0} of {1}": "Dia {0} de {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "Você treina dia a dia pela sua biblioteca. Um programa planeja seus dias e mantém a ordem dele.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

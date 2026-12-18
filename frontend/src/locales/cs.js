@@ -6619,4 +6619,9 @@ export default {
   "{0} more": { one: "ještě {0}", few: "ještě {0}", many: "ještě {0}", other: "ještě {0}" },
   "{0} step": "{0} krok",
   "{0} steps": { one: "{0} krok", few: "{0} kroky", many: "{0} kroku", other: "{0} kroků" },
+  // --- MJH Training: on program or off ---
+  "On program": "V programu",
+  "Off program": "Mimo program",
+  "Day {0} of {1}": "Den {0} z {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "Trénuješ z knihovny den po dni. Program ti naplánuje dny a drží své pořadí.",
 }

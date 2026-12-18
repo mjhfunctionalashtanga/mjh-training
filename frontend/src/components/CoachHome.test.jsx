@@ -332,6 +332,24 @@ describe('Coach settings: the gear on Coach mode', () => {
     expect(navTo).toHaveBeenCalledWith('/trainer')
   })
 
+  it('a member\'s sheet says On program with their program, Off program without one', async () => {
+    const sam = roster.find(p => p.name === 'Sam')
+    const openSam = async () => {
+      await mount()
+      await click($('[data-coach-settings]'))
+      await click($('[data-coach-members] button'))
+      await click([...$$('[data-members-sheet] button')].find(b => b.textContent.includes('Sam')))
+      return $('[data-program-pill="person"]')
+    }
+    setS({ coachPeople: roster, programmes: {}, programme: null })
+    expect((await openSam()).textContent).toBe('Off program')
+    const ids = routines.filter(r => /Glutes/.test(r.name)).map(r => r.id)
+    setS({ coachPeople: roster, programme: null, programmes: { sg: { id: 'sg', name: 'Sam · Glutes', people: [sam.id], weeks: [{}],
+      steps: [{ id: 'a', name: 'Glutes A', versions: [{ routineId: ids[0], label: '' }] }, { id: 'b', name: 'Glutes B', versions: [{ routineId: ids[1] ?? ids[0], label: '' }] }] } } })
+    expect((await openSam()).textContent).toBe('On program · Glutes')
+    setS({ programmes: {}, programme: null })
+  })
+
   it('a member\'s own sheet lists their routines; one opens its preview with Train together, you and they picked', async () => {
     setS({ coachPeople: roster })
     await mount()

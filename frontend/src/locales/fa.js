@@ -6619,4 +6619,9 @@ export default {
   "{0} more": "{0} مورد دیگر",
   "{0} step": "{0} گام",
   "{0} steps": "{0} گام",
+  // --- MJH Training: on program or off ---
+  "On program": "در دوره تمرینی",
+  "Off program": "خارج از دوره تمرینی",
+  "Day {0} of {1}": "روز {0} از {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "روز به روز از کتابخانه‌تان تمرین می‌کنید. دوره تمرینی روزهایتان را برنامه‌ریزی می‌کند و ترتیبش را نگه می‌دارد.",
 }

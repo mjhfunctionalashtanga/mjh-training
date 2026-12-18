@@ -42,6 +42,8 @@ import TrainingCalendar from './TrainingCalendar.jsx'
 import { routinesFor } from '../lib/routine-meta.ts'
 import { memberRange } from '../lib/plan-calendar.ts'
 import { programsFor, versionLabels } from '../lib/step-programs.ts'
+import { personStatus } from '../lib/program-status.ts'
+import { ProgramPill } from './PlanSheets.jsx'
 import { openCoachSettings } from './CoachSettings.jsx'
 
 const ui = () => useUI.getState()
@@ -268,6 +270,7 @@ function PersonCard({ hit, open, onToggle, vitruvian, today }) {
       <Icon name={open ? 'chevronUp' : 'chevronDown'} className="chev" />
     </button>
     {open && <div className="cm-pbody">
+      {p?.kind === 'member' && <div className="ppill-row"><ProgramPill attr="card" status={personStatus(S, p.id, p.name)} /></div>}
       <div className="cm-glance">
         {next && <div className="cm-g"><span className="cm-gl">{t('Next')}</span><span className="cm-gv">{next.i === 0 ? t('Today') : t(DAY_SHORT[next.day])}{nextRt ? ` · ${shortTitle(nextRt.name, p.name)}` : ''}</span></div>}
         <div className="cm-g"><span className="cm-gl">{t('Last workout')}</span><span className="cm-gv">{last ? fmtDate(last) : t('Not yet')}</span></div>
@@ -478,6 +481,9 @@ function PersonSheet({ id, close, vitruvian = false }) {
   }
   return <div data-person-sheet={p.id}>
     <h3 style={{ marginBottom: 4 }}>{p.name}</h3>
+    {/* On program or off (owner 2026-12-18), as on your own Home. */}
+    {p.kind === 'member' && <div className="ppill-row"><ProgramPill attr="person" status={personStatus(S, p.id, p.name)}
+      onOn={() => document.querySelector('[data-their-programs]')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })} /></div>}
     {p.kind === 'member' && <Section>
       <Row icon="chartLine" iconTint="var(--acc)" title={t('Progress')} subtitle={progressLine(kept.length, !!linked)} accessory="chevron"
         onClick={() => openProgress(p, linked)} />

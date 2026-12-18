@@ -6653,4 +6653,9 @@ export default {
   "{0} more": "{0}개 더",
   "{0} step": "{0}단계",
   "{0} steps": "{0}단계",
+  // --- MJH Training: on program or off ---
+  "On program": "프로그램 진행 중",
+  "Off program": "프로그램 외",
+  "Day {0} of {1}": "{1}일 중 {0}일차",
+  "You train from your library day by day. A program plans your days and keeps its order.": "라이브러리에서 하루하루 골라 운동하고 있어요. 프로그램은 일정을 짜고 순서를 지켜 줘요.",
 }

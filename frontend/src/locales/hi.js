@@ -6653,4 +6653,9 @@ export default {
   "{0} more": "{0} और",
   "{0} step": "{0} चरण",
   "{0} steps": "{0} चरण",
+  // --- MJH Training: on program or off ---
+  "On program": "प्रोग्राम पर",
+  "Off program": "प्रोग्राम से बाहर",
+  "Day {0} of {1}": "दिन {0} / {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "आप अपनी लाइब्रेरी से दिन-ब-दिन ट्रेनिंग कर रहे हैं। प्रोग्राम आपके दिन तय करता है और अपना क्रम बनाए रखता है।",
 }

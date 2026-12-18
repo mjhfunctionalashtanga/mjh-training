@@ -6656,4 +6656,9 @@ export default {
   "{0} more": "még {0}",
   "{0} step": "{0} lépés",
   "{0} steps": "{0} lépés",
+  // --- MJH Training: on program or off ---
+  "On program": "Programban",
+  "Off program": "Programon kívül",
+  "Day {0} of {1}": "{0}. nap / {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "Napról napra edzel a könyvtáradból. Egy program megtervezi a napjaidat, és tartja a sorrendjét.",
 }

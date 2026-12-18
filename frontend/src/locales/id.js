@@ -6618,4 +6618,9 @@ export default {
   "{0} more": "{0} lagi",
   "{0} step": "{0} langkah",
   "{0} steps": "{0} langkah",
+  // --- MJH Training: on program or off ---
+  "On program": "Sedang ikut program",
+  "Off program": "Di luar program",
+  "Day {0} of {1}": "Hari {0} dari {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "Kamu berlatih dari pustakamu hari demi hari. Program merencanakan hari-harimu dan menjaga urutannya.",
 };

@@ -6708,4 +6708,9 @@ export default {
   "{0} more": { zero: "{0} أخرى", one: "{0} أخرى", two: "{0} أخرى", few: "{0} أخرى", many: "{0} أخرى", other: "{0} أخرى" },
   "{0} step": "{0} خطوة",
   "{0} steps": { zero: "{0} خطوة", one: "{0} خطوة", two: "{0} خطوتان", few: "{0} خطوات", many: "{0} خطوة", other: "{0} خطوة" },
+  // --- MJH Training: on program or off ---
+  "On program": "في البرنامج",
+  "Off program": "خارج البرنامج",
+  "Day {0} of {1}": "اليوم {0} من {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "تتدرّب من مكتبتك يومًا بيوم. البرنامج يخطط أيامك ويحافظ على ترتيبه.",
 }

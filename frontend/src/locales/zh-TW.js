@@ -6646,4 +6646,9 @@ export default {
   "{0} more": "還有 {0} 個",
   "{0} step": "{0} 步",
   "{0} steps": "{0} 步",
+  // --- MJH Training: on program or off ---
+  "On program": "進行訓練週期中",
+  "Off program": "未在訓練週期中",
+  "Day {0} of {1}": "第 {0} 天，共 {1} 天",
+  "You train from your library day by day. A program plans your days and keeps its order.": "你正每天從課表庫挑選訓練。訓練週期會安排你的每一天，並保持既定順序。",
 }

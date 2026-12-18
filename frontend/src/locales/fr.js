@@ -6653,4 +6653,9 @@ export default {
   "{0} more": "{0} de plus",
   "{0} step": "{0} étape",
   "{0} steps": "{0} étapes",
+  // --- MJH Training: on program or off ---
+  "On program": "Dans le programme",
+  "Off program": "Hors programme",
+  "Day {0} of {1}": "Jour {0} sur {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "Tu t’entraînes au jour le jour depuis ta bibliothèque. Un programme prévoit tes journées et garde son ordre.",
 }

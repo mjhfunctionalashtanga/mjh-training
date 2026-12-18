@@ -6585,4 +6585,9 @@ export default {
   "{0} more": "ほか{0}件",
   "{0} step": "{0}ステップ",
   "{0} steps": "{0}ステップ",
+  // --- MJH Training: on program or off ---
+  "On program": "プログラム中",
+  "Off program": "プログラム外",
+  "Day {0} of {1}": "{1}日中{0}日目",
+  "You train from your library day by day. A program plans your days and keeps its order.": "ライブラリから日ごとにトレーニングしています。プログラムは予定を組み、順番を守ります。",
 }

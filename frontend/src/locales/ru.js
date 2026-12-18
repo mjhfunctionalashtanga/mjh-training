@@ -6657,4 +6657,9 @@ export default {
   "{0} more": { one: "ещё {0}", few: "ещё {0}", many: "ещё {0}", other: "ещё {0}" },
   "{0} step": "{0} шаг",
   "{0} steps": { one: "{0} шаг", few: "{0} шага", many: "{0} шагов", other: "{0} шага" },
+  // --- MJH Training: on program or off ---
+  "On program": "По циклу",
+  "Off program": "Вне цикла",
+  "Day {0} of {1}": "День {0} из {1}",
+  "You train from your library day by day. A program plans your days and keeps its order.": "Вы тренируетесь по библиотеке день за днём. Цикл планирует ваши дни и держит свой порядок.",
 }

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -37,9 +37,8 @@ import { isFavRoutine } from '../lib/routine-favs.js'
 import { routineFromWorkoutSheet } from '../components/RoutineFromWorkout.jsx'
 import { routineSources } from '../lib/session-routines.js'
 import TrainingCalendar from '../components/TrainingCalendar.jsx'
-import { MyProgram, planDaySheet, reviewSheet, usePlanLabel, versionName } from '../components/PlanSheets.jsx'
+import { MyProgram, MyProgramPill, planDaySheet, reviewSheet, usePlanLabel, versionName } from '../components/PlanSheets.jsx'
 import { calendarRange, addDays } from '../lib/plan-calendar.ts'
-import { runningProgram } from '../lib/step-programs.ts'
 import { proposePrograms, isEmptyProposal } from '../lib/program-proposal.ts'
 import { typeOf, equipmentOf, peopleOf, shortName, TYPES, EQUIPMENT } from '../lib/routine-meta.ts'
 import { routineTags, TIME_BUCKETS } from '../lib/routine-tags.js'
@@ -197,8 +196,13 @@ export default function Plan() {
 
   const today = todayISO()
   const label = usePlanLabel()
-  const run = runningProgram(S)
-  const sub = run ? run.program.name : mode === 'rotation' ? t('Your routines in a loop') : t('Your training')
+  const toProgram = () => document.querySelector('[data-my-program]')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  // Home's pill opens Plan at My program.
+  useEffect(() => {
+    let go = false
+    try { go = sessionStorage.getItem('mjh_plan_focus') === 'program'; sessionStorage.removeItem('mjh_plan_focus') } catch { /* no focus then */ }
+    if (go) requestAnimationFrame(() => document.querySelector('[data-my-program]')?.scrollIntoView?.({ block: 'start' }))
+  }, [])
 
   if (view === 'schedule') return <div className="narrow plan">
     <div className="hdr">
@@ -217,7 +221,9 @@ export default function Plan() {
   return <div className="narrow plan">
     <div className="hdr">
       <SeasonDeco spot="header-bats" />
-      <div><h1>{t('Plan')}</h1><div className="sub">{sub}</div></div>
+      <div><h1>{t('Plan')}</h1>
+        {/* On program or off (owner 2026-12-18): the pill says which, and goes to it. */}
+        <MyProgramPill onOn={toProgram} /></div>
       <div className="hdr-actions">
         {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
         <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
