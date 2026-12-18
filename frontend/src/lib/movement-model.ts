@@ -101,6 +101,9 @@ export interface Movement {
   hold: boolean
   /** Measured in metres (catalogue "track": "distance"): carries, sleds. */
   distance: boolean
+  /** Needs a pull-up bar (or something to hang from or row under): pull-ups, chin-ups, hanging
+   *  moves, inverted rows, bar dips. Only with the "Pull-up bar" kit (exercise-swap.ts KIT). */
+  needsBar: boolean
   /** Jumps and bounds (catalogue "plyometrics"). */
   plyo: boolean
   /** How the pattern was found: 'name', 'target' or 'none'. */
@@ -108,6 +111,12 @@ export interface Movement {
 }
 
 /** One leg at a time beyond machine-sides.ts: hip extensions, side-lying raises, fire hydrants. */
+/** A bar to hang from or row under (owner, 2026-12-18: an inverted row needs one too). */
+export const NEEDS_BAR = /\b(pull[- ]?ups?|chin[- ]?ups?|hanging|hang|inverted|muscle[- ]?ups?|toes to bar|skin the cat|high bar|around the bar|on bar|scapular pull|parallel bars?|(chest|triceps?) dips?)\b/i
+
+/** …but not these: dips off a bench or the floor, a yoga pose, stretches lying down, a hang clean. */
+const NO_BAR_AFTER_ALL = /\b(floor|bench leg|between benches|staff pose|hang squat|leg hang|knee pull up stretch|triceps dip stretch)\b/i
+
 const ONE_LEG_MOVE = /\b(hip extensions?|side lying (leg|hip)|fire hydrants?|clam ?shells?|clams?|standing hip abduction|side leg raise)\b/i
 const BOTH_LEGS = /\b(two legs?|both legs?|alternat(e|ing))\b/i
 
@@ -284,6 +293,7 @@ export function movementOf(ex: ExLike, vitIds: ReadonlySet<string>): Movement {
     complexity: complexityOf(ex, pattern, eq),
     hold: ex.hd === true || ex.hd === 1,
     distance: !!(ex as { ds?: unknown }).ds,
+    needsBar: eq === 'bodyweight' && NEEDS_BAR.test(nameOf(ex)) && !NO_BAR_AFTER_ALL.test(nameOf(ex)),
     plyo: str(ex.cat).toLowerCase() === 'plyometrics',
     by,
   }

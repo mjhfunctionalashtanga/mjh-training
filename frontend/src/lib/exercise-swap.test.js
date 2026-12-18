@@ -31,13 +31,13 @@ describe('swaps a coach would make', () => {
     ['0151', ['bodyweight'], 'push-up'],
     ['0151', ['weights'], 'dumbbell bench press'],
     ['0861', ['weights'], 'dumbbell bent over row'],
-    ['0861', ['bodyweight'], 'inverted row'],
+    ['0861', ['bodyweight'], 'bodyweight row in doorway'], // no bar: a door frame row
     ['0189', ['weights'], 'dumbbell single arm bent over row'], // one arm stays one arm
     ['6544', ['weights'], 'dumbbell goblet squat'],
     ['6544', ['bodyweight'], 'air squat'],
     ['6552', ['weights'], 'dumbbell romanian deadlift'],
     ['0219', ['bodyweight'], 'pike push up'],
-    ['4957', ['bodyweight'], 'pull-up'],
+    ['4957', ['bodyweight'], 'sliding floor pulldown on towel'], // no bar: a floor pulldown
     ['0025', ['vitruvian'], 'cable bench press'],
     ['0314', ['vitruvian'], 'cable incline bench press'],
     ['0314', ['bodyweight'], 'decline push-up'], // an incline press is a feet-up push-up
@@ -49,6 +49,25 @@ describe('swaps a coach would make', () => {
   for (const [id, choices, want] of cases) {
     it(`${mv(id).name} with ${choices.join('+')}: ${want}`, () => expect(best(id, choices)?.name).toBe(want))
   }
+
+  it('with a pull-up bar: pull-ups and inverted rows; without: nothing that needs one', () => {
+    const BAR = new Set(['pullupBar'])
+    expect(best('4957', ['bodyweight'], { kit: BAR })?.name).toBe('pull-up')
+    expect(best('0861', ['bodyweight'], { kit: BAR })?.name).toBe('inverted row')
+    expect(best('0868', ['bodyweight'], { kit: BAR })?.name).toBe('inverted row')
+    expect(best('0868', ['bodyweight'])?.name).toBe('lying biceps curl with towel')
+    for (const id of ['4957', '0861', '0189', '0868', '0244', '0180', '5553']) {
+      for (const c of rankSubstitutes(mv(id), lib, { allowed: BW })) expect(c.m.needsBar, `${mv(id).name} → ${c.m.name}`).toBe(false)
+    }
+  })
+
+  it('knows what needs a bar', () => {
+    const bar = ['0652', '1326', '0499', '0688'].map(id => mv(id))
+    for (const m of bar) expect(m.needsBar, m.name).toBe(true)
+    for (const id of ['3506', '3497', '1773', '3558', '0662', '5822', '0151']) expect(mv(id).needsBar, mv(id).name).toBe(false)
+    // Only body-weight moves: a cable "pull-up"-style exercise needs the machine, not a bar.
+    for (const id of lib.vitIds) expect(mv(id)?.needsBar).toBe(false)
+  })
 
   it('never the same exercise twice while anything else will do', () => {
     expect(best('0151', ['bodyweight'], { avoid: new Set(['0662']) })?.name).not.toBe('push-up')

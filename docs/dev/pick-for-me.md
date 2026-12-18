@@ -132,14 +132,14 @@ its own round.
 
 ## buildVariant
 
-`buildVariant(workout, { equipment, minutes, exercises, step?, programId?, bodyweightAlways = true, seed? })`
+`buildVariant(workout, { equipment, minutes, exercises, kit?, group?, step?, programId?, bodyweightAlways = true, seed? })`
 returns
 
 ```js
 {
   workout: { ...routine, id: 'pick-<sourceId>-<hash>', name: 'Strength A · Bodyweight · 30 min', ex, continuity },
   swaps: [{ index, fromId, toId, from, to, reason: 'equipment' | 'rowing' | 'none' | 'added', rx, text }],
-  continuity: { sourceId, step?, programId?, equipment, minutes },
+  continuity: { sourceId, step?, programId?, equipment, kit, group, minutes },
   minutes: { before, after, target, fit: 'ok' | 'over' | 'under' },
   dropped: [exerciseId…],
 }
@@ -157,13 +157,47 @@ returns
 - `swaps[].text` is plain English for logs and this doc; the UI should word its own from the
   structured fields (`from`, `to`, `rx`), in all 26 locales.
 
+### Kit: the pull-up bar
+
+Owner, 2026-12-18: a **Pull-up bar** choice. `kit: ['pullupBar']` (`KIT`, default none).
+
+- `Movement.needsBar`: a body-weight move that hangs from or rows under a bar: pull-ups, chin-ups,
+  muscle-ups, hanging raises and holds, scapular pull-ups, **inverted rows of every kind** (under a
+  table, between chairs, with a sheet: the owner counts them as needing a bar), parallel-bar and
+  chest dips. Not: bench and floor dips, a yoga backbend, lying stretches (132 catalogue moves).
+- Without the bar nothing that needs one is offered, and a pull-up already in the workout is swapped
+  (it is body weight, but not at hand). The bar-free pulls, best first: **bodyweight row in a
+  doorway**, one-arm towel row, bodyweight squatting row (rows); **sliding floor pulldown on a towel**
+  (pulldowns); **lying biceps curl with a towel** (curls); prone Y raise, floor T raise, snow angel
+  (rear delts, shoulders). Their reps go by the row's rule (a towel pulldown is no pull-up: a 10-rep
+  pulldown becomes 13, not 6).
+- With the bar: pull-ups for a pulldown, inverted rows for a row, as before.
+- The name says so: "Upper Push Pull B · Bodyweight + Pull-up bar · 45 min". `continuity.kit` keeps
+  it, and the id differs from the bar-free one.
+- `equipmentTags(rt).kit`: `['pullupBar']` when anything in it needs a bar (or its own `kit` field
+  says so). `pickFor({ …, kit })` uses a saved version only when its kit is at hand; without the bar a
+  pull-up day is built bar-free.
+
+### Classes: one Vitruvian station per circuit
+
+Owner, 2026-12-18. `group: true` (a class or other multi-person circuit) keeps **at most one
+Vitruvian station per circuit**, the way the classes are built: the machine station that is there
+stays (a second one is swapped), and on "Vitruvian only" the other loaded stations go to body weight
+(bar or not, as above), or to the rower for a conditioning station when Rowing is picked. A circuit
+with no machine station may get one. `group: false` (one person alone, no queue): every loaded
+station may go on the machine.
+
+When not given, `group` is `isGroupWorkout(workout)`: the workout is a class **by its name**, as the
+routine list files it under Classes ("Class 003 · …", "Small group …"). Not by its shape: the coach's
+one-person workouts are 3 circuits × 4 stations too. `continuity.group` keeps what it was built for.
+
 ## The program shape (for the UI round)
 
 ```ts
 interface Program { id: string, name?: string, steps: ProgramStep[] }        // done in turn, around again
 interface ProgramStep { key: string, workoutId: string, label?: string }       // "A" → the step's own routine
 // A saved variant is an ordinary routine with
-//   continuity: { sourceId: <step's workoutId>, step?: <key>, programId?, equipment, minutes }
+//   continuity: { sourceId: <step's workoutId>, step?: <key>, programId?, equipment, kit, group, minutes }
 //   equipment?: EquipChoice[]   // optional, set by the coach; else inferred (equipmentTags)
 // A logged workout counts for a step when its routineIds hold the step's workout or one of its
 // variants, or it carries the variant's continuity itself (a built one that was never saved).
@@ -178,7 +212,7 @@ routine id counts as the first of them, `continuity.step` says which).
 `continuity` onto the logged workout. A log whose `routineIds` hold only an unsaved `pick-…` id
 matches no step, and the member gets the same step again.
 
-`pickFor({ program, routines, history, equipment, minutes, exercises })` →
+`pickFor({ program, routines, history, equipment, kit?, group?, minutes, exercises })` →
 `{ step, stepIndex, lastStepIndex, workout, kind, variant, reason }`:
 
 1. The last step done: the newest logged workout (by `start`, else `d`) that counts for a step.
@@ -197,47 +231,49 @@ matches no step, and the member gets the same step again.
 - **Body weight always at hand.** A push-up stays a push-up when the member picked only Vitruvian,
   and Rowing alone turns a strength day into body weight with a row. `bodyweightAlways: false`
   exists; which should the UI use?
-- **Kit the picks do not name:** a pull-up bar (pull-ups, chin-ups), a table or bar for inverted
-  rows, a bench (bench dips, Bulgarian split squats with a chair), a towel (sliding leg curls).
-  Body weight assumes a bar and a chair. A "Pull-up bar" chip, or bar-free swaps?
+- **Kit the picks do not name**, besides the bar (now a choice): a bench or chair (bench dips,
+  Bulgarian split squats with a chair), a towel (sliding leg curls, the towel pulldown and rows), a
+  door frame (the doorway row). Body weight assumes a chair, a towel and a door.
 - **Bands** are no pick: a band warm-up is swapped (lateral walk → side-lying leg raise), and a
   workout with a band never counts as fitting as saved. Add Bands to Weights?
 - **Vitruvian loads.** A swap onto the machine has no settings (the trainer picks the weight, as for
   any cable exercise); a swap off it suggests no weight. Should the trainer's last weight on that
   exercise be offered?
-- **A lone member on "Vitruvian only"** gets every loaded station of a class on the machine (KB
-  swing → cable Romanian deadlift). Fine alone; in a class it means a reset per station.
+- **Classes by name only.** A class named like a member's workout ("Sam · Circuits") is read as one
+  person's; pass `group` when the UI knows better (a booked class, a class on the trainer).
 - **Program position**: a skipped week does not restart the program; a long gap could. Also two
   sessions on one day count by `start`.
 - **routine-tags.js** per-side and cardio estimate (above).
-- **Kit-free arm work**: with the inverted row taken by the row, a curl becomes a chin-up (3 × 7);
-  pull-ups and chin-ups are complexity 3 on the coach's lists for a pulldown or a curl, where the
-  plain-list guard (not a 3 for a 1 or 2) does not apply.
+- **Arm work with the bar**: a curl becomes an inverted row (2 × 9) with the bar, a towel curl
+  without; pull-ups and chin-ups are complexity 3 on the coach's lists for a pulldown or a curl,
+  where the plain-list guard (not a 3 for a 1 or 2) does not apply.
 
 ## Coverage
 
 Every loaded catalogue lift (Vitruvian, gym cable, machine, band, dumbbell, kettlebell, barbell,
 other) gets a swap for each pick; none comes back empty (counted over the catalogue). Gym staples,
-top pick for Vitruvian | Weights | Bodyweight:
+top pick for Vitruvian | Weights | Bodyweight | Bodyweight + Pull-up bar:
 
 ```
-sled 45° leg press        cable goblet squat | dumbbell goblet squat | air squat
-cable lat pulldown        lying lat pulldown | dumbbell pullover on floor | pull-up
-cable pushdown            cable standing neutral grip overhead triceps extension | dumbbell standing triceps extension | close-grip push-up
-cable standing face pull  cable lying face pull | dumbbell rear fly | prone y raise
-lever lying leg curl      cable standing leg curl | dumbbell lying leg curl | sliding leg curl on floor with towel
-lever leg extension       cable seated leg extension | dumbbell goblet squat | wall sit (narrow stance)
-lever chest press         cable standing chest press | dumbbell bench press | push-up
-lever seated row          cable seated row | dumbbell bent over row | inverted row
-lever pec deck fly        cable standing fly | dumbbell fly | push-up
-lever shoulder press      cable shoulder press | dumbbell seated shoulder press | pike push up
-assisted pull-up          lying lat pulldown | dumbbell pullover on floor | pull-up
-band pull apart           cable lying face pull | dumbbell rear fly | prone y raise
+sled 45° leg press        cable goblet squat | dumbbell goblet squat | air squat | air squat
+cable pulldown            lying lat pulldown | dumbbell pullover on floor | sliding floor pulldown on towel | pull-up
+cable pushdown            cable standing neutral grip overhead triceps extension | dumbbell standing triceps extension | close-grip push-up | close-grip push-up
+cable standing face pull  cable standing reverse fly v. 3 | dumbbell rear fly | prone y raise | prone y raise
+lever lying leg curl      cable standing leg curl | dumbbell lying leg curl | sliding leg curl on floor with towel | sliding leg curl on floor with towel
+lever leg extension       cable seated leg extension | dumbbell goblet squat | wall sit (narrow stance) | wall sit (narrow stance)
+lever chest press         cable standing chest press | dumbbell bench press | push-up | push-up
+lever seated row          cable seated row | dumbbell bent over row | bodyweight row in doorway | inverted row
+lever pec deck fly        cable standing fly | dumbbell fly | push-up | push-up
+lever shoulder press      cable shoulder press | dumbbell seated shoulder press | pike push up | pike push up
+assisted pull-up          lying lat pulldown | dumbbell pullover on floor | sliding floor pulldown on towel | pull-up
+band pull apart           cable standing reverse fly v. 3 | dumbbell rear fly | prone y raise | prone y raise
 ```
 
 ## Sample output
 
-Generated by `node frontend/scripts/pick-for-me-sample.mjs --md` (every pick at 45 min, then each
+Generated by `node frontend/scripts/pick-for-me-sample.mjs --md` (every pick at 45 min, then
+Bodyweight with a pull-up bar (picks without it are bar-free), and for the class Vitruvian for one
+person alone (the class itself keeps one machine station per circuit); then each
 pick at every time: estimated minutes, then circuit rounds or sets per block; "−n" blocks dropped).
 `--all` prints every pick at every time with the full workout.
 
@@ -272,27 +308,27 @@ pick at every time: estimated minutes, then circuit rounds or sets per block; "�
   cable curl → dumbbell biceps curl, 3 × 12
 ```
 
-**Strength A · Bodyweight · 45 min** (41 → 43 min, ok)
+**Strength A · Bodyweight · 45 min** (41 → 45 min, ok)
 
 ```
   cable goblet squat → air squat, 4 × 15
   cable bench press → push-up, 3 × 12, tempo 3-0-1-0
-  cable seated row → inverted row, 3 × 13, tempo 3-0-1-0
+  cable seated row → bodyweight row in doorway, 3 × 13, tempo 3-0-1-0
   cable romanian deadlift → hip thrusts, 3 × 13
   cable lateral raise → pike push up, 3 × 9
-  cable curl → chin-up, 3 × 7
+  cable curl → lying biceps curl with towel, 3 × 15
 ```
 
-**Strength A · Rowing · 45 min** (41 → 43 min, ok)
+**Strength A · Rowing · 45 min** (41 → 45 min, ok)
 
 ```
   jumping jack → rowing (with rowing machine), 1 × 60 s
   cable goblet squat → air squat, 4 × 15
   cable bench press → push-up, 3 × 12, tempo 3-0-1-0
-  cable seated row → inverted row, 3 × 13, tempo 3-0-1-0
+  cable seated row → bodyweight row in doorway, 3 × 13, tempo 3-0-1-0
   cable romanian deadlift → hip thrusts, 3 × 13
   cable lateral raise → pike push up, 3 × 9
-  cable curl → chin-up, 3 × 7
+  cable curl → lying biceps curl with towel, 3 × 15
 ```
 
 **Strength A · Weights + Rowing · 45 min** (41 → 41 min, ok)
@@ -313,16 +349,28 @@ pick at every time: estimated minutes, then circuit rounds or sets per block; "�
   (nothing to swap)
 ```
 
+**Strength A · Bodyweight + Pull-up bar · 45 min** (41 → 43 min, ok)
+
+```
+  cable goblet squat → air squat, 4 × 15
+  cable bench press → push-up, 3 × 12, tempo 3-0-1-0
+  cable seated row → inverted row, 3 × 13, tempo 3-0-1-0
+  cable romanian deadlift → hip thrusts, 3 × 13
+  cable lateral raise → pike push up, 3 × 9
+  cable curl → chin-up, 3 × 7
+```
+
 Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 
 | Pick | 20 | 30 | 45 | 60 |
 |---|---|---|---|---|
 | vitruvian | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
 | weights | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
-| bodyweight | 20 sets 1/1/2/2/2/2 −3 | 33 sets 1/1/4/3/2/2/2/2/1 | 43 sets 1/1/4/3/3/3/3/3/3 | 55 sets 1/1/5/4/4/4/4/4/3 |
-| rowing | 20 sets 1/1/2/2/2/2 −3 | 33 sets 1/1/4/3/2/2/2/2/1 | 43 sets 1/1/4/3/3/3/3/3/3 | 55 sets 1/1/5/4/4/4/4/4/3 |
+| bodyweight | 20 sets 1/1/2/2/2/2 −3 | 32 sets 1/1/4/2/2/2/2/2/1 | 45 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/4/4/4/3/3/3 |
+| rowing | 20 sets 1/1/2/2/2/2 −3 | 32 sets 1/1/4/2/2/2/2/2/1 | 45 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/4/4/4/3/3/3 |
 | weights + rowing | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
 | vitruvian + weights | 22 sets 1/1/2/2/2/2/1/1/1 | 33 sets 1/1/4/3/3/3/1/1/1 | 41 sets 1/1/4/3/3/3/3/3/3 | 54 sets 1/1/5/5/5/4/3/3/3 |
+| bodyweight + pull-up bar | 20 sets 1/1/2/2/2/2 −3 | 33 sets 1/1/4/3/2/2/2/2/1 | 43 sets 1/1/4/3/3/3/3/3/3 | 55 sets 1/1/5/4/4/4/4/4/3 |
 
 ### Class 003 · Studio · 45 min
 
@@ -341,12 +389,14 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
   [Circuit 3, 3 rounds] dead bug: 3 × 40 s
 ```
 
+A class: one Vitruvian station per circuit unless it says one person alone.
+
 **Class 003 · Vitruvian · 45 min** (39 → 43 min, ok)
 
 ```
-  kettlebell swing → cable romanian deadlift, 4 × 40 s
-  dumbbell rear lunge → cable rear lunge from stepbox, 3 × 40 s each side
-  dumbbell romanian deadlift → cable deadlift, 3 × 40 s
+  kettlebell swing → hip thrusts, 4 × 40 s
+  dumbbell rear lunge → bodyweight rear lunge, 3 × 40 s each side
+  dumbbell romanian deadlift → bodyweight single leg deadlift, 3 × 40 s
   assault bike run → high knee run, 3 × 40 s
 ```
 
@@ -364,7 +414,7 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 ```
   cable goblet squat → air squat, 3 × 15
   kettlebell swing → hip thrusts, 3 × 40 s
-  cable seated row → inverted row, 3 × 13
+  cable seated row → bodyweight row in doorway, 3 × 13
   dumbbell rear lunge → bodyweight rear lunge, 3 × 40 s each side
   cable shoulder press → pike push up, 3 × 8
   dumbbell romanian deadlift → bodyweight single leg deadlift, 3 × 40 s
@@ -377,7 +427,7 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
   cable goblet squat → air squat, 3 × 15
   kettlebell swing → hip thrusts, 3 × 40 s
   jumping jack → rowing (with rowing machine), 3 × 40 s
-  cable seated row → inverted row, 3 × 13
+  cable seated row → bodyweight row in doorway, 3 × 13
   dumbbell rear lunge → bodyweight rear lunge, 3 × 40 s each side
   mountain climber → rowing (with rowing machine), 3 × 40 s
   cable shoulder press → pike push up, 3 × 8
@@ -402,6 +452,27 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
   assault bike run → dumbbell thruster, 3 × 40 s
 ```
 
+**Class 003 · Bodyweight + Pull-up bar · 45 min** (39 → 40 min, ok)
+
+```
+  cable goblet squat → air squat, 3 × 15
+  kettlebell swing → hip thrusts, 3 × 40 s
+  cable seated row → inverted row, 3 × 13
+  dumbbell rear lunge → bodyweight rear lunge, 3 × 40 s each side
+  cable shoulder press → pike push up, 3 × 8
+  dumbbell romanian deadlift → bodyweight single leg deadlift, 3 × 40 s
+  assault bike run → high knee run, 3 × 40 s
+```
+
+**Class 003 · Vitruvian · 45 min (one person alone)** (39 → 43 min, ok)
+
+```
+  kettlebell swing → cable romanian deadlift, 4 × 40 s
+  dumbbell rear lunge → cable rear lunge from stepbox, 3 × 40 s each side
+  dumbbell romanian deadlift → cable deadlift, 3 × 40 s
+  assault bike run → high knee run, 3 × 40 s
+```
+
 Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 
 | Pick | 20 | 30 | 45 | 60 |
@@ -412,6 +483,8 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 | rowing | 20 rounds 2/1/1 | 32 rounds 3/2/2 | 40 rounds 3/3/3 | 57 rounds 5/4/4 |
 | weights + rowing | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
 | vitruvian + weights | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
+| bodyweight + pull-up bar | 20 rounds 2/1/1 | 32 rounds 3/2/2 | 40 rounds 3/3/3 | 57 rounds 5/4/4 |
+| vitruvian (one person alone) | 19 rounds 2/1/1 | 31 rounds 3/2/2 | 43 rounds 4/3/3 | 55 rounds 5/4/4 |
 
 ### Sam · Glutes A · Gym
 
@@ -485,6 +558,18 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
   band lateral walk → cable hip abduction (toe out), 2 × 20 each side
 ```
 
+**Sam · Glutes A · Bodyweight + Pull-up bar · 45 min** (45 → 49 min, ok)
+
+```
+  band lateral walk → side lying leg raise, 2 × 20 each side
+  barbell hip thrust → hip thrusts, 4 × 12
+  dumbbell bulgarian split squat → bulgarian split squat with chair, 3 × 13 each side
+  cable standing hip thrust → glute bridge two legs on floor, 2 × 18, tempo 3-0-1-0
+  cable donkey kickback → single leg glute bridge (arms on chest), 2 × 18 each side
+  cable standing hip abduction v. 3 → standing hip abduction, 2 × 20 each side
+  cable pull through → bodyweight single leg deadlift, 2 × 15 each side
+```
+
 Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 
 | Pick | 20 | 30 | 45 | 60 |
@@ -495,6 +580,7 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 | rowing | 20 sets 1/1/2/2 −4 | 28 sets 1/2/2/2/2 −3 | 48 sets 1/2/3/2/2/2/2/2 | 66 sets 1/2/4/3/3/3/3/3 |
 | weights + rowing | 22 sets 1/2/2/2 −4 | 28 sets 1/2/3/2/2 −3 | 49 sets 1/2/4/3/3/2/2/2 | 56 sets 1/2/4/3/3/3/3/3 |
 | vitruvian + weights | 20 sets 2/2/2/2 −3 | 33 sets 2/4/2/2/1/1/2 | 48 sets 2/4/3/3/3/3/3 | 55 sets 2/5/4/4/3/3/3 |
+| bodyweight + pull-up bar | 22 sets 2/2/2/2 −3 | 28 sets 2/3/3/2 −3 | 49 sets 2/4/3/2/2/2/2 | 60 sets 2/4/3/3/3/3/3 |
 
 ### Upper Push Pull B
 
@@ -533,13 +619,13 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 
 ```
   barbell bench press → push-up, 4 × 10
-  lying lat pulldown → pull-up, 4 × 6
+  lying lat pulldown → sliding floor pulldown on towel, 4 × 13
   dumbbell incline bench press → decline push-up, 3 × 15
-  cable one arm bent over row → inverted row, 3 × 13, tempo 4-0-1-0
-  cable standing fly → push up (on knees), 3 × 15
-  cable lying face pull → prone y raise, 3 × 15
-  dumbbell standing triceps extension → close-grip push-up, 3 × 15
-  dumbbell hammer curl → chin-up, 3 × 7
+  cable one arm bent over row → one arm towel row, 3 × 13 each side, tempo 4-0-1-0
+  cable standing fly → push up (on knees), 2 × 15
+  cable lying face pull → prone y raise, 2 × 15
+  dumbbell standing triceps extension → close-grip push-up, 2 × 15
+  dumbbell hammer curl → lying biceps curl with towel, 2 × 15
   cable horizontal pallof press → dead bug, 1 × 10
 ```
 
@@ -548,13 +634,13 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 ```
   Opening row, 1 × 5 min
   barbell bench press → push-up, 4 × 10
-  lying lat pulldown → pull-up, 4 × 6
-  dumbbell incline bench press → decline push-up, 3 × 15
-  cable one arm bent over row → inverted row, 3 × 13, tempo 4-0-1-0
+  lying lat pulldown → sliding floor pulldown on towel, 4 × 13
+  dumbbell incline bench press → decline push-up, 2 × 15
+  cable one arm bent over row → one arm towel row, 2 × 13 each side, tempo 4-0-1-0
   cable standing fly → push up (on knees), 2 × 15
   cable lying face pull → prone y raise, 2 × 15
   dumbbell standing triceps extension → close-grip push-up, 2 × 15
-  dumbbell hammer curl → chin-up, 2 × 7
+  dumbbell hammer curl → lying biceps curl with towel, 2 × 15
   cable horizontal pallof press → dead bug, 1 × 10
 ```
 
@@ -575,13 +661,28 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
   (nothing to swap)
 ```
 
+**Upper Push Pull B · Bodyweight + Pull-up bar · 45 min** (54 → 50 min, ok)
+
+```
+  barbell bench press → push-up, 4 × 10
+  lying lat pulldown → pull-up, 4 × 6
+  dumbbell incline bench press → decline push-up, 3 × 15
+  cable one arm bent over row → one arm towel row, 3 × 13 each side, tempo 4-0-1-0
+  cable standing fly → push up (on knees), 3 × 15
+  cable lying face pull → prone y raise, 3 × 15
+  dumbbell standing triceps extension → close-grip push-up, 2 × 15
+  dumbbell hammer curl → inverted row, 2 × 9
+  cable horizontal pallof press → dead bug, 1 × 10
+```
+
 Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 
 | Pick | 20 | 30 | 45 | 60 |
 |---|---|---|---|---|
 | vitruvian | 22 sets 2/2/2/2/1/1/1/1 −1 | 33 sets 4/3/2/2/1/1/1/1/1 | 50 sets 4/4/3/3/3/3/2/2/2 | 54 sets 4/4/3/3/3/3/3/3/3 |
 | weights | 22 sets 2/2/2/2/1/1/1/1 −1 | 32 sets 4/3/2/2/1/1/1/1/1 | 48 sets 4/4/3/3/3/3/2/2/2 | 55 sets 5/4/3/3/3/3/3/3/3 |
-| bodyweight | 20 sets 3/2/2/2 −5 | 32 sets 3/2/2/2/2/2/2/2/1 | 49 sets 4/4/3/3/3/3/3/3/1 | 55 sets 5/4/3/3/3/3/3/3/3 |
-| rowing | 19 sets 1/2/2/2 −6 | 29 sets 1/2/2/2/2/2/2 −3 | 50 sets 1/4/4/3/3/2/2/2/2/1 | 58 sets 1/4/4/3/3/3/3/3/3/3 |
+| bodyweight | 19 sets 2/2/2/2 −5 | 33 sets 2/2/2/2/2/2/2/2/1 | 49 sets 4/4/3/3/2/2/2/2/1 | 58 sets 4/4/3/3/3/3/3/3/3 |
+| rowing | 20 sets 1/2/2/2 −6 | 31 sets 1/2/2/2/2/2/2 −3 | 50 sets 1/4/4/2/2/2/2/2/2/1 | 64 sets 1/4/4/3/3/3/3/3/3/3 |
 | weights + rowing | 18 sets 1/2/2/2 −6 | 33 sets 1/3/2/2/2/1/1/1/1/1 | 50 sets 1/4/4/3/3/2/2/2/2/1 | 58 sets 1/4/4/3/3/3/3/3/3/3 |
 | vitruvian + weights | 22 sets 2/2/2/2/1/1/1/1 −1 | 33 sets 4/3/2/2/1/1/1/1/1 | 50 sets 4/4/3/3/3/3/2/2/2 | 54 sets 4/4/3/3/3/3/3/3/3 |
+| bodyweight + pull-up bar | 18 sets 2/2/2/2 −5 | 31 sets 2/2/2/2/2/2/2/2/1 | 50 sets 4/4/3/3/3/3/2/2/1 | 55 sets 4/4/3/3/3/3/3/3/3 |

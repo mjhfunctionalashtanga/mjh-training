@@ -90,7 +90,10 @@ export function translateReps(r: number, src: Movement, dst: Movement): number {
     // By the new exercise's rule and the old one's, the lower: a triceps extension becomes 15
     // close-grip push-ups, not 18; a lateral raise 9 pike push-ups, not 12.
     const by = (rule: readonly [number, number, number] | undefined) => (rule ? Math.round(clamp(Math.round(r * rule[0]), Math.min(rule[1], rule[2]), rule[2])) : null)
-    const a = by(BODYWEIGHT_REPS[dst.pattern]), b = by(BODYWEIGHT_REPS[src.pattern])
+    // The low pull rules are for hanging from a bar (pull-ups, chin-ups); a bar-free pull, like a
+    // towel pulldown on the floor, goes by the row's.
+    const key = (p: string) => (!dst.needsBar && (p === 'vpull' || p === 'elbowFlex') ? 'hpull' : p)
+    const a = by(BODYWEIGHT_REPS[key(dst.pattern)]), b = by(BODYWEIGHT_REPS[key(src.pattern)])
     return a != null && b != null ? Math.min(a, b) : a ?? b ?? r
   }
   if (src.eq === 'bodyweight' && dst.eq !== 'bodyweight' && r > 15) return clamp(Math.round(r * 0.6), 8, 15)

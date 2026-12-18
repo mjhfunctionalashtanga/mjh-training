@@ -32,11 +32,18 @@ describe('buildVariant', () => {
               || (['dumbbell', 'kettlebell', 'barbell'].includes(m.eq) && allowed.has('weights'))
               || (m.eq === 'rower' && allowed.has('rowing'))
             expect(ok, `${m.name} (${m.eq}) with ${pick.join('+')}`).toBe(true)
+            expect(m.needsBar, `${m.name} needs a pull-up bar`).toBe(false)
             ids.push(s.id)
           }
           // Each exercise once, the rower aside (it takes a station in each circuit).
           const dup = ids.filter((id, i) => ids.indexOf(id) !== i && id !== ROWER_ID)
           expect(dup).toEqual([])
+          // A class: one Vitruvian station per circuit at most.
+          if (v.continuity.group) {
+            const perCircuit = {}
+            for (const s of v.workout.ex) if (s.sg && (s.vitruvian || mv(s.id).eq === 'vitruvian')) perCircuit[s.sg] = (perCircuit[s.sg] ?? 0) + 1
+            for (const n of Object.values(perCircuit)) expect(n).toBeLessThanOrEqual(1)
+          }
           expect(v.minutes.fit).toBe('ok')
           // The estimate of what was built, not of its name, is within the tolerance.
           expect(Math.abs(minutesOf(v.workout.ex) - minutes)).toBeLessThanOrEqual(toleranceOf(minutes))
@@ -72,11 +79,12 @@ describe('buildVariant', () => {
   it('names it for the pick and the time, and links it to where it came from', () => {
     const v = build(STRENGTH_DAY, ['weights', 'rowing'], 30, { step: 'A', programId: 'p1' })
     expect(v.workout.name).toBe('Strength A · Weights + Rowing · 30 min')
-    expect(v.continuity).toEqual({ sourceId: 'rt-strength-a', step: 'A', programId: 'p1', equipment: ['weights', 'rowing'], minutes: 30 })
+    expect(v.continuity).toEqual({ sourceId: 'rt-strength-a', step: 'A', programId: 'p1', equipment: ['weights', 'rowing'], kit: [], group: false, minutes: 30 })
     expect(v.workout.continuity).toEqual(v.continuity)
     expect(v.workout.id).toBe(build(STRENGTH_DAY, ['weights', 'rowing'], 30, { step: 'A', programId: 'p1' }).workout.id)
     expect(v.workout.id).not.toBe(build(STRENGTH_DAY, ['weights'], 30).workout.id)
     expect(variantName('Vitruvian · Squat day · Studio · 45 min', ['bodyweight'], 20)).toBe('Squat day · Bodyweight · 20 min')
+    expect(variantName('Squat day · Weights + Rowing · 45 min', ['bodyweight'], 30, ['pullupBar'])).toBe('Squat day · Bodyweight + Pull-up bar · 30 min')
   })
 
   it('does not inherit the source routine own tags, folder, sync stamp or origin', () => {
@@ -133,13 +141,98 @@ describe('buildVariant', () => {
   })
 })
 
+describe('pull-up bar', () => {
+  // A back day at home: a pulldown, a pull-up, a row, curls.
+  const BACK_DAY = {
+    id: 'rt-back', name: 'Back B · 45 min',
+    ex: [
+      { id: '4957', sets: 3, reps: 10, restSec: 90, vitruvian: { v: 1, mode: 'oldSchool', reps: 10, kgPerCable: 20 } },
+      { id: '0652', sets: 3, reps: 6, restSec: 120 },
+      { id: '0861', sets: 3, reps: 12, restSec: 90 },
+      { id: '0868', sets: 3, reps: 12, restSec: 60 },
+    ],
+  }
+  const names = v => v.workout.ex.map(s => mv(s.id).name)
+
+  it('without one: nothing that hangs from or rows under a bar, the pull-up included', () => {
+    const v = build(BACK_DAY, ['bodyweight'])
+    for (const s of v.workout.ex) expect(mv(s.id).needsBar, mv(s.id).name).toBe(false)
+    expect(names(v)).not.toContain('pull-up')
+    expect(v.swaps.find(sw => sw.fromId === '0652')?.to).toBeTruthy()
+    expect(v.continuity.kit).toEqual([])
+    expect(v.workout.name).toBe('Back B · Bodyweight · 45 min')
+  })
+
+  it('with one: pull-ups and inverted rows, and it says so', () => {
+    const v = build(BACK_DAY, ['bodyweight'], 45, { kit: ['pullupBar'] })
+    expect(names(v)).toContain('pull-up')
+    expect(names(v)).toContain('inverted row')
+    expect(v.swaps.some(sw => sw.fromId === '0652')).toBe(false) // kept as it is
+    expect(v.continuity.kit).toEqual(['pullupBar'])
+    expect(v.workout.continuity.kit).toEqual(['pullupBar'])
+    expect(v.workout.name).toBe('Back B · Bodyweight + Pull-up bar · 45 min')
+    expect(v.workout.id).not.toBe(build(BACK_DAY, ['bodyweight']).workout.id)
+  })
+
+  it('a workout with a pull-up needs the bar; pickFor uses it only with the bar', () => {
+    expect(equipmentTags(BACK_DAY, EXDB).kit).toEqual(['pullupBar'])
+    expect(equipmentTags(STRENGTH_DAY, EXDB).kit).toEqual([])
+    const saved = { ...build(BACK_DAY, ['bodyweight'], 45, { kit: ['pullupBar'], step: 'A' }).workout, id: 'rt-back-bar' }
+    const program = { id: 'p2', name: 'Back', steps: [{ key: 'A', workoutId: 'rt-back' }] }
+    const base = { program, routines: [BACK_DAY, saved], history: [], exercises: EXDB, equipment: ['bodyweight'], minutes: 45 }
+    const withBar = pickFor({ ...base, kit: ['pullupBar'] })
+    expect(withBar.workout.id).toBe('rt-back-bar')
+    const without = pickFor(base)
+    expect(without.kind).toBe('built')
+    for (const s of without.workout.ex) expect(mv(s.id).needsBar).toBe(false)
+  })
+})
+
+describe('a class: one Vitruvian station per circuit', () => {
+  const machineByCircuit = v => {
+    const n = {}
+    for (const s of v.workout.ex) if (s.sg && (s.vitruvian || mv(s.id).eq === 'vitruvian')) n[s.sg] = (n[s.sg] ?? 0) + 1
+    return n
+  }
+
+  it('a class by its name; a member\'s own circuits are not', () => {
+    expect(build(CLASS_DAY, ['vitruvian']).continuity.group).toBe(true)
+    expect(build(STRENGTH_DAY, ['vitruvian']).continuity.group).toBe(false)
+  })
+
+  it('Vitruvian only in a class: the machine station stays, the other loaded stations go to body weight', () => {
+    const v = build(CLASS_DAY, ['vitruvian'])
+    expect(machineByCircuit(v)).toEqual({ c1: 1, c2: 1, c3: 1 })
+    for (const sw of v.swaps) if (sw.toId) expect(mv(sw.toId).eq, sw.text).toBe('bodyweight')
+  })
+
+  it('Vitruvian + Rowing in a class: the rower takes the conditioning, still one machine station', () => {
+    const v = build(CLASS_DAY, ['vitruvian', 'rowing'])
+    expect(machineByCircuit(v)).toEqual({ c1: 1, c2: 1, c3: 1 })
+    expect(v.workout.ex.some(s => String(s.id) === ROWER_ID)).toBe(true)
+  })
+
+  it('one person alone: anything loaded may go on the machine', () => {
+    const v = build(CLASS_DAY, ['vitruvian'], 45, { group: false })
+    expect(v.continuity.group).toBe(false)
+    expect(Object.values(machineByCircuit(v)).some(n => n > 1)).toBe(true)
+  })
+
+  it('a circuit with no machine station gets one at most', () => {
+    const noMachine = { ...CLASS_DAY, ex: CLASS_DAY.ex.map(s => { const { vitruvian: _v, ...rest } = s; return rest }) }
+    const v = build(noMachine, ['vitruvian'], 45, { group: true })
+    for (const n of Object.values(machineByCircuit(v))) expect(n).toBeLessThanOrEqual(1)
+  })
+})
+
 describe('equipment tags', () => {
   it('what a workout needs, body weight and warm-ups left out', () => {
-    expect(equipmentTags(STRENGTH_DAY, EXDB)).toEqual({ needs: ['vitruvian'], other: false })
-    expect(equipmentTags(GLUTE_DAY, EXDB)).toEqual({ needs: ['vitruvian', 'weights'], other: true }) // the band
+    expect(equipmentTags(STRENGTH_DAY, EXDB)).toEqual({ needs: ['vitruvian'], kit: [], other: false })
+    expect(equipmentTags(GLUTE_DAY, EXDB)).toEqual({ needs: ['vitruvian', 'weights'], kit: [], other: true }) // the band
     expect(equipmentTags(UPPER_DAY, EXDB).needs).toEqual(['vitruvian', 'weights'])
     expect(equipmentTags(CLASS_DAY, EXDB).other).toBe(true) // the assault bike
-    expect(equipmentTags({ ex: [], equipment: ['weights', 'bodyweight'] }, EXDB)).toEqual({ needs: ['weights'], other: false })
+    expect(equipmentTags({ ex: [], equipment: ['weights', 'bodyweight'] }, EXDB)).toEqual({ needs: ['weights'], kit: [], other: false })
+    expect(equipmentTags({ ex: [], equipment: ['bodyweight'], kit: ['pullupBar'] }, EXDB).kit).toEqual(['pullupBar'])
   })
 })
 

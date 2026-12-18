@@ -33,6 +33,14 @@ export function choiceOfClass(eq: EqClass): EquipChoice | null {
 }
 
 /**
+ * Kit a member may have besides the equipment choices (owner, 2026-12-18): a pull-up bar. Without
+ * it nothing that hangs from or rows under a bar is offered (Movement.needsBar), and a pull-up in
+ * the workout is swapped for a bar-free pull.
+ */
+export const KIT = ['pullupBar'] as const
+export type Kit = (typeof KIT)[number]
+
+/**
  * The coach's preferred swaps, by pattern and equipment, best first. An entry is a catalogue id.
  * Lists for a related pattern (a fly's body-weight swap is a push-up) are allowed: the test checks
  * the family, not the pattern, for those marked in CROSS.
@@ -130,14 +138,14 @@ export const CURATED: Readonly<Partial<Record<Pattern, Partial<Record<EqClass, r
     dumbbell: ['0293', '4837', '2393', '9698', '1236'],
     kettlebell: ['6156', '0541', '1345'],
     barbell: ['0027', '3017'],
-    bodyweight: ['0499', '3388', '3168'],
+    bodyweight: ['0499', '3506', '1773', '3168'],
   },
   vpull: {
     vitruvian: ['4957', '5553', '10112', '0244'],
     dumbbell: ['4318', '0375', '0293', '4837'],
     kettlebell: ['4538', '6156', '0541'],
     barbell: ['0027'],
-    bodyweight: ['0652', '1326', '0499'],
+    bodyweight: ['0652', '1326', '0499', '3497', '3506'],
   },
   shrug: {
     vitruvian: ['0220'],
@@ -151,7 +159,7 @@ export const CURATED: Readonly<Partial<Record<Pattern, Partial<Record<EqClass, r
     dumbbell: ['0294', '0313', '0285', '0297', '0318'],
     kettlebell: ['5857', '5856'],
     barbell: ['0031', '0080'],
-    bodyweight: ['0499', '1326'],
+    bodyweight: ['0499', '1326', '3558', '3506'],
   },
   elbowExt: {
     vitruvian: ['11436', '0231', '0860', '0187', '4115'],
@@ -276,6 +284,8 @@ export interface SwapOptions {
   avoid?: ReadonlySet<string>
   /** Some variety among the equally good top few. Absent: always the first. */
   seed?: string | number
+  /** Kit at hand (KIT). Without 'pullupBar' nothing that needs a bar is offered. */
+  kit?: ReadonlySet<Kit>
 }
 
 export interface Candidate {
@@ -340,6 +350,7 @@ export function rankSubstitutes(src: Movement, lib: Library, opts: SwapOptions):
   const rows: Row[] = []
   const put = (m: Movement | null, tier: number, why: Candidate['why'], eqRank: number, listRank: number) => {
     if (!m || seen.has(m.id)) return
+    if (m.needsBar && !opts.kit?.has('pullupBar')) return
     seen.add(m.id)
     const lat = m.oneSided === src.oneSided ? 0 : 1
     const used = avoid.has(m.id) ? 1 : 0
