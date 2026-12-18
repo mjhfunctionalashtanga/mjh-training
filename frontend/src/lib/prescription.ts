@@ -85,6 +85,11 @@ export function sourceReps(slot: Slot): number {
 
 /** The reps on the new exercise for `r` reps on the old one (both per side). */
 export function translateReps(r: number, src: Movement, dst: Movement): number {
+  // No bar: a pull-up or chin-up becomes a bar-free pull, which is easier: twice the reps, 8 to 15
+  // (6 pull-ups → 12 towel pulldowns).
+  if (src.needsBar && !dst.needsBar && dst.eq === 'bodyweight' && (src.pattern === 'vpull' || src.pattern === 'elbowFlex')) {
+    return clamp(Math.round(r * 2), 8, 15)
+  }
   const loadedSrc = src.eq !== 'bodyweight' && src.eq !== 'unknown'
   if (loadedSrc && dst.eq === 'bodyweight') {
     // By the new exercise's rule and the old one's, the lower: a triceps extension becomes 15

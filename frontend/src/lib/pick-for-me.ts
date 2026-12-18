@@ -397,6 +397,17 @@ export function versionsOf(step: ProgramStep, routines: readonly SavedRoutine[])
  * and lasts the same (the same time chip) is used as it is; one that fits the equipment only is
  * fitted to the time; otherwise one is built from the step's own workout.
  */
+/** The most Vitruvian stations in one circuit (or superset) of a workout. */
+export function machinesPerCircuit(rt: RoutineLike, lib: Library): number {
+  const n = new Map<string, number>()
+  for (const s of rt.ex ?? []) {
+    if (!s || s.id == null || !s.sg) continue
+    const slot = { ...s, id: String(s.id) } as Slot
+    if (isMachineSlot(slot) || slotEquipment(slot, lib.movement(slot.id)) === 'vitruvian') n.set(String(s.sg), (n.get(String(s.sg)) ?? 0) + 1)
+  }
+  return Math.max(0, ...n.values())
+}
+
 export function pickFor(input: PickInput): Pick | null {
   const { program } = input
   if (!program?.steps?.length) return null
@@ -408,11 +419,16 @@ export function pickFor(input: PickInput): Pick | null {
   const chosen = new Set(equipment)
   const kit = cleanKit(input.kit)
   const versions = versionsOf(step, input.routines)
+  // For a class, a saved version with two machine stations in a circuit does not fit as it is.
+  const source = input.routines.find(r => String(r.id) === step.workoutId)
+  const group = input.group ?? isGroupWorkout(source ?? null)
+  const lib = group ? makeLibrary(input.exercises) : null
   const where = last == null ? 'first step' : `after ${program.steps[last]?.label ?? program.steps[last]?.key}`
   const base = { step, stepIndex, lastStepIndex: last }
   const fits = versions.map(rt => {
     const tags = equipmentTags(rt, input.exercises)
     const okEq = !tags.other && tags.needs.every(c => chosen.has(c)) && tags.kit.every(k => kit.includes(k))
+      && (!lib || machinesPerCircuit(rt, lib) <= 1)
     const min = minutesOf(rt.ex ?? [])
     const named = /(\d{1,3})\s*min\b/i.exec(String(rt.name ?? ''))
     const minutes = named ? Number(named[1]) : min
@@ -425,13 +441,13 @@ export function pickFor(input: PickInput): Pick | null {
   if (exact) return { ...base, workout: exact.rt, kind: 'saved', variant: null, reason: `${step.label ?? step.key} (${where}): saved version "${exact.rt.name}" fits` }
   const eqOnly = fits.filter(f => f.okEq).sort(byUse)[0]
   if (eqOnly) {
-    const v = buildVariant(eqOnly.rt, { equipment, kit, group: input.group, minutes: input.minutes, exercises: input.exercises, step: step.key, programId: program.id, bodyweightAlways: input.bodyweightAlways, seed: input.seed })
+    const v = buildVariant(eqOnly.rt, { equipment, kit, group, minutes: input.minutes, exercises: input.exercises, step: step.key, programId: program.id, bodyweightAlways: input.bodyweightAlways, seed: input.seed })
     v.continuity.sourceId = step.workoutId
     v.workout.continuity.sourceId = step.workoutId
     return { ...base, workout: v.workout, kind: 'scaled', variant: v, reason: `${step.label ?? step.key} (${where}): saved version "${eqOnly.rt.name}" fitted to ${input.minutes} min` }
   }
   const own = input.routines.find(r => String(r.id) === step.workoutId)
   if (!own) return { ...base, workout: { id: step.workoutId, name: step.label ?? step.key, ex: [] }, kind: 'missing', variant: null, reason: `${step.label ?? step.key}: its workout is not there` }
-  const v = buildVariant(own, { equipment, kit, group: input.group, minutes: input.minutes, exercises: input.exercises, step: step.key, programId: program.id, bodyweightAlways: input.bodyweightAlways, seed: input.seed })
+  const v = buildVariant(own, { equipment, kit, group, minutes: input.minutes, exercises: input.exercises, step: step.key, programId: program.id, bodyweightAlways: input.bodyweightAlways, seed: input.seed })
   return { ...base, workout: v.workout, kind: 'built', variant: v, reason: `${step.label ?? step.key} (${where}): built from "${own.name}" for ${variantName('', equipment, input.minutes, kit).replace(/^Workout · /, '')}` }
 }

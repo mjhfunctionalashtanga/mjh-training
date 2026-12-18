@@ -163,14 +163,17 @@ Owner, 2026-12-18: a **Pull-up bar** choice. `kit: ['pullupBar']` (`KIT`, defaul
 
 - `Movement.needsBar`: a body-weight move that hangs from or rows under a bar: pull-ups, chin-ups,
   muscle-ups, hanging raises and holds, scapular pull-ups, **inverted rows of every kind** (under a
-  table, between chairs, with a sheet: the owner counts them as needing a bar), parallel-bar and
-  chest dips. Not: bench and floor dips, a yoga backbend, lying stretches (132 catalogue moves).
+  table, between chairs, with a sheet, sliding on the floor: the owner counts them as needing a
+  bar), parallel-bar, ring and chest dips, front and back levers, wall bars, monkey bars and
+  suspension straps (they hang from something). Not: bench, chair and floor dips, a yoga backbend,
+  lying stretches (157 catalogue moves). Every one of them has a bar-free swap.
 - Without the bar nothing that needs one is offered, and a pull-up already in the workout is swapped
   (it is body weight, but not at hand). The bar-free pulls, best first: **bodyweight row in a
   doorway**, one-arm towel row, bodyweight squatting row (rows); **sliding floor pulldown on a towel**
   (pulldowns); **lying biceps curl with a towel** (curls); prone Y raise, floor T raise, snow angel
-  (rear delts, shoulders). Their reps go by the row's rule (a towel pulldown is no pull-up: a 10-rep
-  pulldown becomes 13, not 6).
+  (rear delts, shoulders); hanging leg raises become reverse crunches, bar dips push-ups. Their reps
+  go by the row's rule (a towel pulldown is no pull-up: a 10-rep pulldown becomes 13, not 6), and a
+  pull-up or chin-up swapped for one doubles, 8 to 15 (6 pull-ups → 12 towel pulldowns).
 - With the bar: pull-ups for a pulldown, inverted rows for a row, as before.
 - The name says so: "Upper Push Pull B · Bodyweight + Pull-up bar · 45 min". `continuity.kit` keeps
   it, and the id differs from the bar-free one.
@@ -185,7 +188,8 @@ Vitruvian station per circuit**, the way the classes are built: the machine stat
 stays (a second one is swapped), and on "Vitruvian only" the other loaded stations go to body weight
 (bar or not, as above), or to the rower for a conditioning station when Rowing is picked. A circuit
 with no machine station may get one. `group: false` (one person alone, no queue): every loaded
-station may go on the machine.
+station may go on the machine. `pickFor` for a class does not use a saved version with two machine
+stations in a circuit as it is (a one-person version saved earlier); it builds one.
 
 When not given, `group` is `isGroupWorkout(workout)`: the workout is a class **by its name**, as the
 routine list files it under Classes ("Class 003 · …", "Small group …"). Not by its shape: the coach's
@@ -239,8 +243,9 @@ matches no step, and the member gets the same step again.
 - **Vitruvian loads.** A swap onto the machine has no settings (the trainer picks the weight, as for
   any cable exercise); a swap off it suggests no weight. Should the trainer's last weight on that
   exercise be offered?
-- **Classes by name only.** A class named like a member's workout ("Sam · Circuits") is read as one
-  person's; pass `group` when the UI knows better (a booked class, a class on the trainer).
+- **Classes by name only.** A class not named "Class …" or "Small group …" is read as one person's,
+  so on "Vitruvian only" it would put several stations of a circuit on the machine. The UI should
+  pass `group` whenever it knows (a booked class, a class run on the trainer).
 - **Program position**: a skipped week does not restart the program; a long gap could. Also two
   sessions on one day count by `start`.
 - **routine-tags.js** per-side and cardio estimate (above).

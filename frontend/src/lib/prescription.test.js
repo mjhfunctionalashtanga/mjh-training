@@ -31,6 +31,7 @@ describe('translateSlot', () => {
     expect(translateReps(20, mv('1760'), mv('3948'))).toBe(25) // capped
     expect(translateReps(10, mv('4957'), mv('0652'))).toBe(6) // pulldown → pull-up
     expect(translateReps(10, mv('4957'), mv('3497'))).toBe(13) // pulldown → towel pulldown on the floor: a row's reps
+    expect(translateReps(6, mv('0652'), mv('3497'))).toBe(12) // no bar: 6 pull-ups → 12 towel pulldowns
     expect(translateReps(15, mv('4957'), mv('0652'))).toBe(8) // never more than 8
     expect(translateReps(2, mv('4957'), mv('0652'))).toBe(3)
     expect(translateReps(10, mv('0289'), mv('0662'))).toBe(15) // bench → push-up: higher reps

@@ -218,6 +218,16 @@ describe('a class: one Vitruvian station per circuit', () => {
     expect(Object.values(machineByCircuit(v)).some(n => n > 1)).toBe(true)
   })
 
+  it('pickFor a class: a saved one-person version with two machine stations in a circuit is not used as it is', () => {
+    const solo = { ...build(CLASS_DAY, ['vitruvian'], 45, { group: false, step: 'A' }).workout, id: 'rt-class-solo' }
+    const program = { id: 'p3', name: 'Classes', steps: [{ key: 'A', workoutId: 'rt-class-003' }] }
+    const base = { program, routines: [CLASS_DAY, solo], history: [], exercises: EXDB, equipment: ['vitruvian'], minutes: 45 }
+    const p = pickFor(base)
+    expect(p.workout.id).not.toBe('rt-class-solo')
+    expect(Object.values(machineByCircuit({ workout: p.workout })).every(n => n <= 1)).toBe(true)
+    expect(pickFor({ ...base, group: false }).workout.id).toBe('rt-class-solo')
+  })
+
   it('a circuit with no machine station gets one at most', () => {
     const noMachine = { ...CLASS_DAY, ex: CLASS_DAY.ex.map(s => { const { vitruvian: _v, ...rest } = s; return rest }) }
     const v = build(noMachine, ['vitruvian'], 45, { group: true })
