@@ -6524,4 +6524,9 @@ export default {
   "Alternate by side": "Tarafa göre dönüşümlü",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Tek taraflı bir egzersizde birlikte antrenman: herkes sıradakinden önce iki tarafı da yapar ya da herkes bir tarafı, sonra herkes diğerini yapar.",
   "Their routines": "Rutinleri",
+  "Left side": "Sol taraf",
+  "Right side": "Sağ taraf",
+  "{0}, left side": "{0}, sol taraf",
+  "{0}, right side": "{0}, sağ taraf",
+  "Sides": "Taraflar",
 }

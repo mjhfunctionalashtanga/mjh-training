@@ -38,10 +38,11 @@ import { speechLang } from '../lib/speech.js'
 import { cleanCircuit } from '../lib/circuit.js'
 import { buildLoggedWorkout, appendLoggedWorkout } from '../lib/log-workout.js'
 import {
-  newRotation, onMachine, upNext, setStarted, setFinished, setCancelled, skip, adjust, markStation, stationDone, finished,
+  newRotation, onMachine, setStarted, setCancelled, skip, adjust, markStation, stationDone, finished,
   board, removePerson, startingKg, lastTopW, slotMatches, routinesWith, stationWorkout,
   whoIsWhere,
 } from '../lib/machine-rotation.ts'
+import { isOneSided, sidesModeFor, sideOf, sidedFinish, sidedUpNext, sidedBoard, resetSide, ownSideAfter, classSide, repsPerSide, markSide, sidePhrase } from '../lib/machine-sides.ts'
 import { Button, Row, Section, Segmented, Stepper, Switch } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { useTogether, useClockStep, TogetherPanel, TogetherTurn, TogetherBoard, TogetherWaiting, TogetherClock, TOGETHER_SESSION_CSS } from '../components/TogetherSession.jsx'
@@ -49,7 +50,7 @@ import { clockSegments } from '../lib/together-clock.ts'
 import { tvTogether, resultOf, studioOf, bestSetWork } from '../lib/together.ts'
 import { classesOf, nextClass, findClasses, shelvesOf, supersetCount, LAST_CLASS_KEY } from '../lib/trainer-classes.ts'
 import { cableExercisePicker } from '../components/CableExercisePicker.jsx'
-import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg, CoachFlash, CoachCuesSetting, CoachCuesSlot } from '../components/VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RangeBar, RepCounter, StopButton, CableBars, alarmText, fmtKg, CoachFlash, CoachCuesSetting, CoachCuesSlot, sayCue } from '../components/VitruvianMachine.jsx'
 import { LiftCamera, useTrainerTV, useRecordAudio } from '../components/LiftCamera.jsx'
 import { useQuickRest, QuickRestPanel, QuickRestChips, restLabel } from '../components/QuickRest.jsx'
 import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRotation, writeTvRotation, heartView, ZONE_COLORS } from '../lib/lift-camera.ts'
@@ -81,7 +82,7 @@ import {
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, nameLift, workoutOf, stillUnnamed, parseVoiceEntry, clampKgPerCable,
   unitOf, unitToKg, fmtWeight, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
   parseVoiceCommand, voiceCommandsOf, stopWordsIn, voiceRecognitionLang, voiceCommandStatus, classPosition, soloPosition, positionLine,
-  autoStep, AUTO_OFF, endedNormally, quickEndedNormally, restLeft, fmtRest, classPartRest, soloStepRest, readAuto, writeAuto,
+  autoStep, AUTO_OFF, AUTO_MIN_GAP_MS, endedNormally, quickEndedNormally, restLeft, fmtRest, classPartRest, soloStepRest, readAuto, writeAuto,
 } from '../lib/vitruvian/control.ts'
 
 /** "Save to a routine…": the routines that contain the current exercise; one tap saves there. */
@@ -252,6 +253,13 @@ function Trainer({ pass }) {
   const [picked, setPicked] = useState([])
   const [pattern, setPattern] = useState('partner')
   const [setsEach, setSetsEach] = useState(3)
+  // Sides (lib/machine-sides.ts): a one-sided exercise (a cable lunge, a single-arm row) is a Left
+  // and a Right per set. Taking turns, the order is the board's toggle for this session, else the
+  // routine slot's own, else the coach's setting (S.vitSidesMode), else both sides then switch.
+  const sidesSetting = useStore(s => s.S.vitSidesMode)
+  const [sessionSides, setSessionSides] = useState(null)
+  /** Your own side next (Solo, or a set on your own): Left, then Right, then the next set. */
+  const [ownSide, setOwnSide] = useState('L')
   const [circuitId, setCircuitId] = useState('')
   /** The class loaded with one tap, and which of its circuits: { id, part }. */
   const [classSel, setClassSel] = useState(null)
@@ -287,6 +295,11 @@ function Trainer({ pass }) {
   const [auto, setAuto] = useState(AUTO_OFF)
   const autoDo = ev => setAuto(a => autoStep(a, ev))
   const cancelAuto = () => setAuto(a => (a.phase === 'off' ? a : AUTO_OFF))
+  /** Lets the first set start by lifting the handles again (Auto): only ever after a user's tap (below). */
+  const rearmRef = useRef(() => {})
+  const rearmFirstLift = () => rearmRef.current()
+  /** A routine handed over from Coach mode: nothing arms until a tap on this screen (Start stays the coach's). */
+  const firstLiftHold = useRef(false)
   /** A UI handler that changes the plan or the exercise by hand: the chain ends first. */
   const manual = fn => (...args) => { cancelAuto(); return fn?.(...args) }
   const machine = useVitruvianMachine({
@@ -333,8 +346,9 @@ function Trainer({ pass }) {
     const u = c ? unitOf(c.unit) : unitOf(useStore.getState().S.unit)
     const p = 'kgPerCable' in p0 && u === 'lb' && typeof p0.kgPerCable === 'number'
       ? { ...p0, kgPerCable: floorToUnit(p0.kgPerCable, 'lb', machine.capFor(c ? c.id : meId)) } : p0
-    if (c) { setRot(r => adjust(r, c.id, p)); return }
-    if ('exId' in p) setExId(p.exId)
+    // Another exercise: its sides start again on the Left.
+    if (c) { setRot(r => { const a = adjust(r, c.id, p); return 'exId' in p && a !== r ? resetSide(a, c.id) : a }); return }
+    if ('exId' in p) { setExId(p.exId); setOwnSide('L') }
     if ('mode' in p) setMode(p.mode)
     if ('kgPerCable' in p) setKg(p.kgPerCable)
     if ('reps' in p) setReps(p.reps)
@@ -386,6 +400,9 @@ function Trainer({ pass }) {
           who: who ? { id: who.id, name: who.name, kind: who.kind, unit: who.unit } : { id: meId, name: lifter.name, kind: 'me', unit: myUnit },
           exId: justLift ? JUST_LIFT_ID : val.exId,
           routineId: justLift ? null : who ? who.choice.routineId ?? null : fromSlot?.routineId ?? null, workoutId: newId(),
+          // The side this set is (a one-sided exercise): logged with it. `sided`: Left and Right are
+          // this trainer's turns (not a class's two slots), so a Left is half a set.
+          ...(!justLift && sideNowRef.current.side ? { side: sideNowRef.current.side, sided: sideNowRef.current.sided } : {}),
         }
         if (r0) setRot(x => setStarted(x))
       },
@@ -471,10 +488,12 @@ function Trainer({ pass }) {
     // In your unit (S.unit): logged exactly as your steppers showed it.
     const input = setLogInput(r, r.exId, now, unitOf(useStore.getState().S.unit))
     if (!input) return false
+    // A one-sided exercise's side, on the row (Left / Right in the workout).
+    const side = p?.side ?? r?.pending?.side ?? null
     if (p?.sessionId) {
       if (isJustLift(r.exId)) update(st => { st.customEx = withJustLift(st.customEx) })
       const at = Number.isFinite(r.endedAt) && r.endedAt > 0 ? Math.min(now, r.endedAt) : now
-      const joined = joinSession(p.sessionId, input, at, w => { markLoggedWorkout(w, settingsOfResult(r)); markEchoLoad(w, echoLoadOf(r, input.unit)) })
+      const joined = joinSession(p.sessionId, input, at, w => { markLoggedWorkout(w, settingsOfResult(r)); markEchoLoad(w, echoLoadOf(r, input.unit)); markSide(w, side) })
       if (joined === true) { ownLogRef.current = { workoutId: p.sessionId, at }; toast(t('Set logged')); return true }
       if (joined === false) { setProblem(t('Could not log this set.')); return false }
     }
@@ -487,6 +506,7 @@ function Trainer({ pass }) {
     if (jl) built.customEx = [...(built.customEx || []), justLiftExercise()]
     markLoggedWorkout(built.workout, settingsOfResult(r))
     markEchoLoad(built.workout, echoLoadOf(r, input.unit))
+    markSide(built.workout, side)
     update(st => { appendLoggedWorkout(st, built, { now, allowDuplicate: true }) })
     ownLogRef.current = built.workout?.id ? { workoutId: built.workout.id, at: null } : null
     toast(t('Set logged'))
@@ -599,10 +619,10 @@ function Trainer({ pass }) {
       // on your account (lib/coach-log.js), never in your own workouts. Anyone else: not saved.
       const cp = rosterGuest(who)
       if (!cp) { say(t('Guest sets are not saved. Make an account to keep these.'), 'info'); return false }
-      const workout = remoteWorkoutOf(res, { id: p.workoutId || newId(), exerciseId: res.exId, unit: who.unit, routineId: p.routineId })
+      const workout = markSide(remoteWorkoutOf(res, { id: p.workoutId || newId(), exerciseId: res.exId, unit: who.unit, routineId: p.routineId }), p.side)
       return keepForMember(cp, workout, who.unit)
     }
-    const workout = remoteWorkoutOf(res, { id: p.workoutId, exerciseId: res.exId, unit: who.unit, routineId: p.routineId })
+    const workout = markSide(remoteWorkoutOf(res, { id: p.workoutId, exerciseId: res.exId, unit: who.unit, routineId: p.routineId }), p.side)
     if (!workout) return false
     // Coach mode only: a member whose switch is off gets the set kept in the coach's own history.
     return sendFor(who, workout, who.kind === 'member' ? () => logOwn(res) : null, who.kind === 'member' ? res : null)
@@ -618,8 +638,11 @@ function Trainer({ pass }) {
     // Quick (owner, 2026-12-17): an open set rested at the bottom ('rest') goes on too (quick-rest.ts).
     const quick = wayRef.current === 'quick' && !rotRef.current
     const normal = endedNormally(r) || (quick && quickEndedNormally(r))
+    // Sides: a Left with working reps is half a set. The Right comes next (the same person, or the
+    // next person's Left when alternating); the plan, the set count and the class move on after the Right.
+    const halfway = !!p?.sided && p.side === 'L' && r.working >= 1
     // Auto: what follows this set (its rest, or a tap for the next person), read BEFORE the plan moves on.
-    const autoNext = autoOnRef.current && normal ? autoNextAfter(r, res) : null
+    const autoNext = autoOnRef.current && normal ? autoNextAfter(r, res, halfway) : null
     // A Quick set logged as "Vitruvian lift": it can be named afterwards (and so can earlier ones).
     if (res.logged && isJustLift(res.exId) && (!p || p.who.kind === 'me') && ownLogRef.current) {
       const where = ownLogRef.current
@@ -640,12 +663,22 @@ function Trainer({ pass }) {
         sess.addResult(p?.who?.id ?? meId, resultOf(r, { id: p?.workoutId || newId(), bpm: h?.live ? h.bpm : null, zone: h?.live ? h.zone : null, exId, best }))
       } catch { /* the session is an extra */ }
     }
-    if (res.logged && !rotRef.current && wayRef.current === 'solo' && (!p || p.who.kind === 'me')) soloAfterSet()
-    if (rotRef.current) setRot(x => setFinished(x, { reps: r.working, kgPerCable: r.kgPerCable }))
+    if (!rotRef.current && p?.sided) setOwnSide(ownSideAfter(p.side, r.working))
+    if (res.logged && !halfway && !rotRef.current && wayRef.current === 'solo' && (!p || p.who.kind === 'me')) soloAfterSet()
+    const sideOpts = { mode: sidesModeRef.current, oneSided: !!p?.sided }
+    const rotAfter = rotRef.current ? sidedFinish(rotRef.current, { reps: r.working, kgPerCable: r.kgPerCable }, sideOpts) : null
+    if (rotRef.current) setRot(x => sidedFinish(x, { reps: r.working, kgPerCable: r.kgPerCable }, sideOpts))
+    // What is said between sets: whose side is next ("Sam, right side"), or "Right side" on your own.
+    if (r.working >= 1 && !autoNext?.classNext) {
+      const nx = rotAfter ? onMachine(rotAfter) : null
+      if (rotAfter && nx && !finished(rotAfter) && oneSidedRef.current(nx)) sayTurn(sideOf(rotAfter, nx.id), nx.name)
+      else if (!rotAfter && halfway) sayTurn('R', null)
+    }
     // Group never stepped on to the next set or circuit by itself; with Auto it does, with the same Next set.
-    if (autoNext && ((!rotRef.current && wayRef.current === 'group') || autoNext.classNext)) nextCircuit()
-    // The band the last set learned is only the lift's yardstick for the same person on the same exercise.
-    lastSetKey.current = `${p?.who?.id ?? meId}|${res.exId}`
+    if (autoNext && !halfway && ((!rotRef.current && wayRef.current === 'group') || autoNext.classNext)) nextCircuit()
+    // The band the last set learned is only the lift's yardstick for the same person on the same
+    // exercise, and the same side (the other side may sit on the other cable).
+    lastSetKey.current = `${p?.who?.id ?? meId}|${res.exId}|${p?.side ?? ''}`
     autoDo({ type: 'set-ended', at: Date.now(), normal, next: autoNext })
     // Quick's rest timer: after any set with reps in (a STOP too); it only shows and sounds.
     if (quick && AUTO_LOG.has(r.reason) && r.working >= 1) quickRestBegin.current?.(Date.now())
@@ -660,14 +693,14 @@ function Trainer({ pass }) {
    */
   /** Who lifted what in the last set: its learned bottom band is used only for the same again. */
   const lastSetKey = useRef('')
-  const autoNextAfter = (r, res) => {
+  const autoNextAfter = (r, res, halfway = false) => {
     const S = useStore.getState().S
     const rtOf = id => (S.routines || []).find(x => String(x?.id) === String(id)) || null
     const partRest = () => (selClass && selPart ? classPartRest(rtOf(selClass.id), selPart) : 0)
     const r0 = rotRef.current
     if (r0) {
       const was = onMachine(r0)
-      const after = setFinished(r0, { reps: r.working, kgPerCable: r.kgPerCable })
+      const after = sidedFinish(r0, { reps: r.working, kgPerCable: r.kgPerCable }, { mode: sidesModeRef.current, oneSided: !!res.pending?.sided })
       if (finished(after)) {
         // A class's machine set (a superset's, no stations) done by everyone: the next one, the same
         // people (nextCircuit), first one first. A circuit with stations waits for its stations and
@@ -678,11 +711,14 @@ function Trainer({ pass }) {
       }
       const nxt = onMachine(after)
       if (!nxt) return { restSec: 0, tap: true, who: null }
-      if (was && nxt.id === was.id) return { restSec: selClass && circuitId === selClass.id ? partRest() : Number(S.restSec) || 0 }
+      // The same person on their other side: straight on (the short gap only), not a full rest.
+      if (was && nxt.id === was.id) return { restSec: halfway ? 0 : selClass && circuitId === selClass.id ? partRest() : Number(S.restSec) || 0 }
       return { restSec: 0, tap: true, who: nxt.name }
     }
     // Quick: "Lift to start" after the short gap; the rest timer (QuickRest.jsx) runs beside it.
     if (wayRef.current === 'quick') return { restSec: 0 }
+    // Your Left is in: the Right, straight on (the short gap only), where Auto runs.
+    if (halfway) return autoHereRef.current ? { restSec: 0 } : null
     const run = soloRef.current
     if (wayRef.current === 'solo' && run) {
       if (!res.logged) return null
@@ -755,8 +791,13 @@ function Trainer({ pass }) {
     let name = ''
     update(st => {
       const rt = (st.routines || []).find(r => r?.id === routineId)
-      // The slot's coaching cues switch (coach-cues.ts) stays: it is not on the lift view's settings.
-      if (rt && rt.ex?.[slot] && String(rt.ex[slot].id) === String(exId)) { const cues = rt.ex[slot].vitruvian?.cues; rt.ex[slot].vitruvian = { ...v, ...(cues ? { cues } : {}) }; name = rt.name || '' }
+      // The slot's coaching cues switch (coach-cues.ts) and its sides order (machine-sides.ts) stay:
+      // they are not on the lift view's settings.
+      if (rt && rt.ex?.[slot] && String(rt.ex[slot].id) === String(exId)) {
+        const { cues, sides } = rt.ex[slot].vitruvian || {}
+        rt.ex[slot].vitruvian = { ...v, ...(cues ? { cues } : {}), ...(sides === 'both' || sides === 'alternate' ? { sides } : {}) }
+        name = rt.name || ''
+      }
     })
     setFromSlot({ routineId, slot })
     toast(t('Saved on {0}', name))
@@ -829,13 +870,56 @@ function Trainer({ pass }) {
     setClassSel({ id: cls.id, part })
   }
   /** A class picked from the list: loaded, and back to the lift view with it. */
-  const pickClass = cls => { supersetDial.current.clear(); useClass(cls); setView('lift') }
+  const pickClass = cls => { rearmFirstLift(); supersetDial.current.clear(); useClass(cls); setView('lift') }
   // A set, its countdown or a session keeps its view: a rotation is Group.
   const shownWay = rot ? 'group' : way
   const wayRef = useRef(shownWay)
   wayRef.current = shownWay
+
+  // ---------------------------------------------------------------------------------------------
+  // Sides (lib/machine-sides.ts): which exercise is one-sided, which side is up, in what order.
+
+  /** A class (or a shelf workout run in Solo) is what is loaded. */
+  const classOn = !!selPart && (shownWay === 'group' || (shownWay === 'solo' && !!solo?.shelf && selClass?.id === solo.routineId))
+  /** A class's one-sided move is already two slots (Side 1, Side 2): the side is the class's, not expanded again. */
+  const partSide = classOn && String(selPart.exId) === String(val.exId) ? classSide(selPart) : null
+  const slotAt = (routineId, i) => {
+    const rt = (useStore.getState().S.routines || []).find(x => x && String(x.id) === String(routineId))
+    return rt?.ex?.[i] ?? null
+  }
+  /** The routine slot a set's settings came from (null: none, or someone else's): its "per side" switch and its own order. */
+  const planSlotFor = p => {
+    const ex0 = p ? p.choice.exId : val.exId
+    if (classOn && selClass && String(selPart.exId) === String(ex0)) return slotAt(selClass.id, selPart.slot)
+    const ref = p ? (p.kind === 'me' && p.choice.routineId != null ? { routineId: p.choice.routineId, slot: p.choice.slot } : null) : fromSlot
+    return ref ? slotAt(ref.routineId, ref.slot) : null
+  }
+  /** Whether a person's exercise (null: your own set) is done one side at a time, as this trainer's turns. */
+  const oneSidedFor = p => {
+    const ex0 = p ? p.choice?.exId : val.exId
+    if (!ex0 || isJustLift(ex0) || (!p && shownWay === 'quick')) return false
+    if (classOn && classSide(selPart) && String(selPart.exId) === String(ex0)) return false
+    const ex = exOr(String(ex0))
+    const name = p ? peopleData.current.get(p.id)?.exNames?.[ex0] : null
+    return isOneSided(ex.missing ? (name ? { n: name, custom: true } : null) : ex, planSlotFor(p))
+  }
+  const sidesMode = sidesModeFor({ session: sessionSides, slot: planSlotFor(cur), setting: sidesSetting })
+  const sideOpts = { mode: sidesMode, oneSided: oneSidedFor }
+  /** The side of the set about to run (or running): the person on's, yours, or the class part's. */
+  const curSided = cur ? oneSidedFor(cur) : oneSidedFor(null)
+  const curSide = partSide || (curSided ? (cur ? sideOf(rot, cur.id) : ownSide) : null)
+  const sideWord = sd => (sd === 'L' ? t('Left') : t('Right'))
+  const sidesModeRef = useRef(sidesMode)
+  sidesModeRef.current = sidesMode
+  const oneSidedRef = useRef(oneSidedFor)
+  oneSidedRef.current = oneSidedFor
+  const sideNowRef = useRef({ side: null, sided: false })
+  sideNowRef.current = { side: curSide, sided: !partSide && curSided }
+  /** Says whose side is up between sets, with Voice rep sounds only: "Sam, left side", or "Right side" on your own. */
+  const sayTurn = (side, name) => { if (repSoundsOf(useStore.getState().S) === 'voice') sayCue(sidePhrase(side, name), true) }
   const pickWay = w => {
     if (!WAYS.includes(w)) return
+    if (w !== way) rearmFirstLift()
     setWay(w)
     writeWay(w)
     if (w === 'group') setView(classes.length && !selClass ? 'classes' : 'lift')
@@ -860,7 +944,8 @@ function Trainer({ pass }) {
     if (v && TRAINER_MODES.includes(v.mode) && !v.justLift) {
       patch({ exId: st.exId, routineId: rt.id, slot: st.slot, mode: v.mode, reps: v.reps, ...(v.mode === 'echo' ? { echoLevel: v.echoLevel, eccentricPct: Math.min(ECHO_ECC_MAX, v.eccentricPct) } : { kgPerCable: Math.min(capNow, v.kgPerCable) }) })
     } else {
-      patch({ exId: st.exId, routineId: rt.id, slot: st.slot, ...(st.reps ? { reps: Math.min(30, st.reps) } : {}) })
+      // A "per side" slot's reps are both sides together: one side on the machine is half of them.
+      patch({ exId: st.exId, routineId: rt.id, slot: st.slot, ...(st.reps ? { reps: Math.min(30, repsPerSide(st.reps, slotAt(rt.id, st.slot))) } : {}) })
     }
   }
   /** The Vitruvian only shelf's classes (the ones Group lists there). */
@@ -868,6 +953,7 @@ function Trainer({ pass }) {
   // A shelf workout runs the way Group runs it (useClass, nextCircuit: A1, A2, round by round, sides);
   // each set you lift moves it on.
   const pickSolo = rt => {
+    rearmFirstLift()
     const cls = shelfClasses.find(c => c.id === rt.id)
     if (cls) { supersetDial.current.clear(); useClass(cls, 0); setSolo({ ...startRun(cls.id), shelf: true }); return }
     const run = startRun(rt.id); setSolo(run); applyStep(run)
@@ -977,7 +1063,7 @@ function Trainer({ pass }) {
       return
     }
     const run = soloList.find(r => r.id === String(rt.id)) || shelfClasses.find(c => c.id === String(rt.id))
-    if (run) { setWay('solo'); writeWay('solo'); pickSolo(run); return }
+    if (run) { setWay('solo'); writeWay('solo'); pickSolo(run); firstLiftHold.current = true; return }
     if (cls) { goGroup(); return }
     toast(t('Nothing in this routine runs on the machine.'))
   }, [])
@@ -1070,11 +1156,25 @@ function Trainer({ pass }) {
     }
     const base = pat === 'group' && selClass && selClass.id === circuitId && selPart && String(selPart.exId) === String(exId) ? partBase(selClass, classSel.part) : null
     try {
-      setRot(newRotation({ pattern: pat, people: people.map(c => ({ id: c.id, name: c.name, kind: c.kind, unit: c.unit, choice: choiceFor(c, base) })), setsEach, stations }))
+      const r = newRotation({ pattern: pat, people: people.map(c => ({ id: c.id, name: c.name, kind: c.kind, unit: c.unit, choice: choiceFor(c, base) })), setsEach, stations })
+      setRot(r)
       stationLogged.current = new Set()
+      // Started by this tap: the first set may start by lifting the handles (Auto), and who is on says their side.
+      rearmFirstLift()
+      const first = onMachine(r)
+      if (first && oneSidedFor(first)) sayTurn('L', first.name)
     } catch (e) { setSetupProblem(e?.message || String(e)) }
   }
-  const endTogether = () => { setRot(null); setLast(null) }
+  const endTogether = () => { setRot(null); setLast(null); setSessionSides(null) }
+  /** Skip: the next person on, and their side said. */
+  const skipTurn = () => {
+    const r = rotRef.current
+    if (!r) return
+    const after = skip(r)
+    setRot(after)
+    const p = after !== r ? onMachine(after) : null
+    if (p && p.id !== onMachine(r)?.id && oneSidedFor(p)) sayTurn(sideOf(after, p.id), p.name)
+  }
   /** Leaves the trainer, from any state: STOP first (it cancels a countdown and releases a set; it
    *  never waits on the machine), then home. The link stays connected (lib/vitruvian-kept.js). */
   const leave = () => {
@@ -1277,7 +1377,8 @@ function Trainer({ pass }) {
     line: parts.line,
     kg: kgShown !== null && kgShown !== undefined ? `${W(kgShown)} ${perCable}` : '',
     mode: MODE_NAMES[val.mode] || '',
-    who: cur ? cur.name : '',
+    // The side of a one-sided exercise, on the camera and the TV too: "Sam · Left", or "Left" on your own.
+    who: cur ? (curSide ? `${cur.name} · ${sideWord(curSide)}` : cur.name) : curSide ? sideWord(curSide) : '',
     phase,
     color: PHASE_COLORS[phase],
     heart: heart ? { text: heart.text, color: heart.color, live: heart.live } : null,
@@ -1345,7 +1446,11 @@ function Trainer({ pass }) {
   const stopShown = busy || inSet || connected || linkState === 'connecting' || linkState === 'reconnecting' || droppedInSet.current
   const stateText = connected ? t('Connected') : linkState === 'connecting' ? t('Connecting…') : t('Not connected')
   const describe = p => (p.choice.mode === 'echo' ? `${p.choice.reps} × ${MODE_NAMES.echo}` : `${p.choice.reps} × ${fmtWeight(p.choice.kgPerCable, unitOf(p.unit))} ${unitOf(p.unit)}/cable, ${MODE_NAMES[p.choice.mode] || p.choice.mode}`)
-  const next = rot ? upNext(rot) : null
+  // Up next, with sides: the same person on their Right ("both"), or the next person ("alternate").
+  const sNext = rot ? sidedUpNext(rot, sideOpts) : null
+  const nextSide = sNext ? sNext.side || (partSide && sNext.person.id !== cur?.id ? partSide : null) : null
+  /** The board's Sides toggle: people taking turns on a one-sided exercise (not a class's two slots). */
+  const sidesShown = !!rot && rot.pattern !== 'single' && !partSide && rot.people.some(p => oneSidedFor(p))
   const shownView = rot || running || countdown !== null || shownWay !== 'group' || !classes.length ? 'lift' : view
   const together = rot && rot.pattern !== 'single'
 
@@ -1472,7 +1577,8 @@ function Trainer({ pass }) {
   // Auto (owner, 2026-12-12; lib/vitruvian/auto.ts, grab.ts): after a set that ended normally the
   // plan has already moved on (the same Next set as a tap); the rest counts down on a wall clock,
   // then "Lift to start" watches the handles and a grab sends that step's frame (start({ auto }),
-  // the voice-start path: every plan check, no 3-2-1, a "Go"). The first set of a run is a Start tap.
+  // the voice-start path: every plan check, no 3-2-1, a "Go"). The first set of a run too (below):
+  // Quick, a Solo routine or shelf workout, and Group once people train together.
   const autoRef = useRef(auto)
   autoRef.current = auto
   const startRef = useRef(null)
@@ -1481,7 +1587,9 @@ function Trainer({ pass }) {
   // Where Auto applies: a Solo routine or shelf workout, a Group class, or training together.
   const autoHere = !!rot || (shownWay === 'quick') || (shownWay === 'solo' && !!solo && (!!solo.shelf ? selClass?.id === solo.routineId : !!soloRt))
     || (shownWay === 'group' && !!selClass && view === 'lift')
-  const setAutoOn = v => { setAutoOnState(v); writeAuto(v); if (!v) cancelAuto() }
+  const autoHereRef = useRef(autoHere)
+  autoHereRef.current = autoHere
+  const setAutoOn = v => { setAutoOnState(v); writeAuto(v); if (!v) cancelAuto(); else rearmFirstLift() }
   const autoSwitch = autoHere ? <AutoSwitch on={autoOn} onChange={setAutoOn} /> : null
   // The rest: a wall clock, so a late timer never stretches it.
   useEffect(() => {
@@ -1497,7 +1605,7 @@ function Trainer({ pass }) {
     if (!liftReady) return undefined
     // The last set's learned band only for the same person on the same exercise; else the detector
     // learns where the handles settle (a band from another move could sit well above the rest).
-    const same = lastSetKey.current === `${lifterId}|${val.exId}`
+    const same = lastSetKey.current === `${lifterId}|${val.exId}|${curSide ?? ''}`
     return machine.watchForLift({
       // Quick has no exercise to match: the detector always learns where the handles settle.
       range: same && wayRef.current !== 'quick' ? undefined : null,
@@ -1506,19 +1614,35 @@ function Trainer({ pass }) {
       onEnd: () => cancelAuto(),
     })
   }, [liftReady])
-  // Quick's first set (owner, 2026-12-17: "getting on the machine starts the reps"): "Lift to start"
-  // once the link can take a set, armed ONCE. STOP, hidden, an alarm or Cancel end it and it stays
-  // ended (a Start tap still works). It arms again only after something the user did: a Connect tap,
-  // coming back to Quick, or Auto switched on again; never because the link came back by itself.
-  // After a set that ended normally the chain goes on as everywhere.
-  const quickHere = shownWay === 'quick' && !rot
-  const quickLiftArmed = useRef(false)
-  useEffect(() => { if (!quickHere || !autoOn) quickLiftArmed.current = false }, [quickHere, autoOn])
+  // The first set (owner, 2026-12-17 for Quick: "getting on the machine starts the reps"; 2026-12-18
+  // for Solo and Group: there is voice and the handles start it, so no big Start set first): "Lift to
+  // start" once the link can take a set, armed ONCE. Quick: always. Solo: a routine or shelf workout
+  // picked. Group: once people train together (Start training), for whoever is on now; a class
+  // loaded with nobody picked yet waits for a tap, as people are still being set up. STOP, hidden,
+  // an alarm or Cancel end it and it stays ended (a Start tap still works). It arms again only after
+  // something the user did: a Connect tap, the way, a routine, a class or Start training picked, or
+  // Auto switched on again; never because the link came back by itself, and never after a set
+  // (a set, a countdown or the chain running counts as armed). After a set that ended normally the
+  // chain goes on as everywhere.
+  const firstLiftHere = autoHere && (shownWay === 'quick' ? !rot : shownWay === 'solo' ? !rot : !!rot)
+  const firstLiftArmed = useRef(false)
+  /** When the first set's short gap ends (its rest is not a rest: no "Resting" shows for it). */
+  const firstLiftEnds = useRef(0)
+  rearmRef.current = () => { firstLiftArmed.current = false; firstLiftHold.current = false }
+  useEffect(() => { if (!firstLiftHere || !autoOn) firstLiftArmed.current = false }, [firstLiftHere, autoOn])
+  useEffect(() => { if (inSet || auto.phase !== 'off') firstLiftArmed.current = true }, [inSet, auto.phase])
   useEffect(() => {
-    if (!quickHere || !autoOn || !connected || alarm || !machine.canStart || quickLiftArmed.current) return
-    quickLiftArmed.current = true
-    autoDo({ type: 'lift-to-start', at: Date.now() })
-  }, [quickHere, autoOn, connected, alarm, machine.canStart])
+    if (!firstLiftHere || !autoOn || !connected || alarm || !machine.canStart || firstLiftArmed.current || firstLiftHold.current) return
+    if (inSet || auto.phase !== 'off' || (rot && !cur)) return
+    firstLiftArmed.current = true
+    const at = Date.now()
+    firstLiftEnds.current = at + AUTO_MIN_GAP_MS
+    autoDo({ type: 'lift-to-start', at })
+  }, [firstLiftHere, autoOn, connected, alarm, machine.canStart, inSet, auto.phase, !!cur])
+  /** The first set's short gap: the handles settle; "Lift to start" follows. */
+  const firstGap = auto.phase === 'resting' && auto.endsAt === firstLiftEnds.current
+  /** "Lift to start" is how the next set starts: Start set stays, smaller, for a tap. */
+  const liftStarts = auto.phase === 'waiting' || firstGap
   // Off, out of a plan, the page hidden, an alarm, the link gone: the chain ends and stays ended.
   useEffect(() => { if (!autoOn || !autoHere) cancelAuto() }, [autoOn, autoHere])
   useEffect(() => { if (alarm) cancelAuto() }, [alarm])
@@ -1531,9 +1655,11 @@ function Trainer({ pass }) {
   }, [])
   const autoWhere = auto.phase !== 'off' ? positionLine(runPos, val.exId ? nameOf(val.exId) : '') : ''
   const autoPanel = auto.phase !== 'off' && !inSet ? <div className="vt-auto" role="status" data-auto={auto.phase}>
-    {auto.phase === 'tap' && cur && <div className="vt-live-who">{cur.name}</div>}
+    {/* Who is up (and on which side): the next person to arm, or whoever the lift starts for. */}
+    {cur && (auto.phase === 'tap' || liftStarts) && <div className="vt-live-who" data-auto-who>{curSide ? `${cur.name} · ${sideWord(curSide)}` : cur.name}</div>}
+    {!cur && curSide && liftStarts && <div className="vt-live-who" data-auto-who>{curSide === 'L' ? t('Left side') : t('Right side')}</div>}
     {autoWhere && <div className="vt-run-where" data-auto-where>{autoWhere}</div>}
-    {auto.phase === 'resting' && shownWay !== 'quick' && <>
+    {auto.phase === 'resting' && shownWay !== 'quick' && !firstGap && <>
       <div className="vt-auto-big" data-auto-rest={restLeft(auto, autoNow)}>{t('Resting · {0}', fmtRest(restLeft(auto, autoNow)))}</div>
       <Button onClick={() => autoDo({ type: 'skip-rest' })} data-skip-rest>{t('Skip rest')}</Button>
     </>}
@@ -1553,7 +1679,10 @@ function Trainer({ pass }) {
   // Start set, one element (owner, 2026-12-11: "Turning on the camera doesn't make it clear that I then
   // also need to click Start Set"): with the camera on it moves to right under the picture, above
   // Back camera / Record; otherwise it ends the Set card. The same start(), the same guards.
-  const startButton = <Button variant="primary" className="vt-start" onClick={() => start()} disabled={!connected || countdown !== null || (rot && !cur)} data-start>{cur ? t('Start set for {0}', cur.name) : t('Start set')}</Button>
+  // While "Lift to start" waits (Auto), lifting the handles is the call to action: Start set stays,
+  // smaller, for a tap (and is the one way in with Auto off).
+  const startSmall = liftStarts && !inSet
+  const startButton = <Button variant={startSmall ? 'tinted' : 'primary'} className={'vt-start' + (startSmall ? ' vt-start-small' : '')} onClick={() => start()} disabled={!connected || countdown !== null || (rot && !cur)} data-start data-start-small={startSmall ? '' : undefined}>{cur ? t('Start set for {0}', cur.name) : t('Start set')}</Button>
   const startUnderCamera = cameraOn && shownView === 'lift' && (!rot || !!cur)
   // One microphone (owner, 2026-12-11: "voice may not work when the camera is on"): the camera's
   // picture never takes it (cameraConstraints audio: false; the TV's capture adds a mic only for
@@ -1689,7 +1818,7 @@ function Trainer({ pass }) {
       {noLog && <span className="vt-nolog-badge" data-not-logging>{t('Not logging')}</span>}
       {connected
         ? <Button size="sm" onClick={disconnect} disabled={running}>{t('Disconnect')}</Button>
-        : <Button variant="primary" size="sm" onClick={() => { quickLiftArmed.current = false; return connect() }} disabled={busy} data-connect>{busy ? t('Connecting…') : t('Connect')}</Button>}
+        : <Button variant="primary" size="sm" onClick={() => { rearmFirstLift(); return connect() }} disabled={busy} data-connect>{busy ? t('Connecting…') : t('Connect')}</Button>}
     </div>
 
     {/* Voice start and stop: what it is doing right now, never "listening" when it is not, and off in one tap. */}
@@ -1725,23 +1854,24 @@ function Trainer({ pass }) {
     {sess.snap && shownView === 'lift' && <TogetherClock tg={sess} plan={clockPlan} compact />}
 
     {countdown !== null && <div className="vt-count" data-countdown={countdown}>
-      {cur && <div className="vt-count-who">{cur.name}</div>}
+      {(cur || curSide) && <div className="vt-count-who" data-count-who>{liftView.who}</div>}
       {runLine && <div className="vt-run-where" data-count-where>{runLine}</div>}
       <div className="vt-count-n">{countdown}</div>
       <Button onClick={cancelCountdown} data-cancel>{t('Cancel')}</Button>
     </div>}
 
     {rot && <RotationBoard
-      rows={board(rot)}
+      rows={sidedBoard(rot, sideOpts)}
       stations={rot.stations}
       stationName={s => nameOf(s.id, null)}
       isMarked={(id, i) => { const p = rot.people.find(x => x.id === id); return !!p && stationDone(p, i) }}
       onMark={mark}
       canSkip={!running && countdown === null && !!cur && rot.people.length > 1}
-      onSkip={manual(() => setRot(r => skip(r)))}
+      onSkip={manual(skipTurn)}
       onEnd={manual(endTogether)}
-      onNowText={cur ? t('On now: {0}', cur.name) : finished(rot) ? t('Everyone is done. Nice work.') : ''}
-      upNextText={next ? t('Up next: {0}, {1}', next.name, describe(next)) : ''}
+      onNowText={cur ? t('On now: {0}', curSide ? `${cur.name} · ${sideWord(curSide)}` : cur.name) : finished(rot) ? t('Everyone is done. Nice work.') : ''}
+      upNextText={sNext ? t('Up next: {0}, {1}', nextSide ? `${sNext.person.name} · ${sideWord(nextSide)}` : sNext.person.name, describe(sNext.person)) : ''}
+      sides={sidesShown ? { mode: sidesMode, onMode: m => setSessionSides(m), disabled: running || countdown !== null } : null}
       waitingText={!cur && !finished(rot) ? t('Nobody can take the machine yet: finish your stations.') : ''}
     />}
 
@@ -1759,7 +1889,7 @@ function Trainer({ pass }) {
 
     {running ? <div className="vt-live" data-live>
       <CableBars cables={machine.cables} className="vt-live-cables" />
-      {cur && <div className="vt-live-who">{cur.name}</div>}
+      {(cur || curSide) && <div className="vt-live-who">{liftView.who}</div>}
       {runLine && <div className="vt-run-where" data-live-where>{runLine}</div>}
       <RepCounter count={count} warmupTarget={machine.warmupTarget} numAttr="data-reps" />
       <CoachFlash flash={machine.coachFlash} />
@@ -1858,6 +1988,8 @@ function Trainer({ pass }) {
         </div>}
         {!rot && shownWay === 'quick' && noLogRow}
         {together && <div className="vt-pad sub">{exName}</div>}
+        {/* A one-sided exercise on your own: which side this set is (Left, then Right, then the next set). */}
+        {!rot && curSide && <div className="vt-side" data-side={curSide}>{curSide === 'L' ? t('Left side') : t('Right side')}</div>}
         <div className="vt-pad">
           <Segmented options={TRAINER_MODES.map(m => ({ value: m, label: MODE_NAMES[m] }))} value={val.mode} onChange={m => patch({ mode: m })} />
         </div>
@@ -2004,6 +2136,8 @@ const CSS = `
 .vt-auto-what { font-size: 20px; font-weight: 700; }
 .vt-auto-big { font-size: 44px; font-weight: 800; line-height: 1.1; color: var(--acc); font-variant-numeric: tabular-nums; }
 .vt-auto .vt-start { max-width: 420px; }
+.vt-start.vt-start-small { min-height: 44px; font-size: 16px; font-weight: 600; }
+.vt-side { display: inline-block; border-radius: 999px; padding: 4px 14px; margin: 0 14px 4px; font-size: 18px; font-weight: 800; color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); }
 .vt-stop-bar { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 160; padding: 4px; }
 .vt-stop { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 96px; min-height: 48px; padding: 6px 20px; border: 0; border-radius: 999px; background: var(--red, #d00); color: #fff; font-size: 20px; font-weight: 900; letter-spacing: .06em; box-shadow: 0 4px 16px rgba(200,0,0,.35); }
 .vt-stop-k { pointer-events: none; font-size: 11px; font-weight: 600; letter-spacing: 0; opacity: .85; }

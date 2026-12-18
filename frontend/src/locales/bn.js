@@ -6603,4 +6603,9 @@ export default {
   "Alternate by side": "পাশ ধরে পালা করে",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "এক-পাশের ব্যায়ামে একসাথে ট্রেনিং: প্রত্যেকে পরের জনের আগে দুই পাশই করেন, অথবা সবাই এক পাশ করেন, তারপর সবাই অন্য পাশ।",
   "Their routines": "তাদের রুটিন",
+  "Left side": "বাম দিক",
+  "Right side": "ডান দিক",
+  "{0}, left side": "{0}, বাম দিক",
+  "{0}, right side": "{0}, ডান দিক",
+  "Sides": "দুই দিক",
 }

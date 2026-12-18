@@ -6571,4 +6571,9 @@ export default {
   "Alternate by side": "Växla per sida",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Träning tillsammans på en ensidig övning: varje person gör båda sidor före nästa, eller alla gör ena sidan och sedan alla den andra.",
   "Their routines": "Deras rutiner",
+  "Left side": "Vänster sida",
+  "Right side": "Höger sida",
+  "{0}, left side": "{0}, vänster sida",
+  "{0}, right side": "{0}, höger sida",
+  "Sides": "Sidor",
 }

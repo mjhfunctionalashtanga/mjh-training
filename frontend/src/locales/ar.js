@@ -6579,4 +6579,9 @@ export default {
   "Alternate by side": "بالتناوب حسب الجانب",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "عند التدريب معًا على تمرين أحادي الجانب: كل شخص يؤدي الجانبين قبل الشخص التالي، أو يؤدي الجميع جانبًا واحدًا ثم الجميع الجانب الآخر.",
   "Their routines": "تمارينه",
+  "Left side": "الجانب الأيسر",
+  "Right side": "الجانب الأيمن",
+  "{0}, left side": "{0}، الجانب الأيسر",
+  "{0}, right side": "{0}، الجانب الأيمن",
+  "Sides": "الجانبان",
 }

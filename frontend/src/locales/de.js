@@ -6544,4 +6544,9 @@ export default {
   "Alternate by side": "Seitenweise abwechseln",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Gemeinsames Training bei einer einseitigen Übung: Jede Person macht beide Seiten vor der nächsten, oder alle machen eine Seite, dann alle die andere.",
   "Their routines": "Ihre Routinen",
+  "Left side": "Linke Seite",
+  "Right side": "Rechte Seite",
+  "{0}, left side": "{0}, linke Seite",
+  "{0}, right side": "{0}, rechte Seite",
+  "Sides": "Seiten",
 }

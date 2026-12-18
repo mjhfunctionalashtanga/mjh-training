@@ -6490,4 +6490,9 @@ export default {
   "Alternate by side": "یک در میان بر اساس طرف",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "تمرین با هم در یک حرکت یک‌طرفه: هر نفر هر دو طرف را پیش از نفر بعدی انجام می‌دهد، یا همه یک طرف را و بعد همه طرف دیگر را.",
   "Their routines": "روتین‌های او",
+  "Left side": "سمت چپ",
+  "Right side": "سمت راست",
+  "{0}, left side": "{0}، سمت چپ",
+  "{0}, right side": "{0}، سمت راست",
+  "Sides": "سمت‌ها",
 }

@@ -6490,4 +6490,9 @@ export default {
   "Alternate by side": "Luân phiên theo bên",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Tập cùng nhau ở bài một bên: mỗi người làm cả hai bên trước người tiếp theo, hoặc mọi người làm một bên, rồi mọi người làm bên kia.",
   "Their routines": "Các bài tập của họ",
+  "Left side": "Bên trái",
+  "Right side": "Bên phải",
+  "{0}, left side": "{0}, bên trái",
+  "{0}, right side": "{0}, bên phải",
+  "Sides": "Hai bên",
 };

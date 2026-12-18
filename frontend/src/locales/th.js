@@ -6535,4 +6535,9 @@ export default {
   "Alternate by side": "สลับตามข้าง",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "ฝึกด้วยกันในท่าข้างเดียว: แต่ละคนทำทั้งสองข้างก่อนถึงคนถัดไป หรือทุกคนทำข้างหนึ่ง แล้วทุกคนทำอีกข้าง",
   "Their routines": "รูทีนของเขา",
+  "Left side": "ข้างซ้าย",
+  "Right side": "ข้างขวา",
+  "{0}, left side": "{0} ข้างซ้าย",
+  "{0}, right side": "{0} ข้างขวา",
+  "Sides": "ข้าง",
 }

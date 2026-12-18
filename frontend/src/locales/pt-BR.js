@@ -4933,6 +4933,11 @@ export const PT_BR_OVERRIDES = {
   "Alternate by side": "Alternar por lado",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Treinando junto em um exercício unilateral: cada pessoa faz os dois lados antes da próxima, ou todos fazem um lado e depois todos o outro.",
   "Their routines": "Rotinas do cliente",
+  "Left side": "Lado esquerdo",
+  "Right side": "Lado direito",
+  "{0}, left side": "{0}, lado esquerdo",
+  "{0}, right side": "{0}, lado direito",
+  "Sides": "Lados",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

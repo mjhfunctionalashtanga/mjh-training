@@ -6456,4 +6456,9 @@ export default {
   "Alternate by side": "サイドごとに交代",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "一緒に片側種目を行うとき：各自が両側を終えてから次の人へ、または全員が片側を終えてから全員が反対側へ。",
   "Their routines": "その人のルーティン",
+  "Left side": "左側",
+  "Right side": "右側",
+  "{0}, left side": "{0}、左側",
+  "{0}, right side": "{0}、右側",
+  "Sides": "左右",
 }

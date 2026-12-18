@@ -6490,4 +6490,9 @@ export default {
   "Alternate by side": "Střídat po stranách",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Společný trénink u jednostranného cviku: každý udělá obě strany, než přijde další, nebo všichni jednu stranu a pak všichni druhou.",
   "Their routines": "Rutiny klienta",
+  "Left side": "Levá strana",
+  "Right side": "Pravá strana",
+  "{0}, left side": "{0}, levá strana",
+  "{0}, right side": "{0}, pravá strana",
+  "Sides": "Strany",
 }

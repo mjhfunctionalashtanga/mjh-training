@@ -6534,4 +6534,9 @@ export default {
   "Alternate by side": "Alternare per lato",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Allenandosi insieme su un esercizio unilaterale: ognuno fa entrambi i lati prima del successivo, oppure tutti fanno un lato e poi tutti l’altro.",
   "Their routines": "Le sue routine",
+  "Left side": "Lato sinistro",
+  "Right side": "Lato destro",
+  "{0}, left side": "{0}, lato sinistro",
+  "{0}, right side": "{0}, lato destro",
+  "Sides": "Lati",
 }

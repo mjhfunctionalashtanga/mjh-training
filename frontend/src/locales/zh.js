@@ -6524,4 +6524,9 @@ export default {
   "Alternate by side": "按侧轮换",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "一起练单侧动作时：每人做完两侧再轮到下一个人，或所有人先做一侧，再一起做另一侧。",
   "Their routines": "其训练安排",
+  "Left side": "左侧",
+  "Right side": "右侧",
+  "{0}, left side": "{0}，左侧",
+  "{0}, right side": "{0}，右侧",
+  "Sides": "左右两侧",
 }

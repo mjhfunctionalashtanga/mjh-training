@@ -4344,3 +4344,253 @@ describe("Quick: the rest timer between sets, and \"Lift to start\" (owner, 2026
     expect(landed.slice(sent).filter(isProgram)).toEqual([])
   }, 60_000)
 })
+
+// Owner, 2026-12-18: one-sided exercises (a cable lunge, a single-arm row) are a Left and a Right per
+// set, in the order the coach picked; and the first set of Solo and Group starts by lifting the
+// handles too (Auto), with Start set kept, smaller, for a tap.
+describe('sides, and the first set by lifting the handles in Solo and Group', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const autoOff = () => localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+  const isProgram = h => h !== RESET && !h.startsWith('50')
+  const reps = async n => { for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+  const grab = async () => {
+    for (let i = 0; i < 8; i++) { box.pos = 0; await tick(110) }
+    for (const p of [4, 10, 18, 28, 40, 52, 64]) { box.pos = p; await tick(110) }
+  }
+  const lunge = (extra = {}) => ({ id: 'r1', name: 'Legs', ex: [{ id: '3351', sets: 2, reps: 8, vitruvian: { v: 1, mode: 'oldSchool', kgPerCable: 5, reps: 3 }, ...extra }] })
+  /** Solo: a routine picked from the sheet. */
+  async function pickRoutine(id = 'r1') {
+    await act(async () => $('[data-solo-pick] button').click())
+    const sh = useUI.getState().sheets.at(-1)
+    const el = document.createElement('div'); document.body.appendChild(el)
+    const r = createRoot(el); roots.push(r)
+    await act(async () => { r.render(sh.render(() => useUI.getState().closeSheet(sh.id))) })
+    await act(async () => el.querySelector(`[data-solo-routine="${id}"]`).click())
+    await tick(10)
+  }
+  /** The lunge routine loaded in Solo, then Group with Me and a guest training together. */
+  async function together() {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    useStore.getState().update(s => { s.routines = [lunge()] })
+    const landed = await connected()
+    await pickRoutine()
+    await click('[data-way="group"]')
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    return landed
+  }
+  const sessionSides = () => (useStore.getState().S.active?.entries || []).flatMap(e => e.sets).map(x => x.side ?? null)
+  beforeEach(() => { useUI.setState({ sheets: [] }); known() })
+
+  it('Solo, a routine: the first set starts when the handles are lifted; Start set stays, smaller', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    useStore.getState().update(s => { s.routines = [{ id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 2, reps: 3, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 3 } }] }] })
+    const landed = await connected()
+    expect($('[data-auto]')).toBeNull() // no routine yet: nothing armed
+    await pickRoutine()
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-lift-to-start]').textContent).toBe('Lift to start')
+    expect($('[data-start]').hasAttribute('data-start-small')).toBe(true)
+    expect($('[data-start]').disabled).toBe(false)
+    const sent = landed.length
+    await grab()
+    expect($('[data-countdown]')).toBeNull()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'pump', reps: 3, warmupReps: 3, kgPerCable: 6 }))])
+    expect($('[data-live]')).not.toBeNull()
+  }, 60_000)
+
+  it('a routine handed over while the link is kept: nothing arms until a tap on this screen', async () => {
+    const { handToTrainer } = await import('../lib/trainer-handoff.js')
+    localStorage.setItem('mjh_vitruvian_way_v1', 'quick')
+    autoOff() // Quick's own first lift out of the way
+    useStore.getState().update(s => { s.routines = [{ id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 2, reps: 3, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 3 } }] }] })
+    const landed = await connected()
+    await act(async () => roots.at(-1).unmount())
+    roots.pop()
+    localStorage.setItem('mjh_vitruvian_auto_v1', '1')
+    handToTrainer({ routineId: 'r1' })
+    await mount()
+    expect($('[data-solo-run]')).not.toBeNull()
+    expect($('[data-connect]')).toBeNull() // still connected (the kept link)
+    await tick(2600)
+    expect($('[data-auto]')).toBeNull()
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+  }, 60_000)
+
+  it('Solo with Auto off: nothing is armed, the big Start set is the way in', async () => {
+    autoOff()
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    useStore.getState().update(s => { s.routines = [{ id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 2, reps: 3, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 3 } }] }] })
+    const landed = await connected()
+    await pickRoutine()
+    await tick(2600)
+    expect($('[data-auto]')).toBeNull()
+    expect($('[data-start]').hasAttribute('data-start-small')).toBe(false)
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+  }, 60_000)
+
+  it('Group: nothing is armed while people are set up; Start training arms it for whoever is on now', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    const landed = await connected()
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await tick(2600)
+    expect($('[data-auto]')).toBeNull()
+    await click('[data-together-start]')
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-auto-who]').textContent).toBe('Me')
+    expect($('[data-start]').textContent).toBe('Start set for Me')
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
+    expect(host.querySelector('[data-live] .vt-live-who').textContent).toBe('Me')
+  }, 60_000)
+
+  it('both sides, then switch (the default): Me left, Me right, then Guest 1; a set counts after the right; each side is logged with it', async () => {
+    autoOff()
+    await together()
+    expect($('[data-on-now]').textContent).toBe('On now: Me · Left')
+    expect($('[data-up-next]').textContent).toBe('Up next: Me · Right, 3 × 5 kg/cable, Old School')
+    expect($('[data-sides-order]').getAttribute('data-sides-order')).toBe('both')
+    expect($('[data-board-row="u1"]').textContent).toContain('On the machine · Left')
+    await liftASet(); await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Me · Right')
+    expect($('[data-up-next]').textContent).toBe('Up next: Guest 1 · Left, 3 × 5 kg/cable, Old School')
+    expect($('[data-board-row="u1"]').textContent).toContain('0 of 3')
+    expect(sessionSides()).toEqual(['L'])
+    await liftASet(); await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Guest 1 · Left')
+    expect($('[data-board-row="u1"]').textContent).toContain('1 of 3')
+    expect(sessionSides()).toEqual(['L', 'R'])
+    // Each side at that person's own weight.
+    expect($('[data-kg]').textContent).toBe('5')
+  }, 90_000)
+
+  it('alternate by side (the coach\'s setting): Me left, Guest 1 left, Me right; the board toggle changes it for the session', async () => {
+    autoOff()
+    useStore.getState().update(s => { s.vitSidesMode = 'alternate' })
+    try {
+      await together()
+      expect($('[data-sides-order]').getAttribute('data-sides-order')).toBe('alternate')
+      expect($('[data-up-next]').textContent).toBe('Up next: Guest 1 · Left, 3 × 5 kg/cable, Old School')
+      await liftASet(); await tick(50)
+      expect($('[data-on-now]').textContent).toBe('On now: Guest 1 · Left')
+      expect($('[data-up-next]').textContent).toBe('Up next: Me · Right, 3 × 5 kg/cable, Old School')
+      await click('[data-sides="both"]')
+      expect($('[data-sides-order]').getAttribute('data-sides-order')).toBe('both')
+      expect($('[data-up-next]').textContent).toBe('Up next: Guest 1 · Right, 3 × 5 kg/cable, Old School')
+      expect(useStore.getState().S.vitSidesMode).toBe('alternate') // the setting itself is the coach's
+    } finally { useStore.getState().update(s => { delete s.vitSidesMode }) }
+  }, 90_000)
+
+  it('the voice says whose side is up: "Me, left side" at the start, "Me, right side" after the left', async () => {
+    autoOff()
+    useStore.getState().update(s => { s.vitRepSounds = 'voice' })
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    try {
+      await together()
+      expect(said.mock.calls.map(c => c[0])).toContain('Me, left side')
+      said.mockClear()
+      await liftASet(); await tick(50)
+      const words = said.mock.calls.map(c => c[0])
+      // After the set's "Done" (which cuts off anything before it), queued behind it, so it is heard.
+      expect(words.indexOf('Me, right side')).toBeGreaterThan(words.lastIndexOf('Done'))
+      expect(words.lastIndexOf('Done')).toBeGreaterThanOrEqual(0)
+      expect(said.mock.calls.find(c => c[0] === 'Me, right side')[1].queue).toBe(true)
+    } finally { said.mockRestore(); useStore.getState().update(s => { s.vitRepSounds = 'tones' }) }
+  }, 90_000)
+
+  it('Solo, one-sided: Left side, then Right side, then the next set; the TV and the countdown say the side', async () => {
+    autoOff()
+    const tv = { status: vi.fn(async () => ({ supported: true, connected: true })), update: vi.fn(async () => {}), camera: vi.fn(async o => ({ on: !!o.on })), addListener: vi.fn(() => ({ remove: vi.fn() })) }
+    setTrainerTVPlugin(tv)
+    try {
+      localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+      useStore.getState().update(s => { s.routines = [lunge()] })
+      await connected()
+      await pickRoutine()
+      expect($('[data-side]').textContent).toBe('Left side')
+      expect(tv.update.mock.calls.at(-1)[0].who).toBe('Left')
+      await click('[data-start]')
+      expect($('[data-count-who]').textContent).toBe('Left')
+      await tick(3100)
+      await reps(3 + 3); await tick(50)
+      expect($('[data-solo-where]').textContent).toContain('Set 1 of 2')
+      expect($('[data-side]').textContent).toBe('Right side')
+      expect(sessionSides()).toEqual(['L'])
+      await liftASet(); await tick(50)
+      expect($('[data-solo-where]').textContent).toContain('Set 2 of 2')
+      expect($('[data-side]').textContent).toBe('Left side')
+      expect(sessionSides()).toEqual(['L', 'R'])
+      // Leaving finishes the session workout: the saved rows keep their sides.
+      for (const r of roots.splice(0)) await act(async () => r.unmount())
+      await tick(50)
+      const saved = useStore.getState().S.workouts.at(-1)
+      expect(saved.entries.flatMap(e => e.sets).map(x => [x.side, x.r, x.src])).toEqual([['L', 3, 'vitruvian'], ['R', 3, 'vitruvian']])
+    } finally { setTrainerTVPlugin(null) }
+  }, 90_000)
+
+  it('Solo with Auto: after the left side, "Lift to start" for the right with only the short gap', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    useStore.getState().update(s => { s.restSec = 90; s.routines = [lunge()] })
+    const landed = await connected()
+    await pickRoutine()
+    await liftASet(); await tick(50)
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-auto-who]').textContent).toBe('Right side')
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 5 }))])
+  }, 90_000)
+
+  it('a class\'s one-sided move (two slots, Side 1 then Side 2) keeps the class\'s order: Left for everyone, then Right; no Sides toggle (a known gap: "both" does not reorder it)', async () => {
+    autoOff()
+    const vit = { v: 1, mode: 'oldSchool', reps: 3, kgPerCable: 3 }
+    const ex = ['4421', '4421', '0873'].map(id => ({ id, reps: 3, sg: 'a', sgName: 'Kickback + crunch', sgCircuit: { mode: 'intervals', work: 50, rest: 15, rounds: 1 }, vitruvian: vit }))
+    useStore.getState().update(s => { s.routines = [{ id: 'v2', name: 'Vitruvian · Glutes + Core · 20 min · 1', ex }] })
+    await connected()
+    await click('[data-way="group"]')
+    await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Vitruvian · Glutes + Core')).click())
+    await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toBe('On now: Me · Left')
+    expect($('[data-up-next]').textContent).toMatch(/^Up next: Guest 1 · Left, 3 × /)
+    expect($('[data-sides-order]')).toBeNull()
+    await liftASet(); await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Guest 1 · Left')
+    await liftASet(); await tick(50)
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('A1 · Side 2')
+    expect($('[data-on-now]').textContent).toBe('On now: Me · Right')
+  }, 90_000)
+
+  it('a "per side" routine slot with no machine settings: one side is half its reps; a two-sided exercise has no sides', async () => {
+    autoOff()
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    useStore.getState().update(s => { s.routines = [
+      { id: 'r1', name: 'Rows', ex: [{ id: '0861', sets: 1, reps: 16, side: true }] },
+      { id: 'r2', name: 'Plain', ex: [{ id: '0861', sets: 1, reps: 10 }] },
+    ] })
+    await connected()
+    await pickRoutine('r1')
+    expect($('[data-side]').textContent).toBe('Left side')
+    const repsShown = [...host.querySelectorAll('.stp-w')].find(w => w.querySelector('.stp-l')?.textContent === 'Reps').querySelector('input')
+    expect(repsShown.value).toBe('8')
+    await act(async () => $('[data-solo-list]').click())
+    await tick(10)
+    useUI.setState({ sheets: [] })
+    await pickRoutine('r2')
+    expect($('[data-side]')).toBeNull()
+  }, 60_000)
+})

@@ -6520,4 +6520,9 @@ export default {
   "Alternate by side": "Kaitalioti pagal pusę",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Treniruojantis kartu vienpusiame pratime: kiekvienas atlieka abi puses prieš kitą žmogų, arba visi atlieka vieną pusę, tada visi kitą.",
   "Their routines": "Kliento rutinos",
+  "Left side": "Kairė pusė",
+  "Right side": "Dešinė pusė",
+  "{0}, left side": "{0}, kairė pusė",
+  "{0}, right side": "{0}, dešinė pusė",
+  "Sides": "Pusės",
 }

@@ -6528,4 +6528,9 @@ export default {
   "Alternate by side": "Чередовать по сторонам",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Тренировка вместе в одностороннем упражнении: каждый делает обе стороны перед следующим, или все делают одну сторону, потом все другую.",
   "Their routines": "Программы клиента",
+  "Left side": "Левая сторона",
+  "Right side": "Правая сторона",
+  "{0}, left side": "{0}, левая сторона",
+  "{0}, right side": "{0}, правая сторона",
+  "Sides": "Стороны",
 }

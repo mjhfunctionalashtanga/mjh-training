@@ -6524,4 +6524,9 @@ export default {
   "Alternate by side": "तरफ़ के हिसाब से बारी-बारी",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "एक तरफ़ा एक्सरसाइज़ में साथ ट्रेनिंग: हर व्यक्ति अगले से पहले दोनों तरफ़ करता है, या सब एक तरफ़ करते हैं, फिर सब दूसरी तरफ़।",
   "Their routines": "उनके रूटीन",
+  "Left side": "बाईं ओर",
+  "Right side": "दाईं ओर",
+  "{0}, left side": "{0}, बाईं ओर",
+  "{0}, right side": "{0}, दाईं ओर",
+  "Sides": "दोनों तरफ़",
 }

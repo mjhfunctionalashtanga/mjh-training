@@ -6524,4 +6524,9 @@ export default {
   "Alternate by side": "한쪽씩 번갈아",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "한쪽 운동을 함께할 때: 각자 양쪽을 다 하고 다음 사람에게 넘기거나, 모두 한쪽을 한 뒤 모두 반대쪽을 합니다.",
   "Their routines": "이 사람의 루틴",
+  "Left side": "왼쪽",
+  "Right side": "오른쪽",
+  "{0}, left side": "{0}, 왼쪽",
+  "{0}, right side": "{0}, 오른쪽",
+  "Sides": "좌우",
 }

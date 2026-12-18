@@ -6489,4 +6489,9 @@ export default {
   "Alternate by side": "Bergantian per sisi",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Latihan bersama pada gerakan satu sisi: tiap orang mengerjakan kedua sisi sebelum orang berikutnya, atau semua mengerjakan satu sisi, lalu semua sisi lainnya.",
   "Their routines": "Rutinitasnya",
+  "Left side": "Sisi kiri",
+  "Right side": "Sisi kanan",
+  "{0}, left side": "{0}, sisi kiri",
+  "{0}, right side": "{0}, sisi kanan",
+  "Sides": "Sisi",
 };

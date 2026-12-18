@@ -65,18 +65,32 @@ export function TogetherSetup({
   </Section>
 }
 
-/** The rotation board: who is on, who is next, each person's sets and last reps; group stations to tick. */
-export function RotationBoard({ rows, stations, stationName, onMark, isMarked, onSkip, onEnd, canSkip, upNextText, onNowText, waitingText }) {
+const SIDES_ORDER = [
+  { value: 'both', label: () => t('Both sides, then switch') },
+  { value: 'alternate', label: () => t('Alternate by side') },
+]
+
+/**
+ * The rotation board: who is on, who is next, each person's sets and last reps; group stations to
+ * tick. `sides` (a one-sided exercise, lib/machine-sides.ts): { mode, onMode, disabled }, the order
+ * for this session, one tap. A row's `side` ('L' | 'R') shows beside its status.
+ */
+export function RotationBoard({ rows, stations, stationName, onMark, isMarked, onSkip, onEnd, canSkip, upNextText, onNowText, waitingText, sides = null }) {
   return <div className="vt-board" data-board>
     {onNowText && <div className="vt-on" data-on-now>{onNowText}</div>}
     {upNextText && <div className="vt-next" data-up-next>{upNextText}</div>}
     {waitingText && <div className="vt-next" data-waiting>{waitingText}</div>}
+    {sides && <div className="vt-sides" role="radiogroup" aria-label={t('Sides')} data-sides-order={sides.mode}>
+      <span className="sub">{t('Sides')}</span>
+      {SIDES_ORDER.map(o => <button key={o.value} type="button" role="radio" aria-checked={sides.mode === o.value} className={'vt-chip small' + (sides.mode === o.value ? ' on' : '')}
+        disabled={sides.disabled} onClick={() => sides.onMode(o.value)} data-sides={o.value}>{o.label()}</button>)}
+    </div>}
     <ul className="vt-rows">
       {rows.map(r => <li key={r.id} className={'vt-brow ' + r.status} data-board-row={r.id} data-status={r.status}>
         <span className="vt-bname">{r.name}</span>
         {/* Who's where (owner, 2026-12-11): in a group circuit, the station a person is at now, in place of "At the stations". */}
         <span className="vt-bstat" data-where={r.station ?? ''}>{r.station !== null && r.station !== undefined && stations[r.station] && r.status !== 'on'
-          ? t('Station {0} · {1}', r.station + 1, stationName(stations[r.station])) : statusText(r.status)}</span>
+          ? t('Station {0} · {1}', r.station + 1, stationName(stations[r.station])) : statusText(r.status)}{r.side ? ` · ${r.side === 'L' ? t('Left') : t('Right')}` : ''}</span>
         <span className="vt-bsets">{t('{0} of {1}', r.sets, r.of)}</span>
         <span className="vt-blast">{r.lastReps != null ? t('Last: {0} reps', r.lastReps) : ''}</span>
         {stations.length > 0 && r.status !== 'done' && <span className="vt-bstations">
@@ -109,6 +123,7 @@ export const TOGETHER_CSS = `
 .vt-board { border-radius: 20px; padding: 14px 16px; margin: 8px 0 14px; background: var(--card, rgba(127,127,127,.08)); }
 .vt-on { font-size: 34px; font-weight: 800; line-height: 1.15; }
 .vt-next { font-size: 22px; font-weight: 600; opacity: .8; margin-top: 4px; }
+.vt-sides { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 2px; }
 .vt-rows { list-style: none; margin: 12px 0 4px; padding: 0; }
 .vt-brow { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line, rgba(127,127,127,.25)); font-size: 20px; }
 .vt-brow.on { color: var(--acc); font-weight: 800; }

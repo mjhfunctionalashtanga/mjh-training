@@ -6527,4 +6527,9 @@ export default {
   "Alternate by side": "Oldalanként váltva",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Közös edzés egyoldalas gyakorlatnál: mindenki megcsinálja mindkét oldalt a következő előtt, vagy mindenki az egyik oldalt, aztán mindenki a másikat.",
   "Their routines": "Az ő rutinjai",
+  "Left side": "Bal oldal",
+  "Right side": "Jobb oldal",
+  "{0}, left side": "{0}, bal oldal",
+  "{0}, right side": "{0}, jobb oldal",
+  "Sides": "Oldalak",
 }
