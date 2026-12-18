@@ -20,9 +20,20 @@ const COACH = { id: 'u1', name: 'Michael Hall', admin: true }
 const setBluetooth = bt => Object.defineProperty(navigator, 'bluetooth', { value: bt, configurable: true, writable: true })
 
 const roots = []
-let host, fake
+let host, fake, box
 const tick = ms => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const $ = sel => host.querySelector(sel)
+const click = async sel => { await act(async () => { $(sel).click() }); await tick(10) }
+// The handles' position (VitruvianTrainer.test.jsx sampleBytes), so a set can be lifted.
+const sampleBytes = pos => { const b = new Uint8Array(26); const v = new DataView(b.buffer); v.setInt16(4, pos * 10, true); v.setInt16(10, pos * 10, true); v.setUint16(8, 250, true); v.setUint16(14, 250, true); return b }
+async function liftASet() {
+  await click('[data-start]')
+  await tick(3100)
+  const target = Number($('[data-rep-target]').dataset.repTarget)
+  for (let r = 0; r < 3 + target; r++) {
+    for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+  }
+}
 async function mount() {
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -44,7 +55,8 @@ const plain = { id: 'own-1', name: 'Pull day', ex: [{ id: '0861', sets: 2, reps:
 beforeEach(() => {
   vi.stubEnv('VITE_VITRUVIAN', '1')
   vi.useFakeTimers()
-  fake = fakeBluetooth({ name: 'Vee_TEST1', strict: true, sample: () => new Uint8Array(26) })
+  box = { pos: 0 }
+  fake = fakeBluetooth({ name: 'Vee_TEST1', strict: true, sample: () => (box.pos ? sampleBytes(box.pos) : new Uint8Array(26)) })
   setBluetooth(fake.bluetooth)
   api.mockReset()
   api.mockImplementation(() => Promise.resolve({ user: COACH }))
@@ -124,7 +136,7 @@ describe('a routine handed over from Coach mode', () => {
     expect(fake.command.landed).toEqual([])
   })
 
-  it('Train together on a client routine with a warm-up circuit and a plain slot: its machine exercise, Partner', async () => {
+  it('Train together on a client routine with a warm-up circuit and a plain slot: the circuit with its station, Group circuit', async () => {
     const mixed = { id: 'sam-w', name: 'Sam · Glutes B · Studio', ex: [
       { id: '0861', sets: 2, reps: 10, vitruvian: vit(9), sg: 'g1', sgName: 'Warm up', sgCircuit: iv },
       { id: '0001', sets: 2, mode: 'time', sec: 40, sg: 'g1', sgName: 'Warm up', sgCircuit: iv },
@@ -137,10 +149,129 @@ describe('a routine handed over from Coach mode', () => {
     expect($('[data-way="group"]').getAttribute('aria-pressed')).toBe('true')
     expect($('[data-kg]').textContent).toBe('9')
     expect($('[data-person="u1"]').getAttribute('aria-pressed')).toBe('true')
-    const partner = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Partner')
-    expect(partner.getAttribute('aria-pressed')).toBe('true')
+    const group = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Group circuit')
+    expect(group.getAttribute('aria-pressed')).toBe('true')
+    await click('[data-together-start]')
+    // The warm-up's other slot is everyone's station; its plain slot (no machine) is left out, as in Solo.
+    expect(host.querySelectorAll('[data-station^="u1:"]')).toHaveLength(1)
+    expect($('[data-next-circuit]')).toBeNull()
     expect(fake.command.landed).toEqual([])
   })
+
+  it('Train together on a 45-minute client routine (a plain warm-up, three circuits): every circuit in turn, its stations and rounds', async () => {
+    const c = (sg, name) => ({ sg, sgName: name, sgCircuit: { mode: 'circuit', rounds: 3, gap: 15 } })
+    const client = { id: 'sam-45', name: 'Sam · 45 min · Studio', ex: [
+      { id: '0002', sets: 1, reps: 10 },
+      { id: '0861', sets: 3, reps: 10, vitruvian: vit(5), ...c('w', 'Warm up') },
+      { id: '0001', sets: 3, mode: 'time', sec: 45, ...c('w', 'Warm up') },
+      { id: '0003', sets: 3, reps: 12, ...c('w', 'Warm up') },
+      { id: '0004', sets: 3, reps: 12, ...c('w', 'Warm up') },
+      { id: '0861', sets: 3, reps: 8, vitruvian: vit(7.5), ...c('s', 'Strength') },
+      { id: '0005', sets: 3, mode: 'time', sec: 45, ...c('s', 'Strength') },
+      { id: '0006', sets: 3, reps: 10, ...c('s', 'Strength') },
+      { id: '0007', sets: 3, reps: 10, ...c('s', 'Strength') },
+      { id: '0861', sets: 3, reps: 12, vitruvian: vit(10), ...c('k', 'Conditioning') },
+      { id: '0008', sets: 3, mode: 'time', sec: 45, ...c('k', 'Conditioning') },
+      { id: '0009', sets: 3, reps: 15, ...c('k', 'Conditioning') },
+    ] }
+    useStore.getState().update(s => { s.routines = [studio, plain, client] })
+    handToTrainer({ routineId: 'sam-45', person: { name: 'Sam' }, withMe: true })
+    await mount()
+    await tick(20)
+    expect($('[data-class-part]').textContent).toContain('Circuit 1 of 3')
+    expect($('[data-class-part]').textContent).toContain('Warm up')
+    expect($('[data-kg]').textContent).toBe('5')
+    await click('[data-together-start]')
+    const stationsOf = () => [...host.querySelectorAll('[data-station^="u1:"]')].length
+    expect(stationsOf()).toBe(3)
+    expect([...host.querySelectorAll('[data-board-row]')].map(r => r.textContent).join(' ')).toContain('0 of 3')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('Circuit 2 of 3')
+    expect($('[data-class-part]').textContent).toContain('Strength')
+    expect($('[data-kg]').textContent).toBe('7.5')
+    expect(stationsOf()).toBe(3)
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('Circuit 3 of 3')
+    expect($('[data-kg]').textContent).toBe('10')
+    expect(stationsOf()).toBe(2)
+    expect($('[data-next-circuit]')).toBeNull()
+    // Both still on the board, and nothing reached the machine.
+    expect(host.querySelectorAll('[data-board-row]')).toHaveLength(2)
+    expect(fake.command.landed).toEqual([])
+  })
+
+  const twoMoves = { id: 'own-2', name: 'Pull and press', ex: [
+    { id: '0861', sets: 1, reps: 8, vitruvian: vit(6) },
+    { id: '0001', sets: 3, reps: 12 },
+    { id: '0861', sets: 1, reps: 8, vitruvian: vit(8.5) },
+  ] }
+
+  it('Train together on a plain routine: exercise 1 taking turns, then exercise 2 by itself (Auto), the same two people', async () => {
+    useStore.getState().update(s => { s.routines = [studio, plain, twoMoves] })
+    handToTrainer({ routineId: 'own-2', person: { name: 'Sam' }, withMe: true })
+    await mount()
+    await tick(20)
+    expect($('[data-class-part]').textContent).toContain('Exercise 1 of 2')
+    expect($('[data-next-circuit]').textContent).toBe('Next exercise')
+    expect($('[data-kg]').textContent).toBe('6')
+    await click('[data-connect]')
+    await tick(100)
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+    await liftASet()
+    await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Sam')
+    await liftASet()
+    await tick(50)
+    expect($('[data-class-part]').textContent).toContain('Exercise 2 of 2')
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+    expect($('[data-kg]').textContent).toBe('8.5')
+    expect([...host.querySelectorAll('[data-board-row]')].map(r => r.textContent).join(' ')).toContain('0 of 1')
+  }, 40_000)
+
+  it('Train together: a plain machine exercise, then a circuit: taking turns, then the circuit with its stations', async () => {
+    const mixed = { id: 'own-3', name: 'Row then circuit', ex: [
+      { id: '0861', sets: 1, reps: 8, vitruvian: vit(6) },
+      { id: '0861', sets: 2, reps: 10, vitruvian: vit(9), sg: 'g1', sgName: 'Finisher', sgCircuit: { mode: 'circuit', rounds: 2, gap: 0 } },
+      { id: '0001', sets: 2, mode: 'time', sec: 40, sg: 'g1', sgName: 'Finisher', sgCircuit: { mode: 'circuit', rounds: 2, gap: 0 } },
+    ] }
+    useStore.getState().update(s => { s.routines = [studio, plain, mixed] })
+    handToTrainer({ routineId: 'own-3', person: { name: 'Sam' }, withMe: true })
+    await mount()
+    await tick(20)
+    await click('[data-connect]')
+    await tick(100)
+    await click('[data-together-start]')
+    expect(host.querySelectorAll('[data-station]')).toHaveLength(0)
+    await liftASet()
+    await tick(50)
+    await liftASet()
+    await tick(50)
+    expect($('[data-class-part]').textContent).toContain('Circuit 2 of 2')
+    expect($('[data-kg]').textContent).toBe('9')
+    expect(host.querySelectorAll('[data-station^="u1:"]')).toHaveLength(1)
+    expect([...host.querySelectorAll('[data-board-row]')].map(r => r.textContent).join(' ')).toContain('0 of 2')
+  }, 40_000)
+
+  it('Train together on a plain routine with Auto off: Next exercise after exercise 1\'s sets', async () => {
+    localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+    useStore.getState().update(s => { s.routines = [studio, plain, twoMoves] })
+    handToTrainer({ routineId: 'own-2', person: { name: 'Sam' }, withMe: true })
+    await mount()
+    await tick(20)
+    await click('[data-connect]')
+    await tick(100)
+    await click('[data-together-start]')
+    await liftASet()
+    await tick(50)
+    await liftASet()
+    await tick(50)
+    expect($('[data-class-part]').textContent).toContain('Exercise 1 of 2')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('Exercise 2 of 2')
+    expect($('[data-kg]').textContent).toBe('8.5')
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+  }, 40_000)
 
   it('is taken once: opening the trainer again loads nothing', async () => {
     handToTrainer({ routineId: 'own-1' })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { classOf, classesOf, nextClass, findClasses, shelvesOf, shelfOf, supersetCount } from './trainer-classes.ts'
+import { classOf, classesOf, routinePlanOf, nextClass, findClasses, shelvesOf, shelfOf, supersetCount } from './trainer-classes.ts'
 
 const machine = e => !!e?.vitruvian
 const IV = after => ({ mode: 'intervals', work: 45, rest: 15, rounds: 3, ...(after ? { after } : {}) })
@@ -86,5 +86,27 @@ describe('trainer classes', () => {
     expect(shelvesOf(classesOf([v(1)], machine)).map(s => s.key)).toEqual(['vitruvian'])
     expect(shelvesOf([])).toEqual([])
     expect(shelfOf({ id: 'x', name: 'Vitruvian trainer test', parts: [] })).toBe('classes')
+  })
+
+  it('a routine handed over to train together runs whole: circuits with their stations, plain machine slots taking turns', () => {
+    const cfg = { mode: 'circuit', rounds: 3, gap: 15 }
+    const rt = { id: 'p1', name: 'Sam · 45 min', ex: [
+      { id: 'bw', sets: 1, reps: 10 },
+      ...grp('a', 'Warm up', cfg, '0861', ['1', '2', '3']),
+      { id: '0861', sets: 4, reps: 8, vitruvian: { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 10 } },
+      ...grp('b', 'Strength', cfg, '0862', ['4', '5']),
+      { id: 'x', sg: 'c', sgName: 'Core', sgCircuit: cfg },
+      { id: 'y', sg: 'c', sgName: 'Core', sgCircuit: cfg },
+    ] }
+    expect(classOf(rt, machine)).toBeNull()
+    const plan = routinePlanOf(rt, machine)
+    expect(plan.parts.map(p => [p.name, p.slot, p.exId, p.rounds, p.stations.length, !!p.plain])).toEqual([
+      ['Warm up', 1, '0861', 3, 3, false], ['', 5, '0861', 4, 0, true], ['Strength', 6, '0862', 3, 2, false],
+    ])
+    expect(plan.parts[2].stations[1]).toEqual({ id: '5', reps: 0, sec: 45 })
+    // Two machine slots in one circuit: a part each, the stations with the first.
+    const two = { id: 'p2', name: 'Two', ex: [...grp('a', 'A', cfg, '0861', ['1']), { id: '0862', sg: 'a', sgCircuit: cfg, vitruvian: { v: 1 } }] }
+    expect(routinePlanOf(two, machine).parts.map(p => [p.exId, p.stations.length])).toEqual([['0861', 1], ['0862', 0]])
+    expect(routinePlanOf({ id: 'n', ex: [{ id: 'bw', sets: 3 }] }, machine)).toBeNull()
   })
 })

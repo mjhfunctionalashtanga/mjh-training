@@ -34,10 +34,12 @@ export interface ClassPart {
   /** A machine superset's set: its tag (A1, B2: superset letter, place in it), its round, and for
    *  a one-sided move (the same exercise in two slots in a row) which side, 1 or 2. */
   superset?: { tag: string, round: number, rounds: number, side?: number }
+  /** A plain slot of a routine handed over to train together (routinePlanOf): its sets, no stations. */
+  plain?: boolean
 }
 export interface TrainerClass { id: string, name: string, parts: ClassPart[] }
 
-interface Slot { id?: unknown, sg?: unknown, sgName?: unknown, sgCircuit?: unknown, reps?: unknown, repsMax?: unknown, repsMin?: unknown, sec?: unknown }
+interface Slot { id?: unknown, sg?: unknown, sgName?: unknown, sgCircuit?: unknown, reps?: unknown, repsMax?: unknown, repsMin?: unknown, sec?: unknown, sets?: unknown }
 interface RoutineLike { id?: unknown, name?: unknown, ex?: unknown }
 
 const CLOCK = new Set(['circuit', 'intervals'])
@@ -100,6 +102,46 @@ export function classOf(rt: RoutineLike | null | undefined, isMachine: (e: Slot)
     })
   }
   return { id: String(rt.id), name: typeof rt.name === 'string' ? rt.name : '', parts }
+}
+
+const setCount = (v: unknown): number => {
+  const n = Array.isArray(v) ? v.length : typeof v === 'number' ? v : typeof v === 'string' ? parseInt(v, 10) : NaN
+  return Number.isFinite(n) && n > 0 ? Math.min(20, Math.floor(n)) : 1
+}
+const stationOf = (e: Slot): ClassStation => ({ id: String(e.id), reps: Number(e.reps) || Number(e.repsMax) || Number(e.repsMin) || 0, sec: Number(e.sec) || 0 })
+
+/**
+ * A routine that is not a class, run whole when it is handed over to train together (owner
+ * 2026-12-18, "Train together with Sam": a client's routine, circuits with or without a plain
+ * warm-up, or plain exercises), as a class's parts so the Group flow runs it as it runs a class:
+ * one part after the other, Next circuit (or Auto) moving on with the same people.
+ * In the routine's order: a clock group gives one part per slot the machine runs, with the group's
+ * rounds; the group's other slots are the stations of its first such part (as a class circuit's).
+ * A plain slot the machine runs is one part of its sets with no stations (`plain`: taking turns).
+ * Left out, as Solo leaves them: plain slots the machine does not run, and clock groups with none.
+ * Null when nothing in it runs on the machine. `canRun` says which slot the machine runs.
+ */
+export function routinePlanOf(rt: RoutineLike | null | undefined, canRun: (e: Slot) => boolean): TrainerClass | null {
+  const ex = Array.isArray(rt?.ex) ? (rt.ex as Slot[]) : []
+  if (!rt || rt.id == null) return null
+  const runs = (e: Slot | undefined) => !!e && e.id != null && canRun(e)
+  const parts: ClassPart[] = []
+  for (let i = 0; i < ex.length;) {
+    const e = ex[i] as Slot
+    const c = e && typeof e.sg === 'string' && e.sg ? cleanCircuit(e.sgCircuit) as { mode: string, rounds: number } | null : null
+    if (!c || !CLOCK.has(c.mode)) {
+      if (runs(e)) parts.push({ sg: '', name: '', slot: i, exId: String(e.id), rounds: setCount(e.sets), stations: [], plain: true })
+      i++
+      continue
+    }
+    const idx: number[] = []
+    while (i < ex.length && (ex[i] as Slot | undefined)?.sg === e.sg) idx.push(i++)
+    const machine = idx.filter(k => runs(ex[k]))
+    const stations = idx.filter(k => !machine.includes(k) && (ex[k] as Slot | undefined)?.id != null).map(k => stationOf(ex[k] as Slot))
+    const name = typeof e.sgName === 'string' ? e.sgName : ''
+    machine.forEach((slot, m) => parts.push({ sg: e.sg as string, name, slot, exId: String((ex[slot] as Slot).id), rounds: Math.max(1, Math.min(20, c.rounds || 1)), stations: m === 0 ? stations : [] }))
+  }
+  return parts.length ? { id: String(rt.id), name: typeof rt.name === 'string' ? rt.name : '', parts } : null
 }
 
 /** Every class among the routines, in the routines' order. */

@@ -1175,7 +1175,10 @@ Pure state machine: `frontend/src/lib/machine-rotation.ts` (tests beside it). Th
 `views/VitruvianTrainer.jsx` with `components/VitruvianTogether.jsx`.
 
 The circuit chooser and "Run a routine…" use the shared routine picker, and Coach mode can hand a
-routine (and a person) to this screen: `docs/dev/coach-modes.md` (owner, 2026-12-17).
+routine (and a person) to this screen: `docs/dev/coach-modes.md` (owner, 2026-12-17). A routine handed over to
+train together that is not a class runs whole, as a class's parts (`lib/trainer-classes.ts`
+`routinePlanOf`: each circuit with its stations and rounds, each plain machine exercise taking turns,
+Next circuit / Next exercise or Auto moving on; owner 2026-12-18).
 
 - 1 to 6 people: Me, coached members (admins), people let in to the studio with the live session's
   code, guests.

@@ -116,8 +116,16 @@ where }` (additive; "Change tags" in the preview). Each tag set by hand wins.
 - **A handed routine** (`trainer-handoff.js`): taken once as the screen opens. Without a person:
   Solo, the routine loaded (or the shelf workout). With a person: Group, the class or circuit loaded,
   that person picked: their account if they are one of your coached members, else a guest with
-  their name (a roster member's sets kept for them, `S.coachLog`). A routine that is neither a class
-  nor a circuit: its first machine exercise loaded, Partner. **Train together with <name>** also
+  their name (a roster member's sets kept for them, `S.coachLog`). A routine that is not a class
+  (a client's circuits with a plain warm-up, plain exercises) runs **whole** (owner 2026-12-18):
+  `trainer-classes.ts` `routinePlanOf` turns it into a class's parts, in order, and the Group class
+  flow runs them (`useClass`, `nextCircuit`, the part bar). A circuit: its machine slot with the
+  circuit's other slots as stations and its rounds (Group circuit; a second machine slot in the same
+  circuit is a part of its own, no stations). A plain machine slot: its sets, taking turns (Partner),
+  "Exercise 2 of 4". Next circuit / Next exercise moves on with the same people; with Auto a plain
+  exercise moves on by itself once everyone's sets are in, a circuit waits for its stations and the
+  tap, as a class does. Plain slots the machine does not run, and circuits with no machine slot, are
+  left out (as Solo leaves them). **Train together with <name>** also
   hands `withMe: true`: you are picked first, then them, so Start is the only tap left. It never
   connects and never starts a set; the safety flow is untouched. Test: `VitruvianTrainer.handoff.test.jsx`.
 
