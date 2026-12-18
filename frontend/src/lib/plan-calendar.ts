@@ -87,7 +87,8 @@ export function loopAhead(S: CState, today: string, to: string): Record<string, 
     if (plan[d] !== undefined) continue
     if (days && !days.has(weekday(d))) continue
     const id = floating.length ? floating.shift()! : nextOfRound()
-    if (!id) { if (!floating.length && !seq.length) break; continue }
+    // Nothing left to lay: only a session pinned further on is still to come.
+    if (!id) { if (!seq.length && ![...pins.keys()].some(p => p > d)) break; continue }
     if (id === REST) continue
     out[d] = id
   }
