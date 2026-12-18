@@ -2250,7 +2250,7 @@ function Trainer({ pass }) {
         the connection line; the class, the exercise and the weights come after. Not during a set or
         its countdown: those keep their own view. */}
     {peopleFirst && <div style={{ display: 'contents' }} data-people-first>
-      <TogetherPanel account={!!user} tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} codeShown={!setupShown} />
+      <TogetherPanel account={!!user} tg={sess} waiting clock={!(sess.snap && shownView === 'lift')} plan={clockPlan} codeShown={!setupShown} startShown={!(setupShown && !!user)} />
       {setupShown && <JoinQrCard host={joinHost} canStart={!!user && !sess.joined} names={joinNames} onStart={() => sess.start()} />}
       {!rot && !held && togetherSetup}
     </div>}

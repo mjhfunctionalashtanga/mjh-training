@@ -963,8 +963,10 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     await openSettings()
     expect(sheetHosts[0].textContent).toContain('Rep sounds')
     expect(sheetHosts[0].textContent).not.toContain('Admin limits')
-    // One button, one code (2026-12-11): the live session's "Start a session"; the old partner button is gone.
-    expect($('[data-together-start-session]')).not.toBeNull()
+    // One button, one code (2026-12-11); while setting up it is the join card's (owner 2026-12-18),
+    // the only start button there; the old partner button is gone.
+    expect($('[data-join-qr-start]')).not.toBeNull()
+    expect($('[data-together-start-session]')).toBeNull()
     expect($('[data-partner-start]')).toBeNull()
     expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
   })
@@ -978,7 +980,8 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     expect($('[data-vitruvian-trainer]')).not.toBeNull()
     expect($('[data-load-members]')).toBeNull()
     // anyone signed in may start a live session (owner, 2026-12-12); joining with a code stays
-    expect($('[data-together-start-session]')).not.toBeNull()
+    expect($('[data-join-qr-start]')).not.toBeNull()
+    expect($('[data-together-start-session]')).toBeNull()
     expect($('[data-together-code]')).not.toBeNull()
     expect($('[data-together-needs-account]')).toBeNull()
     await act(async () => roots.pop().unmount())
@@ -998,6 +1001,7 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     expect($('[data-together-needs-account]')).not.toBeNull()
     expect(host.textContent).toContain('Needs an account')
     expect($('[data-together-start-session]')).toBeNull()
+    expect($('[data-join-qr-start]')).toBeNull()
     expect($('[data-load-members]')).toBeNull()
     await act(async () => roots.pop().unmount())
     localStorage.removeItem('mjh_vitruvian_way_v1') // Solo, as the other set tests

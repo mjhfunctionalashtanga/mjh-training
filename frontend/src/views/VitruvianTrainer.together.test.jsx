@@ -117,8 +117,9 @@ describe('the host', () => {
     setTrainerTVPlugin(tv)
     const landed = await connected()
     const last = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
-    // No live session yet: a button, never started by itself.
+    // No live session yet: one button, the join card's (the panel's own Start waits), never started by itself.
     expect($('[data-join-qr="start"]')).not.toBeNull()
+    expect($('[data-together-start-session]')).toBeNull()
     expect(server.posted('/api/together/sessions')).toHaveLength(0)
     expect(last().joinQr ?? null).toBeNull()
     await click('[data-join-qr-start]')
@@ -151,7 +152,7 @@ describe('the host', () => {
     const tv = fakeTV()
     setTrainerTVPlugin(tv)
     await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     expect(server.posted('/api/together/sessions')).toHaveLength(1)
     // While setting up, the join card shows the code (the panel's own code block waits until training starts).
@@ -188,7 +189,7 @@ describe('the host', () => {
     const tv = fakeTV()
     setTrainerTVPlugin(tv)
     const landed = await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     const before = landed.length
     await server.publish({ waiting: [{ wk: 'w1', name: 'Lea', at: 1 }, { wk: 'w2', name: 'Tim', at: 2 }] })
@@ -218,7 +219,7 @@ describe('the host', () => {
     await click('[data-together-leave]')
     expect(localStorage.getItem('mjh_together_names_v1')).toBeNull()
     localStorage.setItem('mjh_together_names_v1', JSON.stringify({ sid: 'ts_OLDOLDOLDOLDOLDO', ok: { u1: true } }))
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     expect(server.posted('/people').at(-1).body.studio).toEqual([{ ref: 'u1', name: 'Michael Hall' }])
   }, 20_000)
@@ -227,7 +228,7 @@ describe('the host', () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u1')
     const landed = await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     const before = landed.length
     expect($('[data-clock-start]').disabled).toBe(true)
@@ -249,7 +250,7 @@ describe('the host', () => {
     const tv = fakeTV()
     setTrainerTVPlugin(tv)
     await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     await click('[data-start]')
     await tick(3100)
@@ -288,7 +289,7 @@ describe('Group: the people first, then the set', () => {
     expect(status).toBeGreaterThanOrEqual(0)
     expect(status < live && live < together && together < set).toBe(true)
     // With a session, the code and Let in are still first, then Train together, then the set.
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     await server.publish({ waiting: [{ wk: 'w1', name: 'Sam', at: 1, where: 'studio' }] })
     const [code, letIn, together2, set2] = order('[data-together-code]', '[data-together-admit="w1"]', '[data-together]', '[data-kg]')
@@ -319,7 +320,7 @@ describe('one code: someone here in the studio', () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u1')
     const landed = await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     return landed
   }
@@ -390,7 +391,7 @@ describe('one code: someone here in the studio', () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u5')
     const landed = await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     await server.publish({ joiners: [SAM] })
     expect($('[data-person="u7"]').getAttribute('aria-pressed')).toBe('true')
@@ -649,7 +650,7 @@ describe('safety: nothing from the channel reaches the machine', () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u1')
     const landed = await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     return landed
   }

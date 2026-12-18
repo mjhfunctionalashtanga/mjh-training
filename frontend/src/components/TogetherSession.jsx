@@ -387,7 +387,7 @@ export function joinConsent(where, hostName) {
  * `account`: false with no server account (an unpaired phone): "Needs an account" instead. Anyone
  * signed in may start a session (owner, 2026-12-12; api/together.js mayHost).
  */
-export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true, codeShown = true }) {
+export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true, codeShown = true, startShown = true }) {
   const [code, setCode] = useState('')
   const [peek, setPeek] = useState(null)
   const [where, setWhere] = useState(null)
@@ -409,9 +409,10 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, a
   // One button, one code (owner, 2026-12-11): people here in the studio and people at home join with it.
   if (!tg.joined) return <Section title={t('Live session')} footer={t('Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.')}>
     <div className="vt-pad" data-together-setup>
-      <div className="vt-row">
+      {/* While setting up, the trainer's join card has the one start button (components/JoinQrCard.jsx). */}
+      {startShown && <div className="vt-row">
         <Button size="small" variant="primary" onClick={() => tg.start()} data-together-start-session>{t('Start a session')}</Button>
-      </div>
+      </div>}
       <div className="vt-row">
         <input className="tg-code-in" value={code} onChange={e => { setCode(e.target.value); setPeek(null) }} placeholder={t('Code')} aria-label={t('Code')}
           autoCapitalize="characters" autoComplete="off" maxLength={8} data-together-code />
