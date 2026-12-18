@@ -12,8 +12,10 @@ import { Segmented, Button } from './ui.jsx'
 import Icon from './Icon.jsx'
 import TrainerPhotos from './TrainerPhotos.jsx'
 import { isoRun } from '../lib/bidi.js'
+import Progress from './Progress.jsx'
+import { fromProjection, plannedDays } from '../lib/progress.js'
 
-const TAB_CATS = { overview: ['metrics', 'bodyweight'], workouts: ['workouts'], plan: ['plans'], body: ['bodyweight', 'measurements'], notes: ['notes'] }
+const TAB_CATS = { overview: ['metrics', 'bodyweight'], progress: ['metrics', 'workouts', 'plans', 'bodyweight'], workouts: ['workouts'], plan: ['plans'], body: ['bodyweight', 'measurements'], notes: ['notes'] }
 
 export function Avatar({ id, name, size = 40 }) {
   return <span className="tr-av" style={{ '--tint': tintOf(id), width: size, height: size, fontSize: Math.round(size * 0.38) }} aria-hidden="true">{initials(name)}</span>
@@ -250,20 +252,39 @@ function Activity({ d }) {
 }
 
 /**
+ * The Progress tab: charts from what they share, each figure on its own category. Lifts, weeks and
+ * records need workouts; the streak comes from key numbers (never worked out when those are off);
+ * the planned days from plans (else the key numbers' week); body weight from body weight.
+ * `onRange` loads older workouts when the range widens (the trainer screen); the member's preview
+ * and a gym lead show what the projection already holds.
+ */
+function ProgressPane({ d, onRange, loading }) {
+  const shared = new Set(d.shared || [])
+  const sessions = useMemo(() => (shared.has('workouts') ? fromProjection(d.workouts?.list) : []), [d.workouts])
+  const planned = (shared.has('plans') && plannedDays(d.plans?.week)) || (shared.has('metrics') && d.metrics?.week?.planned) || null
+  const streak = shared.has('metrics') ? (d.metrics?.streak ?? 0) : false
+  const bw = shared.has('bodyweight') ? (d.bodyweight?.entries || []).map(e => ({ d: e.d, w: e.w })) : null
+  return <Progress name={d.member?.name || ''} sessions={sessions} unit={d.unit} planned={planned} streak={streak} bodyweight={bw}
+    nameOf={id => exName(id, d.customEx)} noWorkouts={!shared.has('workouts')} onRange={onRange} loading={loading}
+    partial={!!(shared.has('workouts') && d.workouts?.next)} today={d.today || todayISO()} />
+}
+
+/**
  * `d` is a projection (GET /api/trainer/member or /api/sharing/preview). The handlers are optional:
  * without them the view is read-only (the member's preview, a gym lead).
  */
-export default function TrainerMember({ d, onBack, onComment, onEdit, onLog, onAssign, onSendProgramme, onWeigh, onMeasure, onRemoveRoutine, onDisconnect, onMore, more, preview = false }) {
+export default function TrainerMember({ d, onProgressRange, progressLoading = false, initialTab = 'overview', onBack, onComment, onEdit, onLog, onAssign, onSendProgramme, onWeigh, onMeasure, onRemoveRoutine, onDisconnect, onMore, more, preview = false }) {
   const shared = useMemo(() => new Set(d.shared || []), [d])
   const tabs = useMemo(() => [
     { value: 'overview', label: t('Overview') },
+    (shared.has('workouts') || shared.has('metrics') || shared.has('bodyweight')) && { value: 'progress', label: t('Progress') },
     shared.has('workouts') && { value: 'workouts', label: t('Workouts') },
     shared.has('plans') && { value: 'plan', label: t('Plan') },
     (shared.has('bodyweight') || shared.has('measurements')) && { value: 'body', label: t('Body') },
     shared.has('notes') && { value: 'notes', label: t('Notes') },
     !preview && { value: 'activity', label: t('You') },
   ].filter(Boolean), [shared, preview])
-  const [tab, setTab] = useState('overview')
+  const [tab, setTab] = useState(initialTab)
   useEffect(() => { if (!tabs.some(x => x.value === tab)) setTab('overview') }, [tabs])
   // The coach's log switch (workoutlog) is a permission, not something to look at: not listed here.
   const notShared = CATEGORY_IDS.filter(c => !shared.has(c) && c !== 'workoutlog')
@@ -278,9 +299,10 @@ export default function TrainerMember({ d, onBack, onComment, onEdit, onLog, onA
         <div className="sub">{preview ? t('This is exactly what they see.') : gym ? t('At {0}', gym.name) : t('Private client')}</div>
       </div>
     </div>
-    {tabs.length > 1 && <Segmented className="tr-tabs" options={tabs} value={tab} onChange={setTab} />}
+    {tabs.length > 1 && <Segmented className={'tr-tabs' + (tabs.length > 5 ? ' seg-scroll' : '')} options={tabs} value={tab} onChange={setTab} />}
     <div className="tr-pane" key={tab}>
       {tab === 'overview' && <Overview d={d} />}
+      {tab === 'progress' && <ProgressPane d={d} onRange={onProgressRange} loading={progressLoading} />}
       {tab === 'workouts' && <Workouts d={d} onComment={onComment} onEdit={onEdit} onLog={onLog} onMore={onMore} more={more} levels={levels} />}
       {tab === 'plan' && d.plans && <Plan d={d} onAssign={onAssign} onSendProgramme={onSendProgramme} onRemove={onRemoveRoutine} levels={levels} />}
       {tab === 'body' && <Body d={d} onWeigh={onWeigh} onMeasure={onMeasure} levels={levels} />}

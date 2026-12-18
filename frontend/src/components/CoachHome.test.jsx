@@ -345,3 +345,76 @@ describe('Coach settings: the gear on Coach mode', () => {
     expect(navTo).toHaveBeenCalledWith('/vitruvian')
   })
 })
+
+// Coaching's search (owner 2026-12-18: "Type their name, it pulls up their routines and stuff
+// immediately"): one field at the top for people and routines; the Members sheet's own filter.
+describe('searching people and routines from Coaching', () => {
+  const type = async (el, v) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    await act(async () => { set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) })
+    await drawSheets()
+  }
+  const roster = [
+    { id: 'p1', name: 'Sam Rivera', kind: 'member', place: null, days: { [todayDay]: 'sb' } },
+    { id: 'p2', name: 'Alex Moreno', kind: 'member', place: null, days: {} },
+  ]
+  const kept = { p1: [
+    { d: '2026-12-01', unit: 'kg', entries: [{ id: '0025', sets: [{ sid: 'a', w: 40, r: 8, done: true }] }] },
+    { d: '2026-12-08', unit: 'kg', entries: [{ id: '0025', sets: [{ sid: 'b', w: 42.5, r: 8, done: true }] }] },
+  ] }
+
+  it('a full name in any order opens that person in place: next day, last session, their routines with Start', async () => {
+    // On the roster as "Sam" (their routines are "Sam · …"), in their own app as "Sam Rivera": found by either, once.
+    setS({ coachPeople: [{ ...roster[0], name: 'Sam', uid: 'u9' }, roster[1]], coachLog: kept })
+    useStore.setState({ config: { trainers: { on: true, roles: { trainer: true } } } })
+    getMembers.mockResolvedValue({ members: [{ member: { id: 'u9', name: 'Sam Rivera' }, summary: { streak: 3, lastWorkout: '2026-12-10' } }, { member: { id: 'u7', name: 'Jordan Lee' }, summary: {} }] })
+    await mount()
+    expect($('[data-home-search-field]')).not.toBeNull()
+    expect($('[data-week-strip]')).not.toBeNull()
+    await type($('[data-home-search-field]'), 'rivera sam')
+    await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+    expect($('[data-week-strip]')).toBeNull()                         // the results are the page while it holds text
+    expect($$('[data-person-hit]').map(c => c.getAttribute('data-person-hit'))).toEqual(['p1'])
+    const card = $('[data-person-hit="p1"]')
+    expect(card.querySelector('[aria-expanded="true"]')).not.toBeNull()
+    expect(card.textContent).toContain('Sam Rivera')                  // the account's name under the roster's
+    expect(card.textContent).toContain('Today')
+    expect(card.textContent).toContain('3 wk')
+    expect($$('[data-person-routine]').map(b => b.getAttribute('data-person-routine'))).toEqual(['sb', 'sa', 'sh'])
+    await click($('[data-person-start="sb"]'))
+    expect(startOrPreview).toHaveBeenCalledWith(['sb'], { preview: false })
+  })
+
+  it('finds routines by name too, and says so when nothing answers', async () => {
+    setS({ coachPeople: roster })
+    await mount()
+    await type($('[data-home-search-field]'), 'squat')
+    expect($('[data-search-people]')).toBeNull()
+    expect($$('[data-search-routine]').map(b => b.getAttribute('data-search-routine'))).toContain('me')
+    await type($('[data-home-search-field]'), 'zzz')
+    expect($('[data-search-none]')).not.toBeNull()
+    await act(async () => $('[data-home-search-field]').parentElement.querySelector('.clear').click())
+    expect($('[data-week-strip]')).not.toBeNull()
+  })
+
+  it('opens a person’s Progress from their card, from the sets kept for them', async () => {
+    setS({ coachPeople: roster, coachLog: kept })
+    await mount()
+    await type($('[data-home-search-field]'), 'sam riv')
+    await click($('[data-person-progress]'))
+    expect($('[data-progress-sheet="p1"]')).not.toBeNull()
+    expect($('[data-pg-hero]').textContent).toContain('+2.5')
+  })
+
+  it('the Members sheet filters as you type, accents and case aside', async () => {
+    setS({ coachPeople: [...roster, { id: 'p3', name: 'José Núñez', kind: 'member', place: null, days: {} }] })
+    await mount()
+    await click($('[data-coach-settings]'))
+    await click($('[data-coach-members] button'))
+    await type($('[data-members-search]'), 'jose')
+    expect($('[data-members-sheet]').textContent).toContain('José Núñez')
+    expect($('[data-members-sheet]').textContent).not.toContain('Sam Rivera')
+    await type($('[data-members-search]'), 'nobody')
+    expect($('[data-members-none]')).not.toBeNull()
+  })
+})

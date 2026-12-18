@@ -163,7 +163,7 @@ export function calendarSVG(days, ws, { cell = 13, gap = 3 } = {}) {
   return `<svg class="cal" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img">${rows}${cells}</svg>`
 }
 
-const CHART_CSS = `
+export const CHART_CSS = `
   svg.chart { display: block; overflow: visible; }
   svg .g { stroke: #e9ebf0; stroke-width: 1; }
   svg .g.base { stroke: #c9cdd6; }

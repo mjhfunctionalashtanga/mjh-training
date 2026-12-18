@@ -169,3 +169,25 @@ A gear at the top of Coach mode's Home (and a "Coach settings" row under Find a 
   B left, B right; "Alternate by side" is A left, B left, A right, B right. Read it with
   `sidesModeOf` in `frontend/src/lib/sides-mode.ts`. One plain synced setting, like the roster
   (test: `sides-mode.test.js`).
+
+## Search and Progress (2026-12-18)
+
+- **One search at the top of Coaching** (`HomeSearch` → `SearchResults` in `CoachHome.jsx`):
+  people first, then routines. People come from the roster and, for a trainer, the accounts
+  connected to them (`getMembers()`, fetched once on the first search, kept five minutes in
+  memory), one entry per person (a roster member linked by `uid` is not listed twice). Matching
+  is `lib/people-search.js`: every word typed starts a name word, any order, accents and case
+  ignored; two letters or more also match inside a word, ranked lower. The first person found
+  opens in place: next day, last workout, a small line of their most trained lift, their
+  routines with Start (and Train together on machine routines), Progress, and their page.
+  Routines under a person found are not listed again below. The Members sheet has its own
+  filter field with the same matcher, and so does the trainer dashboard (its search field had
+  been passed the event, not the text: fixed).
+- **Progress** (`components/Progress.jsx`, logic in `lib/progress.js`, report in
+  `lib/progress-print.js`): a tab on the trainer dashboard's member page, and a sheet from
+  a roster member's card or sheet. Range 4 weeks / 12 weeks / 6 months / all; headline lift;
+  sessions against plan, streak, records; each lift's top set or estimated 1RM line; sessions
+  or volume per week with the planned line; records; body weight. Every figure only from a
+  category the member shares. Machine lifts are per cable for roster members (kept sets carry
+  the Vitruvian mark); the member projection drops that mark, so a member's machine sets show
+  as logged. Wider ranges page older workouts in, 100 at a time, at most five pages.

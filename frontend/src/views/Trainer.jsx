@@ -13,6 +13,7 @@ import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { fmtDaysAgo, todayISO } from '../lib/format.js'
 import { categoryLabel } from '../lib/sharing-api.js'
+import { matchesName } from '../lib/people-search.js'
 import {
   getOverview, getMembers, getMember, getGym, sendOps, answerRequest, dropMember, setGymTrainer,
   sortMembers, trainerError, trainerRoles, showsDashboard,
@@ -130,7 +131,7 @@ function MemberList({ list, overview, reload, selected, setSelected, openMember,
     </div>
     <Requests overview={overview} reload={reload} />
     {n > 0 && <>
-      <SearchField value={query} onChange={setQuery} onClear={() => setQuery('')} placeholder={t('Search members')} aria-label={t('Search members')} />
+      <SearchField value={query} onChange={e => setQuery(e.target.value)} onClear={() => setQuery('')} placeholder={t('Search members')} aria-label={t('Search members')} />
       <div className="tr-controls">
         <div className="tr-chips" role="group" aria-label={t('Filter')}>
           {[{ value: 'all', label: t('All') }, { value: 'attention', label: t('Needs you') }, { value: 'pr', label: t('PRs') }, { value: 'inactive', label: t('Quiet') }].map(o =>
@@ -172,7 +173,7 @@ function GymView({ gymId, openMember }) {
   if (!g) return <p className="muted small tr-pad">{t('Loading…')}</p>
   const today = g.today || todayISO()
   const members = g.members.filter(m => (trainer === 'all' || (trainer === 'none' ? !m.trainers.length : m.trainers.some(x => x.id === trainer)))
-    && (!who.trim() || m.member.name.toLowerCase().includes(who.trim().toLowerCase())))
+    && matchesName(m.member.name, who))
   const addTrainer = () => setGymTrainer(gymId, add.trim(), true).then(r => { toast(t('{0} trains here now', r.trainer.name)); setAdd(''); load() }).catch(e => toast(trainerError(e)))
   const remove = tr => confirmSheet({
     title: t('Take {0} off {1}?', tr.name, g.gym.name),
@@ -197,7 +198,7 @@ function GymView({ gymId, openMember }) {
         <Button size="sm" variant="tinted" disabled={!add.trim()} onClick={addTrainer}>{t('Add')}</Button>
       </div>
     </Section>
-    <SearchField value={who} onChange={setWho} onClear={() => setWho('')} placeholder={t('Search members')} aria-label={t('Search members')} />
+    <SearchField value={who} onChange={e => setWho(e.target.value)} onClear={() => setWho('')} placeholder={t('Search members')} aria-label={t('Search members')} />
     {g.trainers.length > 0 && <div className="tr-chips" role="group" aria-label={t('Filter by trainer')}>
       {[{ id: 'all', name: t('All') }, ...g.trainers, { id: 'none', name: t('No trainer') }].map(x =>
         <button key={x.id} className={'chip nocap' + (trainer === x.id ? ' on' : '')} aria-pressed={trainer === x.id} onClick={() => setTrainer(x.id)}>{x.name}</button>)}
@@ -229,6 +230,7 @@ function Detail({ id, entry, onBack, reloadList }) {
   const [d, setD] = useState(null)
   const [err, setErr] = useState(null)
   const [more, setMore] = useState(false)
+  const [widening, setWidening] = useState(false)
   const load = () => getMember(id).then(r => { setD(r); setErr(null) }).catch(e => setErr(trainerError(e)))
   useEffect(() => { setD(null); setErr(null); load() }, [id])
   if (err) return <div className="tr-detail"><p className="tr-empty" role="alert">{err}</p>{onBack && <Button onClick={onBack}>{t('Back')}</Button>}</div>
@@ -238,6 +240,13 @@ function Detail({ id, entry, onBack, reloadList }) {
   const levels = d.levels || {}
   const asMember = { member, levels }
   const writable = c => levels[c] === 'suggest' || levels[c] === 'apply'
+  // The Progress tab's wider ranges: older workouts, 100 a page, while the range reaches past them (5 pages at most).
+  const widen = key => {
+    if (!d.workouts?.next || key === '4w' || widening || (d._pages || 0) >= 5) return
+    setWidening(true)
+    getMember(id, d.workouts.next, 100).then(r => setD(x => ({ ...x, _pages: (x._pages || 0) + 1, workouts: { list: [...x.workouts.list, ...(r.workouts?.list || [])], next: r.workouts?.next || null } })))
+      .catch(e => toast(trainerError(e))).finally(() => setWidening(false))
+  }
   const older = () => { setMore(true); getMember(id, d.workouts.next).then(r => setD(x => ({ ...x, workouts: { list: [...x.workouts.list, ...r.workouts.list], next: r.workouts.next } }))).catch(e => toast(trainerError(e))).finally(() => setMore(false)) }
   const removeRoutine = r => confirmSheet({
     title: t('Remove {0}?', r.name), message: levels.plans === 'apply' ? t('{0} can undo it from their side.', member.name) : t('{0} gets it as a suggestion.', member.name),
@@ -249,7 +258,7 @@ function Detail({ id, entry, onBack, reloadList }) {
     confirmText: t('Disconnect'), danger: true,
     onConfirm: () => dropMember(mine.id).then(() => { toast(t('Disconnected')); reloadList(); nav('/trainer', { replace: true }) }).catch(e => toast(trainerError(e))),
   })
-  return <TrainerMember d={d} onBack={onBack} more={more}
+  return <TrainerMember d={d} onBack={onBack} more={more} onProgressRange={widen} progressLoading={widening}
     onMore={older}
     onComment={levels.workouts !== 'off' && mine ? w => openSheet(close => <CommentSheet member={member} workout={w} close={close} done={load} />) : null}
     onAssign={writable('plans') && mine ? () => openSheet(close => <AssignSheet members={[asMember]} close={close} done={load} />) : null}

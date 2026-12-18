@@ -5,6 +5,7 @@ import { api, apiBlob } from './api.js'
 import { t } from './i18n.js'
 import { todayISO, exerciseNameText, DAYN } from './format.js'
 import { exOr } from './exercises.js'
+import { matchesName } from './people-search.js'
 
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) })
 const q = o => Object.entries(o).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
@@ -18,7 +19,8 @@ export const getOverview = () => api('/api/trainer')
 export const getMembers = () => api('/api/trainer/members?' + q({ today: todayISO() }))
 /** One progress photo of a member, as a Blob (the server checks the photos grant for each file). */
 export const photoBlob = (memberId, hash) => apiBlob('/api/trainer/member/photo?' + q({ id: memberId, hash }), { expectSize: 25 * 1048576 })
-export const getMember = (id, before) => api('/api/trainer/member?' + q({ id, before, today: todayISO() }))
+/** One member's projection; `limit` workouts a page (the server's default 20, at most 100), older ones by `before`. */
+export const getMember = (id, before, limit) => api('/api/trainer/member?' + q({ id, before, limit, today: todayISO() }))
 export const sendOps = (memberId, ops, message) => post('/api/trainer/ops', { memberId, ops, message })
 export const assignRoutine = ({ memberIds, routineId, day, message, replace }) => post('/api/trainer/assign', { memberIds, routineId, day, message, ...(replace ? { replace: true } : {}) })
 /** "Send a programme": one of my programmes and copies of its routines; it lands not started. */
@@ -71,8 +73,8 @@ export const attentionOf = m => (m.paused ? -1 : (m.summary?.flags || []).reduce
 
 /** The list as the search field and the sort menu say. Paused connections always sink. */
 export function sortMembers(list, sort = 'attention', query = '', filter = 'all') {
-  const needle = String(query || '').trim().toLowerCase()
-  const hit = m => !needle || String(m.member?.name || '').toLowerCase().includes(needle)
+  // The same name matching as Coach mode's search (lib/people-search.js): any word order, accents ignored.
+  const hit = m => matchesName(m.member?.name, query)
   const has = (m, k) => (m.summary?.flags || []).some(f => f.kind === k)
   const keep = m => filter === 'all' ? true
     : filter === 'attention' ? attentionOf(m) > 0

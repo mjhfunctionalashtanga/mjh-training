@@ -11,7 +11,7 @@
 // The roster is the coach's own (S.coachPeople, lib/coach-roster.js): it works for a client with no
 // account, whose routines live on the coach's account as "Sam · …". A member connected to the
 // coach can also get the week in their own app (POST /api/trainer/assign with the weekday), on a tap.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
@@ -24,13 +24,16 @@ import {
 } from '../lib/coach-roster.js'
 import { recentRows, setsText, movePlan, withoutSets, cleanCoachLog } from '../lib/coach-log.js'
 import { exOr } from '../lib/exercises.js'
-import { ownOnly } from '../lib/routine-finder.js'
+import { ownOnly, filterItems } from '../lib/routine-finder.js'
 import { isMachineSlot } from '../lib/routine-tags.js'
 import { handToTrainer } from '../lib/trainer-handoff.js'
-import { assignRoutine, getMembers, trainerRoles, logWorkoutFor } from '../lib/trainer-api.js'
+import { assignRoutine, getMembers, getMember, trainerRoles, logWorkoutFor, exName, initials, tintOf } from '../lib/trainer-api.js'
+import { searchPeople, matchesName } from '../lib/people-search.js'
+import { fromCoachLog, fromProjection, mergeSessions, plannedDays, liftsOf } from '../lib/progress.js'
+import Progress from './Progress.jsx'
 import { startOrPreview } from './StartSheets.jsx'
-import { Button, Row, Section, Segmented, TextField } from './ui.jsx'
-import { RoutineFinder, useCatalogue, WHERE_LABEL } from './RoutineFinder.jsx'
+import { Button, Row, Section, Segmented, TextField, SearchField } from './ui.jsx'
+import { RoutineFinder, useCatalogue, WHERE_LABEL, tagLine } from './RoutineFinder.jsx'
 import { previewRoutine, RoutinePreview } from './RoutinePreview.jsx'
 import CardHead from './CardHead.jsx'
 import { useAppMode } from './app-mode.js'
@@ -125,12 +128,18 @@ export function CoachHome({ vitruvian = false }) {
   const suggested = members.length ? [] : suggestedPeople(S.routines, roster, { ownName: user?.name || '' })
   const anyone = rows.some(r => r.entries.length)
   const settings = () => openCoachSettings({ onMembers: () => openMembers(vitruvian) })
+  const [q, setQ] = useState('')
   return <div data-coach-home>
     <style>{COACH_CSS}</style>
     {/* Coach settings (components/CoachSettings.jsx): add a client, Members, the trainer dashboard, coaching defaults. */}
-    <div className="cm-bar">
+    {/* One field for people and routines, right at the top (owner 2026-12-18: "Type their name, it
+        pulls up their routines and stuff immediately"). While it holds text, its results are the page. */}
+    <div className="cm-top">
+      <SearchField value={q} onChange={e => setQ(e.target.value)} onClear={() => setQ('')} placeholder={t('Search people and routines')} aria-label={t('Search people and routines')}
+        enterKeyHint="search" autoCorrect="off" autoCapitalize="words" spellCheck={false} data-home-search-field />
       <button type="button" className="iconbtn" onClick={settings} aria-label={t('Coach settings')} data-coach-settings><Icon name="gear" /></button>
     </div>
+    {q.trim() ? <SearchResults q={q} roster={roster} routines={S.routines} vitruvian={vitruvian} today={today} /> : <>
     <div className="card" data-week-strip>
       <CardHead icon="calendar" tint="var(--acc)" title={t('This week')} />
       {anyone ? <div className="list cm-week">
@@ -162,6 +171,147 @@ export function CoachHome({ vitruvian = false }) {
       <Row icon="magnifier" title={t('Find a routine')} accessory="chevron" onClick={() => openBrowse('coach', vitruvian)} />
       <Row icon="gear" title={t('Coach settings')} accessory="chevron" onClick={settings} />
     </Section>
+    </>}
+  </div>
+}
+
+// The accounts connected to you (the trainer dashboard's list), fetched once when a search first
+// needs them and kept for a few minutes in this screen's memory only (lib/trainer-api.js's rule).
+let accountsCache = null
+function useAccounts(want) {
+  const config = useStore(s => s.config)
+  const trainer = trainerRoles(config).trainer
+  const [list, setList] = useState(() => (accountsCache && Date.now() - accountsCache.at < 5 * 60000 ? accountsCache.list : null))
+  useEffect(() => {
+    if (!want || !trainer || list) return undefined
+    let live = true
+    getMembers().then(r => { const l = (r?.members || []).filter(m => m?.member?.id); accountsCache = { at: Date.now(), list: l }; if (live) setList(l) }).catch(() => { if (live) setList([]) })
+    return () => { live = false }
+  }, [want, trainer, list])
+  return list || []
+}
+
+/**
+ * A member's routines: on one of their days (the next one from `today` first), then the others
+ * named for them.
+ */
+export function theirRoutines(routines, p, today = todayISO()) {
+  const d0 = new Date(today + 'T12:00:00').getDay()
+  const dayIds = Object.keys(p.days || {}).map(Number).sort((a, b) => ((a - d0 + 7) % 7) - ((b - d0 + 7) % 7)).map(d => String(p.days[d]))
+  const all = routines || []
+  return dayIds.map(id => all.find(r => r && String(r.id) === id)).filter(Boolean)
+    .concat(p.kind === 'member' ? routinesOf(all, p.name) : [])
+    .filter((r, i, a) => a.findIndex(x => x.id === r.id) === i)
+}
+
+/** Their next training day from today: "Today · Upper", "Thu · Lower", or null. */
+function nextDay(p, today) {
+  const d0 = new Date(today + 'T12:00:00').getDay()
+  for (let i = 0; i < 7; i++) {
+    const d = (d0 + i) % 7
+    if (p.days?.[d]) return { day: d, i, id: String(p.days[d]) }
+  }
+  return null
+}
+
+/** A tiny line of their most trained lift's top sets (kept sets), the newest eight sessions. */
+function Spark({ sessions }) {
+  const lift = useMemo(() => liftsOf(sessions, null).find(l => l.points.filter(x => x.top > 0).length > 1), [sessions])
+  if (!lift) return null
+  const pts = lift.points.filter(x => x.top > 0).slice(-8).map(x => x.top)
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1
+  const d = pts.map((v, i) => `${(i / (pts.length - 1) * 60 + 2).toFixed(1)},${(18 - (v - lo) / span * 14).toFixed(1)}`).join(' ')
+  return <svg className="cm-spark" viewBox="0 0 64 20" aria-hidden="true"><polyline points={d} /></svg>
+}
+
+/**
+ * A person found by the search: a row that opens in place. Open: their next day and last session,
+ * a small line of their most trained lift, their routines (a tap previews; Start and Train together
+ * right on the row), and their full page (Progress, days, account). An account not on your roster:
+ * what the dashboard says about them, and a way to it.
+ */
+function PersonCard({ hit, open, onToggle, vitruvian, today }) {
+  const S = useStore(s => s.S)
+  const p = hit.person
+  const summary = hit.account?.summary || null
+  const kept = useMemo(() => (p ? fromCoachLog(cleanCoachLog(S.coachLog)[p.id] || [], S.unit === 'lb' ? 'lb' : 'kg') : []), [S.coachLog, p?.id])
+  const rts = p ? theirRoutines(S.routines, p, today) : []
+  const next = p ? nextDay(p, today) : null
+  const nextRt = next ? (S.routines || []).find(r => r && String(r.id) === next.id) : null
+  const lastKept = kept.length ? kept[kept.length - 1].d : null
+  const last = [lastKept, summary?.lastWorkout].filter(Boolean).sort().pop() || null
+  const sub = !p ? t('Connected account') : p.kind === 'class' ? t('Class')
+    : hit.account && hit.account.member.name !== p.name ? hit.account.member.name : p.uid ? t('Connected account') : t('Member')
+  const start = rt => leaveTo(() => startOrPreview([rt.id], { preview: false }))
+  const together = rt => leaveTo(() => { handToTrainer({ routineId: rt.id, person: { name: p.name, uid: p.uid }, withMe: true }); nav('/vitruvian') })
+  const full = () => (p ? openPerson(p.id, vitruvian) : (ui().closeAll(), nav('/trainer/m/' + encodeURIComponent(hit.id))))
+  return <div className={'cm-pcard' + (open ? ' open' : '')} data-person-hit={hit.id}>
+    <button type="button" className="cm-phead" onClick={onToggle} aria-expanded={open}>
+      <span className="cm-av" style={{ '--tint': tintOf(hit.id) }} aria-hidden="true">{initials(hit.name)}</span>
+      <span className="cm-pname"><span className="tt">{hit.name}</span><span className="ss">{sub}</span></span>
+      <Icon name={open ? 'chevronUp' : 'chevronDown'} className="chev" />
+    </button>
+    {open && <div className="cm-pbody">
+      <div className="cm-glance">
+        {next && <div className="cm-g"><span className="cm-gl">{t('Next')}</span><span className="cm-gv">{next.i === 0 ? t('Today') : t(DAY_SHORT[next.day])}{nextRt ? ` · ${shortTitle(nextRt.name, p.name)}` : ''}</span></div>}
+        <div className="cm-g"><span className="cm-gl">{t('Last workout')}</span><span className="cm-gv">{last ? fmtDate(last) : t('Not yet')}</span></div>
+        {summary?.streak != null && <div className="cm-g"><span className="cm-gl">{t('Streak')}</span><span className="cm-gv">{t('{0} wk', summary.streak)}</span></div>}
+        <Spark sessions={kept} />
+      </div>
+      {rts.length > 0 && <div className="list cm-prts" data-person-routines>
+        {rts.map(rt => {
+          const machine = vitruvian && (rt.ex || []).some(isMachineSlot)
+          return <div key={rt.id} className="item cm-prt">
+            <button type="button" className="grow item-open cm-prt-open" onClick={() => openPreview(rt, { vitruvian, person: p.kind === 'member' ? p : null })} data-person-routine={rt.id}>
+              <span className="tt">{shortTitle(rt.name, p.name)}</span>
+            </button>
+            {machine && p.kind === 'member' && <button type="button" className="cm-act" onClick={() => together(rt)} aria-label={t('Train together with {0}', p.name)} data-person-together={rt.id}><Icon name="personCircle" /></button>}
+            <button type="button" className="cm-act go" onClick={() => start(rt)} aria-label={t('Start workout')} data-person-start={rt.id}><Icon name="play" /></button>
+          </div>
+        })}
+      </div>}
+      {p && !rts.length && <p className="sub cm-none">{t('No routines named for them yet.')}</p>}
+      <div className="cm-plinks">
+        {p?.kind === 'member' && <Button size="sm" variant="tinted" icon="chartLine" onClick={() => openProgress(p, null)} data-person-progress>{t('Progress')}</Button>}
+        <Button size="sm" variant="plain" trailingIcon="chevronRight" onClick={full} data-person-open>{p ? t('Open {0}', p.name) : t('Open in the dashboard')}</Button>
+      </div>
+    </div>}
+  </div>
+}
+
+/**
+ * The results of Coaching's search: the people you coach whose name answers it (the roster and
+ * the accounts connected to you, once each), the first one open in place, then the routines Find a
+ * routine would list. All of it from what is on this device; the accounts list is fetched once.
+ */
+function SearchResults({ q, roster, routines, vitruvian, today }) {
+  const accounts = useAccounts(true)
+  const all = useCatalogue(routines, { coach: true, people: memberNames(roster) })
+  const people = searchPeople({ roster, accounts, query: q, limit: 8 })
+  const [openId, setOpenId] = useState(undefined)
+  const firstId = people[0] ? people[0].kind + people[0].id : null
+  const isOpen = h => (openId === undefined ? h.kind + h.id === firstId : openId === h.kind + h.id)
+  useEffect(() => { setOpenId(undefined) }, [q])
+  // Routines already under a person found are not listed again below.
+  const under = new Set(people.filter(h => h.person).flatMap(h => theirRoutines(routines, h.person, today).map(r => String(r.id))))
+  const found = filterItems(all, q).filter(it => !under.has(String(it.id)))
+  const shown = found.slice(0, 8)
+  const personOf = it => (it.person ? roster.find(p => p.name.toLowerCase() === it.person.toLowerCase()) || { name: it.person } : null)
+  return <div className="cm-results" aria-live="polite" data-search-results>
+    {people.length > 0 && <section data-search-people>
+      <h4 className="sec">{t('Members')}</h4>
+      {people.map(h => <PersonCard key={h.kind + h.id} hit={h} vitruvian={vitruvian} today={today} open={isOpen(h)}
+        onToggle={() => setOpenId(isOpen(h) ? null : h.kind + h.id)} />)}
+    </section>}
+    {shown.length > 0 && <section data-search-routines>
+      <h4 className="sec">{t('Routines')}</h4>
+      <div className="list">{shown.map(it => <button key={it.id} type="button" className="item rf-item" onClick={() => openPreview(it.rt, { vitruvian, person: personOf(it) })} data-search-routine={it.id}>
+        <span className="grow item-open"><span className="tt">{it.name}</span><span className="ss">{tagLine(it.tags)}</span></span>
+        <Icon name="chevronRight" className="chev" />
+      </button>)}</div>
+      {found.length > shown.length && <Button size="sm" variant="ghost" onClick={() => openBrowse('coach', vitruvian)} data-search-all>{t('Show all {0}', found.length)}</Button>}
+    </section>}
+    {!people.length && !shown.length && <div className="cm-nothing" data-search-none><Icon name="magnifier" /><p>{t('No one by that name, and no routine either.')}</p></div>}
   </div>
 }
 
@@ -197,13 +347,23 @@ function MembersSheet({ vitruvian = false }) {
   const daysOf = p => Object.keys(p.days).map(Number).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
     .map(d => { const rt = (S.routines || []).find(r => r && String(r.id) === p.days[d]); return rt ? `${t(DAY_SHORT[d])} ${shortTitle(rt.name, p.name)}` : null }).filter(Boolean).join(' · ')
   const add = kind => ui().openSheet(close => <NameSheet kind={kind} close={close} />)
-  const list = kind => roster.filter(p => p.kind === kind).map(p => <Row key={p.id} icon={kind === 'class' ? 'personCircle' : 'person'} title={p.name}
+  const [q, setQ] = useState('')
+  const hits = kind => roster.filter(p => p.kind === kind && matchesName(p.name, q))
+  const list = kind => hits(kind).map(p => <Row key={p.id} icon={kind === 'class' ? 'personCircle' : 'person'} title={p.name}
     subtitle={daysOf(p) || t('No days yet')} accessory="chevron" onClick={() => openPerson(p.id, vitruvian)} />)
   return <div data-members-sheet>
     <h3 style={{ marginBottom: 10 }}>{t('Members')}</h3>
-    {suggested.length > 0 && <SuggestBox names={suggested.map(s => s.name)} />}
-    <Section title={t('Members')}>{list('member')}<Row icon="plus" title={t('Add a member')} onClick={() => add('member')} /></Section>
-    <Section title={t('Classes')}>{list('class')}<Row icon="plus" title={t('Add a class')} onClick={() => add('class')} /></Section>
+    {roster.length > 0 && <div className="cm-sticky"><SearchField value={q} onChange={e => setQ(e.target.value)} onClear={() => setQ('')} placeholder={t('Search members')} aria-label={t('Search members')}
+      autoCorrect="off" autoCapitalize="words" spellCheck={false} data-members-search /></div>}
+    {q.trim() ? <>
+      {hits('member').length > 0 && <Section title={t('Members')}>{list('member')}</Section>}
+      {hits('class').length > 0 && <Section title={t('Classes')}>{list('class')}</Section>}
+      {!hits('member').length && !hits('class').length && <p className="sub cm-none" data-members-none>{t('No one by that name')}</p>}
+    </> : <>
+      {suggested.length > 0 && <SuggestBox names={suggested.map(s => s.name)} />}
+      <Section title={t('Members')}>{list('member')}<Row icon="plus" title={t('Add a member')} onClick={() => add('member')} /></Section>
+      <Section title={t('Classes')}>{list('class')}<Row icon="plus" title={t('Add a class')} onClick={() => add('class')} /></Section>
+    </>}
   </div>
 }
 export const openMembers = (vitruvian = false) => ui().openSheet(() => <MembersSheet vitruvian={vitruvian} />)
@@ -241,10 +401,7 @@ function PersonSheet({ id, close, vitruvian = false }) {
     return () => { live = false }
   }, [trainer])
   if (!p) return null
-  const dayIds = new Set(Object.values(p.days).map(String))
-  const theirs = (p.kind === 'member' ? routinesOf(S.routines, p.name) : [])
-    .concat((S.routines || []).filter(r => r && dayIds.has(String(r.id))))
-    .filter((r, i, a) => a.findIndex(x => x.id === r.id) === i)
+  const theirs = theirRoutines(S.routines, p)
   const order = Array.from({ length: 7 }, (_, i) => (weekStartOf(S) + i) % 7)
   const pickDay = day => ui().openSheet(c => <DayPickSheet person={p} day={day} close={c} />)
   const linked = p.uid ? accounts?.find(a => a.id === p.uid) : null
@@ -293,6 +450,10 @@ function PersonSheet({ id, close, vitruvian = false }) {
   }
   return <div data-person-sheet={p.id}>
     <h3 style={{ marginBottom: 4 }}>{p.name}</h3>
+    {p.kind === 'member' && <Section>
+      <Row icon="chartLine" iconTint="var(--acc)" title={t('Progress')} subtitle={progressLine(kept.length, !!linked)} accessory="chevron"
+        onClick={() => openProgress(p, linked)} />
+    </Section>}
     <Section title={t('Where')}>
       {/* Chips that wrap, never a segmented control: long words in some languages got squeezed. */}
       <div className="chips fit" style={{ padding: '4px 0' }}>
@@ -329,6 +490,51 @@ function PersonSheet({ id, close, vitruvian = false }) {
     </Section>
   </div>
 }
+const progressLine = (days, linked) => (linked ? t('Their shared workouts and the sets kept for them') : days ? t('From {0} sessions kept for them', days) : t('Nothing logged yet'))
+
+/**
+ * One member's progress (components/Progress.jsx), in a sheet: the sets kept for them on your
+ * account (S.coachLog), and for a member linked to an account their shared workouts as well
+ * (GET /api/trainer/member, in this sheet's memory only), each figure on what they share.
+ */
+function ProgressSheet({ person, linked }) {
+  const S = useStore(s => s.S)
+  const user = useStore(s => s.user)
+  const [d, setD] = useState(null)
+  const [loading, setLoading] = useState(!!linked)
+  const pages = useRef(0)
+  const unit = d?.unit || (linked?.unit === 'lb' ? 'lb' : S.unit === 'lb' ? 'lb' : 'kg')
+  useEffect(() => {
+    if (!linked) return undefined
+    let live = true
+    getMember(person.uid, null, 100).then(r => { if (live) setD(r) }).catch(() => {}).finally(() => { if (live) setLoading(false) })
+    return () => { live = false }
+  }, [linked?.id])
+  // Older workouts, a page of 100 at a time, while the range reaches past what is here (at most 5 pages).
+  const widen = key => {
+    if (!d?.workouts?.next || key === '4w' || key === '12w' || pages.current >= 5) return
+    pages.current++
+    setLoading(true)
+    getMember(person.uid, d.workouts.next, 100).then(r => setD(x => ({ ...x, workouts: { list: [...x.workouts.list, ...(r.workouts?.list || [])], next: r.workouts?.next || null } })))
+      .catch(() => {}).finally(() => setLoading(false))
+  }
+  const shared = new Set(d?.shared || [])
+  const kept = useMemo(() => fromCoachLog(cleanCoachLog(S.coachLog)[person.id] || [], unit), [S.coachLog, person.id, unit])
+  const theirs = useMemo(() => (shared.has('workouts') ? fromProjection(d.workouts?.list) : []), [d])
+  const sessions = useMemo(() => mergeSessions(theirs, kept), [theirs, kept])
+  const planned = (shared.has('plans') && plannedDays(d.plans?.week)) || plannedDays(person.days)
+  return <div data-progress-sheet={person.id}>
+    <h3 style={{ marginBottom: 12 }}>{person.name}</h3>
+    <Progress name={person.name} sessions={sessions} unit={unit} planned={planned}
+      streak={d ? (shared.has('metrics') ? d.metrics?.streak ?? 0 : false) : undefined}
+      bodyweight={shared.has('bodyweight') ? (d.bodyweight?.entries || []) : null}
+      nameOf={id => exName(id, [...(d?.customEx || []), ...(S.customEx || [])])}
+      onRange={linked ? widen : undefined} loading={loading} partial={!!d?.workouts?.next}
+      coach={user?.name || ''} note={kept.length ? t('Sets lifted as a guest are kept on your account.') : ''} />
+  </div>
+}
+export const openProgress = (person, linked = null) => ui().openSheet(() => <ProgressSheet person={person} linked={linked} />)
+
 export const openPerson = (id, vitruvian = false) => ui().openSheet(close => <PersonSheet id={id} close={close} vitruvian={vitruvian} />)
 
 /** A weekday's routine for someone: their own routines first, then the rest; or a day off. */
@@ -346,7 +552,6 @@ function DayPickSheet({ person, day, close }) {
 
 const COACH_CSS = `
 .cm-switch { margin: 0 0 12px; }
-.cm-bar { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
 .cm-week { margin-top: 4px; }
 .cm-day { padding: 6px 0; border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
 .cm-day:first-child { border-top: 0; }
@@ -355,5 +560,40 @@ const COACH_CSS = `
 .cm-day.today .cm-dname { color: var(--acc); }
 .cm-row .tt { white-space: normal; overflow-wrap: anywhere; font-size: 17px; }
 .cm-none { padding: 4px 0; }
+.cm-top { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
+.cm-top .searchf { flex: 1; min-width: 0; }
+.cm-top .iconbtn { flex: none; }
+.cm-results { display: flex; flex-direction: column; gap: 14px; }
+.cm-results .sec { margin: 0 4px 8px; }
+.cm-pcard { background: var(--surface); border-radius: var(--r-card); overflow: hidden; }
+.cm-pcard + .cm-pcard { margin-top: 8px; }
+.cm-phead { display: flex; align-items: center; width: 100%; padding: 12px 14px; background: none; border: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.cm-phead:active { background: var(--press-fill); }
+.cm-pname { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cm-pname .tt { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.cm-pname .ss { font-size: 13px; color: var(--label-2); }
+.cm-phead .chev { color: var(--label-3); }
+.cm-pbody { padding: 0 14px 12px; }
+.cm-glance { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 0 12px; border-top: var(--hair) solid var(--sep); }
+.cm-g { display: flex; flex-direction: column; min-width: 0; }
+.cm-gl { font-size: 12px; color: var(--label-2); }
+.cm-gv { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cm-spark { width: 64px; height: 22px; margin-inline-start: auto; fill: none; stroke: var(--acc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cm-prts { margin: 0 -14px; border-top: var(--hair) solid var(--sep); }
+.cm-prts.list .cm-prt { display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 14px; min-height: 52px; border-radius: 0; background: none; }
+.cm-prt + .cm-prt { border-top: var(--hair) solid var(--sep); }
+.cm-prt-open { background: none; border: 0; color: inherit; font: inherit; text-align: start; padding: 8px 0; cursor: pointer; min-width: 0; }
+.cm-prt-open .tt { font-size: 16px; overflow-wrap: anywhere; }
+.cm-act { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--label); cursor: pointer; font-size: 15px; }
+.cm-act.go { background: var(--acc); color: var(--on-acc); }
+.cm-act:active { transform: scale(var(--press-scale-sm, .96)); }
+.cm-plinks { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding-top: 10px; }
+.cm-plinks .btn { width: auto; }
+.cm-nothing { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 20px; color: var(--label-2); text-align: center; }
+.cm-nothing .icn { font-size: 28px; color: var(--label-3); }
+.cm-nothing p { margin: 0; max-width: 30ch; text-wrap: balance; }
+.cm-av { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; margin-inline-end: 12px;
+  font-size: 13px; font-weight: 650; color: var(--tint); background: color-mix(in srgb, var(--tint) 18%, transparent); }
+.cm-sticky { position: sticky; top: -1px; z-index: 2; padding: 2px 0 8px; background: var(--bg-el, var(--bg)); }
 .cm-suggest { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; margin-top: 10px; }
 `
