@@ -6594,4 +6594,13 @@ export default {
   "Too long": "অনেক বেশি",
   "Rest between sets": "সেটের মাঝে বিশ্রাম",
   "Hide timer": "টাইমার লুকান",
+  "Coach settings": "কোচ সেটিংস",
+  "Add a client": "একজন ক্লায়েন্ট যোগ করুন",
+  "A sign-up link with their plan, a QR code and a card to print.": "তাদের প্ল্যানসহ একটি সাইন-আপ লিংক, একটি QR কোড আর প্রিন্ট করার একটি কার্ড।",
+  "Coaching defaults": "কোচিংয়ের ডিফল্ট",
+  "Sides on one-sided exercises": "এক-পাশের ব্যায়ামে দুই পাশ",
+  "Both sides, then switch": "এক পাশ শেষ, তারপর অন্য পাশ",
+  "Alternate by side": "পালা করে পাশ বদল",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "এক-পাশের ব্যায়াম: সব সেট এক পাশে, তারপর অন্য পাশে, অথবা বাম আর ডান পালা করে।",
+  "Their routines": "তাদের রুটিন",
 }

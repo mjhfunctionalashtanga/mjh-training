@@ -6508,4 +6508,13 @@ export default {
   "Too long": "太久了",
   "Rest between sets": "組間休息",
   "Hide timer": "隱藏計時器",
+  "Coach settings": "教練設定",
+  "Add a client": "新增客戶",
+  "A sign-up link with their plan, a QR code and a card to print.": "附上其訓練計畫的註冊連結、QR 碼和可列印的卡片。",
+  "Coaching defaults": "教練預設",
+  "Sides on one-sided exercises": "單側動作的左右",
+  "Both sides, then switch": "先做完一側再換",
+  "Alternate by side": "左右交替",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "單側動作：先在一側完成所有組再換另一側，或左右輪流。",
+  "Their routines": "其訓練安排",
 }

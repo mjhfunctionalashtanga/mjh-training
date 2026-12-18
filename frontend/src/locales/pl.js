@@ -6515,4 +6515,13 @@ export default {
   "Too long": "Za długo",
   "Rest between sets": "Przerwa między seriami",
   "Hide timer": "Ukryj minutnik",
+  "Coach settings": "Ustawienia trenera",
+  "Add a client": "Dodaj klienta",
+  "A sign-up link with their plan, a QR code and a card to print.": "Link do rejestracji z jego planem, kod QR i karta do wydruku.",
+  "Coaching defaults": "Domyślne ustawienia trenowania",
+  "Sides on one-sided exercises": "Strony w ćwiczeniach jednostronnych",
+  "Both sides, then switch": "Najpierw jedna strona, potem zmiana",
+  "Alternate by side": "Na zmianę stronami",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Ćwiczenia jednostronne: wszystkie serie na jedną stronę, potem na drugą, albo lewa i prawa na zmianę.",
+  "Their routines": "Rutyny klienta",
 }

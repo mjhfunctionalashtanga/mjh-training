@@ -6455,4 +6455,13 @@ export default {
   "Too long": "For længe",
   "Rest between sets": "Pause mellem sæt",
   "Hide timer": "Skjul timer",
+  "Coach settings": "Trænerindstillinger",
+  "Add a client": "Tilføj en klient",
+  "A sign-up link with their plan, a QR code and a card to print.": "Et tilmeldingslink med deres plan, en QR-kode og et kort til udskrift.",
+  "Coaching defaults": "Standarder for coaching",
+  "Sides on one-sided exercises": "Sider på ensidige øvelser",
+  "Both sides, then switch": "Én side færdig, så skift",
+  "Alternate by side": "Skift side for side",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Ensidige øvelser: alle sæt på den ene side og så den anden, eller venstre og højre på skift.",
+  "Their routines": "Deres rutiner",
 }

@@ -6447,4 +6447,13 @@ export default {
   "Too long": "長すぎ",
   "Rest between sets": "セット間の休憩",
   "Hide timer": "タイマーを隠す",
+  "Coach settings": "コーチ設定",
+  "Add a client": "クライアントを追加",
+  "A sign-up link with their plan, a QR code and a card to print.": "プラン付きの登録リンク、QRコード、印刷用カード。",
+  "Coaching defaults": "コーチングの既定",
+  "Sides on one-sided exercises": "片側種目のサイド",
+  "Both sides, then switch": "片側を終えてから交代",
+  "Alternate by side": "左右を交互に",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "片側種目：片側の全セットを終えてから反対側、または左右を交互に。",
+  "Their routines": "その人のルーティン",
 }

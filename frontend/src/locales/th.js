@@ -6526,4 +6526,13 @@ export default {
   "Too long": "นานเกินไป",
   "Rest between sets": "พักระหว่างเซต",
   "Hide timer": "ซ่อนตัวจับเวลา",
+  "Coach settings": "การตั้งค่าโค้ช",
+  "Add a client": "เพิ่มลูกค้า",
+  "A sign-up link with their plan, a QR code and a card to print.": "ลิงก์ลงทะเบียนพร้อมแผนของเขา คิวอาร์โค้ด และการ์ดสำหรับพิมพ์",
+  "Coaching defaults": "ค่าเริ่มต้นการโค้ช",
+  "Sides on one-sided exercises": "ข้างในท่าฝึกข้างเดียว",
+  "Both sides, then switch": "ทำข้างเดียวให้ครบ แล้วสลับ",
+  "Alternate by side": "สลับข้างไปมา",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "ท่าฝึกข้างเดียว: ทำทุกเซ็ตข้างหนึ่งแล้วค่อยอีกข้าง หรือสลับซ้ายขวาไปทีละเซ็ต",
+  "Their routines": "รูทีนของเขา",
 }

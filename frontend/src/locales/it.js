@@ -6525,4 +6525,13 @@ export default {
   "Too long": "Troppo lungo",
   "Rest between sets": "Recupero tra le serie",
   "Hide timer": "Nascondi timer",
+  "Coach settings": "Impostazioni coach",
+  "Add a client": "Aggiungi un cliente",
+  "A sign-up link with their plan, a QR code and a card to print.": "Un link di iscrizione con il suo piano, un codice QR e una scheda da stampare.",
+  "Coaching defaults": "Impostazioni predefinite di coaching",
+  "Sides on one-sided exercises": "Lati negli esercizi unilaterali",
+  "Both sides, then switch": "Un lato, poi cambio",
+  "Alternate by side": "Alternare i lati",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Esercizi unilaterali: tutte le serie da un lato e poi dall’altro, oppure sinistra e destra a turno.",
+  "Their routines": "Le sue routine",
 }

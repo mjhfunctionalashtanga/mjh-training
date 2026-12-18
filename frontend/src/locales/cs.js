@@ -6481,4 +6481,13 @@ export default {
   "Too long": "Moc dlouho",
   "Rest between sets": "Pauza mezi sériemi",
   "Hide timer": "Skrýt časovač",
+  "Coach settings": "Nastavení trenéra",
+  "Add a client": "Přidat klienta",
+  "A sign-up link with their plan, a QR code and a card to print.": "Odkaz k registraci s jeho plánem, QR kód a kartička k vytištění.",
+  "Coaching defaults": "Výchozí nastavení trénování",
+  "Sides on one-sided exercises": "Strany u jednostranných cviků",
+  "Both sides, then switch": "Obě strany, pak výměna",
+  "Alternate by side": "Střídat strany",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Jednostranné cviky: všechny série na jedné straně, pak na druhé, nebo střídavě vlevo a vpravo.",
+  "Their routines": "Rutiny klienta",
 }

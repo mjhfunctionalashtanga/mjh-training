@@ -35,6 +35,7 @@ import { previewRoutine, RoutinePreview } from './RoutinePreview.jsx'
 import CardHead from './CardHead.jsx'
 import { useAppMode } from './app-mode.js'
 import Icon from './Icon.jsx'
+import { openCoachSettings } from './CoachSettings.jsx'
 
 const ui = () => useUI.getState()
 const DAY_SHORT = DAYS
@@ -63,7 +64,7 @@ function actionsFor(rt, { person = null, vitruvian: here = false, ids = null } =
     { label: t('Start workout'), icon: 'play', attr: 'preview-start', onClick: () => leaveTo(() => startOrPreview(starts, { preview: false })) },
     ...(vitruvian ? [{ label: t('Start on the Vitruvian'), icon: 'dumbbell', attr: 'preview-vitruvian', onClick: () => leaveTo(() => { handToTrainer({ routineId: rt.id }); nav('/vitruvian') }) }] : []),
     ...(vitruvian && person ? [{ label: t('Train together with {0}', person.name), icon: 'personCircle', attr: 'preview-together',
-      onClick: () => leaveTo(() => { handToTrainer({ routineId: rt.id, person: { name: person.name, uid: person.uid } }); nav('/vitruvian') }) }] : []),
+      onClick: () => leaveTo(() => { handToTrainer({ routineId: rt.id, person: { name: person.name, uid: person.uid }, withMe: true }); nav('/vitruvian') }) }] : []),
   ]
 }
 export const openPreview = (rt, opts = {}) => previewRoutine(rt, actionsFor(rt, opts))
@@ -123,8 +124,13 @@ export function CoachHome({ vitruvian = false }) {
   const members = roster.filter(p => p.kind === 'member')
   const suggested = members.length ? [] : suggestedPeople(S.routines, roster, { ownName: user?.name || '' })
   const anyone = rows.some(r => r.entries.length)
+  const settings = () => openCoachSettings({ onMembers: () => openMembers(vitruvian) })
   return <div data-coach-home>
     <style>{COACH_CSS}</style>
+    {/* Coach settings (components/CoachSettings.jsx): add a client, Members, the trainer dashboard, coaching defaults. */}
+    <div className="cm-bar">
+      <button type="button" className="iconbtn" onClick={settings} aria-label={t('Coach settings')} data-coach-settings><Icon name="gear" /></button>
+    </div>
     <div className="card" data-week-strip>
       <CardHead icon="calendar" tint="var(--acc)" title={t('This week')} />
       {anyone ? <div className="list cm-week">
@@ -152,8 +158,9 @@ export function CoachHome({ vitruvian = false }) {
     </div>
 
     <Section>
-      <Row icon="person" title={t('Members')} subtitle={members.length ? String(members.length) : undefined} accessory="chevron" onClick={() => openMembers()} />
+      <Row icon="person" title={t('Members')} subtitle={members.length ? String(members.length) : undefined} accessory="chevron" onClick={() => openMembers(vitruvian)} />
       <Row icon="magnifier" title={t('Find a routine')} accessory="chevron" onClick={() => openBrowse('coach', vitruvian)} />
+      <Row icon="gear" title={t('Coach settings')} accessory="chevron" onClick={settings} />
     </Section>
   </div>
 }
@@ -182,7 +189,7 @@ function SuggestBox({ names }) {
 }
 
 /** Members and classes, each with their days; add from the routine names, or by hand. */
-function MembersSheet() {
+function MembersSheet({ vitruvian = false }) {
   const S = useStore(s => s.S)
   const user = useStore(s => s.user)
   const roster = cleanRoster(S.coachPeople)
@@ -191,7 +198,7 @@ function MembersSheet() {
     .map(d => { const rt = (S.routines || []).find(r => r && String(r.id) === p.days[d]); return rt ? `${t(DAY_SHORT[d])} ${shortTitle(rt.name, p.name)}` : null }).filter(Boolean).join(' · ')
   const add = kind => ui().openSheet(close => <NameSheet kind={kind} close={close} />)
   const list = kind => roster.filter(p => p.kind === kind).map(p => <Row key={p.id} icon={kind === 'class' ? 'personCircle' : 'person'} title={p.name}
-    subtitle={daysOf(p) || t('No days yet')} accessory="chevron" onClick={() => openPerson(p.id)} />)
+    subtitle={daysOf(p) || t('No days yet')} accessory="chevron" onClick={() => openPerson(p.id, vitruvian)} />)
   return <div data-members-sheet>
     <h3 style={{ marginBottom: 10 }}>{t('Members')}</h3>
     {suggested.length > 0 && <SuggestBox names={suggested.map(s => s.name)} />}
@@ -199,7 +206,7 @@ function MembersSheet() {
     <Section title={t('Classes')}>{list('class')}<Row icon="plus" title={t('Add a class')} onClick={() => add('class')} /></Section>
   </div>
 }
-export const openMembers = () => ui().openSheet(() => <MembersSheet />)
+export const openMembers = (vitruvian = false) => ui().openSheet(() => <MembersSheet vitruvian={vitruvian} />)
 
 function NameSheet({ kind, close, person = null }) {
   const [name, setName] = useState(person?.name || '')
@@ -219,7 +226,7 @@ function NameSheet({ kind, close, person = null }) {
 }
 
 /** One member or class: their place, a routine for each weekday, and for a connected member "Send to their app". */
-function PersonSheet({ id, close }) {
+function PersonSheet({ id, close, vitruvian = false }) {
   const S = useStore(s => s.S)
   const config = useStore(s => s.config)
   const p = cleanRoster(S.coachPeople).find(x => x.id === id)
@@ -234,6 +241,10 @@ function PersonSheet({ id, close }) {
     return () => { live = false }
   }, [trainer])
   if (!p) return null
+  const dayIds = new Set(Object.values(p.days).map(String))
+  const theirs = (p.kind === 'member' ? routinesOf(S.routines, p.name) : [])
+    .concat((S.routines || []).filter(r => r && dayIds.has(String(r.id))))
+    .filter((r, i, a) => a.findIndex(x => x.id === r.id) === i)
   const order = Array.from({ length: 7 }, (_, i) => (weekStartOf(S) + i) % 7)
   const pickDay = day => ui().openSheet(c => <DayPickSheet person={p} day={day} close={c} />)
   const linked = p.uid ? accounts?.find(a => a.id === p.uid) : null
@@ -290,6 +301,10 @@ function PersonSheet({ id, close }) {
           onClick={() => updateRoster(r => withPerson(r, { ...p, place: o.value || null }))}>{o.label}</button>)}
       </div>
     </Section>
+    {/* Their routines (owner 2026-12-18): each opens its preview with Start, and Train together with them. */}
+    {theirs.length > 0 && <Section title={t('Their routines')}>
+      <div data-their-routines>{theirs.map(rt => <Row key={rt.id} title={shortTitle(rt.name, p.name)} accessory="chevron" onClick={() => openPreview(rt, { vitruvian, person: p.kind === 'member' ? p : null })} />)}</div>
+    </Section>}
     <Section title={t('Training days')} footer={t('A day off has no routine. Their sessions show in This week.')}>
       {order.map(d => {
         const rt = (S.routines || []).find(r => r && String(r.id) === p.days[d])
@@ -314,7 +329,7 @@ function PersonSheet({ id, close }) {
     </Section>
   </div>
 }
-export const openPerson = id => ui().openSheet(close => <PersonSheet id={id} close={close} />)
+export const openPerson = (id, vitruvian = false) => ui().openSheet(close => <PersonSheet id={id} close={close} vitruvian={vitruvian} />)
 
 /** A weekday's routine for someone: their own routines first, then the rest; or a day off. */
 function DayPickSheet({ person, day, close }) {
@@ -331,6 +346,7 @@ function DayPickSheet({ person, day, close }) {
 
 const COACH_CSS = `
 .cm-switch { margin: 0 0 12px; }
+.cm-bar { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
 .cm-week { margin-top: 4px; }
 .cm-day { padding: 6px 0; border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
 .cm-day:first-child { border-top: 0; }

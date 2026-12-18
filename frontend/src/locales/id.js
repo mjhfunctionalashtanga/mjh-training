@@ -6480,4 +6480,13 @@ export default {
   "Too long": "Terlalu lama",
   "Rest between sets": "Istirahat antar set",
   "Hide timer": "Sembunyikan timer",
+  "Coach settings": "Pengaturan pelatih",
+  "Add a client": "Tambah klien",
+  "A sign-up link with their plan, a QR code and a card to print.": "Tautan pendaftaran dengan rencananya, kode QR, dan kartu untuk dicetak.",
+  "Coaching defaults": "Bawaan pelatihan",
+  "Sides on one-sided exercises": "Sisi pada latihan satu sisi",
+  "Both sides, then switch": "Satu sisi dulu, lalu ganti",
+  "Alternate by side": "Bergantian per sisi",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Latihan satu sisi: semua set di satu sisi lalu sisi lainnya, atau kiri dan kanan bergantian.",
+  "Their routines": "Rutinitasnya",
 };

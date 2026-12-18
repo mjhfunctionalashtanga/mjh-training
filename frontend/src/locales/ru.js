@@ -6519,4 +6519,13 @@ export default {
   "Too long": "Слишком долго",
   "Rest between sets": "Отдых между подходами",
   "Hide timer": "Скрыть таймер",
+  "Coach settings": "Настройки тренера",
+  "Add a client": "Добавить клиента",
+  "A sign-up link with their plan, a QR code and a card to print.": "Ссылка для регистрации с его планом, QR-код и карточка для печати.",
+  "Coaching defaults": "Тренерские настройки по умолчанию",
+  "Sides on one-sided exercises": "Стороны в односторонних упражнениях",
+  "Both sides, then switch": "Сначала одна сторона, потом смена",
+  "Alternate by side": "Чередовать стороны",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Односторонние упражнения: все подходы на одну сторону, потом на другую, или левая и правая по очереди.",
+  "Their routines": "Программы клиента",
 }

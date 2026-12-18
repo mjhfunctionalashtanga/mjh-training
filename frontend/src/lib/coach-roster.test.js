@@ -105,6 +105,13 @@ describe('handing a routine to the trainer', () => {
     handToTrainer({ routineId: 'x' })
     expect(takeHandoff(Date.now() + 11 * 60000)).toBeNull()
   })
+
+  it('Train together: you are picked too, only with a person', () => {
+    handToTrainer({ routineId: 'ja-s', person: { name: 'Sam', uid: 'm9' }, withMe: true })
+    expect(takeHandoff()).toMatchObject({ routineId: 'ja-s', person: { name: 'Sam', uid: 'm9' }, withMe: true })
+    handToTrainer({ routineId: 'ja-s', withMe: true })
+    expect(takeHandoff().withMe).toBeUndefined()
+  })
 })
 
 describe('finding a routine', () => {

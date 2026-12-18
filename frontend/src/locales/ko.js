@@ -6515,4 +6515,13 @@ export default {
   "Too long": "너무 길어요",
   "Rest between sets": "세트 사이 휴식",
   "Hide timer": "타이머 숨기기",
+  "Coach settings": "코치 설정",
+  "Add a client": "고객 추가",
+  "A sign-up link with their plan, a QR code and a card to print.": "플랜이 담긴 가입 링크, QR 코드, 인쇄용 카드.",
+  "Coaching defaults": "코칭 기본값",
+  "Sides on one-sided exercises": "한쪽 운동의 좌우",
+  "Both sides, then switch": "한쪽 먼저, 그다음 교대",
+  "Alternate by side": "좌우 번갈아",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "한쪽 운동: 한쪽의 모든 세트 후 반대쪽, 또는 좌우를 번갈아.",
+  "Their routines": "이 사람의 루틴",
 }

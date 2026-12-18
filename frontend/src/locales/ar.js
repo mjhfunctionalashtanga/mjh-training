@@ -6570,4 +6570,13 @@ export default {
   "Too long": "طويلة جدًا",
   "Rest between sets": "الراحة بين المجموعات",
   "Hide timer": "إخفاء المؤقت",
+  "Coach settings": "إعدادات المدرب",
+  "Add a client": "إضافة عميل",
+  "A sign-up link with their plan, a QR code and a card to print.": "رابط تسجيل مع خطته، ورمز QR وبطاقة للطباعة.",
+  "Coaching defaults": "إعدادات التدريب الافتراضية",
+  "Sides on one-sided exercises": "الجانبان في التمارين أحادية الجانب",
+  "Both sides, then switch": "جانب كامل، ثم التبديل",
+  "Alternate by side": "بالتناوب بين الجانبين",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "التمارين أحادية الجانب: كل المجموعات على جانب ثم الآخر، أو اليسار واليمين بالتناوب.",
+  "Their routines": "تمارينه",
 }

@@ -99,6 +99,31 @@ describe('a routine handed over from Coach mode', () => {
     expect(fake.command.landed).toEqual([])
   })
 
+  it('Train together: you and they are both picked, the class loaded; nothing starts', async () => {
+    handToTrainer({ routineId: 'sam-a', person: { name: 'Sam' }, withMe: true })
+    await mount()
+    await tick(20)
+    expect($('[data-way="group"]').getAttribute('aria-pressed')).toBe('true')
+    expect($('[data-person="u1"]').getAttribute('aria-pressed')).toBe('true')
+    const chip = [...host.querySelectorAll('[data-person]')].find(b => b.textContent === 'Sam')
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+    expect(fake.command.landed).toEqual([])
+  })
+
+  it('Train together on a routine that is not a class: its first machine exercise, Partner, both picked', async () => {
+    handToTrainer({ routineId: 'own-1', person: { name: 'Sam' }, withMe: true })
+    await mount()
+    await tick(20)
+    expect($('[data-way="group"]').getAttribute('aria-pressed')).toBe('true')
+    expect($('[data-kg]').textContent).toBe('6')
+    expect($('[data-person="u1"]').getAttribute('aria-pressed')).toBe('true')
+    const chip = [...host.querySelectorAll('[data-person]')].find(b => b.textContent === 'Sam')
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+    const partner = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Partner')
+    expect(partner.getAttribute('aria-pressed')).toBe('true')
+    expect(fake.command.landed).toEqual([])
+  })
+
   it('is taken once: opening the trainer again loads nothing', async () => {
     handToTrainer({ routineId: 'own-1' })
     await mount()

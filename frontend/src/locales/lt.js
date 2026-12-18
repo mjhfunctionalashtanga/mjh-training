@@ -6511,4 +6511,13 @@ export default {
   "Too long": "Per ilgai",
   "Rest between sets": "Poilsis tarp serijų",
   "Hide timer": "Slėpti laikmatį",
+  "Coach settings": "Trenerio nustatymai",
+  "Add a client": "Pridėti klientą",
+  "A sign-up link with their plan, a QR code and a card to print.": "Registracijos nuoroda su jo planu, QR kodas ir kortelė spausdinti.",
+  "Coaching defaults": "Treniravimo numatytieji",
+  "Sides on one-sided exercises": "Pusės vienpusiuose pratimuose",
+  "Both sides, then switch": "Viena pusė, tada keisti",
+  "Alternate by side": "Kaitalioti puses",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Vienpusiai pratimai: visi priėjimai viena puse, tada kita, arba kaire ir dešine pakaitomis.",
+  "Their routines": "Kliento rutinos",
 }

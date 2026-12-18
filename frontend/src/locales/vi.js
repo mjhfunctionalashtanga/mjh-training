@@ -6481,4 +6481,13 @@ export default {
   "Too long": "Quá lâu",
   "Rest between sets": "Nghỉ giữa các hiệp",
   "Hide timer": "Ẩn bộ hẹn giờ",
+  "Coach settings": "Cài đặt huấn luyện viên",
+  "Add a client": "Thêm khách hàng",
+  "A sign-up link with their plan, a QR code and a card to print.": "Một liên kết đăng ký kèm kế hoạch, một mã QR và một thẻ để in.",
+  "Coaching defaults": "Mặc định huấn luyện",
+  "Sides on one-sided exercises": "Hai bên ở bài tập một bên",
+  "Both sides, then switch": "Xong một bên rồi đổi",
+  "Alternate by side": "Luân phiên từng bên",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Bài tập một bên: tất cả các hiệp một bên rồi đến bên kia, hoặc trái và phải luân phiên.",
+  "Their routines": "Các bài tập của họ",
 };

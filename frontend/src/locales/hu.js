@@ -6518,4 +6518,13 @@ export default {
   "Too long": "Túl hosszú",
   "Rest between sets": "Pihenő a sorozatok között",
   "Hide timer": "Időzítő elrejtése",
+  "Coach settings": "Edzői beállítások",
+  "Add a client": "Ügyfél hozzáadása",
+  "A sign-up link with their plan, a QR code and a card to print.": "Regisztrációs link a tervével, egy QR-kód és egy nyomtatható kártya.",
+  "Coaching defaults": "Edzési alapértékek",
+  "Sides on one-sided exercises": "Oldalak az egyoldalas gyakorlatoknál",
+  "Both sides, then switch": "Egyik oldal, aztán csere",
+  "Alternate by side": "Oldalak váltogatása",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Egyoldalas gyakorlatok: minden sorozat az egyik oldalon, aztán a másikon, vagy felváltva bal és jobb.",
+  "Their routines": "Az ő rutinjai",
 }

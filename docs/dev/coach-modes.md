@@ -116,5 +116,23 @@ where }` (additive; "Change tags" in the preview). Each tag set by hand wins.
 - **A handed routine** (`trainer-handoff.js`): taken once as the screen opens. Without a person:
   Solo, the routine loaded (or the shelf workout). With a person: Group, the class or circuit loaded,
   that person picked: their account if they are one of your coached members, else a guest with
-  their name (a roster member's sets kept for them, `S.coachLog`). It never connects and never starts a set; the safety
-  flow is untouched. Test: `VitruvianTrainer.handoff.test.jsx`.
+  their name (a roster member's sets kept for them, `S.coachLog`). A routine that is neither a class
+  nor a circuit: its first machine exercise loaded, Partner. **Train together with <name>** also
+  hands `withMe: true`: you are picked first, then them, so Start is the only tap left. It never
+  connects and never starts a set; the safety flow is untouched. Test: `VitruvianTrainer.handoff.test.jsx`.
+
+## Coach settings (owner, 2026-12-18)
+
+A gear at the top of Coach mode's Home (and a "Coach settings" row under Find a routine) opens
+`components/CoachSettings.jsx`:
+
+- **Add a client** (admins only, as Admin): Admin's own New client sheet
+  (`components/AdminNewClient.jsx`, loaded on the tap). Admin keeps its button.
+- **Members**: the roster sheet. A member's own sheet now lists **Their routines** (named for them,
+  or on one of their days); each opens the preview with Start and Train together with them.
+- **Trainer dashboard** (`/trainer`), for a trainer or a lead, as in Settings.
+- **Coaching defaults** (the Vitruvian build): Coaching cues (`S.vitCoachCues`, the trainer's
+  setting) and **Sides on one-sided exercises**: `S.vitSidesMode = 'both' | 'alternate'`,
+  'both' when missing ("Both sides, then switch" / "Alternate by side"). Read it with
+  `sidesModeOf` in `frontend/src/lib/sides-mode.ts`. One plain synced setting, like the roster
+  (test: `sides-mode.test.js`).

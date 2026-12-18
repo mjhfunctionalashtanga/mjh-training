@@ -6562,4 +6562,13 @@ export default {
   "Too long": "För länge",
   "Rest between sets": "Vila mellan set",
   "Hide timer": "Dölj timer",
+  "Coach settings": "Tränarinställningar",
+  "Add a client": "Lägg till en klient",
+  "A sign-up link with their plan, a QR code and a card to print.": "En registreringslänk med deras plan, en QR-kod och ett kort att skriva ut.",
+  "Coaching defaults": "Standard för coachning",
+  "Sides on one-sided exercises": "Sidor på ensidiga övningar",
+  "Both sides, then switch": "En sida klart, sedan byt",
+  "Alternate by side": "Växla sida",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Ensidiga övningar: alla set på ena sidan och sedan den andra, eller vänster och höger växelvis.",
+  "Their routines": "Deras rutiner",
 }

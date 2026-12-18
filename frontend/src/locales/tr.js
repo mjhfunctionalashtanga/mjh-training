@@ -6515,4 +6515,13 @@ export default {
   "Too long": "Çok uzun",
   "Rest between sets": "Setler arası dinlenme",
   "Hide timer": "Zamanlayıcıyı gizle",
+  "Coach settings": "Antrenör ayarları",
+  "Add a client": "Danışan ekle",
+  "A sign-up link with their plan, a QR code and a card to print.": "Planıyla birlikte bir kayıt bağlantısı, bir QR kodu ve yazdırılacak bir kart.",
+  "Coaching defaults": "Koçluk varsayılanları",
+  "Sides on one-sided exercises": "Tek taraflı egzersizlerde taraflar",
+  "Both sides, then switch": "Önce bir taraf, sonra değiştir",
+  "Alternate by side": "Taraf taraf dönüşümlü",
+  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Tek taraflı egzersizler: tüm setler önce bir tarafta, sonra diğerinde, ya da sol ve sağ sırayla.",
+  "Their routines": "Rutinleri",
 }

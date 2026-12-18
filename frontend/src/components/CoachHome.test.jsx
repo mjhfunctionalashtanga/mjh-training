@@ -131,7 +131,7 @@ describe('Coach mode', () => {
     // Start on the Vitruvian, or together with Sam picked: handed to the trainer, then the trainer opens.
     expect($('[data-preview-start]')).not.toBeNull()
     await click($('[data-preview-together]'))
-    expect(takeHandoff()).toMatchObject({ routineId: 'sa', person: { name: 'Sam' } })
+    expect(takeHandoff()).toMatchObject({ routineId: 'sa', person: { name: 'Sam' }, withMe: true })
     expect(navTo).toHaveBeenCalledWith('/vitruvian')
     expect(useUI.getState().sheets).toHaveLength(0)
   })
@@ -287,5 +287,61 @@ describe('Training mode', () => {
     expect($('[data-routine-preview="me"]')).not.toBeNull()
     await click($('[data-preview-start]'))
     expect(startOrPreview).toHaveBeenCalledWith(['me'], { preview: false })
+  })
+})
+
+describe('Coach settings: the gear on Coach mode', () => {
+  const roster = [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: { [todayDay]: 'sa' } }]
+  it('an admin: Add a client opens Admin\'s New client sheet; Members; coaching defaults', async () => {
+    setS({ coachPeople: roster })
+    await mount()
+    await click($('[data-coach-settings]'))
+    expect($('[data-coach-settings-sheet]')).not.toBeNull()
+    expect($('[data-coach-dashboard]')).toBeNull()
+    await act(async () => { $('[data-coach-add-client] button').click(); await new Promise(r => setTimeout(r, 50)) })
+    await drawSheets()
+    expect(useUI.getState().sheets).toHaveLength(2)
+    expect(sheetHost.textContent).toContain('New client')
+    await act(async () => useUI.getState().closeSheet(useUI.getState().sheets[1].id))
+    await drawSheets()
+    await click($('[data-coach-members] button'))
+    expect($('[data-members-sheet]')).not.toBeNull()
+  })
+
+  it('sides on one-sided exercises: both sides first by default, alternate kept as vitSidesMode; cues on the same setting', async () => {
+    setS({ coachPeople: roster, vitCoachCues: 'off' })
+    await mount()
+    await click($('[data-coach-settings]'))
+    expect($('[data-sides="both"]').getAttribute('aria-pressed')).toBe('true')
+    await click($('[data-sides="alternate"]'))
+    expect(useStore.getState().S.vitSidesMode).toBe('alternate')
+    expect($('[data-sides="alternate"]').getAttribute('aria-pressed')).toBe('true')
+    const up = [...$('[data-coach-defaults]').querySelectorAll('.seg button')].find(b => b.textContent === 'Up! only')
+    await click(up)
+    expect(useStore.getState().S.vitCoachCues).toBe('up')
+  })
+
+  it('a trainer who is not an admin: no Add a client; the trainer dashboard', async () => {
+    useStore.setState(s => ({ S: { ...s.S, routines, coachPeople: roster, workouts: [], week: {}, dayPlan: {} }, user: { id: 'u3', name: 'Tia' }, config: { trainers: { on: true, roles: { trainer: true } } } }))
+    await mount()
+    await click($('[data-coach-settings]'))
+    expect($('[data-coach-add-client]')).toBeNull()
+    await click($('[data-coach-dashboard] button'))
+    expect(navTo).toHaveBeenCalledWith('/trainer')
+  })
+
+  it('a member\'s own sheet lists their routines; one opens its preview with Train together, you and they picked', async () => {
+    setS({ coachPeople: roster })
+    await mount()
+    await click($('[data-coach-settings]'))
+    await click($('[data-coach-members] button'))
+    const sam = [...$$('[data-members-sheet] button')].find(b => b.textContent.includes('Sam'))
+    await click(sam)
+    const rows = [...$('[data-their-routines]').querySelectorAll('button')]
+    expect(rows.map(b => b.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Glutes A'), expect.stringContaining('Glutes B')]))
+    await click(rows.find(b => b.textContent.includes('Glutes A') && !b.textContent.includes('Home')) || rows[0])
+    await click($('[data-preview-together]'))
+    expect(takeHandoff()).toMatchObject({ person: { name: 'Sam' }, withMe: true })
+    expect(navTo).toHaveBeenCalledWith('/vitruvian')
   })
 })
