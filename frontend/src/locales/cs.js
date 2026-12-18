@@ -6233,6 +6233,16 @@ export default {
   "Tones": "Tóny",
   "Two more": "Ještě dvě",
   "Last one": "Poslední",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "Nahoru!",
+  "Too deep": "Moc hluboko",
+  "A little lower": "Trochu níž",
+  "Slow that down": "Zpomal",
+  "Good": "Dobře",
+  "Coaching cues": "Pokyny trenéra",
+  "Up! only": "Jen „Nahoru!“",
+  "Coaching cues for this exercise": "Pokyny trenéra pro tento cvik",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "Během pracovních opakování, měřeno podle opakování kontroly techniky: „Nahoru!“ dole, „Moc hluboko“, „Trochu níž“, „Zpomal“ a tu a tam „Dobře“. Říkají se, když jsou zvuky opakování nastavené na Hlas, a vždy se ukazují na obrazovce. Sérii nikdy nezastaví ani nezmění.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Rukojeti",
@@ -6466,4 +6476,9 @@ export default {
   "Sets kept for them": "Série uložené pro ně",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "Odcvičeno jako host na Vitruvianu. Uloženo ve tvém účtu, ne ve tvé historii.",
   "Move their sets to their account": "Přesunout jejich série do jejich účtu",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Odpočinek skončil",
+  "Too long": "Moc dlouho",
+  "Rest between sets": "Pauza mezi sériemi",
+  "Hide timer": "Skrýt časovač",
 }

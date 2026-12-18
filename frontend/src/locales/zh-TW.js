@@ -6260,6 +6260,16 @@ export default {
   "Tones": "提示音",
   "Two more": "再兩下",
   "Last one": "最後一下",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "起！",
+  "Too deep": "太深了",
+  "A little lower": "再低一點",
+  "Slow that down": "慢一點",
+  "Good": "很好",
+  "Coaching cues": "教練提示",
+  "Up! only": "僅「起！」",
+  "Coaching cues for this exercise": "此動作的教練提示",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "在正式次數中，對照你的動作檢查次數：底部時「起！」、「太深了」、「再低一點」、「慢一點」，偶爾「很好」。 次數聲音為語音時會說出來，並始終顯示在螢幕上。它們從不停止或更改一組。",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "握把",
@@ -6493,4 +6503,9 @@ export default {
   "Sets kept for them": "為對方保存的組數",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "以訪客身分在 Vitruvian 上完成。保存在你的帳號，不在你自己的紀錄裡。",
   "Move their sets to their account": "把組數移到對方的帳號",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "休息結束",
+  "Too long": "太久了",
+  "Rest between sets": "組間休息",
+  "Hide timer": "隱藏計時器",
 }

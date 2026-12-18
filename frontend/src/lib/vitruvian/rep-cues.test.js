@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { repEvents, phraseFor, toneFor, repSoundsOf, startPhrase, FINISH_TONES, FINISH_PHRASE, LAST_REP_TONES, GO_TONES, FORM_CHECK_TONES, PHRASES } from './rep-cues.ts'
+import { repEvents, phraseFor, toneFor, repSoundsOf, startPhrase, earlyPhraseFor, earlyToneFor, FINISH_TONES, FINISH_PHRASE, LAST_REP_TONES, GO_TONES, FORM_CHECK_TONES, PHRASES } from './rep-cues.ts'
 
 /**
  * Runs a whole set one rep at a time and answers what Voice says, in order; the release at the end
@@ -58,6 +58,60 @@ describe('rep sounds: what Voice says', () => {
       { kind: 'warmup', n: 3, of: 3 }, { kind: 'go', target: 10 }, { kind: 'rep', n: 1, target: 10 }, { kind: 'rep', n: 2, target: 10 }])
     expect(repEvents({ warmup: 3, working: 4 }, { warmup: 0, working: 0, target: 10 }, 3)).toEqual([])
     expect(repEvents({ warmup: 3, working: 4 }, { warmup: 3, working: 4, target: 10 }, 3)).toEqual([])
+  })
+})
+
+/**
+ * The same set with the rep tops seen (coach-cues.ts 'top' events): each working rep's top, then its
+ * count. "^" marks a word said at a top.
+ */
+function voiceWithTops(target, warmupTarget = 3) {
+  const said = []
+  const early = new Set()
+  let prev = { warmup: 0, working: 0, target }
+  const step = next => { for (const e of repEvents(prev, next, warmupTarget)) { const p = phraseFor(e, target, e.kind === 'rep' && early.has(e.n)); if (p) said.push('text' in p ? p.text : p.n) } prev = next }
+  for (let w = 1; w <= warmupTarget; w++) step({ warmup: w, working: 0, target })
+  for (let n = 1; n <= target; n++) {
+    const p = earlyPhraseFor(n - 1, target)
+    if (p) { early.add(n); said.push(`^${p.text}`) }
+    step({ warmup: warmupTarget, working: n, target })
+  }
+  said.push('| Done')
+  return said
+}
+
+describe('rep sounds: "Two more" and "Last one" sooner (owner, 2026-12-17)', () => {
+  // "I also want it to say 'last one' before the next one sooner": said at the TOP of rep N-1 (the
+  // handle turning to come back), so it is heard before the last rep starts; "Two more" the same way
+  // at the top of rep N-2. Their counts then say nothing; Done stays at the release.
+  it('target 10: 1..7, "Two more" at the top of 8, "Last one" at the top of 9, nothing at their counts', () => {
+    expect(voiceWithTops(10)).toEqual([2, 1, 'Go!', 1, 2, 3, 4, 5, 6, 7, '^Two more', '^Last one', '| Done'])
+  })
+  it('small targets', () => {
+    expect(voiceWithTops(3)).toEqual([2, 1, 'Go!', '^Two more', '^Last one', '| Done'])
+    expect(voiceWithTops(2)).toEqual([2, 1, 'Go!', '^Last one', '| Done'])
+    expect(voiceWithTops(1)).toEqual([2, 1, 'Last one', '| Done'])
+  })
+  it('the early phrase: only two or one left after the rep at the top; open sets never', () => {
+    expect(earlyPhraseFor(7, 10)).toEqual({ text: 'Two more' })
+    expect(earlyPhraseFor(8, 10)).toEqual({ text: 'Last one' })
+    expect(earlyPhraseFor(9, 10)).toBeNull()
+    expect(earlyPhraseFor(3, 10)).toBeNull()
+    expect(earlyPhraseFor(3, null)).toBeNull()
+    expect(earlyPhraseFor(0, 0)).toBeNull()
+  })
+  it('no top seen: the count still says it, as before (the fallback)', () => {
+    expect(phraseFor({ kind: 'rep', n: 9, target: 10 }, 10, false)).toEqual({ text: 'Last one' })
+    expect(phraseFor({ kind: 'rep', n: 9, target: 10 }, 10, true)).toBeNull()
+    expect(phraseFor({ kind: 'rep', n: 8, target: 10 }, 10, true)).toBeNull()
+    // an ordinary count is never swallowed
+    expect(phraseFor({ kind: 'rep', n: 5, target: 10 }, 10, true)).toEqual({ n: 5 })
+  })
+  it('tones: the last-rep sound at the top of rep N-1, then nothing at its count', () => {
+    expect(earlyToneFor(8, 10)).toEqual([...LAST_REP_TONES])
+    expect(earlyToneFor(7, 10)).toBeNull()
+    expect(toneFor({ kind: 'rep', n: 9, target: 10 }, true)).toBeNull()
+    expect(toneFor({ kind: 'rep', n: 9, target: 10 }, false)).toEqual([...LAST_REP_TONES])
   })
 })
 

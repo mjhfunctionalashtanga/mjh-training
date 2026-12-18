@@ -6267,6 +6267,16 @@ export default {
   "Tones": "Bipes",
   "Two more": "Mais duas",
   "Last one": "A última",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "Sobe!",
+  "Too deep": "Demasiado fundo",
+  "A little lower": "Um pouco mais abaixo",
+  "Slow that down": "Mais devagar",
+  "Good": "Bom",
+  "Coaching cues": "Indicações de treino",
+  "Up! only": "Só «Sobe!»",
+  "Coaching cues for this exercise": "Indicações de treino para este exercício",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "Durante as repetições de trabalho, comparadas com as tuas repetições de verificação de técnica: «Sobe!» em baixo, «Demasiado fundo», «Um pouco mais abaixo», «Mais devagar» e de vez em quando «Bom». Ditas quando os sons das repetições estão em Voz, e sempre mostradas no ecrã. Nunca param nem alteram uma série.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Pegas",
@@ -6500,4 +6510,9 @@ export default {
   "Sets kept for them": "Séries guardadas para esta pessoa",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "Feito como convidado na Vitruvian. Guardado na tua conta, não no teu próprio histórico.",
   "Move their sets to their account": "Passar as séries para a conta dela",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Acabou o descanso",
+  "Too long": "Tempo demais",
+  "Rest between sets": "Descanso entre séries",
+  "Hide timer": "Ocultar temporizador",
 }

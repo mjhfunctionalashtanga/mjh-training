@@ -6278,6 +6278,16 @@ export default {
   "Tones": "เสียงบี๊บ",
   "Two more": "อีกสองครั้ง",
   "Last one": "ครั้งสุดท้าย",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "ขึ้น!",
+  "Too deep": "ลึกเกินไป",
+  "A little lower": "ลงอีกนิด",
+  "Slow that down": "ช้าลงหน่อย",
+  "Good": "ดี",
+  "Coaching cues": "คำแนะนำโค้ช",
+  "Up! only": "เฉพาะ “ขึ้น!”",
+  "Coaching cues for this exercise": "คำแนะนำโค้ชสำหรับท่านี้",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "ระหว่างครั้งทำงาน เทียบกับครั้งตรวจท่าของคุณ: “ขึ้น!” ที่จุดล่างสุด “ลึกเกินไป” “ลงอีกนิด” “ช้าลงหน่อย” และบางครั้ง “ดี” จะพูดเมื่อเสียงนับครั้งเป็นเสียงพูด และแสดงบนหน้าจอเสมอ ไม่เคยหยุดหรือเปลี่ยนเซต",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "ด้ามจับ",
@@ -6511,4 +6521,9 @@ export default {
   "Sets kept for them": "เซ็ตที่เก็บไว้ให้เขา",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "ยกในฐานะแขกบน Vitruvian เก็บไว้ในบัญชีของคุณ ไม่ใช่ในประวัติของคุณเอง",
   "Move their sets to their account": "ย้ายเซ็ตของเขาไปยังบัญชีของเขา",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "หมดเวลาพัก",
+  "Too long": "นานเกินไป",
+  "Rest between sets": "พักระหว่างเซต",
+  "Hide timer": "ซ่อนตัวจับเวลา",
 }

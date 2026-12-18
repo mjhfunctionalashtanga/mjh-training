@@ -121,7 +121,7 @@ async function keepVideo(blob, name) {
 }
 
 /**
- * The camera at the top of the lift view. `overlay`: { big, of, line, kg, mode, who, color, time, heart }
+ * The camera at the top of the lift view. `overlay`: { big, of, line, kg, mode, who, color, time, heart, cue }
  * from the trainer (lib/lift-camera.ts countParts), `inSet` a countdown or a set running,
  * `nativeCamera` the TV has the camera (useTrainerTV), `tv` its plugin, `action` what goes right under
  * the picture, above its buttons (the trainer's Start set while idle), `audio` whether a recording
@@ -289,6 +289,7 @@ export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCa
           {/* Where the run is ("A1 · Round 2 of 3 · Side 1"), during the countdown and the set. */}
           {overlay.where ? <div className="lc-where" data-overlay-where>{overlay.where}</div> : null}
           <div className="lc-line" data-overlay-line>{overlay.line}</div>
+          {overlay.cue ? <div className="lc-cue" data-overlay-cue>{overlay.cue}</div> : null}
           {/* The heart: live "♥ 142" big in its zone's colour; the watch's last set small and
               untinted, so nobody takes it for live; nothing without a source. */}
           {overlay.heart && (overlay.heart.live
@@ -328,6 +329,7 @@ const LC_CSS = `
 .lc-of { font-size: 28px; opacity: .8; }
 .lc-time { margin-left: auto; font-size: 28px; font-weight: 700; color: #fff; }
 .lc-line { font-size: 20px; font-weight: 700; color: #fff; }
+.lc-cue { font-size: 40px; font-weight: 900; color: #30d158; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
 .lc-heart { font-size: 40px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .lc-heart-last { font-size: 16px; color: #fff; opacity: .8; }
 .lc-meta { display: flex; gap: 12px; font-size: 18px; color: #fff; opacity: .9; }

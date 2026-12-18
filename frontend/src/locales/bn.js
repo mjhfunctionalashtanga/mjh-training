@@ -6346,6 +6346,16 @@ export default {
   "Tones": "টোন",
   "Two more": "আর দুটো",
   "Last one": "শেষটা",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "উপরে!",
+  "Too deep": "বেশি নিচে",
+  "A little lower": "আরেকটু নিচে",
+  "Slow that down": "ধীরে করুন",
+  "Good": "ভালো",
+  "Coaching cues": "কোচিং সংকেত",
+  "Up! only": "শুধু “উপরে!”",
+  "Coaching cues for this exercise": "এই ব্যায়ামের জন্য কোচিং সংকেত",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "ওয়ার্কিং রেপের সময়, আপনার ফর্ম চেক রেপের তুলনায়: নিচে “উপরে!”, “বেশি নিচে”, “আরেকটু নিচে”, “ধীরে করুন” আর মাঝে মাঝে “ভালো”। রেপ সাউন্ড ভয়েস হলে বলা হয়, আর সবসময় স্ক্রিনে দেখানো হয়। এগুলো কখনো সেট থামায় বা বদলায় না।",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "হ্যান্ডেল",
@@ -6579,4 +6589,9 @@ export default {
   "Sets kept for them": "তাঁদের জন্য রাখা সেট",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "Vitruvian-এ অতিথি হিসেবে তোলা। আপনার অ্যাকাউন্টে রাখা, আপনার নিজের হিস্টরিতে নয়।",
   "Move their sets to their account": "তাঁদের সেট তাঁদের অ্যাকাউন্টে সরান",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "বিশ্রাম শেষ",
+  "Too long": "অনেক বেশি",
+  "Rest between sets": "সেটের মাঝে বিশ্রাম",
+  "Hide timer": "টাইমার লুকান",
 }

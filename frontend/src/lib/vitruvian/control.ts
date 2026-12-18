@@ -32,7 +32,8 @@ import { cleanVitruvianSettings, type VitruvianSettings } from './settings-shape
 import { JUST_LIFT_ID, JUST_LIFT_NAME, isJustLift, withJustLift, justLiftExercise } from './just-lift.ts'
 
 // Rep sounds (pure: what to play or say for a rep; the hook plays it). No machine access.
-export { repEvents, toneFor, phraseFor, repSoundsOf, REP_SOUNDS, FINISH_TONES, FINISH_PHRASE, startPhrase, FORM_CHECK_TONES, GO_TONES, type RepSounds } from './rep-cues.ts'
+export { repEvents, toneFor, phraseFor, repSoundsOf, REP_SOUNDS, FINISH_TONES, FINISH_PHRASE, startPhrase, earlyPhraseFor, earlyToneFor, FORM_CHECK_TONES, GO_TONES, type RepSounds } from './rep-cues.ts'
+export { CoachCues, COACH, COACH_PHRASES, COACH_MODES, coachCuesOf, slotCues, slotCoachOf, numberQueues, type CoachMode, type CoachWord, type CoachEvent } from './coach-cues.ts'
 // Voice entry (voice-entry.ts): a transcript as a weight and/or an exercise; the weight then through
 // clampKgPerCable (safety.ts). Fills in the idle screen only; nothing here can start a set.
 export { parseVoiceEntry, voiceLangFor, voiceRecognitionLang, type VoiceEntry } from './voice-entry.ts'
@@ -45,6 +46,8 @@ export { classPosition, soloPosition, positionLine } from './position-line.ts'
 // Auto (auto.ts, grab.ts; owner 2026-12-12): the chain through a plan, the plan's rest, and "Lift to
 // start". The grab detector only reads positions; the frame still goes through the hook's start.
 export { autoStep, AUTO_OFF, AUTO_MIN_GAP_MS, endedNormally, restLeft, fmtRest, classPartRest, soloStepRest, readAuto, writeAuto, type AutoState, type AutoEvent, type AutoNext } from './auto.ts'
+// Quick's rest timer (quick-rest.ts; owner 2026-12-17): display and sound only.
+export { restView, restChipText, cleanRestSec, quickEndedNormally, readQuickRest, writeQuickRest, QUICK_REST_CHOICES, QUICK_REST_DEFAULT, QUICK_REST_UP_TONES, QUICK_REST_COLORS, type RestView, type RestStage } from './quick-rest.ts'
 export { createGrabDetector, GRAB, type GrabDetector, type GrabState, type LearnedRange } from './grab.ts'
 export { clampKgPerCable }
 // The lifter's unit (units.ts): kg stays inside, lb at the edge, whole pounds, never over a cap.

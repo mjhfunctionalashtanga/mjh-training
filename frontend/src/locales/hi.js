@@ -6267,6 +6267,16 @@ export default {
   "Tones": "टोन",
   "Two more": "दो और",
   "Last one": "आख़िरी",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "ऊपर!",
+  "Too deep": "बहुत नीचे",
+  "A little lower": "थोड़ा और नीचे",
+  "Slow that down": "धीरे करें",
+  "Good": "बढ़िया",
+  "Coaching cues": "कोचिंग संकेत",
+  "Up! only": "सिर्फ़ “ऊपर!”",
+  "Coaching cues for this exercise": "इस एक्सरसाइज़ के लिए कोचिंग संकेत",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "वर्किंग रेप्स के दौरान, आपके फ़ॉर्म चेक रेप्स के मुकाबले: नीचे “ऊपर!”, “बहुत नीचे”, “थोड़ा और नीचे”, “धीरे करें” और कभी-कभी “बढ़िया”। रेप साउंड आवाज़ पर हों तो बोले जाते हैं, और स्क्रीन पर हमेशा दिखते हैं। ये कभी सेट को रोकते या बदलते नहीं।",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "हैंडल",
@@ -6500,4 +6510,9 @@ export default {
   "Sets kept for them": "उनके लिए रखे गए सेट",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "Vitruvian पर मेहमान के रूप में उठाया। आपके खाते में रखा गया, आपकी अपनी हिस्ट्री में नहीं।",
   "Move their sets to their account": "उनके सेट उनके खाते में भेजें",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "आराम खत्म",
+  "Too long": "बहुत लंबा",
+  "Rest between sets": "सेट के बीच आराम",
+  "Hide timer": "टाइमर छिपाएँ",
 }

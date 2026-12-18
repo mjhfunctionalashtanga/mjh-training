@@ -6267,6 +6267,16 @@ export default {
   "Tones": "신호음",
   "Two more": "두 번 더",
   "Last one": "마지막",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "올려!",
+  "Too deep": "너무 깊어요",
+  "A little lower": "조금 더 아래로",
+  "Slow that down": "천천히",
+  "Good": "좋아요",
+  "Coaching cues": "코칭 신호",
+  "Up! only": "“올려!”만",
+  "Coaching cues for this exercise": "이 운동의 코칭 신호",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "본 반복 중에 폼 체크 반복과 비교해서: 바닥에서 “올려!”, “너무 깊어요”, “조금 더 아래로”, “천천히”, 가끔 “좋아요”. 반복 소리가 음성일 때 말해 주고, 화면에는 항상 표시돼요. 세트를 멈추거나 바꾸지 않아요.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "핸들",
@@ -6500,4 +6510,9 @@ export default {
   "Sets kept for them": "이 사람 몫으로 보관한 세트",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "Vitruvian에서 게스트로 한 세트예요. 내 계정에 보관되며 내 기록에는 들어가지 않아요.",
   "Move their sets to their account": "세트를 본인 계정으로 옮기기",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "휴식 끝",
+  "Too long": "너무 길어요",
+  "Rest between sets": "세트 사이 휴식",
+  "Hide timer": "타이머 숨기기",
 }

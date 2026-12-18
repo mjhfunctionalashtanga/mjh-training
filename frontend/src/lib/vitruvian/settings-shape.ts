@@ -35,7 +35,14 @@ export interface VitruvianSettings {
   eccentricPct?: number
   /** kg per rep, -3..3; absent means 0. The web trainer runs only 0. */
   progressionKg?: number
+  /**
+   * Coaching cues for this exercise (coach-cues.ts): 'on', 'up' ("Up!" only) or 'off'; absent means
+   * like the trainer's setting. Added 2026-12-17; a reader that does not know it drops it.
+   */
+  cues?: ShapeCues
 }
+export const SHAPE_CUES = ['on', 'up', 'off'] as const
+export type ShapeCues = (typeof SHAPE_CUES)[number]
 
 const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null)
 
@@ -69,6 +76,7 @@ export function cleanVitruvianSettings(x: unknown): VitruvianSettings | null {
       out.progressionKg = prog
     }
   }
+  if (SHAPE_CUES.includes(o.cues as ShapeCues)) out.cues = o.cues as ShapeCues
   return out
 }
 

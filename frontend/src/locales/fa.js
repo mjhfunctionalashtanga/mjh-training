@@ -6233,6 +6233,16 @@ export default {
   "Tones": "بوق",
   "Two more": "دو تای دیگر",
   "Last one": "آخری",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "بالا!",
+  "Too deep": "خیلی پایین",
+  "A little lower": "کمی پایین‌تر",
+  "Slow that down": "آهسته‌تر",
+  "Good": "خوب",
+  "Coaching cues": "راهنمایی‌های مربی",
+  "Up! only": "فقط «بالا!»",
+  "Coaching cues for this exercise": "راهنمایی‌های مربی برای این حرکت",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "در تکرارهای اصلی، در مقایسه با تکرارهای بررسی فرم: «بالا!» در پایین، «خیلی پایین»، «کمی پایین‌تر»، «آهسته‌تر» و گاهی «خوب». وقتی صداهای تکرار روی صدا باشد گفته می‌شوند و همیشه روی صفحه دیده می‌شوند. هرگز ست را متوقف یا عوض نمی‌کنند.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "دستگیره‌ها",
@@ -6466,4 +6476,9 @@ export default {
   "Sets kept for them": "ست‌های نگه‌داشته برایشان",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "به‌عنوان مهمان روی Vitruvian زده شد. در حساب شما نگه داشته شده، نه در سابقه خودتان.",
   "Move their sets to their account": "انتقال ست‌هایشان به حساب خودشان",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "استراحت تمام شد",
+  "Too long": "خیلی طولانی",
+  "Rest between sets": "استراحت بین ست‌ها",
+  "Hide timer": "پنهان کردن زمان‌سنج",
 }

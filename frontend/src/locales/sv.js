@@ -6314,6 +6314,16 @@ export default {
   "Tones": "Toner",
   "Two more": "Två till",
   "Last one": "Sista",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "Upp!",
+  "Too deep": "För djupt",
+  "A little lower": "Lite längre ner",
+  "Slow that down": "Ta det lugnare",
+  "Good": "Bra",
+  "Coaching cues": "Coachningsord",
+  "Up! only": "Bara ”Upp!”",
+  "Coaching cues for this exercise": "Coachningsord för den här övningen",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "Under arbetsrepetitionerna, mätt mot dina tekniktestrepetitioner: ”Upp!” i botten, ”För djupt”, ”Lite längre ner”, ”Ta det lugnare” och då och då ”Bra”. Sägs när repetitionsljuden är Röst, och visas alltid på skärmen. De stoppar eller ändrar aldrig ett set.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Handtag",
@@ -6547,4 +6557,9 @@ export default {
   "Sets kept for them": "Set sparade åt dem",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "Lyft som gäst på Vitruvian. Sparat på ditt konto, inte i din egen historik.",
   "Move their sets to their account": "Flytta deras set till deras konto",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Vilan är slut",
+  "Too long": "För länge",
+  "Rest between sets": "Vila mellan set",
+  "Hide timer": "Dölj timer",
 }

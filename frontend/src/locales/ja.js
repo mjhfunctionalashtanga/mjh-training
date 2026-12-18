@@ -6199,6 +6199,16 @@ export default {
   "Tones": "トーン",
   "Two more": "あと2回",
   "Last one": "ラスト1回",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "上げて！",
+  "Too deep": "深すぎ",
+  "A little lower": "もう少し下",
+  "Slow that down": "ゆっくり",
+  "Good": "いいね",
+  "Coaching cues": "コーチングの声かけ",
+  "Up! only": "「上げて！」のみ",
+  "Coaching cues for this exercise": "この種目のコーチングの声かけ",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "本番のレップ中、フォームチェックのレップと比べて：ボトムで「上げて！」、「深すぎ」、「もう少し下」、「ゆっくり」、ときどき「いいね」。 レップ音が音声のときに読み上げ、画面には常に表示します。セットを止めたり変えたりすることはありません。",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "ハンドル",
@@ -6432,4 +6442,9 @@ export default {
   "Sets kept for them": "この人の分として保存したセット",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "Vitruvianでゲストとして行ったセット。あなたのアカウントに保存され、あなた自身の履歴には入りません。",
   "Move their sets to their account": "セットを本人のアカウントに移す",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "休憩終了",
+  "Too long": "長すぎ",
+  "Rest between sets": "セット間の休憩",
+  "Hide timer": "タイマーを隠す",
 }

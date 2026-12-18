@@ -6264,6 +6264,16 @@ export default {
   "Tones": "Сигнали",
   "Two more": "Ще два",
   "Last one": "Останній",
+  // --- Vitruvian coaching cues (MJH Training fork, lib/vitruvian/coach-cues.ts) ---
+  "Up!": "Вгору!",
+  "Too deep": "Занадто глибоко",
+  "A little lower": "Трохи нижче",
+  "Slow that down": "Повільніше",
+  "Good": "Добре",
+  "Coaching cues": "Підказки тренера",
+  "Up! only": "Лише «Вгору!»",
+  "Coaching cues for this exercise": "Підказки тренера для цієї вправи",
+  "During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.": "Під час робочих повторень, порівняно з повтореннями перевірки техніки: «Вгору!» внизу, «Занадто глибоко», «Трохи нижче», «Повільніше» і часом «Добре». Промовляються, коли звуки повторень на «Голос», і завжди показуються на екрані. Вони ніколи не зупиняють і не змінюють підхід.",
   // --- Vitruvian trainer: two ways in (MJH Training fork) ---
   // --- Vitruvian trainer: cable exercise picker (MJH Training fork) ---
   "Handles": "Рукоятки",
@@ -6497,4 +6507,9 @@ export default {
   "Sets kept for them": "Підходи, збережені для них",
   "Lifted as a guest on the Vitruvian. Kept on your account, not in your own history.": "Виконано як гість на Vitruvian. Збережено в твоєму обліковому записі, не в твоїй історії.",
   "Move their sets to their account": "Перенести їхні підходи в їхній обліковий запис",
+  // --- Quick's rest timer (MJH Training fork, components/QuickRest.jsx) ---
+  "Rest’s up": "Відпочинок закінчено",
+  "Too long": "Задовго",
+  "Rest between sets": "Відпочинок між підходами",
+  "Hide timer": "Сховати таймер",
 }
