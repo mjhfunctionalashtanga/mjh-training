@@ -3821,8 +3821,11 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     await click('[data-way="group"]')
     await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
     await tick(10)
+    // Setting up: the join card (owner 2026-12-18); never between sets.
+    expect($('[data-join-qr]')).not.toBeNull()
     await liftASet()
     await tick(50)
+    expect($('[data-join-qr]')).toBeNull()
     return landed
   }
   async function waiting() {
@@ -3954,10 +3957,16 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     for (let k = 0; k < 6; k++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
     await tick(50)
     expect($('[data-solo-where]').textContent).toContain('Exercise 2 of 2 · Set 1 of 1')
-    // Slot 1's second set shows its own 30 s too; the next exercise's frame on the lift after the gap.
+    // Slot 1's second set shows its own 30 s too. Taking the whole rest is fine as well: it runs out
+    // ("Rest's up"), Lift to start stays armed, and the next exercise's frame goes on the grab.
     expect($('[data-upnext-rest-time]').textContent).toMatch(/^0:(29|30)$/)
     sent = landed.length
-    await tick(2600)
+    await tick(32_000)
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Rest’s up')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    await tick(60_000)
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Too long')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
     await settle()
     await grab()
     expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 3, kgPerCable: 8 }))])
@@ -4769,6 +4778,19 @@ describe('Up next: the card before each exercise, its rest, the TV and the words
     } finally { said.mockRestore(); hushed.mockRestore() }
   }, 90_000)
 
+  it('the voice cues off: the intro says no cue', async () => {
+    useStore.getState().update(s => { s.vitRepSounds = 'voice'; s.vitCoachCues = 'off' })
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    try {
+      await solo()
+      await tick(800)
+      const intro = said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))
+      expect(intro).toHaveLength(1)
+      expect(intro[0][0]).toMatch(/^Next: [^.]+\. TUT, 2 sets of 3, 45 seconds rest\.$/)
+    } finally { said.mockRestore(); useStore.getState().update(s => { delete s.vitCoachCues }) }
+  }, 30_000)
+
   it('Group: a class shows the card on the lift view; the class list shows none, sends none to the TV and says nothing', async () => {
     const tv = { status: vi.fn(async () => ({ supported: true, connected: true })), update: vi.fn(async () => {}), camera: vi.fn(async o => ({ on: !!o.on })), addListener: vi.fn(() => ({ remove: vi.fn() })) }
     setTrainerTVPlugin(tv)
@@ -4788,12 +4810,23 @@ describe('Up next: the card before each exercise, its rest, the TV and the words
       await tick(10)
       expect($('[data-upnext-card]')).not.toBeNull()
       expect(tv.update.mock.calls.at(-1)[0].upNext).not.toBeNull()
+      await tick(800)
+      // A superset's first set is said as the part, with its first exercise.
+      const intro = said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))
+      expect(intro).toHaveLength(1)
+      expect(intro[0][0]).toMatch(/^Next: superset A, 2 rounds\. First: [^.]+\.( [^.]+\.)?$/)
+      // A2 (the superset's second exercise): said as the exercise, not as the part again.
+      await click('[data-next-circuit]')
+      await tick(800)
+      const again = said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))
+      expect(again).toHaveLength(2)
+      expect(again[1][0]).toMatch(/^Next: [^.]+\. TUT, /)
       await click('[data-class-list]')
       await tick(900)
       expect($('[data-upnext-card]')).toBeNull()
       expect(tv.update.mock.calls.at(-1)[0].upNext).toBeNull()
-      // Said for the class's first exercise while it was shown, never again for the list.
-      expect(said.mock.calls.filter(c => String(c[0]).startsWith('Next: ')).length).toBeLessThanOrEqual(1)
+      // Never said for the list.
+      expect(said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))).toHaveLength(2)
     } finally { said.mockRestore() }
   }, 30_000)
 

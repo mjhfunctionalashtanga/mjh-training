@@ -6573,7 +6573,7 @@ export default {
   "At the bottom": "Lent",
   "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Fent: minden számot akkor hallasz, amikor az ismétlés megfordul. Ha a felső pont nem ismerhető fel, lent hangzik el.",
   "First: {0}.": "Először: {0}.",
-  "Next: circuit {0}, {1} rounds.": "Következik: {0}. kör, {1} ismétlés.",
+  "Next: circuit {0}, {1} rounds.": "Következik: {0}. köredzés, {1} kör.",
   "Next: superset {0}, {1} rounds.": "Következik: {0} szuperszett, {1} kör.",
   "Let people log their own sets": "Mindenki a saját sorozatait naplózza",
   "Scan to log your sets": "Szkenneld be a sorozataid naplózásához",

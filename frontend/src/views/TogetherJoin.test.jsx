@@ -112,12 +112,25 @@ describe('joining a live session from home', () => {
     expect(bodies().at(-1)).toEqual(['/api/together/join', { code: 'ABC234', confirm: true, where: 'studio' }])
   })
 
-  it('the trainer\'s join QR (?where=studio, owner 2026-12-18): "here in the studio" picked, joined on the tap', async () => {
-    api.mockResolvedValueOnce({ ok: true, joined: false, host: 'Michael' }).mockResolvedValueOnce({ ok: true, joined: true, where: 'studio', id: 'ts_AAAAAAAAAAAAAAAA', host: 'Michael' })
-    await mount('ABC234', {}, 'together', '?where=studio')
+  it('the trainer\'s join QR (?where=studio, owner 2026-12-18): "here in the studio" picked; then it waits for the host to let them in', async () => {
+    const SID = 'ts_AAAAAAAAAAAAAAAA'
+    let held = null
+    api.mockImplementation(async (p, o) => {
+      if (p === '/api/together/join') return JSON.parse(o.body).confirm ? { ok: true, joined: false, waiting: true, where: 'studio', id: SID, host: 'Michael' } : { ok: true, joined: false, host: 'Michael' }
+      if (p.startsWith(`/api/together/sessions/${SID}`)) {
+        if (p.includes('since=')) return new Promise(res => { held = res })
+        return { id: SID, rev: 1, role: 'waiting', where: 'studio', host: 'Michael', people: [], order: [], live: {}, board: [] }
+      }
+      throw new Error('unexpected ' + p)
+    })
+    await mount('ABC234', { canTrain: false }, 'together', '?where=studio')
     expect(host.querySelector('[data-join-where]').dataset.joinWhere).toBe('studio')
     await click('[data-join]')
     expect(bodies()[1]).toEqual(['/api/together/join', { code: 'ABC234', confirm: true, where: 'studio' }])
+    expect(host.querySelector('[data-waiting="studio"]').textContent).toBe('Waiting for Michael to let you in.')
+    await settle()
+    await act(async () => { held({ id: SID, rev: 2, role: 'studio', you: null, host: 'Michael', people: [], order: [], live: {}, board: [] }) })
+    await settle()
     expect(host.querySelector('[data-joined="studio"]')).not.toBeNull()
   })
 

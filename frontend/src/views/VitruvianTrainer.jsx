@@ -1722,7 +1722,7 @@ function Trainer({ pass }) {
     name: upNext.name, mode: upMode, sets: upSets, reps: upReps, sec: upSec, restSec: upRest, group: upGroup,
     // The first cue only with the trainer's voice cues on; the catalogue's only in the language
     // being spoken, the coach's own always.
-    cues: coachCuesOf(useStore.getState().S) === 'on' && (upCues.source === 'own' || !upCues.english || getLang().startsWith('en')) ? upCues.cues : [],
+    cues: coachCuesOf(useStore.getState().S) !== 'off' && (upCues.source === 'own' || !upCues.english || getLang().startsWith('en')) ? upCues.cues : [],
   }) : ''
   const cutIntro = () => {
     if (introTimer.current) { clearTimeout(introTimer.current); introTimer.current = null }
@@ -1790,9 +1790,13 @@ function Trainer({ pass }) {
   }), [sess.snap, running || countdown !== null, myUnit, user?.name, clockStepKey])
   // The join QR while setting up who trains (owner 2026-12-18: "not between sets, but when setting
   // up"): Group, before Start training, on the phone and the TV; gone once training starts.
-  const setupShown = shownWay === 'group' && !running && countdown === null && !rot && !held
+  // Not once a set was lifted (a class run in Group has no rotation to tell): nothing new between
+  // sets. Before a class's first set it shows beside the Up next card (on the TV, over it).
+  const setupShown = shownWay === 'group' && !running && countdown === null && !rot && !held && !last
   const joinHost = sess.snap?.role === 'host' && !sess.snap.ended && sess.snap.code ? { code: sess.snap.code, url: sess.snap.url || '' } : null
-  const joinNames = [...new Set([...pickedNames, ...(sess.snap?.people || []).filter(p => p.where === 'studio' && !p.gone).map(p => displayName(p, t))].filter(Boolean))]
+  // Who is in so far: the people picked, and the studio people let in who are not picked yet (one
+  // name each: a let-in person's chip carries their ref as its id).
+  const joinNames = [...new Set([...pickedNames, ...(sess.snap?.people || []).filter(p => p.where === 'studio' && !p.gone && p.ref !== meId && !picked.includes(p.ref)).map(p => displayName(p, t))].filter(Boolean))]
   const joinTv = setupShown && joinHost && joinHost.url ? { title: t('Scan to log your sets'), code: joinHost.code, link: studioJoinLink(joinHost.url), names: joinNames } : null
   const tv = useTrainerTV({ joinQr: joinTv, active: true, camera: cameraOn && liftShown, facing, rotation: tvRotation, ...liftView, ...(echoKgText !== null ? { kg: echoKgTv || '' } : {}), setStart, together: tvTogetherState,
     // The Up next card, big, between sets (TrainerTVPlugin.swift): null during a set.

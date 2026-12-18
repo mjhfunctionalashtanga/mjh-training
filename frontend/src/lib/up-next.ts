@@ -186,7 +186,8 @@ const restWords = (sec: number): string => (sec < 120 ? t('{0} seconds rest', se
 export function introText(p: Intro): string {
   const end = (x: string) => x.replace(/[.!?。！？]+$/u, '')
   const cue = (p.cues || []).map(end).find(Boolean)
-  if (p.group) {
+  // "1 rounds" is never said: one round is said as the exercise.
+  if (p.group && p.group.rounds > 1) {
     const head = p.group.kind === 'superset' ? t('Next: superset {0}, {1} rounds.', p.group.n, p.group.rounds) : t('Next: circuit {0}, {1} rounds.', p.group.n, p.group.rounds)
     return [head, t('First: {0}.', p.name), cue ? cue + '.' : ''].filter(Boolean).join(' ')
   }
