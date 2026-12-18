@@ -6599,8 +6599,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "তাদের প্ল্যানসহ একটি সাইন-আপ লিংক, একটি QR কোড আর প্রিন্ট করার একটি কার্ড।",
   "Coaching defaults": "কোচিংয়ের ডিফল্ট",
   "Sides on one-sided exercises": "এক-পাশের ব্যায়ামে দুই পাশ",
-  "Both sides, then switch": "এক পাশ শেষ, তারপর অন্য পাশ",
-  "Alternate by side": "পালা করে পাশ বদল",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "এক-পাশের ব্যায়াম: সব সেট এক পাশে, তারপর অন্য পাশে, অথবা বাম আর ডান পালা করে।",
+  "Both sides, then switch": "দুই পাশ, তারপর বদল",
+  "Alternate by side": "পাশ ধরে পালা করে",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "এক-পাশের ব্যায়ামে একসাথে ট্রেনিং: প্রত্যেকে পরের জনের আগে দুই পাশই করেন, অথবা সবাই এক পাশ করেন, তারপর সবাই অন্য পাশ।",
   "Their routines": "তাদের রুটিন",
 }

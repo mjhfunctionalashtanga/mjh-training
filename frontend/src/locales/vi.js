@@ -6486,8 +6486,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "Một liên kết đăng ký kèm kế hoạch, một mã QR và một thẻ để in.",
   "Coaching defaults": "Mặc định huấn luyện",
   "Sides on one-sided exercises": "Hai bên ở bài tập một bên",
-  "Both sides, then switch": "Xong một bên rồi đổi",
-  "Alternate by side": "Luân phiên từng bên",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Bài tập một bên: tất cả các hiệp một bên rồi đến bên kia, hoặc trái và phải luân phiên.",
+  "Both sides, then switch": "Cả hai bên, rồi đổi",
+  "Alternate by side": "Luân phiên theo bên",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Tập cùng nhau ở bài một bên: mỗi người làm cả hai bên trước người tiếp theo, hoặc mọi người làm một bên, rồi mọi người làm bên kia.",
   "Their routines": "Các bài tập của họ",
 };

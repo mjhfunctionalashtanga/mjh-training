@@ -6517,8 +6517,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "Посилання для реєстрації з його планом, QR-код і картка для друку.",
   "Coaching defaults": "Тренерські налаштування за замовчуванням",
   "Sides on one-sided exercises": "Сторони в односторонніх вправах",
-  "Both sides, then switch": "Спершу одна сторона, потім зміна",
-  "Alternate by side": "Чергувати сторони",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Односторонні вправи: усі підходи на одну сторону, потім на іншу, або ліва й права по черзі.",
+  "Both sides, then switch": "Обидві сторони, потім зміна",
+  "Alternate by side": "Чергувати за сторонами",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Тренування разом в односторонній вправі: кожен робить обидві сторони перед наступним, або всі роблять одну сторону, потім усі іншу.",
   "Their routines": "Програми клієнта",
 }

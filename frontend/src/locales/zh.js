@@ -6520,8 +6520,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "带有其训练计划的注册链接、二维码和可打印的卡片。",
   "Coaching defaults": "教练默认设置",
   "Sides on one-sided exercises": "单侧动作的左右",
-  "Both sides, then switch": "先练完一侧再换",
-  "Alternate by side": "左右交替",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "单侧动作：先在一侧完成所有组再换另一侧，或左右轮流。",
+  "Both sides, then switch": "两侧做完再换人",
+  "Alternate by side": "按侧轮换",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "一起练单侧动作时：每人做完两侧再轮到下一个人，或所有人先做一侧，再一起做另一侧。",
   "Their routines": "其训练安排",
 }

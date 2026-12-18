@@ -47,7 +47,7 @@ function CoachSettingsSheet({ onMembers }) {
       {dashboard && <div data-coach-dashboard><Row icon="clipboard" title={t('Trainer dashboard')} subtitle={t('The people you train, and how they are doing')} accessory="chevron"
         onClick={() => { ui().closeAll(); nav('/trainer') }} /></div>}
     </Section>
-    {vitruvianBuild() && <Section title={t('Coaching defaults')} footer={t('One-sided exercises: every set on one side, then the other, or left and right in turn.')}>
+    {vitruvianBuild() && <Section title={t('Coaching defaults')} footer={t('Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.')}>
       <div className="cs-pad" data-coach-defaults>
         <div className="cs-label">{t('Coaching cues')}</div>
         <Segmented options={[{ value: 'on', label: t('On') }, { value: 'up', label: t('Up! only') }, { value: 'off', label: t('Off') }]} value={cues}

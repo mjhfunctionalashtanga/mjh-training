@@ -6575,8 +6575,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "رابط تسجيل مع خطته، ورمز QR وبطاقة للطباعة.",
   "Coaching defaults": "إعدادات التدريب الافتراضية",
   "Sides on one-sided exercises": "الجانبان في التمارين أحادية الجانب",
-  "Both sides, then switch": "جانب كامل، ثم التبديل",
-  "Alternate by side": "بالتناوب بين الجانبين",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "التمارين أحادية الجانب: كل المجموعات على جانب ثم الآخر، أو اليسار واليمين بالتناوب.",
+  "Both sides, then switch": "الجانبان، ثم التبديل",
+  "Alternate by side": "بالتناوب حسب الجانب",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "عند التدريب معًا على تمرين أحادي الجانب: كل شخص يؤدي الجانبين قبل الشخص التالي، أو يؤدي الجميع جانبًا واحدًا ثم الجميع الجانب الآخر.",
   "Their routines": "تمارينه",
 }

@@ -6520,8 +6520,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "플랜이 담긴 가입 링크, QR 코드, 인쇄용 카드.",
   "Coaching defaults": "코칭 기본값",
   "Sides on one-sided exercises": "한쪽 운동의 좌우",
-  "Both sides, then switch": "한쪽 먼저, 그다음 교대",
-  "Alternate by side": "좌우 번갈아",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "한쪽 운동: 한쪽의 모든 세트 후 반대쪽, 또는 좌우를 번갈아.",
+  "Both sides, then switch": "양쪽 다 하고 교대",
+  "Alternate by side": "한쪽씩 번갈아",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "한쪽 운동을 함께할 때: 각자 양쪽을 다 하고 다음 사람에게 넘기거나, 모두 한쪽을 한 뒤 모두 반대쪽을 합니다.",
   "Their routines": "이 사람의 루틴",
 }

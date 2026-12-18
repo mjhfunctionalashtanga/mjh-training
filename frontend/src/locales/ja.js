@@ -6452,8 +6452,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "プラン付きの登録リンク、QRコード、印刷用カード。",
   "Coaching defaults": "コーチングの既定",
   "Sides on one-sided exercises": "片側種目のサイド",
-  "Both sides, then switch": "片側を終えてから交代",
-  "Alternate by side": "左右を交互に",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "片側種目：片側の全セットを終えてから反対側、または左右を交互に。",
+  "Both sides, then switch": "両側を終えてから交代",
+  "Alternate by side": "サイドごとに交代",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "一緒に片側種目を行うとき：各自が両側を終えてから次の人へ、または全員が片側を終えてから全員が反対側へ。",
   "Their routines": "その人のルーティン",
 }

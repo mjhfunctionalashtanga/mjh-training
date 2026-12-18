@@ -6513,8 +6513,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "附上其訓練計畫的註冊連結、QR 碼和可列印的卡片。",
   "Coaching defaults": "教練預設",
   "Sides on one-sided exercises": "單側動作的左右",
-  "Both sides, then switch": "先做完一側再換",
-  "Alternate by side": "左右交替",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "單側動作：先在一側完成所有組再換另一側，或左右輪流。",
+  "Both sides, then switch": "兩側做完再換人",
+  "Alternate by side": "按側輪替",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "一起練單側動作時：每人做完兩側再輪到下一個人，或所有人先做一側，再一起做另一側。",
   "Their routines": "其訓練安排",
 }

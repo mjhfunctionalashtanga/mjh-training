@@ -6520,8 +6520,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "उनके प्लान के साथ एक साइन-अप लिंक, एक QR कोड और प्रिंट करने के लिए एक कार्ड।",
   "Coaching defaults": "कोचिंग के डिफ़ॉल्ट",
   "Sides on one-sided exercises": "एक तरफ़ा एक्सरसाइज़ में दोनों तरफ़",
-  "Both sides, then switch": "एक तरफ़ पूरा, फिर बदलें",
-  "Alternate by side": "बारी-बारी से तरफ़ बदलें",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "एक तरफ़ा एक्सरसाइज़: सारे सेट एक तरफ़, फिर दूसरी तरफ़, या बाएँ और दाएँ बारी-बारी से।",
+  "Both sides, then switch": "दोनों तरफ़, फिर बदलें",
+  "Alternate by side": "तरफ़ के हिसाब से बारी-बारी",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "एक तरफ़ा एक्सरसाइज़ में साथ ट्रेनिंग: हर व्यक्ति अगले से पहले दोनों तरफ़ करता है, या सब एक तरफ़ करते हैं, फिर सब दूसरी तरफ़।",
   "Their routines": "उनके रूटीन",
 }

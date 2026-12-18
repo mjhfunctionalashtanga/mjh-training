@@ -6567,8 +6567,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "En registreringslänk med deras plan, en QR-kod och ett kort att skriva ut.",
   "Coaching defaults": "Standard för coachning",
   "Sides on one-sided exercises": "Sidor på ensidiga övningar",
-  "Both sides, then switch": "En sida klart, sedan byt",
-  "Alternate by side": "Växla sida",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Ensidiga övningar: alla set på ena sidan och sedan den andra, eller vänster och höger växelvis.",
+  "Both sides, then switch": "Båda sidor, sedan byte",
+  "Alternate by side": "Växla per sida",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Träning tillsammans på en ensidig övning: varje person gör båda sidor före nästa, eller alla gör ena sidan och sedan alla den andra.",
   "Their routines": "Deras rutiner",
 }

@@ -6487,7 +6487,7 @@ export default {
   "Coaching defaults": "Výchozí nastavení trénování",
   "Sides on one-sided exercises": "Strany u jednostranných cviků",
   "Both sides, then switch": "Obě strany, pak výměna",
-  "Alternate by side": "Střídat strany",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Jednostranné cviky: všechny série na jedné straně, pak na druhé, nebo střídavě vlevo a vpravo.",
+  "Alternate by side": "Střídat po stranách",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Společný trénink u jednostranného cviku: každý udělá obě strany, než přijde další, nebo všichni jednu stranu a pak všichni druhou.",
   "Their routines": "Rutiny klienta",
 }

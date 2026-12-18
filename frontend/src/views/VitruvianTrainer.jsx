@@ -964,9 +964,10 @@ function Trainer({ pass }) {
     const goGroup = () => { setWay('group'); writeWay('group'); if (cls) pickClass(cls); else { setView('lift'); if (circuits.some(c => String(c.id) === String(rt.id))) { setPattern('group'); setCircuitId(rt.id) } } }
     if (h.person) {
       goGroup()
-      // Not a class or a circuit (owner 2026-12-18, "Train together with Sam"): its first machine
-      // exercise loaded, the two of you taking turns (Partner). You are picked first, then them.
-      const run = !cls && !circuits.some(c => String(c.id) === String(rt.id)) ? soloList.find(r => r.id === String(rt.id)) : null
+      // Not a class (owner 2026-12-18, "Train together with Sam"): its first machine exercise
+      // loaded, the two of you taking turns (Partner), also when a block of it is a circuit (Group
+      // circuit stays one tap away). You are picked first, then them.
+      const run = !cls ? soloList.find(r => r.id === String(rt.id)) : null
       if (run) { setPattern('partner'); applyStep(startRun(run.id)) }
       if (h.withMe) setPicked(ids => (ids.includes(meId) ? ids : [meId, ...ids]))
       // Picked at once by name; a member's own account takes the place once the coach tools are

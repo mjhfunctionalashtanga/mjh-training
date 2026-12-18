@@ -133,6 +133,7 @@ A gear at the top of Coach mode's Home (and a "Coach settings" row under Find a 
 - **Trainer dashboard** (`/trainer`), for a trainer or a lead, as in Settings.
 - **Coaching defaults** (the Vitruvian build): Coaching cues (`S.vitCoachCues`, the trainer's
   setting) and **Sides on one-sided exercises**: `S.vitSidesMode = 'both' | 'alternate'`,
-  'both' when missing ("Both sides, then switch" / "Alternate by side"). Read it with
+  'both' when missing. Training together: "Both sides, then switch" is A left, A right, then
+  B left, B right; "Alternate by side" is A left, B left, A right, B right. Read it with
   `sidesModeOf` in `frontend/src/lib/sides-mode.ts`. One plain synced setting, like the roster
   (test: `sides-mode.test.js`).

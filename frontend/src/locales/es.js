@@ -6520,8 +6520,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "Un enlace de registro con su plan, un código QR y una tarjeta para imprimir.",
   "Coaching defaults": "Opciones de coaching",
   "Sides on one-sided exercises": "Lados en ejercicios unilaterales",
-  "Both sides, then switch": "Un lado entero y luego cambiar",
-  "Alternate by side": "Alternar de lado",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Ejercicios unilaterales: todas las series de un lado y luego del otro, o izquierda y derecha por turnos.",
+  "Both sides, then switch": "Ambos lados y luego cambio",
+  "Alternate by side": "Alternar por lado",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Entrenando juntos en un ejercicio unilateral: cada persona hace los dos lados antes de la siguiente, o todos hacen un lado y luego todos el otro.",
   "Their routines": "Sus rutinas",
 }

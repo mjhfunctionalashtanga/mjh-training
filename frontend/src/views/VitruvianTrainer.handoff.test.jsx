@@ -124,6 +124,24 @@ describe('a routine handed over from Coach mode', () => {
     expect(fake.command.landed).toEqual([])
   })
 
+  it('Train together on a client routine with a warm-up circuit and a plain slot: its machine exercise, Partner', async () => {
+    const mixed = { id: 'sam-w', name: 'Sam · Glutes B · Studio', ex: [
+      { id: '0861', sets: 2, reps: 10, vitruvian: vit(9), sg: 'g1', sgName: 'Warm up', sgCircuit: iv },
+      { id: '0001', sets: 2, mode: 'time', sec: 40, sg: 'g1', sgName: 'Warm up', sgCircuit: iv },
+      { id: '0002', sets: 3, reps: 8 },
+    ] }
+    useStore.getState().update(s => { s.routines = [studio, plain, mixed] })
+    handToTrainer({ routineId: 'sam-w', person: { name: 'Sam' }, withMe: true })
+    await mount()
+    await tick(20)
+    expect($('[data-way="group"]').getAttribute('aria-pressed')).toBe('true')
+    expect($('[data-kg]').textContent).toBe('9')
+    expect($('[data-person="u1"]').getAttribute('aria-pressed')).toBe('true')
+    const partner = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Partner')
+    expect(partner.getAttribute('aria-pressed')).toBe('true')
+    expect(fake.command.landed).toEqual([])
+  })
+
   it('is taken once: opening the trainer again loads nothing', async () => {
     handToTrainer({ routineId: 'own-1' })
     await mount()

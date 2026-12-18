@@ -6523,8 +6523,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "Regisztrációs link a tervével, egy QR-kód és egy nyomtatható kártya.",
   "Coaching defaults": "Edzési alapértékek",
   "Sides on one-sided exercises": "Oldalak az egyoldalas gyakorlatoknál",
-  "Both sides, then switch": "Egyik oldal, aztán csere",
-  "Alternate by side": "Oldalak váltogatása",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Egyoldalas gyakorlatok: minden sorozat az egyik oldalon, aztán a másikon, vagy felváltva bal és jobb.",
+  "Both sides, then switch": "Mindkét oldal, aztán csere",
+  "Alternate by side": "Oldalanként váltva",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Közös edzés egyoldalas gyakorlatnál: mindenki megcsinálja mindkét oldalt a következő előtt, vagy mindenki az egyik oldalt, aztán mindenki a másikat.",
   "Their routines": "Az ő rutinjai",
 }

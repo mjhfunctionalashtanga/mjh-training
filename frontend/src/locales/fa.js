@@ -6486,8 +6486,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "یک پیوند ثبت‌نام با برنامه‌اش، یک کد QR و یک کارت برای چاپ.",
   "Coaching defaults": "پیش‌فرض‌های مربیگری",
   "Sides on one-sided exercises": "دو طرف در تمرین‌های یک‌طرفه",
-  "Both sides, then switch": "یک طرف کامل، بعد عوض کردن",
-  "Alternate by side": "یک در میان بین دو طرف",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "تمرین‌های یک‌طرفه: همه ست‌ها روی یک طرف و بعد طرف دیگر، یا چپ و راست به نوبت.",
+  "Both sides, then switch": "هر دو طرف، بعد تعویض",
+  "Alternate by side": "یک در میان بر اساس طرف",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "تمرین با هم در یک حرکت یک‌طرفه: هر نفر هر دو طرف را پیش از نفر بعدی انجام می‌دهد، یا همه یک طرف را و بعد همه طرف دیگر را.",
   "Their routines": "روتین‌های او",
 }

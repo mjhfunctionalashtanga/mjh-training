@@ -6531,8 +6531,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "ลิงก์ลงทะเบียนพร้อมแผนของเขา คิวอาร์โค้ด และการ์ดสำหรับพิมพ์",
   "Coaching defaults": "ค่าเริ่มต้นการโค้ช",
   "Sides on one-sided exercises": "ข้างในท่าฝึกข้างเดียว",
-  "Both sides, then switch": "ทำข้างเดียวให้ครบ แล้วสลับ",
-  "Alternate by side": "สลับข้างไปมา",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "ท่าฝึกข้างเดียว: ทำทุกเซ็ตข้างหนึ่งแล้วค่อยอีกข้าง หรือสลับซ้ายขวาไปทีละเซ็ต",
+  "Both sides, then switch": "ทั้งสองข้าง แล้วสลับคน",
+  "Alternate by side": "สลับตามข้าง",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "ฝึกด้วยกันในท่าข้างเดียว: แต่ละคนทำทั้งสองข้างก่อนถึงคนถัดไป หรือทุกคนทำข้างหนึ่ง แล้วทุกคนทำอีกข้าง",
   "Their routines": "รูทีนของเขา",
 }

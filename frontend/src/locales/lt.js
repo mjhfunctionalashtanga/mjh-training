@@ -6516,8 +6516,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "Registracijos nuoroda su jo planu, QR kodas ir kortelė spausdinti.",
   "Coaching defaults": "Treniravimo numatytieji",
   "Sides on one-sided exercises": "Pusės vienpusiuose pratimuose",
-  "Both sides, then switch": "Viena pusė, tada keisti",
-  "Alternate by side": "Kaitalioti puses",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Vienpusiai pratimai: visi priėjimai viena puse, tada kita, arba kaire ir dešine pakaitomis.",
+  "Both sides, then switch": "Abi pusės, tada keistis",
+  "Alternate by side": "Kaitalioti pagal pusę",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Treniruojantis kartu vienpusiame pratime: kiekvienas atlieka abi puses prieš kitą žmogų, arba visi atlieka vieną pusę, tada visi kitą.",
   "Their routines": "Kliento rutinos",
 }

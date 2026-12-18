@@ -6485,8 +6485,8 @@ export default {
   "A sign-up link with their plan, a QR code and a card to print.": "Tautan pendaftaran dengan rencananya, kode QR, dan kartu untuk dicetak.",
   "Coaching defaults": "Bawaan pelatihan",
   "Sides on one-sided exercises": "Sisi pada latihan satu sisi",
-  "Both sides, then switch": "Satu sisi dulu, lalu ganti",
+  "Both sides, then switch": "Kedua sisi, lalu ganti",
   "Alternate by side": "Bergantian per sisi",
-  "One-sided exercises: every set on one side, then the other, or left and right in turn.": "Latihan satu sisi: semua set di satu sisi lalu sisi lainnya, atau kiri dan kanan bergantian.",
+  "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Latihan bersama pada gerakan satu sisi: tiap orang mengerjakan kedua sisi sebelum orang berikutnya, atau semua mengerjakan satu sisi, lalu semua sisi lainnya.",
   "Their routines": "Rutinitasnya",
 };
