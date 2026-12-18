@@ -229,11 +229,17 @@ range, workoutmachineappfree's bottom zone `app.js:919-930`) and releases there,
 last rep at the latest (`COMPLETE_GRACE_MS`, a slow eccentric or an unknown range). The machine
 finishes a counted set at the bottom of the last rep on its own ("the machine thinks the set isn't
 finished until the bottom of the final rep", `app.js:1066`), so the two agree. The cues:
-after rep N-2 "Two more", after rep N-1 **"Last one"** (said as the last rep begins; "One more"
+"Two more" in place of the count of rep N-2, **"Last one"** in place of rep N-1's ("One more"
 was heard during rep N as "one more after this"), nothing on rep N, and "Done" (or the finish
-tones) only from the finished set, with the release delivered. The last-rep tone plays as the last
-rep begins too. `set-end.test.js` walks calibration 1..3 and working 1..10 for each source; the
-workout panel test walks the screen's counter and cues rep by rep.
+tones) only from the finished set, with the release delivered. **Since 2026-12-17** (owner: "I also
+want it to say 'last one' before the next one sooner") "Two more" and "Last one" are said at the
+TOP of rep N-2 and rep N-1, where the handle turns to come back (`coach-cues.ts` 'top' event,
+`rep-cues.ts` `earlyPhraseFor`): "Last one" is heard during rep N-1's return, before the last rep
+starts, instead of near the bottom as rep N begins. Their counts then say nothing. A rep whose top
+was not seen (no range learned from the Form check) falls back to the old timing at the count; each
+is said once. The last-rep tone moved the same way (`earlyToneFor`). `set-end.test.js` walks
+calibration 1..3 and working 1..10 for each source (the fallback path); `rep-cues.test.js` the
+early path; the workout panel test walks the screen's counter and cues rep by rep.
 
 **STOP, field report 2026-12-11** ("the stop button doesn't really work", "did nothing as far as I
 could tell"). Found and fixed:
@@ -629,6 +635,58 @@ stop during a pending start), `voice-status.test.js` (every line), `VitruvianTra
 the button's start and countdown; not while disconnected or during a set; "stop"
 cancels the countdown and releases a set; the STOP button still works; re-armed after an end; Turn
 off and leaving tear it down; the mic takes over and gives back).
+
+## Coaching cues (owner, 2026-12-17)
+
+"Like in a squat if you go below the desired rep, or when you're at the bottom, it can drive up, or
+say something like 'Slow that down' if it starts getting faster." `lib/vitruvian/coach-cues.ts`
+(pure, `coach-cues.test.js`), run by the machine hook from the `sample` and `reps` events it already
+gets. **They only speak and flash.** The engine has no session, no link and no frame: it cannot stop
+a set, change the load, release, or write anything; the STOP paths, the gate, deload and the safety
+rules are untouched (`gate.test.js` unchanged).
+
+- **The range** is learned in each set's 3 Form check reps, from their turnarounds (the median of
+  their bottoms and of their tops), not from where the handles sat before the first pull. So it is
+  per person and per exercise, and in Train Together each lifter's set learns their own. No cues
+  during the Form check itself. A range under 10 units: no cues at all (and the countdown words
+  fall back to the count, above).
+- **Direction:** the machine resists the cable going out, so the lift is always the cable getting
+  longer and "bottom" is the short-cable end for every exercise (the bottom of a squat, the chest on
+  a press, arms long on a row or curl), as `reps.ts` already counts. When the Form check's bottoms
+  disagree (spread over 25 % of the range) the depth words are dropped for that set and only the
+  tempo words run.
+- **The words:** "Up!" when the handle reaches the bottom 8 % of the range on the way down (not on
+  the last rep, where the load lets go); "Too deep" 12 % under the bottom; "A little lower" when a
+  rep turns around more than 20 % above the bottom; "Slow that down" after 2 reps in a row faster
+  than 70 % of the expected rep time (bottom to bottom: the slot's tempo, "3-1-1-0" = 5 s, else the
+  Form check's median); "Good" after every 3rd clean rep in a row (not on the rep before the last).
+  The same correction at most every 2nd rep. "Slow that down" and "Good" are said at the next top,
+  before the lowering.
+- **Never over the count:** a named count word ("Go!", "Two more", "Last one", "Done", "Form check,
+  3") holds every coaching word back for 1.5 s; a number holds them 0.9 s, except "Up!", which is
+  queued right behind the number ("Four, up!") because the position count falls just before the
+  bottom. Two coaching words 0.9 s apart at least ("Too deep" may follow "Up!" at once). Coaching
+  words never flush the speech queue; the count still cuts them. A word held back is still flashed.
+- **Speaking and flashing:** spoken only when the rep sounds are Voice (through `t()` and the voice
+  language handling, as the count); always flashed for 1.2 s, big and green, on the lift view, the
+  workout panel, the camera overlay (`overlay.cue`) and the TV, where it takes the count line's
+  place in green (`TrainerTVPlugin.swift`, `cue` in `TvState`; edited without an iOS build here).
+- **The switches:** Settings in the trainer, "Coaching cues" On / "Up!" only / Off
+  (`S.vitCoachCues`, synced); unset, it is On when the rep sounds are Voice and Off otherwise. Per
+  exercise, "Coaching cues for this exercise" Default / On / "Up!" only / Off under "Save to a
+  routine…", written straight onto the routine slot as `vitruvian.cues` (the shared shape, additive:
+  `cleanVitruvianSettings` keeps it, an older reader drops it; Save keeps it). A Train Together
+  lifter's own routine slot decides for their sets; the workout panel reads the slot copied into the
+  workout (`target.vitruvian.cues`) and the set's or exercise's tempo.
+
+**UNVERIFIED, all of it**, until a light-weight field test: every number above is a constant in
+`COACH` (`coach-cues.ts`) to tune: TURN_FRAC 0.12, LEARN_TURN_UNITS 4, MIN_RANGE 10,
+LEARN_AGREE_FRAC 0.25, TOP_MIN_FRAC 0.5, UP_ZONE_FRAC 0.08, DEEP_FRAC 0.12, SHORT_FRAC 0.2,
+FAST_FRAC 0.7, FAST_REPS 2, CORRECTION_COOLDOWN_REPS 2, GOOD_EVERY 3, NUMBER_HOLD_MS 900,
+NAMED_HOLD_MS 1500, WORD_GAP_MS 900, FLASH_MS 1200. Not known yet: whether "Up!" lands at the right
+moment after the phone's speech delay, whether queuing it behind the number sounds right or late,
+whether the Form check reps (lighter) are a fair tempo yardstick, and how noisy the positions are
+at the turnarounds.
 
 ## Camera mirror and the TV
 
@@ -1162,6 +1220,7 @@ with response; the table keeps the read-only layer's view.
 | Calibration (warm-up) reps | Always 3 | The JS app fixes 3; Cable's web app clamps 1..3. His machine does 3 whatever the frame says (build 5, 2026-12-11): never send anything else. |
 | The mode-profile numbers | Copied as captured | Their meaning is undocumented in both references. |
 | Auto's grab thresholds | Rest: inside the band and under 3 units/s for 500 ms. Grab: over the band by 5 units (or 10 % of the range) with 8 units/s held 200 ms. Band: learned bottom + 5 % (2 units at least), or 3 units over the settled baseline | The position unit is unknown and nobody has watched an unloaded machine's positions while the handles rest or are picked up. Chosen to miss a lift rather than invent one. |
+| Coaching cue tolerances | `COACH` in `coach-cues.ts` (see "Coaching cues") | Chosen on paper from simulated position streams; never heard against a real set. |
 | Models and firmware | Not checked | Neither reference detects them. Cable says V-Form and Trainer+. |
 
 ## Read-only session 1 (the tablet at the machine)

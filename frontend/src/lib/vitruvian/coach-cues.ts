@@ -138,7 +138,7 @@ export interface Learned { bottom: number, top: number, depthKnown: boolean, rep
 const median = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b)
   const m = s.length >> 1
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2
 }
 
 /** One set's coaching: make a new one for every set. */
@@ -242,10 +242,9 @@ export class CoachCues {
     if (!(span >= COACH.MIN_RANGE)) return
     const spread = Math.max(...bottoms) - Math.min(...bottoms)
     const periods: number[] = []
-    for (let i = 1; i < this.learnBottoms.length; i++) periods.push(this.learnBottoms[i].at - this.learnBottoms[i - 1].at)
+    for (let i = 1; i < this.learnBottoms.length; i++) periods.push(this.learnBottoms[i]!.at - this.learnBottoms[i - 1]!.at)
     this.learned = { bottom, top, depthKnown: spread <= span * COACH.LEARN_AGREE_FRAC, repMs: periods.length ? median(periods) : null }
-    const last = this.learnBottoms[this.learnBottoms.length - 1]
-    this.prevBottomAt = last.at
+    this.prevBottomAt = this.learnBottoms[this.learnBottoms.length - 1]!.at
   }
 
   /** The time one rep should take: the slot's tempo, else the Form check's reps. */
