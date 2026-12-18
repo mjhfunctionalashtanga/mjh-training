@@ -3971,20 +3971,20 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     await click('[data-add-guest]')
     await click('[data-together-start]')
     await liftASet(); await tick(50)
-    expect($('[data-auto]').getAttribute('data-auto')).toBe('tap')
-    await click('[data-auto-arm]')
+    // Guest 1 has rested (never lifted): the lift arms for them after the short gap, no tap (owner 2026-12-18).
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
     await tick(2600)
     await settle()
     await grab()
     for (let k = 0; k < 6; k++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
     await tick(50)
-    // Everyone did A1 round 1: A2 is loaded by itself, and Me (first) arms it.
+    // Everyone did A1 round 1: A2 is loaded by itself, and Me (first) is up once my own rest (the
+    // 15 s interval rest after A1, from my set's end) is over: Guest 1's set took most of it.
     expect($('[data-class-part]').textContent).toContain('A2 · Round 1 of 2')
-    expect($('[data-auto]').getAttribute('data-auto')).toBe('tap')
-    expect($('[data-auto-arm]').textContent).toBe('Arm for Me')
+    expect($('[data-auto-arm]')).toBeNull()
     const sent = landed.length
-    await click('[data-auto-arm]')
-    await tick(2600)
+    await tick(15_000)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
     await settle()
     await grab()
     expect(landed.slice(sent).filter(isProgram)).toEqual([A2_FRAME])
@@ -4105,9 +4105,10 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect($('[data-auto]')).toBeNull()
   }, 60_000)
 
-  it('turn-taking: the next person is someone else, so the display moves on and only "Arm for <Name>" arms the lift', async () => {
+  it('turn-taking (owner 2026-12-18): each person rests their own rest from when THEY got off; the lift arms for the next person when theirs is over', async () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known()
+    useStore.getState().update(s => { s.restSec = 30 })
     const landed = await connected()
     await click('[data-person="u1"]')
     await click('[data-add-guest]')
@@ -4115,20 +4116,46 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect($('[data-on-now]').textContent).toBe('On now: Me')
     await liftASet()
     await tick(50)
+    // Guest 1 never lifted: nothing to rest, so the lift arms for them after the short gap (no tap).
     expect($('[data-on-now]').textContent).toBe('On now: Guest 1')
-    expect($('[data-auto]').getAttribute('data-auto')).toBe('tap')
-    expect($('[data-auto-arm]').textContent).toBe('Arm for Guest 1')
-    const sent = landed.length
-    await tick(20_000)
-    await grab()
-    expect(landed.slice(sent).filter(isProgram)).toEqual([])
-    await click('[data-auto-arm]')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
+    expect($('[data-auto-arm]')).toBeNull()
+    // My own rest runs on the board while Guest 1 lifts: 0:30 from my set's end.
+    expect($('[data-board-rest="u1"]').textContent).toMatch(/^Rest 0:(29|30)$/)
+    expect($('[data-board-rest="u1"]').dataset.restStage).toBe('rest')
+    expect($('[data-upnext-card]')).not.toBeNull()
+    expect($('[data-upnext-who]').textContent).toBe('Guest 1')
+    await tick(2600)
     expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
-    await settle() // the handles were left up by the lift that did nothing; down to rest first
+    let sent = landed.length
+    await settle()
     await grab()
     expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
     expect(host.querySelector('[data-live] .vt-live-who').textContent).toBe('Guest 1')
-  }, 60_000)
+    expect($('[data-upnext-card]')).toBeNull()
+    for (let k = 0; k < 13; k++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+    await tick(50)
+    // Back to me: my rest is not over yet (Guest 1's set was shorter than it), so the lift waits for it.
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
+    const left = Number($('[data-auto-rest]').dataset.autoRest)
+    expect(left).toBeGreaterThan(5)
+    expect(left).toBeLessThan(20)
+    expect($('[data-upnext-rest-time]').textContent).toBe(`0:${String(left).padStart(2, '0')}`)
+    expect($('[data-upnext-card] .un-rest-label').textContent).toBe(`Me · ready in 0:${String(left).padStart(2, '0')}`)
+    // Guest 1's own rest started as they got off.
+    expect($('[data-board-rest="guest:' + $('[data-board-row^="guest:"]').dataset.boardRow.slice(6) + '"]').textContent).toMatch(/^Rest 0:(29|30)$/)
+    sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+    await tick(left * 1000)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-upnext-card] .un-rest-label').textContent).toBe('Me · ready')
+    await settle()
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
+    expect(host.querySelector('[data-live] .vt-live-who').textContent).toBe('Me')
+  }, 90_000)
 })
 
 describe("Quick: the rest timer between sets, and \"Lift to start\" (owner, 2026-12-17)", () => {

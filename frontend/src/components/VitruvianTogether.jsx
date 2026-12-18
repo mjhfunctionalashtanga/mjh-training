@@ -75,7 +75,7 @@ const SIDES_ORDER = [
  * tick. `sides` (a one-sided exercise, lib/machine-sides.ts): { mode, onMode, disabled }, the order
  * for this session, one tap. A row's `side` ('L' | 'R') shows beside its status.
  */
-export function RotationBoard({ rows, stations, stationName, onMark, isMarked, onSkip, onEnd, canSkip, upNextText, onNowText, waitingText, sides = null, weightLine = null }) {
+export function RotationBoard({ rows, stations, stationName, onMark, isMarked, onSkip, onEnd, canSkip, upNextText, onNowText, waitingText, sides = null, weightLine = null, restOf = null }) {
   return <div className="vt-board" data-board>
     {onNowText && <div className="vt-on" data-on-now>{onNowText}</div>}
     {upNextText && <div className="vt-next" data-up-next>{upNextText}</div>}
@@ -93,6 +93,9 @@ export function RotationBoard({ rows, stations, stationName, onMark, isMarked, o
           ? t('Station {0} · {1}', r.station + 1, stationName(stations[r.station])) : statusText(r.status)}{r.side ? ` · ${r.side === 'L' ? t('Left') : t('Right')}` : ''}</span>
         <span className="vt-bsets">{t('{0} of {1}', r.sets, r.of)}</span>
         <span className="vt-blast">{r.lastReps != null ? t('Last: {0} reps', r.lastReps) : ''}</span>
+        {/* Each person's own rest since they got off the machine (lib/up-next.ts): green, amber, red. */}
+        {restOf && r.status !== 'done' && r.status !== 'on' && restOf(r.id) ? <span className="vt-brest" data-board-rest={r.id} data-rest-stage={restOf(r.id).stage}
+          style={{ '--vt-rest': restOf(r.id).color }}>{restOf(r.id).label} {restOf(r.id).text}</span> : null}
         {/* Real weights, built on (lib/vit-weights.ts): "Last time 18 kg × 10 · Today 19 kg". */}
         {weightLine && r.status !== 'done' && weightLine(r.id) ? <span className="vt-bweight sub" data-weight-line={r.id}>{weightLine(r.id)}</span> : null}
         {stations.length > 0 && r.status !== 'done' && <span className="vt-bstations">
@@ -132,5 +135,7 @@ export const TOGETHER_CSS = `
 .vt-brow.done { opacity: .5; }
 .vt-bname { font-weight: 700; }
 .vt-bweight { grid-column: 1 / -1; font-size: 17px; margin-top: -4px; }
+.vt-brest { grid-column: 1 / -1; justify-self: start; border-radius: 999px; padding: 2px 12px; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums;
+  color: var(--vt-rest); background: color-mix(in srgb, var(--vt-rest) 16%, transparent); border: 1.5px solid var(--vt-rest); }
 .vt-bstations { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 `

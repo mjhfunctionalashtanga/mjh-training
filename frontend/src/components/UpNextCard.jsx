@@ -1,0 +1,80 @@
+// The "Up next" card in the Vitruvian trainer (MJH Training fork, owner 2026-12-18; lib/up-next.ts,
+// lib/up-next-cues.ts; docs/dev/vitruvian.md "Up next"): before each exercise and between circuits,
+// the exercise (its moving picture, through the app's own Media and its animation quality), how it
+// is set up, how the part runs, a few cues, and the rest counting down, the next person's own when
+// training together. Shown between sets only; the set starting takes it away. It shows: it never
+// starts, stops or arms a set, and Lift to start (Auto) runs beside it as ever.
+import Media from './Media.jsx'
+import { t } from '../lib/i18n.js'
+import { exOr } from '../lib/exercises.js'
+
+/**
+ * `v`: { exId, name, about, who, where, setup, explain, plan, cues: string[], stations: [{ id, name, what }],
+ * rest: { text, label, color } | null, ready: string }. `children`: what goes under it (Skip rest).
+ */
+export function UpNextCard({ v, children = null }) {
+  if (!v) return null
+  const ex = v.exId ? exOr(String(v.exId)) : null
+  const media = ex && !ex.missing
+  return <section className="un" aria-label={t('Up next')} data-upnext-card={v.exId || 'stations'} style={v.rest ? { '--un-rest': v.rest.color } : undefined}>
+    <style>{UN_CSS}</style>
+    <div className="un-top">
+      <span className="un-eyebrow">{t('Up next')}{v.where ? <span className="un-where" data-upnext-where> · {v.where}</span> : null}</span>
+      {v.who && <span className="un-who" data-upnext-who>{v.who}</span>}
+    </div>
+    {v.rest && <div className="un-rest" role="timer" aria-live="off" data-upnext-rest={v.rest.stage}>
+      <span className="un-rest-label">{v.ready || v.rest.label}</span>
+      <span className="un-rest-big" data-upnext-rest-time>{v.rest.text}</span>
+    </div>}
+    {!v.rest && v.ready && <div className="un-ready" data-upnext-ready>{v.ready}</div>}
+    <div className={'un-body' + (media ? ' has-media' : '')}>
+      {media && <div className="un-media" data-upnext-media><Media ex={ex} compact /></div>}
+      <div className="un-main">
+        <h2 className="un-name" data-upnext-name>{v.name}</h2>
+        {v.setup && <div className="un-setup" data-upnext-setup>{v.setup}</div>}
+        {v.explain && <div className="un-explain sub" data-upnext-explain>{v.explain}</div>}
+        {v.plan && <div className="un-plan" data-upnext-plan>{v.plan}</div>}
+      </div>
+    </div>
+    {v.cues?.length > 0 && <ol className="un-cues" data-upnext-cues={v.cuesFrom || ''}>
+      {v.cues.map((c, i) => <li key={i} data-upnext-cue>{c}</li>)}
+    </ol>}
+    {v.stations?.length > 0 && <ul className="un-stations" data-upnext-stations>
+      {v.stations.map((s, i) => <li key={i}><span>{s.name}</span>{s.what ? <span className="sub">{s.what}</span> : null}</li>)}
+    </ul>}
+    {v.about && !v.cues?.length && <p className="un-about sub">{v.about}</p>}
+    {children}
+  </section>
+}
+
+const UN_CSS = `
+.un { --un-rest: var(--acc); position: relative; border-radius: 22px; padding: 16px 18px 18px; margin: 8px 0 14px;
+  background: var(--card, rgba(127,127,127,.08)); border: 1px solid color-mix(in srgb, var(--label, #888) 12%, transparent); }
+.un-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.un-eyebrow { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--acc); }
+.un-where { letter-spacing: 0; text-transform: none; font-weight: 700; color: var(--label-2, inherit); }
+.un-who { font-size: 17px; font-weight: 800; border-radius: 999px; padding: 4px 12px; background: color-mix(in srgb, var(--acc) 14%, transparent); color: var(--acc); overflow-wrap: anywhere; text-align: end; }
+.un-rest { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-radius: 16px; padding: 10px 16px; margin: 4px 0 12px;
+  background: color-mix(in srgb, var(--un-rest) 16%, transparent); border: 2px solid var(--un-rest); transition: background-color .4s, border-color .4s; }
+.un-rest-label { font-size: 18px; font-weight: 800; color: var(--un-rest); overflow-wrap: anywhere; }
+.un-rest-big { font-size: 54px; font-weight: 800; line-height: 1; color: var(--un-rest); font-variant-numeric: tabular-nums; }
+.un-ready { font-size: 18px; font-weight: 800; color: var(--acc); margin: 2px 0 10px; }
+.un-body { display: grid; gap: 14px; align-items: center; }
+.un-body.has-media { grid-template-columns: minmax(96px, 34%) 1fr; }
+.un-media .exmedia { margin: 0; border-radius: 14px; overflow: hidden; max-height: 200px; }
+.un-media img, .un-media video { max-height: 200px; object-fit: contain; }
+.un-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.un-name { margin: 0; font-size: 28px; line-height: 1.12; font-weight: 800; overflow-wrap: anywhere; }
+.un-setup { font-size: 18px; font-weight: 700; }
+.un-explain { font-size: 15px; line-height: 1.35; }
+.un-plan { font-size: 16px; font-weight: 600; color: var(--label-2, inherit); }
+.un-cues { list-style: none; counter-reset: un; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.un-cues li { counter-increment: un; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: baseline; font-size: 19px; line-height: 1.3; font-weight: 600; }
+.un-cues li::before { content: counter(un); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
+  font-size: 14px; font-weight: 800; background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--acc); }
+.un-stations { list-style: none; margin: 12px 0 0; padding: 0; }
+.un-stations li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line, rgba(127,127,127,.25)); font-size: 18px; }
+.un-about { margin: 10px 0 0; }
+@media (max-width: 380px) { .un-body.has-media { grid-template-columns: 1fr; } .un-media { max-width: 220px; } }
+@media (min-width: 700px) { .un-name { font-size: 34px; } .un-cues li { font-size: 21px; } .un-rest-big { font-size: 64px; } }
+`
