@@ -1,5 +1,5 @@
 // One person's progress (lib/progress.js): every number the Progress tab and its report draw.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   fromProjection, fromCoachLog, fromWorkouts, mergeSessions, rangeOf, liftsOf, liftLine, headlineOf, recordsOf,
   weeksOf, streakOf, daysTrained, progressModel, plannedDays,
@@ -172,5 +172,27 @@ describe('summary', () => {
     expect(plannedDays({ 1: ['a'], 3: [], 4: 'b' })).toBe(2)
     expect(plannedDays({})).toBe(null)
     expect(plannedDays(null)).toBe(null)
+  })
+})
+
+describe('paging older workouts in for a range', async () => {
+  const { reachesPast, pageUntil } = await import('./progress.js')
+  const T = '2026-12-18'
+  it('knows when a page stops inside the range', () => {
+    expect(reachesPast([{ d: '2026-12-01' }], '12w', T)).toBe(true)
+    expect(reachesPast([{ d: '2026-09-01' }, { d: '2026-12-01' }], '12w', T)).toBe(false)
+    expect(reachesPast([{ d: '2020-01-01' }], 'all', T)).toBe(true)
+    expect(reachesPast([], '12w', T)).toBe(false)
+  })
+  it('fetches until covered, the end, or the cap', async () => {
+    const pages = { a: { list: [{ d: '2026-11-01' }], next: 'b' }, b: { list: [{ d: '2026-09-01' }], next: 'c' }, c: { list: [{ d: '2026-01-01' }], next: null } }
+    const fetchPage = vi.fn(k => Promise.resolve(pages[k]))
+    let r = await pageUntil({ list: [{ d: '2026-12-10' }], next: 'a', key: '12w', today: T, fetchPage })
+    expect(r).toMatchObject({ pages: 2, next: 'c' })
+    r = await pageUntil({ list: [{ d: '2026-12-10' }], next: 'a', key: 'all', today: T, fetchPage })
+    expect(r).toMatchObject({ pages: 3, next: null })
+    expect(r.list).toHaveLength(4)
+    r = await pageUntil({ list: [{ d: '2026-12-10' }], next: 'a', key: 'all', today: T, fetchPage, cap: 1 })
+    expect(r.pages).toBe(1)
   })
 })

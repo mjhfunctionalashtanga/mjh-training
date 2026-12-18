@@ -142,6 +142,31 @@ export function rangeOf(key, today, sessions = []) {
   return { key: k, from, to: today, days: Math.round((noon(today) - noon(from)) / DAY) + 1 }
 }
 
+/**
+ * Whether a list of workouts (newest first or any order, each with `d`) stops short of a range:
+ * its oldest day is still inside it, so older pages may hold more of it. Pure.
+ */
+export function reachesPast(list, key, today) {
+  if (!list?.length) return false
+  const oldest = list.reduce((m, w) => (w.d < m ? w.d : m), list[0].d)
+  return key === 'all' || oldest > rangeOf(key, today).from
+}
+
+/**
+ * Pages older workouts in until the range is covered, the server has no more, or `cap` pages
+ * have come: `fetchPage(before)` answers { list, next }. Returns { list, next, pages }.
+ */
+export async function pageUntil({ list, next, key, today, fetchPage, cap = 5 }) {
+  let pages = 0
+  while (next && pages < cap && reachesPast(list, key, today)) {
+    const r = await fetchPage(next)
+    list = [...list, ...(r?.list || [])]
+    next = r?.next || null
+    pages++
+  }
+  return { list, next, pages }
+}
+
 const inRange = (sessions, r) => sessions.filter(s => s.d >= r.from && s.d <= r.to)
 
 /* ------------------------------------------------------------------- lifts -- */

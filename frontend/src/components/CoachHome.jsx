@@ -29,7 +29,7 @@ import { isMachineSlot } from '../lib/routine-tags.js'
 import { handToTrainer } from '../lib/trainer-handoff.js'
 import { assignRoutine, getMembers, getMember, trainerRoles, logWorkoutFor, exName, initials, tintOf } from '../lib/trainer-api.js'
 import { searchPeople, matchesName } from '../lib/people-search.js'
-import { fromCoachLog, fromProjection, mergeSessions, plannedDays, liftsOf } from '../lib/progress.js'
+import { fromCoachLog, fromProjection, mergeSessions, plannedDays, liftsOf, reachesPast, pageUntil } from '../lib/progress.js'
 import Progress from './Progress.jsx'
 import { startOrPreview } from './StartSheets.jsx'
 import { Button, Row, Section, Segmented, TextField, SearchField } from './ui.jsx'
@@ -178,17 +178,25 @@ export function CoachHome({ vitruvian = false }) {
 // The accounts connected to you (the trainer dashboard's list), fetched once when a search first
 // needs them and kept for a few minutes in this screen's memory only (lib/trainer-api.js's rule).
 let accountsCache = null
+/** Drops the accounts kept for search (a sign-out, a test). */
+export const forgetAccounts = () => { accountsCache = null }
 function useAccounts(want) {
   const config = useStore(s => s.config)
+  const uid = useStore(s => s.user?.id || '')
   const trainer = trainerRoles(config).trainer
-  const [list, setList] = useState(() => (accountsCache && Date.now() - accountsCache.at < 5 * 60000 ? accountsCache.list : null))
+  const fresh = () => (accountsCache && accountsCache.uid === uid && Date.now() - accountsCache.at < 5 * 60000 ? accountsCache.list : null)
+  const [got, setGot] = useState(() => ({ uid, list: fresh() }))
+  const list = got.uid === uid ? got.list : null
   useEffect(() => {
     if (!want || !trainer || list) return undefined
+    const cached = fresh()
+    if (cached) { setGot({ uid, list: cached }); return undefined }
     let live = true
-    getMembers().then(r => { const l = (r?.members || []).filter(m => m?.member?.id); accountsCache = { at: Date.now(), list: l }; if (live) setList(l) }).catch(() => { if (live) setList([]) })
+    getMembers().then(r => { const l = (r?.members || []).filter(m => m?.member?.id); accountsCache = { uid, at: Date.now(), list: l }; if (live) setGot({ uid, list: l }) })
+      .catch(() => { if (live) setGot({ uid, list: [] }) })
     return () => { live = false }
-  }, [want, trainer, list])
-  return list || []
+  }, [want, trainer, list, uid])
+  return trainer ? list || [] : []
 }
 
 /**
@@ -244,6 +252,8 @@ function PersonCard({ hit, open, onToggle, vitruvian, today }) {
     : hit.account && hit.account.member.name !== p.name ? hit.account.member.name : p.uid ? t('Connected account') : t('Member')
   const start = rt => leaveTo(() => startOrPreview([rt.id], { preview: false }))
   const together = rt => leaveTo(() => { handToTrainer({ routineId: rt.id, person: { name: p.name, uid: p.uid }, withMe: true }); nav('/vitruvian') })
+  // Linked to an account you can see: their shared workouts too, as from their own sheet.
+  const linked = p?.uid && hit.account ? { id: hit.account.member.id, name: hit.account.member.name, unit: hit.account.member.unit } : null
   const full = () => (p ? openPerson(p.id, vitruvian) : (ui().closeAll(), nav('/trainer/m/' + encodeURIComponent(hit.id))))
   return <div className={'cm-pcard' + (open ? ' open' : '')} data-person-hit={hit.id}>
     <button type="button" className="cm-phead" onClick={onToggle} aria-expanded={open}>
@@ -272,7 +282,7 @@ function PersonCard({ hit, open, onToggle, vitruvian, today }) {
       </div>}
       {p && !rts.length && <p className="sub cm-none">{t('No routines named for them yet.')}</p>}
       <div className="cm-plinks">
-        {p?.kind === 'member' && <Button size="sm" variant="tinted" icon="chartLine" onClick={() => openProgress(p, null)} data-person-progress>{t('Progress')}</Button>}
+        {p?.kind === 'member' && <Button size="sm" variant="tinted" icon="chartLine" onClick={() => openProgress(p, linked)} data-person-progress>{t('Progress')}</Button>}
         <Button size="sm" variant="plain" trailingIcon="chevronRight" onClick={full} data-person-open>{p ? t('Open {0}', p.name) : t('Open in the dashboard')}</Button>
       </div>
     </div>}
@@ -292,8 +302,8 @@ function SearchResults({ q, roster, routines, vitruvian, today }) {
   const firstId = people[0] ? people[0].kind + people[0].id : null
   const isOpen = h => (openId === undefined ? h.kind + h.id === firstId : openId === h.kind + h.id)
   useEffect(() => { setOpenId(undefined) }, [q])
-  // Routines already under a person found are not listed again below.
-  const under = new Set(people.filter(h => h.person).flatMap(h => theirRoutines(routines, h.person, today).map(r => String(r.id))))
+  // Routines already showing in the open card are not listed again below.
+  const under = new Set(people.filter(h => h.person && isOpen(h)).flatMap(h => theirRoutines(routines, h.person, today).map(r => String(r.id))))
   const found = filterItems(all, q).filter(it => !under.has(String(it.id)))
   const shown = found.slice(0, 8)
   const personOf = it => (it.person ? roster.find(p => p.name.toLowerCase() === it.person.toLowerCase()) || { name: it.person } : null)
@@ -503,20 +513,25 @@ function ProgressSheet({ person, linked }) {
   const [d, setD] = useState(null)
   const [loading, setLoading] = useState(!!linked)
   const pages = useRef(0)
+  const busy = useRef(false)
   const unit = d?.unit || (linked?.unit === 'lb' ? 'lb' : S.unit === 'lb' ? 'lb' : 'kg')
   useEffect(() => {
     if (!linked) return undefined
     let live = true
-    getMember(person.uid, null, 100).then(r => { if (live) setD(r) }).catch(() => {}).finally(() => { if (live) setLoading(false) })
+    getMember(person.uid, null, 100).then(r => { if (live) { setD(r); setLoading(false); widen(wantRange.current, r) } }).catch(() => { if (live) setLoading(false) })
     return () => { live = false }
   }, [linked?.id])
   // Older workouts, a page of 100 at a time, while the range reaches past what is here (at most 5 pages).
-  const widen = key => {
-    if (!d?.workouts?.next || key === '4w' || key === '12w' || pages.current >= 5) return
-    pages.current++
+  const wantRange = useRef('12w')
+  const widen = (key, from = d) => {
+    wantRange.current = key
+    if (!from?.workouts?.next || busy.current || pages.current >= 5 || !reachesPast(from.workouts.list, key, todayISO())) return
+    busy.current = true
     setLoading(true)
-    getMember(person.uid, d.workouts.next, 100).then(r => setD(x => ({ ...x, workouts: { list: [...x.workouts.list, ...(r.workouts?.list || [])], next: r.workouts?.next || null } })))
-      .catch(() => {}).finally(() => setLoading(false))
+    pageUntil({ list: from.workouts.list, next: from.workouts.next, key, today: todayISO(), cap: 5 - pages.current,
+      fetchPage: before => getMember(person.uid, before, 100).then(r => r.workouts || {}) })
+      .then(r => { pages.current += r.pages; setD(x => ({ ...x, workouts: { list: r.list, next: r.next } })) })
+      .catch(() => {}).finally(() => { busy.current = false; setLoading(false) })
   }
   const shared = new Set(d?.shared || [])
   const kept = useMemo(() => fromCoachLog(cleanCoachLog(S.coachLog)[person.id] || [], unit), [S.coachLog, person.id, unit])

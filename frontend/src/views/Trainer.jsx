@@ -14,6 +14,7 @@ import { t } from '../lib/i18n.js'
 import { fmtDaysAgo, todayISO } from '../lib/format.js'
 import { categoryLabel } from '../lib/sharing-api.js'
 import { matchesName } from '../lib/people-search.js'
+import { reachesPast, pageUntil } from '../lib/progress.js'
 import {
   getOverview, getMembers, getMember, getGym, sendOps, answerRequest, dropMember, setGymTrainer,
   sortMembers, trainerError, trainerRoles, showsDashboard,
@@ -242,9 +243,12 @@ function Detail({ id, entry, onBack, reloadList }) {
   const writable = c => levels[c] === 'suggest' || levels[c] === 'apply'
   // The Progress tab's wider ranges: older workouts, 100 a page, while the range reaches past them (5 pages at most).
   const widen = key => {
-    if (!d.workouts?.next || key === '4w' || widening || (d._pages || 0) >= 5) return
+    const left = 5 - (d._pages || 0)
+    if (!d.workouts?.next || widening || left <= 0 || !reachesPast(d.workouts.list, key, d.today || todayISO())) return
     setWidening(true)
-    getMember(id, d.workouts.next, 100).then(r => setD(x => ({ ...x, _pages: (x._pages || 0) + 1, workouts: { list: [...x.workouts.list, ...(r.workouts?.list || [])], next: r.workouts?.next || null } })))
+    pageUntil({ list: d.workouts.list, next: d.workouts.next, key, today: d.today || todayISO(), cap: left,
+      fetchPage: before => getMember(id, before, 100).then(r => r.workouts || {}) })
+      .then(r => setD(x => ({ ...x, _pages: (x._pages || 0) + r.pages, workouts: { list: r.list, next: r.next } })))
       .catch(e => toast(trainerError(e))).finally(() => setWidening(false))
   }
   const older = () => { setMore(true); getMember(id, d.workouts.next).then(r => setD(x => ({ ...x, workouts: { list: [...x.workouts.list, ...r.workouts.list], next: r.workouts.next } }))).catch(e => toast(trainerError(e))).finally(() => setMore(false)) }

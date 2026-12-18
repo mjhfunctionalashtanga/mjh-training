@@ -10,7 +10,8 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { startFlow } from '../sheets.jsx'
 import { startOrPreview, startPickerSheet } from '../components/StartSheets.jsx'
-import { assignRoutine, getMembers, logWorkoutFor } from '../lib/trainer-api.js'
+import { assignRoutine, getMembers, getMember, logWorkoutFor } from '../lib/trainer-api.js'
+import { forgetAccounts } from './CoachHome.jsx'
 import { takeHandoff } from '../lib/trainer-handoff.js'
 import Home from '../views/Home.jsx'
 import { todayISO } from '../lib/format.js'
@@ -25,7 +26,7 @@ vi.mock('../sheets.jsx', () => ({
 // Signed in: nothing here talks to a server.
 vi.mock('../lib/api.js', async orig => ({ ...(await orig()), api: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../components/StartSheets.jsx', () => ({ startPickerSheet: vi.fn(), startOrPreview: vi.fn() }))
-vi.mock('../lib/trainer-api.js', async orig => ({ ...(await orig()), assignRoutine: vi.fn(), getMembers: vi.fn(), logWorkoutFor: vi.fn() }))
+vi.mock('../lib/trainer-api.js', async orig => ({ ...(await orig()), assignRoutine: vi.fn(), getMembers: vi.fn(), getMember: vi.fn(), logWorkoutFor: vi.fn() }))
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const iv = { mode: 'intervals', work: 40, rest: 20, rounds: 2, after: 60 }
@@ -62,7 +63,7 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'bluetooth', { value: {}, configurable: true, writable: true })
   localStorage.clear()
   navTo.mockClear(); startFlow.mockClear(); startOrPreview.mockClear(); startPickerSheet.mockClear()
-  assignRoutine.mockReset(); getMembers.mockReset(); logWorkoutFor.mockReset()
+  assignRoutine.mockReset(); getMembers.mockReset(); getMember.mockReset(); logWorkoutFor.mockReset(); forgetAccounts()
   useUI.setState({ sheets: [] })
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host)
   sheetHost = document.createElement('div'); document.body.appendChild(sheetHost); sheetRoot = createRoot(sheetHost)
@@ -298,7 +299,8 @@ describe('Coach settings: the gear on Coach mode', () => {
     await click($('[data-coach-settings]'))
     expect($('[data-coach-settings-sheet]')).not.toBeNull()
     expect($('[data-coach-dashboard]')).toBeNull()
-    await act(async () => { $('[data-coach-add-client] button').click(); await new Promise(r => setTimeout(r, 50)) })
+    // The New client sheet is a lazy import: wait for it (up to 2 s), not a fixed 50 ms that a busy run misses.
+    await act(async () => { $('[data-coach-add-client] button').click(); for (let i = 0; i < 40 && useUI.getState().sheets.length < 2; i++) await new Promise(r => setTimeout(r, 50)) })
     await drawSheets()
     expect(useUI.getState().sheets).toHaveLength(2)
     expect(sheetHost.textContent).toContain('New client')
@@ -404,6 +406,43 @@ describe('searching people and routines from Coaching', () => {
     await click($('[data-person-progress]'))
     expect($('[data-progress-sheet="p1"]')).not.toBeNull()
     expect($('[data-pg-hero]').textContent).toContain('+2.5')
+  })
+
+  it('a linked person’s Progress from their card brings their shared workouts, as their sheet does', async () => {
+    setS({ coachPeople: [{ ...roster[0], uid: 'u9' }, roster[1]], coachLog: kept })
+    useStore.setState({ config: { trainers: { on: true, roles: { trainer: true } } } })
+    getMembers.mockResolvedValue({ members: [{ member: { id: 'u9', name: 'Sam Rivera' }, summary: {} }, { member: { id: 'u7', name: 'Jordan Lee' }, summary: {} }] })
+    getMember.mockResolvedValue({ member: { id: 'u9', name: 'Sam Rivera' }, unit: 'kg', shared: ['workouts'], workouts: { list: [
+      { id: 'w1', d: '2026-12-15', entries: [{ id: '0025', sets: [{ w: 45, r: 8, done: true }] }] }], next: null } })
+    await mount()
+    await type($('[data-home-search-field]'), 'sam')
+    await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+    await click($('[data-person-progress]'))
+    await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+    expect(getMember).toHaveBeenCalledWith('u9', null, 100)
+    await drawSheets()
+    expect($('[data-pg-hero]').textContent).toContain('+5')                  // 40 kept, then 45 shared
+  })
+
+  it('an account not on the roster: found by name, opened in the dashboard', async () => {
+    setS({ coachPeople: roster })
+    useStore.setState({ config: { trainers: { on: true, roles: { trainer: true } } } })
+    getMembers.mockResolvedValue({ members: [{ member: { id: 'u7', name: 'Jordan Lee' }, summary: { lastWorkout: '2026-12-10' } }] })
+    await mount()
+    await type($('[data-home-search-field]'), 'lee jor')
+    await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+    expect($('[data-person-hit="u7"]').textContent).toContain('Jordan Lee')
+    await click($('[data-person-open]'))
+    expect(navTo).toHaveBeenCalledWith('/trainer/m/u7')
+  })
+
+  it('a member’s own sheet has Progress too', async () => {
+    setS({ coachPeople: roster, coachLog: kept })
+    await mount()
+    await type($('[data-home-search-field]'), 'sam')
+    await click($('[data-person-open]'))
+    await click($('[data-person-sheet="p1"] .row, [data-person-sheet="p1"] button'))
+    expect($('[data-progress-sheet="p1"]')).not.toBeNull()
   })
 
   it('the Members sheet filters as you type, accents and case aside', async () => {

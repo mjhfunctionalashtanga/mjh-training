@@ -7,7 +7,7 @@
 // The hero says the one thing worth saying first; then a lift's line, the weeks against the plan,
 // the records and the body weight, each only when there is something to draw. One page of it
 // prints or goes to the share sheet (lib/progress-print.js).
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { t } from '../lib/i18n.js'
 import { fmtDate, fmtNum, todayISO } from '../lib/format.js'
 import { progressModel, liftLine, RANGES } from '../lib/progress.js'
@@ -158,6 +158,8 @@ export default function Progress({ name, sessions, unit = 'kg', planned = null, 
   const [range, setRange] = useState('12w')
   const m = useMemo(() => progressModel({ sessions, range, today, ws, planned, streak, bodyweight }), [sessions, range, today, ws, planned, streak, bodyweight])
   const pick = k => { setRange(k); onRange?.(k) }
+  // The opening range too: a member's first page may stop inside it.
+  useEffect(() => { onRange?.(range) }, [])
   const u = l => liftUnit(l, unit)
   const plan4 = m.planned ? m.planned * 4 : null
   const nothing = !sessions.length && !m.bodyweight
