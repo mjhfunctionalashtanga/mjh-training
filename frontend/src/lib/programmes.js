@@ -120,6 +120,9 @@ export const programmesOf = S => Object.values(isMap(S?.programmes) ? S.programm
   .map(normalizeProgramme).filter(Boolean)
   .sort((a, b) => (b.at || 0) - (a.at || 0))
 
+/** A program of steps with versions (MJH Training fork, lib/step-programs.ts): open-ended, no block of weeks. */
+export const isStepProgramme = p => isMap(p) && Array.isArray(p.steps) && p.steps.length > 0
+
 export const programmeById = (S, id) => normalizeProgramme(isMap(S?.programmes) ? S.programmes[id] : null)
 
 /** The routine ids a programme schedules that still exist, each once, in schedule order. */
@@ -202,7 +205,8 @@ export function programmeStatus(S, today = todayISO()) {
   const at = isISO(run.pausedOn) && run.pausedOn < today ? run.pausedOn : today
   const week = Math.max(1, weeksBetween(run.startedOn, at, ws) + 1)
   const weeks = p.weeks.length
-  const done = week > weeks
+  // A program of steps (lib/step-programs.ts) has no end: its one week is only the shape.
+  const done = !isStepProgramme(p) && week > weeks
   return {
     programme: p, run, week: Math.min(week, weeks), weeks, done,
     paused: isISO(run.pausedOn), cycle: Math.max(1, Math.round(Number(run.cycle) || 1)),
@@ -303,7 +307,7 @@ export function repeatProgramme(s, today = todayISO(), bump = 0, now = Date.now(
 /** "Week 2 of 6", "Push block, paused", "Programme done": the running programme in a few words, or null. */
 export function programmeChip(S, today = todayISO()) {
   const st = programmeStatus(S, today)
-  if (!st) return null
+  if (!st || isStepProgramme(st.programme)) return null
   if (st.done) return t('Programme done')
   if (st.paused) return t('{0}, paused', st.programme.name || t('Programme'))
   return t('Week {0} of {1}', st.week, st.weeks)
