@@ -6620,4 +6620,8 @@ export default {
   "Three or more exercises back to back, then rest.": "ثلاثة تمارين أو أكثر متتالية، ثم راحة.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "تمرينان متتاليان، ثم راحة. كرّر {0} جولات.",
   "{0} on, {1} off, for {2} rounds.": "{0} عمل، {1} راحة، {2} جولات.",
+  "Say the count": "قول العدّ",
+  "At the top": "في الأعلى",
+  "At the bottom": "في الأسفل",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "في الأعلى: تسمع كل رقم حين ينعكس التكرار. إن تعذّر تحديد الأعلى، يُقال في الأسفل.",
 }

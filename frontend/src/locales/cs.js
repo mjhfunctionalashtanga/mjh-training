@@ -6531,4 +6531,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Tři nebo víc cviků za sebou, pak pauza.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Dva cviky za sebou, pak pauza. Opakuj, kol: {0}.",
   "{0} on, {1} off, for {2} rounds.": "{0} práce, {1} pauza, kol: {2}.",
+  "Say the count": "Říkat počet",
+  "At the top": "Nahoře",
+  "At the bottom": "Dole",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Nahoře: každé číslo uslyšíš, když se opakování obrací. Když horní bod nejde poznat, zazní dole.",
 }

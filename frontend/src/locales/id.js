@@ -6530,4 +6530,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Tiga latihan atau lebih berturut-turut, lalu istirahat.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Dua latihan berturut-turut, lalu istirahat. Ulangi {0} putaran.",
   "{0} on, {1} off, for {2} rounds.": "{0} kerja, {1} istirahat, {2} putaran.",
+  "Say the count": "Ucapkan hitungan",
+  "At the top": "Di atas",
+  "At the bottom": "Di bawah",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Di atas: kamu mendengar tiap angka saat repetisi berbalik. Jika titik atas tak terbaca, angka diucapkan di bawah.",
 };

@@ -6565,4 +6565,8 @@ export default {
   "Three or more exercises back to back, then rest.": "तीन या ज़्यादा एक्सरसाइज़ लगातार, फिर आराम।",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "दो एक्सरसाइज़ लगातार, फिर आराम। {0} राउंड दोहराएँ।",
   "{0} on, {1} off, for {2} rounds.": "{0} काम, {1} आराम, {2} राउंड।",
+  "Say the count": "गिनती बोलें",
+  "At the top": "ऊपर",
+  "At the bottom": "नीचे",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "ऊपर: रेप के मुड़ते ही आपको हर संख्या सुनाई देती है। ऊपर का बिंदु पता न चले तो वह नीचे बोली जाती है।",
 }

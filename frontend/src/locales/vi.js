@@ -6531,4 +6531,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Ba bài trở lên liên tiếp, rồi nghỉ.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Hai bài liên tiếp, rồi nghỉ. Lặp lại {0} vòng.",
   "{0} on, {1} off, for {2} rounds.": "{0} làm, {1} nghỉ, {2} vòng.",
+  "Say the count": "Đọc số đếm",
+  "At the top": "Ở trên",
+  "At the bottom": "Ở dưới",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Ở trên: bạn nghe mỗi số khi lần lặp đổi chiều. Nếu không nhận ra điểm trên, số được đọc ở dưới.",
 };

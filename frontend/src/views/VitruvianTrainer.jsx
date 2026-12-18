@@ -81,7 +81,7 @@ import {
   coachTools, partnerTools,
   setLogInput, settingsOfResult, markLoggedWorkout, remoteWorkoutOf, logOutcome, echoLoadOf, markEchoLoad,
   cleanVitruvianSettings,
-  REP_SOUNDS, repSoundsOf, cablesForTv, slotCoachOf,
+  REP_SOUNDS, repSoundsOf, countAtOf, cablesForTv, slotCoachOf,
   TRAINER_MODES, ECHO_LEVELS, DEFAULT_EXERCISE_ID, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT,
   JUST_LIFT_ID, isJustLift, withJustLift, justLiftExercise, nameLift, workoutOf, stillUnnamed, parseVoiceEntry, clampKgPerCable,
   unitOf, unitToKg, fmtWeight, snapToUnit, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN,
@@ -370,6 +370,8 @@ function Trainer({ pass }) {
 
   const user = useStore(s => s.user)
   const repSounds = useStore(s => repSoundsOf(s.S))
+  // Where each rep's number is said (owner 2026-12-18): at its top (the default) or at its bottom.
+  const countAt = useStore(s => countAtOf(s.S))
   const meId = user?.id || 'me'
   // The live session across the studio and people at home (components/TogetherSession.jsx): display
   // only. It is handed what happened on this machine; nothing it hears comes back to the machine.
@@ -2100,6 +2102,11 @@ function Trainer({ pass }) {
           <Segmented options={REP_SOUNDS.map(m => ({ value: m, label: SOUND_NAMES[m]() }))} value={repSounds} onChange={m => update(s => { s.vitRepSounds = m })} />
         </div>
       </Section>
+      {repSounds !== 'off' && <Section title={t('Say the count')} footer={t('At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.')}>
+        <div className="vt-pad" data-count-at>
+          <Segmented options={[{ value: 'top', label: t('At the top') }, { value: 'bottom', label: t('At the bottom') }]} value={countAt} onChange={v => update(s => { s.vitCountAt = v })} />
+        </div>
+      </Section>}
       {/* Up next said aloud (lib/up-next.ts speakUpNextOf): unset, on with Voice rep sounds. */}
       <Section title={t('Say what is next')} footer={t('Before each exercise, the trainer says its name, the plan and a few cues.')}>
         <div className="vt-pad" data-speak-up-next>

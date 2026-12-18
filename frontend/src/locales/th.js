@@ -6576,4 +6576,8 @@ export default {
   "Three or more exercises back to back, then rest.": "สามท่าขึ้นไปต่อเนื่องกัน แล้วพัก",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "สองท่าต่อเนื่องกัน แล้วพัก ทำซ้ำ {0} รอบ",
   "{0} on, {1} off, for {2} rounds.": "ทำ {0} พัก {1} จำนวน {2} รอบ",
+  "Say the count": "พูดนับ",
+  "At the top": "ด้านบน",
+  "At the bottom": "ด้านล่าง",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "ด้านบน: คุณจะได้ยินแต่ละเลขตอนที่ครั้งนั้นกลับทิศ ถ้าจับจุดบนไม่ได้ จะพูดตอนด้านล่าง",
 }

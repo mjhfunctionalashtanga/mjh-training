@@ -39,7 +39,7 @@ import { keptSlots, keptChanged, forgetVitruvian } from '../lib/vitruvian-kept.j
 import { useStore } from '../store/useStore.js'
 import { Button, Section, Segmented } from './ui.jsx'
 import {
-  repEvents, toneFor, phraseFor, startPhrase, repSoundsOf, FINISH_TONES, FINISH_PHRASE, FORM_CHECK_TONES, WARMUP_REPS,
+  repEvents, toneFor, phraseFor, startPhrase, repSoundsOf, countAtOf, FINISH_TONES, FINISH_PHRASE, FORM_CHECK_TONES, WARMUP_REPS,
   earlyPhraseFor, earlyToneFor, CoachCues, COACH, COACH_PHRASES, coachCuesOf, slotCues, cleanVitruvianSettings, numberQueues,
   controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindKeptLifecycle,
   loadTrainerSettings, recordLoadedSet, MAX_KG_PER_CABLE, vitruvianEnabled, bluetoothAvailable, capInUnit,

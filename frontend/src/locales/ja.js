@@ -6497,4 +6497,8 @@ export default {
   "Three or more exercises back to back, then rest.": "3種目以上を続けて行い、その後休憩。",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "2種目を続けて行い、その後休憩。{0}ラウンド繰り返します。",
   "{0} on, {1} off, for {2} rounds.": "{0}運動、{1}休憩を{2}ラウンド。",
+  "Say the count": "カウントの読み上げ",
+  "At the top": "上で",
+  "At the bottom": "下で",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "上で: 各回が折り返すときに数字が聞こえます。上の位置がわからないときは下で読み上げます。",
 }

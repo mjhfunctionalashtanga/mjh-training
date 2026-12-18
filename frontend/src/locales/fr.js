@@ -6565,4 +6565,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Trois exercices ou plus enchaînés, puis repos.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Deux exercices enchaînés, puis repos. Répète pour {0} tours.",
   "{0} on, {1} off, for {2} rounds.": "{0} d’effort, {1} de repos, sur {2} tours.",
+  "Say the count": "Annoncer le compte",
+  "At the top": "En haut",
+  "At the bottom": "En bas",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "En haut : tu entends chaque nombre quand la répétition change de sens. Si le haut ne se voit pas, il est dit en bas.",
 }

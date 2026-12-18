@@ -6561,4 +6561,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Trys ar daugiau pratimų iš eilės, tada poilsis.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Du pratimai iš eilės, tada poilsis. Kartokite, ratų: {0}.",
   "{0} on, {1} off, for {2} rounds.": "{0} darbo, {1} poilsio, ratų: {2}.",
+  "Say the count": "Sakyti skaičių",
+  "At the top": "Viršuje",
+  "At the bottom": "Apačioje",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Viršuje: kiekvieną skaičių girdite, kai pakartojimas apsisuka. Jei viršaus nepavyksta nustatyti, jis pasakomas apačioje.",
 }

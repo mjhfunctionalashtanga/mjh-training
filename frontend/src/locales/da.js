@@ -6505,4 +6505,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Tre eller flere øvelser i træk, så pause.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "To øvelser i træk, så pause. Gentag {0} runder.",
   "{0} on, {1} off, for {2} rounds.": "{0} arbejde, {1} pause, {2} runder.",
+  "Say the count": "Sig tællingen",
+  "At the top": "Oppe",
+  "At the bottom": "Nede",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Oppe: du hører hvert tal, når gentagelsen vender. Kan toppen ikke ses, siges det nede.",
 }

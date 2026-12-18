@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { repEvents, phraseFor, toneFor, repSoundsOf, startPhrase, earlyPhraseFor, earlyToneFor, FINISH_TONES, FINISH_PHRASE, LAST_REP_TONES, GO_TONES, FORM_CHECK_TONES, PHRASES } from './rep-cues.ts'
+import { repEvents, phraseFor, toneFor, repSoundsOf, countAtOf, startPhrase, earlyPhraseFor, earlyToneFor, FINISH_TONES, FINISH_PHRASE, LAST_REP_TONES, GO_TONES, FORM_CHECK_TONES, PHRASES } from './rep-cues.ts'
 
 /**
  * Runs a whole set one rep at a time and answers what Voice says, in order; the release at the end
@@ -104,8 +104,9 @@ describe('rep sounds: "Two more" and "Last one" sooner (owner, 2026-12-17)', () 
     expect(phraseFor({ kind: 'rep', n: 9, target: 10 }, 10, false)).toEqual({ text: 'Last one' })
     expect(phraseFor({ kind: 'rep', n: 9, target: 10 }, 10, true)).toBeNull()
     expect(phraseFor({ kind: 'rep', n: 8, target: 10 }, 10, true)).toBeNull()
-    // an ordinary count is never swallowed
-    expect(phraseFor({ kind: 'rep', n: 5, target: 10 }, 10, true)).toEqual({ n: 5 })
+    // an ordinary count is said unless it was already said at its top (counting at the top, 2026-12-18)
+    expect(phraseFor({ kind: 'rep', n: 5, target: 10 }, 10, false)).toEqual({ n: 5 })
+    expect(phraseFor({ kind: 'rep', n: 5, target: 10 }, 10, true)).toBeNull()
   })
   it('tones: the last-rep sound at the top of rep N-1, then nothing at its count', () => {
     expect(earlyToneFor(8, 10)).toEqual([...LAST_REP_TONES])
@@ -153,5 +154,65 @@ describe('rep sounds: tones', () => {
     expect(repSoundsOf({ vitRepSounds: 'voice' })).toBe('voice')
     expect(repSoundsOf({ vitRepSounds: 'off' })).toBe('off')
     expect(repSoundsOf({ vitRepSounds: 'loud' })).toBe('tones')
+  })
+})
+
+describe('where the count is said: at the top (the default) or at the bottom (owner, 2026-12-18)', () => {
+  const say = p => (p == null ? null : 'n' in p ? String(p.n) : p.text)
+  /**
+   * One set as the machine hook runs it: 3 Form check reps, then the working reps; `tops` says which
+   * working reps had their top seen. Each entry: where it was said ('top'/'bottom') and what.
+   */
+  function run(target, at, tops = () => true) {
+    const out = []
+    const early = new Set()
+    let prev = { warmup: 0, working: 0, target }
+    const count = next => {
+      for (const e of repEvents(prev, next, 3)) {
+        const p = say(phraseFor(e, target, e.kind === 'rep' && early.has(e.n)))
+        if (p) out.push(`bottom:${p}`)
+      }
+      prev = next
+    }
+    for (let w = 1; w <= 3; w++) count({ warmup: w, working: 0, target })
+    for (let k = 1; k <= (target ?? 4); k++) {
+      if (tops(k) && !early.has(k)) { const p = say(earlyPhraseFor(k - 1, target, at)); if (p) { early.add(k); out.push(`top:${p}`) } }
+      count({ warmup: 3, working: k, target })
+    }
+    return out
+  }
+
+  it('the profile setting: missing or unknown is at the top', () => {
+    expect(countAtOf(undefined)).toBe('top')
+    expect(countAtOf({})).toBe('top')
+    expect(countAtOf({ vitCountAt: 'sideways' })).toBe('top')
+    expect(countAtOf({ vitCountAt: 'bottom' })).toBe('bottom')
+  })
+
+  it('at the top: each number at its rep\'s top, "Two more" and "Last one" there too, the last rep silent', () => {
+    expect(run(6, 'top')).toEqual(['bottom:2', 'bottom:1', 'bottom:Go!', 'top:1', 'top:2', 'top:3', 'top:Two more', 'top:Last one'])
+    expect(run(2, 'top')).toEqual(['bottom:2', 'bottom:1', 'bottom:Go!', 'top:Last one'])
+    // An open set: every number at the top.
+    expect(run(null, 'top')).toEqual(['bottom:2', 'bottom:1', 'bottom:Go!', 'top:1', 'top:2', 'top:3', 'top:4'])
+  })
+
+  it('at the bottom: as before, numbers at the bottom, "Two more" and "Last one" at the tops', () => {
+    expect(run(6, 'bottom')).toEqual(['bottom:2', 'bottom:1', 'bottom:Go!', 'bottom:1', 'bottom:2', 'bottom:3', 'top:Two more', 'top:Last one'])
+  })
+
+  it('no top seen for a rep: its number at the bottom instead, each said once', () => {
+    expect(run(6, 'top', k => k !== 2 && k !== 5)).toEqual(['bottom:2', 'bottom:1', 'bottom:Go!', 'top:1', 'bottom:2', 'top:3', 'top:Two more', 'bottom:Last one'])
+    expect(run(6, 'top', () => false)).toEqual(run(6, 'bottom', () => false))
+  })
+
+  it('tones follow the choice: the rep beep at the top, nothing again at the bottom', () => {
+    expect(earlyToneFor(0, 6, 'top')).toEqual([[1047, 0.1, 0, 0.3]])
+    expect(earlyToneFor(3, 6, 'top')).toEqual([[1047, 0.1, 0, 0.3]]) // "Two more" in Voice
+    expect(earlyToneFor(4, 6, 'top')).toEqual([...LAST_REP_TONES])
+    expect(earlyToneFor(5, 6, 'top')).toBeNull()
+    expect(earlyToneFor(0, 6, 'bottom')).toBeNull()
+    expect(earlyToneFor(3, 6)).toBeNull()
+    expect(toneFor({ kind: 'rep', n: 1, target: 6 }, true)).toBeNull()
+    expect(toneFor({ kind: 'rep', n: 1, target: 6 }, false)).toEqual([[1047, 0.1, 0, 0.3]])
   })
 })

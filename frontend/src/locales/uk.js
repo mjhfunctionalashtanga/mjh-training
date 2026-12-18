@@ -6562,4 +6562,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Три й більше вправ поспіль, потім відпочинок.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Дві вправи поспіль, потім відпочинок. Повторіть, кіл: {0}.",
   "{0} on, {1} off, for {2} rounds.": "{0} роботи, {1} відпочинку, кіл: {2}.",
+  "Say the count": "Рахунок уголос",
+  "At the top": "Угорі",
+  "At the bottom": "Унизу",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Угорі: кожне число звучить, коли повтор розвертається. Якщо верх не визначити, число звучить унизу.",
 }

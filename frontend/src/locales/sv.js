@@ -6612,4 +6612,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Tre eller fler övningar i följd, sedan vila.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Två övningar i följd, sedan vila. Upprepa {0} varv.",
   "{0} on, {1} off, for {2} rounds.": "{0} arbete, {1} vila, {2} varv.",
+  "Say the count": "Säg räkningen",
+  "At the top": "Uppe",
+  "At the bottom": "Nere",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Uppe: du hör varje siffra när repetitionen vänder. Går toppen inte att avgöra sägs den nere.",
 }

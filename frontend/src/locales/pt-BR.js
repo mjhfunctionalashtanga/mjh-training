@@ -4974,6 +4974,10 @@ export const PT_BR_OVERRIDES = {
   "Three or more exercises back to back, then rest.": "Três ou mais exercícios seguidos, depois descanso.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Dois exercícios seguidos, depois descanso. Repita {0} rodadas.",
   "{0} on, {1} off, for {2} rounds.": "{0} de trabalho, {1} de descanso, {2} rodadas.",
+  "Say the count": "Falar a contagem",
+  "At the top": "Em cima",
+  "At the bottom": "Embaixo",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Em cima: você ouve cada número quando a repetição inverte. Se o ponto alto não for detectado, ele é dito embaixo.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

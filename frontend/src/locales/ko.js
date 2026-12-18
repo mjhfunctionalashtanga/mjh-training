@@ -6565,4 +6565,8 @@ export default {
   "Three or more exercises back to back, then rest.": "세 가지 이상 운동을 연달아 한 뒤 휴식.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "두 운동을 연달아 한 뒤 휴식. {0}라운드 반복.",
   "{0} on, {1} off, for {2} rounds.": "{0} 운동, {1} 휴식, {2}라운드.",
+  "Say the count": "숫자 세기",
+  "At the top": "위에서",
+  "At the bottom": "아래에서",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "위에서: 반복이 방향을 바꿀 때 숫자를 들려줍니다. 위 지점을 알 수 없으면 아래에서 말합니다.",
 }

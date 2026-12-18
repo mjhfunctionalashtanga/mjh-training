@@ -4819,6 +4819,21 @@ describe('Up next: the card before each exercise, its rest, the TV and the words
     expect($('[data-upnext-explain]').textContent).toBe('The faster the better.')
   }, 60_000)
 
+  it('the settings: "Say the count" at the top by default, at the bottom by choice; none with rep sounds off', async () => {
+    useStore.getState().update(s => { s.vitRepSounds = 'voice'; delete s.vitCountAt })
+    await solo()
+    await openSettings()
+    const on = () => $('[data-count-at] button[aria-pressed="true"]').textContent
+    expect(on()).toBe('At the top')
+    await act(async () => [...$('[data-count-at]').querySelectorAll('button')].find(b => b.textContent === 'At the bottom').click())
+    await tick(10)
+    expect(useStore.getState().S.vitCountAt).toBe('bottom')
+    expect(on()).toBe('At the bottom')
+    useStore.getState().update(s => { s.vitRepSounds = 'off' })
+    await tick(10)
+    expect($('[data-count-at]')).toBeNull()
+  }, 30_000)
+
   it('the settings: "Say what is next" follows Voice until set', async () => {
     useStore.getState().update(s => { s.vitRepSounds = 'voice'; delete s.vitSpeakUpNext })
     await solo()

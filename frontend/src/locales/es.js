@@ -6565,4 +6565,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Tres o más ejercicios seguidos, luego descanso.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Dos ejercicios seguidos, luego descanso. Repite {0} rondas.",
   "{0} on, {1} off, for {2} rounds.": "{0} de trabajo, {1} de descanso, {2} rondas.",
+  "Say the count": "Decir la cuenta",
+  "At the top": "Arriba",
+  "At the bottom": "Abajo",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Arriba: oyes cada número cuando la repetición cambia de sentido. Si no se detecta el punto alto, se dice abajo.",
 }

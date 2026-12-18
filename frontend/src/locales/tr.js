@@ -6565,4 +6565,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Üç ya da daha fazla egzersiz art arda, sonra dinlen.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "İki egzersiz art arda, sonra dinlen. {0} tur tekrarla.",
   "{0} on, {1} off, for {2} rounds.": "{0} çalış, {1} dinlen, {2} tur.",
+  "Say the count": "Sayıyı söyle",
+  "At the top": "Üstte",
+  "At the bottom": "Altta",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Üstte: her sayıyı tekrar yön değiştirirken duyarsın. Üst nokta anlaşılamazsa altta söylenir.",
 }

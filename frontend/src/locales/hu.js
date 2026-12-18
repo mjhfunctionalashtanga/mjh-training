@@ -6568,4 +6568,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Három vagy több gyakorlat egymás után, aztán pihenő.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Két gyakorlat egymás után, aztán pihenő. Ismételd {0} körön át.",
   "{0} on, {1} off, for {2} rounds.": "{0} munka, {1} pihenő, {2} körön át.",
+  "Say the count": "Számolás",
+  "At the top": "Fent",
+  "At the bottom": "Lent",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Fent: minden számot akkor hallasz, amikor az ismétlés megfordul. Ha a felső pont nem ismerhető fel, lent hangzik el.",
 }

@@ -6644,4 +6644,8 @@ export default {
   "Three or more exercises back to back, then rest.": "তিন বা তার বেশি ব্যায়াম পরপর, তারপর বিশ্রাম।",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "দুটি ব্যায়াম পরপর, তারপর বিশ্রাম। {0} রাউন্ড আবার করুন।",
   "{0} on, {1} off, for {2} rounds.": "{0} কাজ, {1} বিশ্রাম, {2} রাউন্ড।",
+  "Say the count": "গোনা বলুন",
+  "At the top": "উপরে",
+  "At the bottom": "নিচে",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "উপরে: রেপ ঘুরে আসার সময় প্রতিটি সংখ্যা শুনবেন। উপরের বিন্দু বোঝা না গেলে নিচে বলা হয়।",
 }

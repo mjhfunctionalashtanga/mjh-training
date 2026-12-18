@@ -59,6 +59,11 @@ function CoachSettingsSheet({ onMembers }) {
           {sideOptions.map(o => <button key={o.value} type="button" className={'chip nocap' + (sides === o.value ? ' on' : '')} aria-pressed={sides === o.value}
             data-sides={o.value} onClick={() => update(st => { st.vitSidesMode = o.value })}>{o.label}</button>)}
         </div>
+        {/* Where the trainer says each rep's number (rep-cues.ts countAtOf, read here without the
+            folder: missing is at the top). */}
+        <div className="cs-label">{t('Say the count')}</div>
+        <div data-count-at-default><Segmented options={[{ value: 'top', label: t('At the top') }, { value: 'bottom', label: t('At the bottom') }]} value={S.vitCountAt === 'bottom' ? 'bottom' : 'top'}
+          onChange={v => update(st => { st.vitCountAt = v })} /></div>
         <div className="cs-label">{t('Say what is next')}</div>
         <div data-speak-up-next-default><Segmented options={[{ value: 'off', label: t('Off') }, { value: 'on', label: t('On') }]} value={speakUpNextOf(S) ? 'on' : 'off'}
           onChange={v => update(st => { st.vitSpeakUpNext = v === 'on' })} /></div>

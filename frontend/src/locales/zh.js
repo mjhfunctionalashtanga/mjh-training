@@ -6565,4 +6565,8 @@ export default {
   "Three or more exercises back to back, then rest.": "三个或更多动作连续做，然后休息。",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "两个动作连续做，然后休息。重复 {0} 轮。",
   "{0} on, {1} off, for {2} rounds.": "练 {0}，歇 {1}，共 {2} 轮。",
+  "Say the count": "报数",
+  "At the top": "在顶部",
+  "At the bottom": "在底部",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "在顶部：每次动作折返时你就会听到数字。识别不到顶部时，在底部报数。",
 }

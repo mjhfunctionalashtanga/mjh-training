@@ -6565,4 +6565,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Trzy lub więcej ćwiczeń jedno po drugim, potem przerwa.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Dwa ćwiczenia jedno po drugim, potem przerwa. Powtórz, rund: {0}.",
   "{0} on, {1} off, for {2} rounds.": "{0} pracy, {1} przerwy, rund: {2}.",
+  "Say the count": "Liczenie na głos",
+  "At the top": "Na górze",
+  "At the bottom": "Na dole",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Na górze: słyszysz każdą liczbę, gdy powtórzenie zawraca. Gdy góry nie da się wykryć, liczba pada na dole.",
 }

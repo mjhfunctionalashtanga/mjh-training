@@ -6531,4 +6531,8 @@ export default {
   "Three or more exercises back to back, then rest.": "سه حرکت یا بیشتر پشت سر هم، سپس استراحت.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "دو حرکت پشت سر هم، سپس استراحت. {0} دور تکرار کنید.",
   "{0} on, {1} off, for {2} rounds.": "{0} کار، {1} استراحت، {2} دور.",
+  "Say the count": "گفتن شمارش",
+  "At the top": "در بالا",
+  "At the bottom": "در پایین",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "در بالا: هر عدد را وقتی تکرار برمی‌گردد می‌شنوید. اگر بالا تشخیص داده نشود، در پایین گفته می‌شود.",
 }

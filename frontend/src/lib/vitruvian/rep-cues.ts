@@ -33,6 +33,20 @@
 // target is 1), nothing on the last rep itself, and the finish sound at the release.
 // No target (an open set: null): numbers only, no countdown, no last rep.
 
+// WHERE the count is said (owner, 2026-12-18: "It said the number at the bottom, and I think it
+// should say the number at the top. Maybe we should have the option"): S.vitCountAt, 'top' (the
+// default) or 'bottom'. At the top, each working rep's number (or "Two more" / "Last one") is said
+// at its top, while it is still being done (`earlyPhraseFor(counted, target, 'top')`); the last rep
+// says nothing; "Done" at the release; the Form check "3, 2, 1" and "Go!" are as before. A rep with
+// no top seen (no range learned) says its number at the bottom, as before; each one once. Tones
+// follow the same choice: the working-rep beep at the top. At the bottom: as before.
+export type CountAt = 'top' | 'bottom'
+export const COUNT_AT: readonly CountAt[] = Object.freeze(['top', 'bottom'])
+/** The profile's choice; missing or unknown is 'top'. */
+export function countAtOf(S: { vitCountAt?: unknown } | null | undefined): CountAt {
+  return S?.vitCountAt === 'bottom' ? 'bottom' : 'top'
+}
+
 export type RepSounds = 'off' | 'tones' | 'voice'
 export const REP_SOUNDS: readonly RepSounds[] = Object.freeze(['off', 'tones', 'voice'])
 export const DEFAULT_REP_SOUNDS: RepSounds = 'tones'
@@ -93,6 +107,8 @@ export function toneFor(e: RepEvent, saidEarly = false): Tone[] | null {
     if (e.n >= e.target) return null
     if (e.n === e.target - 1) return saidEarly ? null : [...LAST_REP_TONES]
   }
+  // Already played at this rep's top (counting at the top).
+  if (e.kind === 'rep' && saidEarly) return null
   return [[1047, 0.1, 0, 0.3]]
 }
 
@@ -108,6 +124,8 @@ export function phraseFor(e: RepEvent, target: number | null = null, saidEarly =
   // The calibration reps left: "2", "1"; the last one says nothing ("Go!" follows at once).
   if (e.kind === 'warmup') return e.of != null && e.n < e.of ? { n: e.of - e.n } : null
   if (e.kind === 'go') return (e.target ?? target) === 1 ? { text: 'Last one' } : { text: 'Go!' }
+  // Already said at this rep's top (earlyPhraseFor): its count at the bottom says nothing.
+  if (saidEarly) return null
   if (e.target == null) return { n: e.n }
   const left = e.target - e.n
   // The last rep is done: "Done" is said at the release, not here (FINISH_PHRASE).
@@ -121,18 +139,24 @@ export function phraseFor(e: RepEvent, target: number | null = null, saidEarly =
 
 /**
  * At the top of a working rep, `counted` reps counted before it: "Two more" when two are left after
- * it, "Last one" when one is; else nothing. The rep it is said in is `counted + 1` (its count then
- * says nothing: pass `saidEarly`).
+ * it, "Last one" when one is. Counting at the top (`at` 'top'), every other rep's number too
+ * (`counted + 1`), and nothing for the last rep itself. The rep it is said in is `counted + 1` (its
+ * count at the bottom then says nothing: pass `saidEarly`).
  */
-export function earlyPhraseFor(counted: number, target: number | null): Phrase | null {
-  if (target == null || !(target > 0)) return null
-  const left = Math.floor(target) - Math.floor(counted) - 1
-  return left === 1 ? { text: 'Last one' } : left === 2 ? { text: 'Two more' } : null
+export function earlyPhraseFor(counted: number, target: number | null, at: CountAt = 'bottom'): Phrase | null {
+  const k = Math.max(0, Math.floor(counted)) + 1
+  if (target == null || !(target > 0)) return at === 'top' ? { n: k } : null
+  const left = Math.floor(target) - k
+  if (left === 1) return { text: 'Last one' }
+  if (left === 2) return { text: 'Two more' }
+  return at === 'top' && left > 2 ? { n: k } : null
 }
-/** Tones at a working rep's top: the last-rep sound where Voice says "Last one"; else nothing. */
-export function earlyToneFor(counted: number, target: number | null): Tone[] | null {
-  const p = earlyPhraseFor(counted, target)
-  return p && 'text' in p && p.text === 'Last one' ? [...LAST_REP_TONES] : null
+/** Tones at a working rep's top: the last-rep sound where Voice says "Last one"; counting at the top, the rep beep where it says a number. */
+export function earlyToneFor(counted: number, target: number | null, at: CountAt = 'bottom'): Tone[] | null {
+  const p = earlyPhraseFor(counted, target, at)
+  if (!p) return null
+  if ('text' in p) return p.text === 'Last one' ? [...LAST_REP_TONES] : at === 'top' ? [[1047, 0.1, 0, 0.3]] : null
+  return [[1047, 0.1, 0, 0.3]]
 }
 
 /**

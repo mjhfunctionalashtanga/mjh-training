@@ -240,6 +240,13 @@ was not seen (no range learned from the Form check) falls back to the old timing
 is said once. The last-rep tone moved the same way (`earlyToneFor`). `set-end.test.js` walks
 calibration 1..3 and working 1..10 for each source (the fallback path); `rep-cues.test.js` the
 early path; the workout panel test walks the screen's counter and cues rep by rep.
+**Since 2026-12-18** (owner: "It said the number at the bottom, and I think it should say the number
+at the top. Maybe we should have the option") the count has a choice, "Say the count" (`S.vitCountAt`,
+synced; the trainer settings under Rep sounds and Coach settings, Coaching defaults): **At the top**
+(the default) says every working rep's number at its top too (`earlyPhraseFor(counted, target,
+'top')`), "Two more" / "Last one" where they were, nothing for the last rep; **At the bottom** is the
+timing above. A rep with no top seen still says its number at the bottom, once. Tones follow it (the
+rep beep at the top). The Form check "3, 2, 1", "Go!" and "Done" do not move. UNVERIFIED at the machine.
 
 **STOP, field report 2026-12-11** ("the stop button doesn't really work", "did nothing as far as I
 could tell"). Found and fixed:

@@ -6569,4 +6569,8 @@ export default {
   "Three or more exercises back to back, then rest.": "Три и более упражнения подряд, затем отдых.",
   "Two exercises back to back, then rest. Repeat for {0} rounds.": "Два упражнения подряд, затем отдых. Повторите, кругов: {0}.",
   "{0} on, {1} off, for {2} rounds.": "{0} работы, {1} отдыха, кругов: {2}.",
+  "Say the count": "Счёт вслух",
+  "At the top": "Вверху",
+  "At the bottom": "Внизу",
+  "At the top: you hear each number as the rep turns around. When the top can’t be told, it is said at the bottom.": "Вверху: каждое число звучит, когда повтор разворачивается. Если верх не определить, число звучит внизу.",
 }
