@@ -47,7 +47,8 @@ afterEach(() => {
   host.remove()
 })
 
-const mount = () => act(() => root.render(<Plan />))
+// The weekdays are on How you train, a page of its own since the fork's Plan.
+const mount = () => { localStorage.setItem('gym_plan_view', 'schedule'); act(() => root.render(<Plan />)) }
 // a single routine says how many exercises it has; a combined day says how many routines
 const countOn = day => host.querySelector(`.plan-day[aria-label="${day}"] .ss`)?.textContent
 

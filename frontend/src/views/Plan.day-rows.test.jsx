@@ -41,7 +41,8 @@ vi.mock('../sheets.jsx', () => ({
 let host, root
 beforeEach(() => {
   vi.clearAllMocks()
-  localStorage.removeItem('gym_plan_view')
+  // How you train is its own page since the fork's Plan (calendar, program, library).
+  localStorage.setItem('gym_plan_view', 'schedule')
   mocks.coach = false
   mocks.nav = vi.fn()
   mocks.S = {
@@ -96,6 +97,7 @@ describe('Plan — the menu', () => {
 
   it('has its own Coach button in the header when the Coach is available, not a menu entry', () => {
     mocks.coach = true
+    localStorage.setItem('gym_plan_view', 'plan')
     mount()
     expect(host.textContent).not.toContain('Plan design and reviews')
     expect(openMenu().items.filter(Boolean).map(i => i.label)).not.toContain('Coach')
@@ -104,12 +106,14 @@ describe('Plan — the menu', () => {
   })
 
   it('leaves the Coach out where it is not available', () => {
+    localStorage.setItem('gym_plan_view', 'plan')
     mount()
     expect(coachButton()).toBeUndefined()
     expect(openMenu().items.filter(Boolean).map(i => i.label)).not.toContain('Coach')
   })
 
   it('greys out share and print while there is nothing to share, and says why', () => {
+    localStorage.setItem('gym_plan_view', 'plan')
     mount()
     const menu = openMenu()
     const item = label => menu.items.find(i => i && i.label === label)

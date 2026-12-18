@@ -1,0 +1,136 @@
+/* The training calendar (components/TrainingCalendar.jsx), after the Yoga Club app's practice
+   calendar. Logical properties throughout, so RTL mirrors by itself; the arrows flip. */
+.tcal { padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 10px; }
+.tcal-nav { display: flex; align-items: center; gap: 4px; }
+.tcal-arrow { flex: none; width: 36px; height: 36px; border-radius: 18px; border: 0; background: var(--surface-2); color: var(--label);
+  display: grid; place-items: center; cursor: pointer; position: relative; font-size: 15px; }
+.tcal-arrow::after { content: ""; position: absolute; inset: -4px; }
+[dir="rtl"] .tcal-arrow .icn, [dir="rtl"] .tcal-chev { transform: scaleX(-1); }
+.tcal-range { flex: 1; min-width: 0; margin: 0; text-align: center; font-size: 17px; font-weight: 650; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcal-today { flex: none; min-height: 32px; padding: 0 12px; border-radius: 16px; border: 0; margin-inline-start: 4px; cursor: pointer;
+  background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--acc-ink, var(--acc)); font-weight: 600; font-size: 13px; }
+.tcal-today:disabled { opacity: .45; cursor: default; }
+.tcal-seg { margin: 0; }
+
+/* Week: a row a day. */
+.tcal-week { display: flex; flex-direction: column; gap: 5px; }
+.tcal-wrow { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; border: 0; border-radius: 12px;
+  background: var(--surface-2); padding: 7px 8px 7px 6px; text-align: start; color: var(--label); min-height: 50px; cursor: pointer; font: inherit; }
+.tcal-wrow:active { transform: scale(.99); }
+.tcal-wrow.is-done { background: color-mix(in srgb, var(--acc) 12%, var(--surface)); }
+.tcal-wrow.is-today { box-shadow: inset 0 0 0 2px var(--acc); }
+.tcal-wday { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.tcal-wday .dw { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--label-2); }
+.tcal-wrow.is-today .dw { color: var(--acc-ink, var(--acc)); }
+.tcal-wday .dn { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tcal-items { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.tcal-pill { font-size: 13px; line-height: 1.25; padding: 4px 9px; border-radius: 8px; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcal-pill.is-done { background: var(--acc); color: var(--on-acc, #000); font-weight: 600; }
+.tcal-pill.is-planned { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 70%, transparent); color: var(--label); }
+.tcal-pill.is-missed { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--label-2); }
+.tcal-none { font-size: 13px; color: var(--label-3, var(--label-2)); }
+.tcal-chev { color: var(--label-3, var(--label-2)); font-size: 13px; }
+
+/* Month and quarter: a grid. */
+.tcal-dow, .tcal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.tcal-dow div { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--label-2); text-align: center; }
+.tcal-cell { border: 0; border-radius: 10px; background: var(--surface-2); min-height: 54px; padding: 5px 4px 5px; text-align: start; cursor: pointer;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 3px; color: var(--label); font: inherit; min-width: 0; }
+.tcal-cell.is-out { opacity: .35; }
+.tcal-cell.is-today { box-shadow: inset 0 0 0 2px var(--acc); }
+.tcal-cell.is-sel { box-shadow: inset 0 0 0 2px var(--label); }
+.tcal-cell.is-done { background: var(--acc); color: var(--on-acc, #000); }
+.tcal-cell.is-planned { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 65%, transparent); }
+.tcal-cell.is-planned.is-today { box-shadow: inset 0 0 0 2px var(--acc); }
+.tcal-cell.is-missed { background: color-mix(in srgb, var(--red) 12%, var(--surface-2)); }
+.tcal-num { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; padding-inline-start: 2px; }
+.tcal-word { font-size: 10px; line-height: 1.15; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  word-break: break-word; padding-inline: 1px; }
+.tcal-cell.is-planned .tcal-word { color: var(--label-2); font-weight: 500; }
+.tcal-q { display: flex; flex-direction: column; gap: 16px; }
+.tcal-q h3 { font-size: 14px; font-weight: 650; margin: 0 2px 6px; }
+.tcal--quarter .tcal-grid, .tcal--quarter .tcal-dow { gap: 3px; }
+.tcal--quarter .tcal-cell { min-height: 30px; padding: 2px; border-radius: 7px; align-items: center; justify-content: center; gap: 2px; }
+.tcal--quarter .tcal-num { font-size: 11px; font-weight: 500; padding: 0; }
+.tcal-dot { width: 4px; height: 4px; border-radius: 2px; background: transparent; }
+.tcal--quarter .tcal-cell.is-done .tcal-dot { background: currentColor; }
+@media (min-width: 700px) {
+  .tcal--quarter .tcal-q { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .tcal-cell { min-height: 66px; }
+  .tcal-word { font-size: 11px; }
+}
+
+.tcal-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; padding: 0 2px; }
+.tcal-key { display: flex; gap: 12px; font-size: 12px; color: var(--label-2); }
+.tcal-key span { display: inline-flex; align-items: center; gap: 5px; }
+.tcal-key .k { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.tcal-key .k.is-done { background: var(--acc); }
+.tcal-key .k.is-planned { box-shadow: inset 0 0 0 1.5px var(--acc); }
+.tcal-key .k.is-missed { background: color-mix(in srgb, var(--red) 30%, transparent); }
+.tcal-sum { font-size: 12px; color: var(--label-2); }
+
+/* Coming up, under the calendar. */
+.tcal-coming .item .ss { white-space: normal; }
+
+/* The day sheet. */
+.pday-h { margin: 0 0 2px; }
+.pday-sub { color: var(--label-2); font-size: 14px; margin-bottom: 12px; }
+.pday-done { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.pday-done .tt { font-weight: 650; }
+.pday-ex { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 3px 0; color: var(--label-2); }
+.pday-ex b { color: var(--label); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pday-plan { background: var(--surface-2); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+.pday-plan .tt { font-size: 17px; font-weight: 650; }
+.pday-plan .ss { font-size: 13px; color: var(--label-2); margin-top: 2px; }
+.pday-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.pday-acts .btn { width: 100%; }
+.pday-more { margin-top: 8px; }
+
+/* Version chips (a program's step in Studio, on the Vitruvian, as a circuit). */
+.vchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.vchip { border: 0; border-radius: 999px; padding: 6px 12px; min-height: 32px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  background: var(--surface-3, var(--surface-2)); color: var(--label); }
+.vchip.on { background: var(--acc); color: var(--on-acc, #000); }
+.vchip:disabled { opacity: .45; cursor: default; }
+
+/* My program (Plan). */
+.myprog { padding: 14px 14px 12px; }
+.myprog-none { text-align: center; padding: 22px 18px 18px; }
+.myprog-h { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 650; }
+.myprog-h .icn { color: var(--label-2); }
+.myprog-p { color: var(--label-2); font-size: 14px; line-height: 1.4; margin: 6px auto 14px; max-width: 34ch; text-wrap: balance; }
+.myprog-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.myprog-acts .btn { width: auto; }
+.myprog-eyebrow { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--acc-ink, var(--acc)); }
+.myprog-name { font-size: 20px; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.myprog-sub { font-size: 13px; color: var(--label-2); }
+.myprog-steps { list-style: none; margin: 10px 0 0; padding: 0; }
+.myprog-step { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: var(--hair, 1px) solid var(--sep); }
+.myprog-n { flex: none; width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  background: var(--surface-2); color: var(--label-2); margin-top: 2px; }
+.myprog-step.is-next .myprog-n { background: var(--acc); color: var(--on-acc, #000); }
+.myprog-step.is-done .myprog-n { background: color-mix(in srgb, var(--green) 20%, transparent); color: var(--green); }
+.myprog-step.is-done .tt { color: var(--label-2); }
+.myprog-open { display: block; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.myprog-open .tt { display: block; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.myprog-open .ss { display: block; font-size: 13px; color: var(--label-2); }
+.myprog-step .vchips { margin-top: 6px; }
+.pday-pick { border-radius: 12px; background: color-mix(in srgb, var(--acc) 10%, var(--surface-2)); width: 100%; border: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+
+/* Plan's library. */
+.lib-bar { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 10px; }
+.lib-sort { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-card, 14px); margin-bottom: 10px;
+  background: color-mix(in srgb, var(--acc) 10%, var(--surface)); border: 0; width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+.lib-sort .tt { font-weight: 650; }
+.lib-sort .ss { font-size: 13px; color: var(--label-2); }
+.lib-filters .chips { margin: 0; }
+.lib-clients .plan-folder { opacity: .85; }
+.plan-routine .tt .lib-folder { color: var(--label-2); font-weight: 400; }
+.plan-sec2 { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 4px 8px; }
+.plan-sec2 h2 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.plan-back { display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; padding: 0 0 4px; margin-inline-start: -4px;
+  color: var(--acc-ink, var(--acc)); font: inherit; font-size: 16px; cursor: pointer; }
+[dir="rtl"] .plan-back .icn { transform: scaleX(-1); }
+.plan-how { margin-top: 12px; }

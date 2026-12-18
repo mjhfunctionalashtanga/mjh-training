@@ -77,3 +77,16 @@ describe('running a program', () => {
     expect(queueOf(S).ids).toEqual(['v1', 'p2'])
   })
 })
+
+describe('the whole program in another version', () => {
+  it('drops each step\'s pick and changes the running loop', async () => {
+    const { chooseProgramVersion } = await import('./step-programs.ts')
+    const S = base()
+    saveProgram(S, prog)
+    startProgram(S, 'pg', { version: '', today: TODAY, now: NOW })
+    chooseVersion(S, 'pg', 'a', 'v1', TODAY, NOW)
+    expect(chooseProgramVersion(S, 'pg', 'Studio', TODAY, NOW)).toBe(true)
+    expect(queueOf(S).ids).toEqual(['s1', 's2'])
+    expect(runningProgram(S).program.version).toBe('Studio')
+  })
+})

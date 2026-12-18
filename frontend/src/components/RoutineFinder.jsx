@@ -15,10 +15,14 @@ import { catalogue, filterItems, chipRows, groupItems, narrowed, NO_PICK, ALL, F
 import { Button, SearchField } from './ui.jsx'
 import FilterChips from './FilterChips.jsx'
 import Icon from './Icon.jsx'
+import { TYPES, EQUIPMENT, inferType, inferEquipment, peopleOf } from '../lib/routine-meta.ts'
+import { cleanRoster } from '../lib/coach-roster.js'
 
 export const FOCUS_LABEL = { upper: () => t('Upper body'), lower: () => t('Lower'), push: () => t('Push'), pull: () => t('Pull'), legs: () => t('Legs'), full: () => t('Full body') }
 export const WHERE_LABEL = { studio: () => t('Studio'), home: () => t('At home'), gym: () => t('Gym'), vitruvian: () => t('Vitruvian only') }
 export const COLLECTION_LABEL = { members: () => t('Members'), classes: () => t('Classes'), fa: () => t('Functional Ashtanga'), own: () => t('Your own') }
+export const TYPE_LABEL = { fa: () => t('Functional Ashtanga'), vitruvian: () => t('Vitruvian'), circuit: () => t('Circuit'), strength: () => t('Strength'), group: () => t('Small group'), other: () => t('Other') }
+export const EQUIPMENT_LABEL = { vitruvian: () => t('Vitruvian only'), row: () => t('Rower only'), kbdb: () => t('Kettlebells or dumbbells'), bodyweight: () => t('Body weight only'), mix: () => t('Mix and match') }
 const GROUP_LABEL = { own: () => t('Your own'), vitruvian: () => t('Vitruvian workouts'), classes: () => t('Classes'), fa: () => t('Functional Ashtanga') }
 
 /** The exercise lookup the tags read: the library's entry, else your own exercise from `customEx`. */
@@ -115,6 +119,15 @@ function TagsSheet({ rt, close }) {
   const [focus, setFocus] = useState(own.focus || null)
   const [where, setWhere] = useState(own.where || null)
   const shownFocus = focus || auto.focus, shownWhere = where || auto.where
+  // What it is, what it needs and who it is for (lib/routine-meta.ts): plain fields of the routine.
+  const roster = useStore(s => s.S.coachPeople)
+  const members = cleanRoster(roster).filter(p => p.kind === 'member')
+  const exInfo = exInfoOf(customEx)
+  const autoType = inferType(rt, exInfo), autoEq = inferEquipment(rt, exInfo)
+  const [type, setType] = useState(TYPES.includes(rt.type) ? rt.type : null)
+  const [equipment, setEquipment] = useState(EQUIPMENT.includes(rt.equipment) ? rt.equipment : null)
+  const [people, setPeople] = useState(() => peopleOf(rt, members).map(p => p.id))
+  const peopleBefore = peopleOf(rt, members).map(p => p.id)
   const flip = (list, v) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v])
   const save = tags => {
     update(st => {
@@ -122,6 +135,10 @@ function TagsSheet({ rt, close }) {
       if (!r) return
       const clean = cleanOwnTags(tags)
       if (clean) r.tags = clean; else delete r.tags
+      if (tags && type && type !== autoType) r.type = type; else if ('type' in r) delete r.type
+      if (tags && equipment && equipment !== autoEq) r.equipment = equipment; else if ('equipment' in r) delete r.equipment
+      // People only when changed here: a routine named for someone keeps reading its name.
+      if (tags && JSON.stringify(people) !== JSON.stringify(peopleBefore)) r.people = people
     })
     close()
   }
@@ -129,6 +146,14 @@ function TagsSheet({ rt, close }) {
   return <div data-tags-sheet>
     <h3 style={{ marginBottom: 4 }}>{t('Change tags')}</h3>
     <p className="sub" style={{ marginTop: 0 }}>{rt.name}</p>
+    <h4 className="sec">{t('Type')}</h4>
+    <div className="chips fit">{TYPES.map(x => chip((type || autoType) === x, TYPE_LABEL[x](), () => setType(x), `type-${x}`))}</div>
+    <h4 className="sec">{t('Equipment')}</h4>
+    <div className="chips fit">{EQUIPMENT.map(x => chip((equipment || autoEq) === x, EQUIPMENT_LABEL[x](), () => setEquipment(x), `equipment-${x}`))}</div>
+    {members.length > 0 && <>
+      <h4 className="sec">{t('For')}</h4>
+      <div className="chips fit">{members.map(p => chip(people.includes(p.id), p.name, () => setPeople(flip(people, p.id)), `person-${p.id}`))}</div>
+    </>}
     <h4 className="sec">{t('Time')}</h4>
     <div className="chips fit">{TIME_BUCKETS.map(m => chip((minutes || auto.bucket) === m, t('{0} min', m), () => setMinutes(m), `time-${m}`))}</div>
     <h4 className="sec">{t('Focus')}</h4>
@@ -137,7 +162,7 @@ function TagsSheet({ rt, close }) {
     <div className="chips fit">{WHERE_CHIPS.map(w => chip(shownWhere.includes(w), WHERE_LABEL[w](), () => setWhere(flip(shownWhere, w)), `where-${w}`))}</div>
     <div className="rp-actions" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
       <Button variant="primary" onClick={() => save({ minutes: minutes || undefined, focus: focus || undefined, where: where || undefined })} data-tags-save>{t('Save')}</Button>
-      {rt.tags && <Button variant="ghost" onClick={() => save(null)} data-tags-auto>{t('Use the tags worked out for it')}</Button>}
+      {(rt.tags || rt.type || rt.equipment) && <Button variant="ghost" onClick={() => save(null)} data-tags-auto>{t('Use the tags worked out for it')}</Button>}
     </div>
   </div>
 }

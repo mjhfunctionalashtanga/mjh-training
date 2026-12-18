@@ -206,3 +206,20 @@ export function stepStates(S: PState, today = todayISO()): { step: Step; version
     return { step, version, state: stateOf(version?.routineId) }
   })
 }
+
+/**
+ * The whole program in another version ('Studio', 'Vitruvian', '' plain), each step's own pick
+ * dropped (inside store.update). Running, its loop changes in place, as chooseVersion's does.
+ */
+export function chooseProgramVersion(s: PState, programId: string, label: string, today = todayISO(), now = Date.now()): boolean {
+  const p = programmeById(s, programId)
+  if (!isStepProgramme(p)) return false
+  const prog = p as StepProgram
+  const saved = saveProgram(s, { ...prog, version: label, steps: prog.steps.map(({ pick: _drop, ...st }) => st) })
+  if (!saved?.sequence) return false
+  if (runningProgram(s)?.program.id === programId && sequenceOf(s).length) {
+    const rotation = isMap(s.rotation) ? s.rotation : null
+    saveRotation(s, saved.sequence, typeof rotation?.label === 'string' ? rotation.label : saved.name, today, now)
+  }
+  return true
+}

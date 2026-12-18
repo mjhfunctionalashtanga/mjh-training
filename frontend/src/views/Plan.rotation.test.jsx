@@ -48,7 +48,8 @@ const baseS = over => ({ routines, week: { 1: ['c'] }, dayPlan: {}, workouts: []
 
 let host, root
 beforeEach(() => {
-  localStorage.removeItem('gym_plan_view')
+  // How you train is its own page since the fork's Plan (calendar, program, library).
+  localStorage.setItem('gym_plan_view', 'schedule')
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host)
   menuSheet.mockClear(); confirmSheet.mockClear(); mocks.nav = vi.fn()
 })
@@ -338,22 +339,24 @@ describe('Plan — Schedule extras', () => {
     expect(host.querySelector('.plan-link')).toBe(null)
   })
 
-  it('switches to Routines and remembers it for next time', () => {
+  it('How you train is a page of its own, one row from Plan, and remembered', () => {
+    localStorage.setItem('gym_plan_view', 'plan')
     mount()
-    const seg = label => [...host.querySelectorAll('.plan-views button')].find(b => b.textContent === label)
-    click(seg('Routines'))
-    expect(localStorage.getItem('gym_plan_view')).toBe('routines')
     expect(host.querySelector('.plan-mode')).toBe(null)
-    expect(host.querySelector('.plan-routines')).toBeTruthy()
-    act(() => root.unmount()); root = createRoot(host)
-    act(() => root.render(<Plan />))
-    expect(seg('Routines').className).toContain('on')
-    click(seg('Schedule'))
+    expect(host.querySelector('[data-calendar="plan"]')).toBeTruthy()
+    click([...host.querySelectorAll('.plan-how .item, .plan-how button, .plan-how [role="button"]')][0] || byLabel('How you train'))
     expect(localStorage.getItem('gym_plan_view')).toBe('schedule')
     expect(host.querySelector('.plan-mode')).toBeTruthy()
+    act(() => root.unmount()); root = createRoot(host)
+    act(() => root.render(<Plan />))
+    expect(host.querySelector('.plan-mode')).toBeTruthy()
+    click(host.querySelector('[data-plan-back]'))
+    expect(localStorage.getItem('gym_plan_view')).toBe('plan')
+    expect(host.querySelector('[data-calendar="plan"]')).toBeTruthy()
   })
 
   it('one Plan menu holds share, print, import, the QR scanner, the starter plans and the programmes', () => {
+    localStorage.setItem('gym_plan_view', 'plan')
     mount()
     click(byLabel('Plan options'))
     const items = menuSheet.mock.calls.at(-1)[0].items.filter(Boolean)
