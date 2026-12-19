@@ -32,7 +32,8 @@ const WEAKER = {
   L: 'Left is {0}% weaker than right.', R: 'Right is {0}% weaker than left.',
   Lc: 'The left cable is {0}% weaker than the right.', Rc: 'The right cable is {0}% weaker than the left.',
 }
-const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
+// The Echo level names, as the machine's own levels (own keys, with Echo in them: "Hard" alone is a set's effort elsewhere).
+const LEVEL_NAMES = { hard: 'Echo Hard', harder: 'Echo Harder', hardest: 'Echo Hardest', epic: 'Echo Epic' }
 const inUnit = (kg, unit) => (unit === 'lb' ? Math.round(kg * LB * 10) / 10 : Math.round(kg * 10) / 10)
 const signedPct = v => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmtNum(Math.abs(v))}%`
 
@@ -73,7 +74,7 @@ function Move({ mv, change, unit, nameOf }) {
   return <div className="sc-move" data-sc-move={mv.exId}>
     <div className="sc-move-h">
       <span className="sc-move-n">{name}</span>
-      <span className="pg-tag">{t('Echo')} {t(LEVEL_NAMES[mv.lvl] || mv.lvl)}</span>
+      <span className="pg-tag">{t(LEVEL_NAMES[mv.lvl] || mv.lvl)}</span>
     </div>
     <div className="sc-table" role="table" aria-label={name}>
       <div className="sc-tr sc-th" role="row">
@@ -142,8 +143,8 @@ export default function StrengthCheckCard({ checks, unit = 'kg', nameOf, onStart
       {checks.length > 0 && <span className="pg-count">{checks.length}</span>}
     </header>
     {!cur ? <div className="sc-empty" data-sc-empty>
-      <p className="pg-empty">{name ? t('{0} has no strength check yet. It takes about 10 minutes on the Vitruvian and sets a baseline to measure from.', name)
-        : t('No strength check yet. It takes about 10 minutes on the Vitruvian and sets a baseline to measure from.')}</p>
+      <p className="pg-empty">{name ? t('{0} has no strength check yet. It takes about 15 minutes on the Vitruvian and sets a baseline to measure from.', name)
+        : t('No strength check yet. It takes about 15 minutes on the Vitruvian and sets a baseline to measure from.')}</p>
     </div> : <>
       <div className="pg-lift-s" data-sc-date>{fmtDate(cur.d)}{checks.length > 1 && cur.id === checks[checks.length - 1].id ? ` · ${t('Latest')}` : ''}</div>
       {checks.length > 1 && <div className="chips pg-chips" role="group" aria-label={t('Strength check')}>

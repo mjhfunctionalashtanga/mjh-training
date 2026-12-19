@@ -113,6 +113,8 @@ const TV_CABLES_MS = 100
 const OUTBOX_KEY = 'mjh_vitruvian_outbox_v1'
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
 const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
+// The same, translated, for the Strength check's lines (own keys, with Echo in them: "Hard" alone is a set's effort elsewhere).
+const ECHO_LEVEL_T = { hard: 'Echo Hard', harder: 'Echo Harder', hardest: 'Echo Hardest', epic: 'Echo Epic' }
 const SOUND_NAMES = { off: () => t('Off'), tones: () => t('Tones'), voice: () => t('Voice') }
 const TV_ROTATION_NAMES = { off: () => t('Off'), left: () => t('Rotate left'), right: () => t('Rotate right') }
 /** Set ends that log on their own; the safety stops offer a button instead. */
@@ -2592,15 +2594,15 @@ function Trainer({ pass }) {
       {/* The Strength check (lib/strength-check.ts): where you are in its protocol, or the way in. */}
       {shownWay === 'solo' && !rot && soloRt?.id === CHECK_ROUTINE_ID && checkStepOf(solo) && (() => {
         const st = checkStepOf(solo)
-        const lvl = t(LEVEL_NAMES[st.vitruvian.echoLevel] || st.vitruvian.echoLevel)
+        const lvl = t(ECHO_LEVEL_T[st.vitruvian.echoLevel] || st.vitruvian.echoLevel)
         return <div className="vt-pad" data-check-step={st.sc.role}>
           <b>{st.sc.role === 'w' ? t('Warm-up {0} of {1}', solo.done + 1, st.sets) : t('Test: {0} all-out reps', TEST_REPS)}</b>
-          <span className="sub"> · {st.sc.role === 'w' ? t('Easy, about half effort. Echo {0}.', lvl) : t('As hard and fast as you can on the way up. Echo {0}, the same every check.', lvl)}</span>
+          <span className="sub"> · {st.sc.role === 'w' ? t('Easy, about half effort. {0}.', lvl) : t('As hard and fast as you can on the way up. {0}, the same every check.', lvl)}</span>
           {check?.person && <div className="sub" data-check-for>{t('For {0}: kept for them on your account.', check.person.name)}</div>}
         </div>
       })()}
       {shownWay === 'solo' && !rot && !solo && <Section>
-        <div data-sc-open><Row icon="gauge" title={t('Strength check')} subtitle={t('About 10 minutes: a baseline to measure from.')} onClick={manual(() => openCheckSetup())} accessory="chevron" /></div>
+        <div data-sc-open><Row icon="gauge" title={t('Strength check')} subtitle={t('About 15 minutes: a baseline to measure from.')} onClick={manual(() => openCheckSetup())} accessory="chevron" /></div>
       </Section>}
       {(!rot || cur) && !stationsShown && <Section title={cur ? t('Set for {0}', cur.name) : t('Set')}>
         {!together && shownWay !== 'quick' && <Row icon="dumbbell" iconTint="var(--acc)" title={t('Exercise')} value={exName} accessory="chevron" onClick={manual(pickExercise)} className="vt-ex-row" />}

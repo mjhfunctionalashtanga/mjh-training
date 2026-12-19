@@ -141,7 +141,7 @@ describe('the Strength check', () => {
     expect($('[data-sc-setup-sheet]')).not.toBeNull()
     // The defaults: one-leg press, single-arm row, single-arm chest press. Keep only the press.
     for (const id of ['0189', '11764']) await click(`[data-sc-move-pick="${id}"]`)
-    await act(async () => [...$('[data-sc-setup-sheet]').querySelectorAll('.seg button, [role="radio"], button')].find(b => b.textContent === 'Hardest').click())
+    await act(async () => [...$('[data-sc-setup-sheet]').querySelectorAll('.seg button, [role="radio"], button')].find(b => b.textContent === 'Echo Hardest').click())
     await act(async () => {
       const f = $('[data-sc-note="2611"]')
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set

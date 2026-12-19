@@ -46,7 +46,7 @@ const w = (id, extra = []) => ({ id, d: today, start: 1, entries: [{ id: '0189',
 describe('Set your baseline', () => {
   it('someone new: offered, and Start opens the trainer on the check; nothing connects', () => {
     mountWith([])
-    expect(card().textContent).toContain('Set your baseline: a 10-minute strength check')
+    expect(card().textContent).toContain('Set your baseline: a strength check of about 15 minutes')
     act(() => host.querySelector('[data-sc-suggest-start]').click())
     expect(went).toEqual(['/vitruvian'])
     expect(takeHandoff()).toMatchObject({ strengthCheck: true })

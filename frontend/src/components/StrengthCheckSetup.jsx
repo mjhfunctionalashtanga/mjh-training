@@ -13,7 +13,8 @@ import { DEFAULT_MOVES, BOTH_SIDES_MOVES, LEVELS, MAX_MOVES, WARMUP_SETS, WARMUP
 import { Button, Segmented, TextField } from './ui.jsx'
 import Icon from './Icon.jsx'
 
-const LEVEL_NAMES = { hard: 'Hard', harder: 'Harder', hardest: 'Hardest', epic: 'Epic' }
+// The Echo level names, as the machine's own levels (own keys, with Echo in them: "Hard" alone is a set's effort elsewhere).
+const LEVEL_NAMES = { hard: 'Echo Hard', harder: 'Echo Harder', hardest: 'Echo Hardest', epic: 'Echo Epic' }
 const nameOf = id => shortName(exerciseNameText(exOr(String(id))))
 
 /**

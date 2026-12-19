@@ -329,7 +329,7 @@ export default function Home() {
     {/* Set your baseline (owner, 2026-12-18): a first Strength check on the Vitruvian, for someone new. */}
     {vitruvianHere() && !baselineGone && suggestBaseline(S) && (
       <div className="card sc-suggest" data-sc-suggest>
-        <CardHead icon="gauge" tint="var(--acc)" title={t('Set your baseline: a 10-minute strength check')} />
+        <CardHead icon="gauge" tint="var(--acc)" title={t('Set your baseline: a strength check of about 15 minutes')} />
         <p>{t('A few easy warm-up sets, then 3 all-out reps per side on the Vitruvian. It gives you numbers to measure your progress from.')}</p>
         <div className="sc-suggest-a">
           <Button variant="primary" icon="dumbbell" onClick={() => goStrengthCheck()} data-sc-suggest-start>{t('Start the check')}</Button>

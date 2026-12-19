@@ -503,7 +503,7 @@ function PersonSheet({ id, close, vitruvian = false }) {
       <Row icon="chartLine" iconTint="var(--acc)" title={t('Progress')} subtitle={progressLine(kept.length, !!linked)} accessory="chevron"
         onClick={() => openProgress(p, linked)} />
       {/* The Strength check on the Vitruvian, for them: their sets kept for them on your account. */}
-      {vitruvian && <Row icon="gauge" iconTint="var(--acc)" title={t('Strength check')} subtitle={t('Their baseline on the Vitruvian, about 10 minutes.')} accessory="chevron"
+      {vitruvian && <Row icon="gauge" iconTint="var(--acc)" title={t('Strength check')} subtitle={t('Their baseline on the Vitruvian, about 15 minutes.')} accessory="chevron"
         onClick={() => goStrengthCheck({ id: p.id, name: p.name })} />}
     </Section>}
     <Section title={t('Where')}>

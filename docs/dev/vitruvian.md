@@ -1645,7 +1645,7 @@ Stats (Lifts, a card in Customize), a member's Progress tab, and a roster client
 Start points: the card's "Start a strength check" (where the trainer can be reached), a roster
 client's page in Coach mode ("Strength check": their sets kept for them on your account), Solo's
 "Strength check" row, and on Home for someone new (2 workouts or fewer, no check yet) "Set your
-baseline: a 10-minute strength check", with Not now (kept on the device). The hand-off
+baseline: a strength check of about 15 minutes", with Not now (kept on the device). The hand-off
 (`lib/trainer-handoff.js` `{ strengthCheck: true, person? }`) only opens the setup sheet: it never
 connects or starts a set.
 
