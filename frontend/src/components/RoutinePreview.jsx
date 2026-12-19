@@ -18,6 +18,7 @@ import { fmtDuration } from '../lib/duration.js'
 import { blocksOf, routineTags, isMachineSlot } from '../lib/routine-tags.js'
 import { Button } from './ui.jsx'
 import { tagLine, exInfoOf, openTagsSheet } from './RoutineFinder.jsx'
+import { formatsOf } from '../lib/routine-format.ts'
 
 // The machine's modes by their names on the machine (as the trainer shows them).
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', tutBeast: 'TUT Beast', eccentricOnly: 'Eccentric', echo: 'Echo' }
@@ -76,7 +77,7 @@ export function RoutinePreview({ rt, actions = [], canTag = true }) {
     <style>{PREVIEW_CSS}</style>
     <h3 className="rp-name">{live.name}</h3>
     <div className="rp-tags" data-preview-tags>
-      <span>{tagLine(tags)}</span>
+      <span>{tagLine(tags, formatsOf(live))}</span>
       {canTag && <Button size="sm" variant="ghost" onClick={() => openTagsSheet(live)} data-edit-tags>{t('Change tags')}</Button>}
     </div>
     {summary && <div className="rp-sum" data-preview-summary>{summary}</div>}

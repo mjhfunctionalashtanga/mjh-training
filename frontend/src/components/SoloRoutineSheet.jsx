@@ -87,7 +87,7 @@ function MineList({ mine, routines, ctx, training, onRun }) {
   return <>
     {today.length > 0 && <div className="list" data-solo-today>{today.map(r => row(r.id, r.name, t('Today')))}</div>}
     <RoutineFinder items={items.filter(it => !todayIds.has(it.id))} collections={!!ctx.coach && !training}
-      row={(it, title) => row(it.id, title, tagLine(it.tags))} />
+      row={(it, title) => row(it.id, title, tagLine(it.tags, it.formats))} />
     <style>{`.rf-run { display: flex; align-items: stretch; } .rf-run .item { flex: 1; min-width: 0; } .rf-run .tt { white-space: normal; overflow-wrap: anywhere; } .rf-run .ss { display: block; white-space: normal; } .rf-eye { align-self: center; min-width: 44px; min-height: 44px; }`}</style>
   </>
 }

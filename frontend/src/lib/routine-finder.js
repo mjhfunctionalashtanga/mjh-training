@@ -1,15 +1,20 @@
-// Finding a routine (MJH Training fork, owner 2026-12-17): one search box and four chip rows instead
+// Finding a routine (MJH Training fork, owner 2026-12-17): one search box and chip rows instead
 // of a long list. Time 20 · 30 · 45 · 60, Focus Upper · Lower · Push · Pull · Legs · Full body, Where
-// Studio · Home · Gym · Vitruvian only, Collection Members · Classes · Functional Ashtanga · Your own.
+// Studio · Home · Gym · Vitruvian only, Collection Members · Classes · Functional Ashtanga · Your own,
+// Format Straight sets · Supersets · Circuit · Intervals (2026-12-19, lib/routine-format.ts).
 // The results come in groups with a header each (a person, Your own, Vitruvian workouts, Classes,
 // Functional Ashtanga); people picked for a session float to the top. Pure: the screen hands in the
 // routines and the exercise lookup (lib/routine-tags.js).
 import { routineTags, collectionOf, TIME_BUCKETS, COLLECTIONS } from './routine-tags.js'
+import { formatsOf, FORMATS } from './routine-format.ts'
 
 export const FOCUS_CHIPS = ['upper', 'lower', 'push', 'pull', 'legs', 'full']
 export const WHERE_CHIPS = ['studio', 'home', 'gym', 'vitruvian']
 export const ALL = 'all'
-export const NO_PICK = Object.freeze({ time: ALL, focus: ALL, where: ALL, collection: ALL })
+export const NO_PICK = Object.freeze({ time: ALL, focus: ALL, where: ALL, collection: ALL, format: ALL })
+/** How a routine runs (lib/routine-format.ts): Straight sets · Supersets · Circuit · Intervals. */
+export const FORMAT_CHIPS = [...FORMATS]
+const formatsIn = it => (Array.isArray(it.formats) ? it.formats : [])
 
 /**
  * Each routine with its tags, collection and search text. `ctx`: { coach, people (the members'
@@ -22,7 +27,7 @@ export function catalogue(routines, exInfo, ctx = {}, exName = null) {
     const tags = routineTags(rt, exInfo)
     const col = collectionOf(rt, ctx)
     const names = exName ? (rt.ex || []).map(e => (e?.id != null ? exName(String(e.id)) : '')).join(' ') : ''
-    return { id: String(rt.id), name: String(rt.name || ''), rt, tags, ...col, text: `${rt.name || ''} ${names}`.toLowerCase() }
+    return { id: String(rt.id), name: String(rt.name || ''), rt, tags, formats: formatsOf(rt), ...col, text: `${rt.name || ''} ${names}`.toLowerCase() }
   })
 }
 
@@ -31,6 +36,7 @@ const passes = (it, pick, skip) =>
   && (skip === 'focus' || pick.focus === ALL || it.tags.focus.includes(pick.focus))
   && (skip === 'where' || pick.where === ALL || it.tags.where.includes(pick.where))
   && (skip === 'collection' || pick.collection === ALL || it.collection === pick.collection)
+  && (skip === 'format' || (pick.format ?? ALL) === ALL || formatsIn(it).includes(pick.format))
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /**
@@ -72,6 +78,7 @@ export function chipRows(items, query, pick = NO_PICK, { collections = true } = 
     focus: row('focus', FOCUS_CHIPS, (it, v) => it.tags.focus.includes(v)),
     where: row('where', WHERE_CHIPS, (it, v) => it.tags.where.includes(v)),
     collection: collections ? row('collection', COLLECTIONS, (it, v) => it.collection === v) : [],
+    format: row('format', FORMAT_CHIPS, (it, v) => formatsIn(it).includes(v)),
   }
 }
 

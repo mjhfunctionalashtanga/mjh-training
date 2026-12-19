@@ -343,7 +343,7 @@ function SearchResults({ q, roster, routines, vitruvian, today }) {
     {shown.length > 0 && <section data-search-routines>
       <h4 className="sec">{t('Routines')}</h4>
       <div className="list">{shown.map(it => <button key={it.id} type="button" className="item rf-item" onClick={() => openPreview(it.rt, { vitruvian, person: personOf(it) })} data-search-routine={it.id}>
-        <span className="grow item-open"><span className="tt">{it.name}</span><span className="ss">{tagLine(it.tags)}</span></span>
+        <span className="grow item-open"><span className="tt">{it.name}</span><span className="ss">{tagLine(it.tags, it.formats)}</span></span>
         <Icon name="chevronRight" className="chev" />
       </button>)}</div>
       {found.length > shown.length && <Button size="sm" variant="ghost" onClick={() => openBrowse('coach', vitruvian)} data-search-all>{t('Show all {0}', found.length)}</Button>}

@@ -12,6 +12,7 @@ import { cleanRoster, memberNames } from '../lib/coach-roster.js'
 import { routineTags } from '../lib/routine-tags.js'
 import { ownOnly } from '../lib/routine-finder.js'
 import { shortName } from '../lib/routine-meta.ts'
+import { formatsOf } from '../lib/routine-format.ts'
 import { calendarRange, addDays } from '../lib/plan-calendar.ts'
 import { planOn, clearDay, canMove, moveItem, swapDay } from '../lib/plan-day.ts'
 import {
@@ -133,7 +134,7 @@ function PlannedCard({ iso, p, close, today, label }) {
   const step = p.step && run ? run.program.steps.find(st => st.id === p.step.stepId) : null
   const tags = rt ? routineTags(rt, exInfoOf(S.customEx)) : null
   // The version is on its chip below, so the line does not say it twice ("Studio · … · Studio").
-  const sub = [step ? t('Step {0} of {1}', p.step.index + 1, run.program.steps.length) : null, tags ? tagLine(tags) : null].filter(Boolean).join(' · ')
+  const sub = [step ? t('Step {0} of {1}', p.step.index + 1, run.program.steps.length) : null, tags ? tagLine(tags, formatsOf(rt)) : null].filter(Boolean).join(' · ')
   const movable = canMove(S, p, today)
   return <div className="pday-plan" data-day-planned={p.routineId}>
     <div className="tt">{label(p.name, p)}</div>

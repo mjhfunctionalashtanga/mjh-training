@@ -1,5 +1,5 @@
-// Finding a routine (MJH Training fork, owner 2026-12-17): a search box and chip rows (Time, Focus,
-// Where, and for a coach Collection) over the routines, in groups with a header each (a person,
+// Finding a routine (MJH Training fork, owner 2026-12-17): a search box and chip rows (Format, Time,
+// Focus, Where, and for a coach Collection) over the routines, in groups with a header each (a person,
 // Your own, Vitruvian workouts, Classes, Functional Ashtanga) that open and close. Nothing narrowed:
 // only the headers, with their counts (and the groups of the people picked, open). A search or a
 // chip: the groups open, a few results each. The same picker serves Home's "Find a routine", the
@@ -23,6 +23,13 @@ export const WHERE_LABEL = { studio: () => t('Studio'), home: () => t('At home')
 export const COLLECTION_LABEL = { members: () => t('Members'), classes: () => t('Classes'), fa: () => t('Functional Ashtanga'), own: () => t('Your own') }
 export const TYPE_LABEL = { fa: () => t('Functional Ashtanga'), vitruvian: () => t('Vitruvian'), circuit: () => t('Circuit'), strength: () => t('Strength'), group: () => t('Small group'), other: () => t('Other') }
 export const EQUIPMENT_LABEL = { vitruvian: () => t('Vitruvian only'), row: () => t('Rower only'), kbdb: () => t('Kettlebells or dumbbells'), bodyweight: () => t('Body weight only'), mix: () => t('Mix and match') }
+/** How a routine runs (lib/routine-format.ts), for its chips and its line. */
+export const FORMAT_LABEL = { straight: () => t('Straight sets'), superset: () => t('Supersets'), circuit: () => t('Circuit'), intervals: () => t('Intervals') }
+/** "Supersets", "Straight sets + Circuit": the formats a routine holds; three or more are "Mixed formats". */
+export function formatLine(formats) {
+  const list = (Array.isArray(formats) ? formats : []).map(f => FORMAT_LABEL[f]?.()).filter(Boolean)
+  return list.length > 2 ? t('Mixed formats') : list.join(' + ')
+}
 const GROUP_LABEL = { own: () => t('Your own'), vitruvian: () => t('Vitruvian workouts'), classes: () => t('Classes'), fa: () => t('Functional Ashtanga'), app: () => t('Built into the app') }
 
 /** The exercise lookup the tags read: the library's entry, else your own exercise from `customEx`. */
@@ -31,10 +38,13 @@ export function exInfoOf(customEx) {
   return id => { const e = exOr(id); return e && !e.missing ? e : own.get(String(id)) || null }
 }
 
-/** "46 min · Lower · Studio": the tags in a line (focus: the first two; where: all). */
-export function tagLine(tags) {
+/**
+ * "Supersets · 46 min · Lower · Studio": how it runs (when `formats` is given, lib/routine-format.ts),
+ * then the tags (focus: the first two; where: all).
+ */
+export function tagLine(tags, formats = null) {
   const focus = tags.focus.filter(f => !(f === 'legs' && tags.focus.includes('lower'))).filter(f => !(f === 'upper' && (tags.focus.includes('push') || tags.focus.includes('pull'))))
-  return [t('{0} min', tags.minutes), ...focus.slice(0, 2).map(f => FOCUS_LABEL[f]?.() || f), ...tags.where.map(w => WHERE_LABEL[w]?.() || w)].join(' · ')
+  return [formatLine(formats), t('{0} min', tags.minutes), ...focus.slice(0, 2).map(f => FOCUS_LABEL[f]?.() || f), ...tags.where.map(w => WHERE_LABEL[w]?.() || w)].filter(Boolean).join(' · ')
 }
 
 /** The catalogue of `routines` for this profile, kept while they do not change. */
@@ -70,9 +80,9 @@ export function RoutineFinder({ items, onOpen, row = null, collections = false, 
   // Under its person's or the shelf's header, a name without the part the header already says.
   const titleOf = it => (it.person ? it.name.split(' · ').slice(1).join(' · ') || it.name
     : it.group === 'vitruvian' ? it.name.replace(/^Vitruvian · /, '') : it.name)
-  const draw = it => (row ? row(it, titleOf(it), tagLine(it.tags))
+  const draw = it => (row ? row(it, titleOf(it), tagLine(it.tags, it.formats))
     : <button key={it.id} type="button" className="item rf-item" onClick={() => onOpen?.(it)} {...{ [`data-${attr}`]: it.id }}>
-      <span className="grow item-open"><span className="tt">{titleOf(it)}</span><span className="ss">{tagLine(it.tags)}</span></span>
+      <span className="grow item-open"><span className="tt">{titleOf(it)}</span><span className="ss">{tagLine(it.tags, it.formats)}</span></span>
       <Icon name="chevronRight" className="chev" />
     </button>)
   let budget = narrow && !more ? SHOW : Infinity
@@ -89,6 +99,7 @@ export function RoutineFinder({ items, onOpen, row = null, collections = false, 
     {bar && <div className="picker-search cxp-bar rf-bar" data-finder-bar>
       <SearchField value={q} onChange={e => { setQ(e.target.value); setMore(false) }} onClear={() => setQ('')}
         placeholder={placeholder || t('Search routines or exercises')} aria-label={placeholder || t('Search routines or exercises')} data-finder-search />
+      <FilterChips chips={chips.format} picked={pick.format} onPick={k => set('format', k)} labelOf={k => k === ALL ? t('All') : FORMAT_LABEL[k]?.() || k} label={t('Format')} attr="finder-format" />
       <FilterChips chips={chips.time} picked={String(pick.time)} onPick={k => set('time', k)} labelOf={k => k === ALL ? t('All') : t('{0} min', k)} label={t('Time')} attr="finder-time" />
       <FilterChips chips={chips.focus} picked={pick.focus} onPick={k => set('focus', k)} labelOf={k => k === ALL ? t('All') : FOCUS_LABEL[k]?.() || k} label={t('Focus')} attr="finder-focus" />
       <FilterChips chips={chips.where} picked={pick.where} onPick={k => set('where', k)} labelOf={k => k === ALL ? t('All') : WHERE_LABEL[k]?.() || k} label={t('Where')} attr="finder-where" />

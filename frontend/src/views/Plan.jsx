@@ -44,9 +44,10 @@ import { calendarRange, addDays } from '../lib/plan-calendar.ts'
 import { proposePrograms, isEmptyProposal } from '../lib/program-proposal.ts'
 import { typeOf, equipmentOf, peopleOf, shortName, TYPES, EQUIPMENT } from '../lib/routine-meta.ts'
 import { routineTags, TIME_BUCKETS } from '../lib/routine-tags.js'
+import { formatsOf, FORMATS } from '../lib/routine-format.ts'
 import { searchItems, FOCUS_CHIPS } from '../lib/routine-finder.js'
 import { cleanRoster } from '../lib/coach-roster.js'
-import { exInfoOf, tagLine, TYPE_LABEL, EQUIPMENT_LABEL, FOCUS_LABEL } from '../components/RoutineFinder.jsx'
+import { exInfoOf, tagLine, formatLine, TYPE_LABEL, EQUIPMENT_LABEL, FOCUS_LABEL, FORMAT_LABEL } from '../components/RoutineFinder.jsx'
 import FilterChips from '../components/FilterChips.jsx'
 import { SearchField } from '../components/ui.jsx'
 
@@ -547,9 +548,9 @@ function EditRoutines({ list, update, sub, remove, folder }) {
 
 /* ================================ Library ================================ */
 
-const NO_FILTER = { type: 'all', equipment: 'all', time: 'all', focus: 'all' }
+const NO_FILTER = { type: 'all', format: 'all', equipment: 'all', time: 'all', focus: 'all' }
 /**
- * The routines with a search and four filters (Type, Equipment, Time, Focus) over their worked-out
+ * The routines with a search and five filters (Type, Format, Equipment, Time, Focus) over their worked-out
  * or own tags (lib/routine-meta.ts, lib/routine-tags.js). Nothing narrowed: the folders, as Plan
  * always showed them, a client's routines folded into Clients at the bottom. Narrowed: the matches
  * in one list. A plan that could be sorted (lib/program-proposal.ts) says so at the top.
@@ -563,12 +564,13 @@ function Library({ S, update, nav }) {
     const exInfo = exInfoOf(S.customEx)
     return S.routines.map(r => ({
       r, id: r.id, name: String(r.name || ''), text: `${r.name || ''} ${r.folder || ''}`.toLowerCase(),
-      type: typeOf(r, exInfo), equipment: equipmentOf(r, exInfo), tags: routineTags(r, exInfo), clients: peopleOf(r, roster),
+      type: typeOf(r, exInfo), formats: formatsOf(r), equipment: equipmentOf(r, exInfo), tags: routineTags(r, exInfo), clients: peopleOf(r, roster),
     }))
   }, [S.routines, S.customEx, roster])
   const sortable = useMemo(() => S.routines.length >= 12 && !isEmptyProposal(proposePrograms(S, { ownName: user?.name || '' })),
     [S.routines, S.programmes, S.coachPeople, user?.name]) // eslint-disable-line react-hooks/exhaustive-deps
   const passes = (it, skip) => (skip === 'type' || pick.type === 'all' || it.type === pick.type)
+    && (skip === 'format' || pick.format === 'all' || it.formats.includes(pick.format))
     && (skip === 'equipment' || pick.equipment === 'all' || it.equipment === pick.equipment)
     && (skip === 'time' || pick.time === 'all' || String(it.tags.bucket) === pick.time)
     && (skip === 'focus' || pick.focus === 'all' || it.tags.focus.includes(pick.focus))
@@ -590,10 +592,11 @@ function Library({ S, update, nav }) {
         <span className="ss" style={{ display: 'block' }}>{t('Programs with their versions, folders, and clients’ routines put with them. You review it first.')}</span></span>
       <Icon name="chevronRight" className="chev" />
     </button>}
-    {S.routines.length >= 8 && <div className="lib-bar">
+    {S.routines.length >= 3 && <div className="lib-bar">
       <SearchField value={q} onChange={setQ} onClear={() => setQ('')} placeholder={t('Search routines and exercises')} aria-label={t('Search routines')} data-lib-search />
       <div className="lib-filters">
         <FilterChips attr="lib-type" label={t('Type')} chips={row('type', TYPES, (it, v) => it.type === v)} picked={pick.type} onPick={v => setOne('type', v)} labelOf={k => (k === 'all' ? t('All types') : TYPE_LABEL[k]())} />
+        <FilterChips attr="lib-format" label={t('Format')} chips={row('format', FORMATS, (it, v) => it.formats.includes(v))} picked={pick.format} onPick={v => setOne('format', v)} labelOf={k => (k === 'all' ? t('Any format') : FORMAT_LABEL[k]())} />
         <FilterChips attr="lib-eq" label={t('Equipment')} chips={row('equipment', EQUIPMENT, (it, v) => it.equipment === v)} picked={pick.equipment} onPick={v => setOne('equipment', v)} labelOf={k => (k === 'all' ? t('Any kit') : EQUIPMENT_LABEL[k]())} />
         <FilterChips attr="lib-time" label={t('Time')} chips={row('time', TIME_BUCKETS, (it, v) => it.tags.bucket === v)} picked={pick.time} onPick={v => setOne('time', v)} labelOf={k => (k === 'all' ? t('Any length') : t('{0} min', k))} />
         <FilterChips attr="lib-focus" label={t('Focus')} chips={row('focus', FOCUS_CHIPS, (it, v) => it.tags.focus.includes(v))} picked={pick.focus} onPick={v => setOne('focus', v)} labelOf={k => (k === 'all' ? t('Any focus') : FOCUS_LABEL[k]())} />
@@ -604,7 +607,7 @@ function Library({ S, update, nav }) {
         <div className="list routine-list plan-routines" data-lib-results>{shown.map(it => <div key={it.id} className="item plan-routine" {...tappable(() => nav('/plan/r/' + it.id))}>
           <span className="lrow-i"><Icon name={glyphOf(it.r.emoji)} /></span>
           <div className="grow"><div className="tt">{shortName(it.name, { folder: it.r.folder || '', person: it.clients[0]?.name || '' })}</div>
-            <div className="ss">{[it.clients.map(p => p.name).join(', ') || it.r.folder, tagLine(it.tags)].filter(Boolean).join(' · ')}</div></div>
+            <div className="ss">{[it.clients.map(p => p.name).join(', ') || it.r.folder, tagLine(it.tags, it.formats)].filter(Boolean).join(' · ')}</div></div>
           <Icon name="chevronRight" className="chev" />
         </div>)}</div>
         {!shown.length && <div className="empty" data-lib-none>{t('Nothing matches that.')}</div>}
@@ -653,7 +656,7 @@ function Routines({ S, update, nav, list: mine = S.routines, clients = [] }) {
   const order = weekOrder(weekStartOf(S))
   const daysOf = id => order.filter(d => [].concat(S.week[d] || []).includes(id)).map(d => t(DAYS[d]))
   // A routine a trainer assigned or changed says who (docs/TRAINERS.md, `_by`).
-  const sub = r => [exCount(r.ex.length), daysOf(r.id).join(', '), r._by?.kind === 'trainer' && r._by.name ? t('from {0}', r._by.name) : null].filter(Boolean).join(' · ')
+  const sub = r => [formatLine(formatsOf(r)), exCount(r.ex.length), daysOf(r.id).join(', '), r._by?.kind === 'trainer' && r._by.name ? t('from {0}', r._by.name) : null].filter(Boolean).join(' · ')
 
   return <>
     <div className="row between plan-sec-h plan-routines-bar">
