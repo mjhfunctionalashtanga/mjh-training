@@ -101,7 +101,7 @@ function speakWeb(text, { lang, rate, pitch, voice }) {
  * Says `text` now. `queue: false` (a countdown number) cuts off whatever is still being said, so
  * "3" is never heard after "2"; the default waits its turn. Resolves true once something took it.
  * `onSilent` is on by default: a voice someone switched on is heard through the iPhone's silent
- * switch and whether or not the end-of-rest sound is on (lib/spoken-cues.js VOICE_ON_SILENT).
+ * switch; lib/spoken-cues.js passes what Settings → "When the phone is on silent" says.
  */
 export async function speak(text, { rate = 1, pitch = 1, voice = '', lang = speechLang(), onSilent = true, queue = true } = {}) {
   if (!text) return false

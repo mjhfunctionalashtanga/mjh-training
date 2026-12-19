@@ -29,6 +29,8 @@ import { speak, voiceOpts } from './speech.js'
 import { pickLine, linesFor } from './voice-styles.js'
 import { pickClip, voiceClipsOf } from './voice-clips.js'
 import { MOBILE } from './mobile.js'
+import { voiceRingsOnSilent } from './silent-mode.ts'
+import { cueTap } from './cue-buzz.js'
 
 /** Whether cues are on for this profile, and a workout is running. */
 export const cuesOn = S => S?.spokenCues === true && !!S?.active
@@ -133,18 +135,20 @@ const live = () => {
 // About how long a line takes to say, in ms: enough for a clip not to start over it.
 export const speechMs = (text, rate = 1) => Math.round((350 + String(text || '').length * 65) / (rate > 0 ? rate : 1))
 const GAP = 150
-// The voice is heard whatever the end-of-rest sound and the ring/silent switch say (TestFlight
-// 11-08: "the voice can only be heard if I have the notification sound activated"). Spoken cues
-// are their own opt-in, so a lifter who switched them on wants to hear them, the iPhone on silent
-// included. On the iPhone that is the .playback session with mixWithOthers and duckOthers
-// (CueAudioLedger): music still only turns down for a line, it never stops.
-export const VOICE_ON_SILENT = true
+// Whether the voice rings through the ring/silent switch (lib/silent-mode.ts voiceRingsOnSilent):
+// Settings → "When the phone is on silent" decides while the timer sounds are on (Rest end and
+// voice, Every sound: yes; Stay quiet, Vibrate only: no). With the timer sounds off that choice is
+// not offered and the voice, its own opt-in, is heard on silent as before (TestFlight 11-08: "the
+// voice can only be heard if I have the notification sound activated"). On the iPhone that is the
+// .playback session with mixWithOthers and duckOthers (CueAudioLedger): music still only turns
+// down for a line, it never stops.
+const voiceOnSilent = S => voiceRingsOnSilent(S)
 let freeAt = 0      // when everything handed over so far should be done
 let clipUntil = 0   // until when a clip is playing: a line waits for it
 
 const sayNow = (S, text, opts = {}) => {
   const o = voiceOpts(S)
-  speak(text, { ...o, onSilent: VOICE_ON_SILENT, ...opts }).catch?.(() => {})
+  speak(text, { ...o, onSilent: voiceOnSilent(S), ...opts }).catch?.(() => {})
   freeAt = Math.max(freeAt, Date.now()) + speechMs(text, o.rate)
 }
 const say = (S, text, opts = {}) => {
@@ -153,7 +157,7 @@ const say = (S, text, opts = {}) => {
   const wait = clipUntil - Date.now()
   if (wait > 0) {
     freeAt = Math.max(freeAt, clipUntil) + speechMs(text, voiceOpts(S).rate)
-    setTimeout(() => { const now = readStore?.() || S; speak(text, { ...voiceOpts(now), onSilent: VOICE_ON_SILENT, ...opts }).catch?.(() => {}) }, wait)
+    setTimeout(() => { const now = readStore?.() || S; speak(text, { ...voiceOpts(now), onSilent: voiceOnSilent(now), ...opts }).catch?.(() => {}) }, wait)
     return
   }
   sayNow(S, text, opts)
@@ -167,7 +171,7 @@ let clipPlayer = async clip => {
   const tone = 'u:' + clip.m.hash
   if (MOBILE) {
     const { toneNative } = await import('./rest-alert.js')
-    if (await toneNative(tone, { onSilent: VOICE_ON_SILENT })) return true
+    if (await toneNative(tone, { onSilent: voiceOnSilent(readStore?.()) })) return true
   }
   const { playUserTone, unlock } = await import('./sound.js')
   unlock(true)
@@ -212,7 +216,14 @@ export const cues = {
     moment(S, isLastSet(S.active, next) && hasSomething(S, 'lastSet') ? 'lastSet' : 'restStart')
   },
   /** A rest's second ticked: 10 s before the end once, on rests long enough for it to help. */
-  restLeft(left, total) { if (left === 10 && total >= 20) { const S = live(); if (S) moment(S, 'tenLeft') } },
+  restLeft(left, total) {
+    if (left !== 10 || total < 20) return
+    const S = live()
+    if (!S) return
+    // Vibrate only (lib/cue-buzz.js): a tap where there is something to say, which silent mutes.
+    if (hasSomething(S, 'tenLeft')) cueTap([30, 80, 30])
+    moment(S, 'tenLeft')
+  },
   /** The rest ran out on screen. */
   restOver() { const S = live(); if (S) moment(S, 'restOver') },
   /** A set just earned a record trophy (views/Workout.jsx cheerRecord). */

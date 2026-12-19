@@ -180,7 +180,8 @@ export function buzzAsAlarm(pattern) {
 // The end tone through the native side, which ducks music for it (a page cannot). Resolves true
 // once it was handed over, false anywhere it cannot (the web, a failed call) for the caller
 // to play the page's own chime instead. Never resolves with the plugin itself — see restPlugin.
-// `onSilent` is Settings → "Play even on silent": the iPhone then plays the tone through the
+// `onSilent` is Settings → "When the phone is on silent" (Rest end and voice, Every sound): the
+// iPhone then plays the tone through the
 // ring/silent switch, still mixing with the music and only turning it down (RestAlertPlugin.swift).
 // `at`: the end this tone is for (a rest's or a hold's endsAt). The Android side rings each end
 // once, so a page that thawed late after the alarm already rang it stays quiet (#1007); it then
@@ -192,6 +193,30 @@ export function toneNative(kind, { onSilent = false, at = 0 } = {}) {
   return restPlugin()
     .then(plugin => (plugin ? plugin.RestAlert.tone(args).then(() => true) : false))
     .catch(() => false)
+}
+
+// The page's small beeps through the native side (Settings → "When the phone is on silent" →
+// Every sound, iPhone): notes of [freq, dur, when, peak], each a sine like lib/sound.js beep(),
+// rung through the ring/silent switch with `onSilent`, mixing with the music and turning it down
+// (RestAlertPlugin.swift beep). Resolves true once handed over, false anywhere it cannot (the web,
+// an app from before this call, a failed call) for the page to beep instead.
+const MAX_BEEPS = 8
+export function beepNative(notes, { onSilent = false } = {}) {
+  if (!MOBILE || !Array.isArray(notes)) return Promise.resolve(false)
+  const ok = notes
+    .filter(n => Array.isArray(n) && n.slice(0, 3).every(Number.isFinite) && n[0] > 0 && n[1] > 0 && n[2] >= 0)
+    .slice(0, MAX_BEEPS)
+    .map(([freq, dur, when, peak]) => [freq, dur, when, Number.isFinite(peak) && peak > 0 && peak <= 1 ? peak : 0.35])
+  if (!ok.length) return Promise.resolve(false)
+  return restPlugin()
+    .then(plugin => (plugin ? plugin.RestAlert.beep({ notes: ok, onSilent: onSilent === true }).then(() => true) : false))
+    .catch(() => false)
+}
+
+/** lib/sound.js setNativeBeeper's pair for Every sound: beeps and chimes rung through the switch. */
+export const silentBeeper = {
+  beep: notes => beepNative(notes, { onSilent: true }),
+  chime: kind => toneNative(kind, { onSilent: true }),
 }
 
 // A spoken cue through the phone's own voice (Settings → Timer alerts → Spoken cues): Android's

@@ -25,6 +25,7 @@ import WarmupRampSheet, { rampLine } from '../components/WarmupRampSheet.jsx'
 import { languageOptions } from '../components/LanguageChip.jsx'
 import { figureOf } from '../lib/exercises.js'
 import { unlock, chime, playOnSilentSupported, vibrateSupported, appleTouchDevice } from '../lib/sound.js'
+import { silentModeOf, setSilentMode, effectiveSilentMode } from '../lib/silent-mode.ts'
 import { REST_SOUND_IDS, restSoundOf } from '../lib/rest-sounds.js'
 import { setSlot, slotChoice, slotSound, toneFor, kindChoice, setKindSound, soundsOf, REST_KINDS } from '../lib/user-sounds.js'
 import OwnSounds from '../components/OwnSounds.jsx'
@@ -182,6 +183,20 @@ const standalone = () => {
 // Apple devices, the iPad included (it says Macintosh): the install tip's Safari wording. Read here
 // rather than from lib/api.js, whose test mocks across the Settings suites only carry IS_ANDROID.
 const APPLE_UA = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
+
+// Settings → Timer alerts → "When the phone is on silent" (lib/silent-mode.ts): the choices this
+// device can act on, each with the line the row shows under it. Vibrate only where the phone can
+// buzz (the iPhone app; iPhone Safari cannot). On the web anything past the switch stops the
+// music (the 'playback' session), and Every sound rings what Rest end and voice does there.
+export function silentModeOptions({ app = false, canBuzz = false } = {}) {
+  const webPast = t('Music playing on this phone stops during a workout and does not resume by itself.')
+  return [
+    { value: 'quiet', label: t('Stay quiet'), subtitle: t('Sounds and the voice follow the silent switch.') },
+    canBuzz && { value: 'buzz', label: t('Vibrate only'), subtitle: t('Sounds follow the silent switch. Every timer cue vibrates, even with Vibrate off.') },
+    { value: 'cue', label: t('Rest end and voice'), subtitle: app ? t('The end of a rest and the voice ring through silent. Music turns down for them and keeps playing.') : t('Every sound rings through silent.') + ' ' + webPast },
+    { value: 'all', label: t('Every sound'), subtitle: app ? t('Every timer sound rings through silent, the 3-2-1 and set ticks too. Music turns down for them and keeps playing.') : t('Every sound rings through silent.') + ' ' + webPast },
+  ].filter(Boolean)
+}
 
 export default function Settings({ page = null, find = null, via = null, entryKey = null }) {
   const nav = useNavigate()
@@ -891,17 +906,22 @@ export default function Settings({ page = null, find = null, via = null, entryKe
               sheet plays each one as you tap it (restSoundSheet). */}
           {S.sound && <Row icon="speaker" iconTint="var(--pink)" title={t('Sound')} value={slotSound(S, 'rest')?.name || t(REST_SOUND_LABEL[restSoundOf(S)])}
             accessory="chevron" onClick={restSoundSheet} />}
-          {/* iOS only (WebKit's audio-session API, iOS 17+): with it off the ring/silent switch
-              mutes the timer. On, in Safari the phone treats the timer like a music player
-              (exclusive, and the music app is not told it may resume), so it is a choice, off by
-              default. In the iPhone app only the native end tone rings through, and music keeps
-              playing (lib/sound.js setPlayOnSilent). */}
-          {S.sound && playOnSilentSupported() && (
-            <Row icon="speaker" iconTint="var(--orange)" title={t('Play even on silent')}
-              subtitle={<>{MOBILE ? t('The end of a rest rings through silent. Music turns down for it and keeps playing.') : t('Music playing on this phone stops during a workout and does not resume by itself.')}<br />{t('iPhone only')}</>}>
-              <Switch checked={!!S.soundOnSilent} onChange={v => update(s => { s.soundOnSilent = v })} />
-            </Row>
-          )}
+          {/* iOS only (WebKit's audio-session API, iOS 17+). What gets past the ring/silent switch
+              (lib/silent-mode.ts, owner 2026-12-19; it was the switch "Play even on silent"):
+              nothing, a buzz for every cue instead (where the phone can buzz: the iPhone app),
+              the end tone and the voice, or every sound (the iPhone app hands the small beeps to
+              its native side). In the app music only turns down for them and keeps playing; in
+              Safari the phone treats the timer like a music player (exclusive, and the music app
+              is not told it may resume), so there anything past the switch stops the music and
+              Every sound is the same as Rest end and voice (lib/sound.js setPlayOnSilent). */}
+          {S.sound && playOnSilentSupported() && (() => {
+            const opts = silentModeOptions({ app: MOBILE, canBuzz: canVibrate })
+            const mode = effectiveSilentMode(silentModeOf(S), { canBuzz: canVibrate, nativeBeeps: true })
+            const cur = opts.find(o => o.value === mode) || opts[0]
+            return <SelectRow icon="speaker" iconTint="var(--orange)" title={t('When the phone is on silent')}
+              subtitle={<>{cur.subtitle}<br />{t('iPhone only')}</>}
+              value={cur.value} options={opts} onChange={v => update(s => { setSilentMode(s, v) })} />
+          })()}
         </Section>
         {/* The buzz at the end of a rest or a hold and on a set tick, on its own switch like the
             sound (Discord, asierlama). iOS has no navigator.vibrate: the row stays, greyed out,

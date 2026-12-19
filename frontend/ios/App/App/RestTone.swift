@@ -112,6 +112,16 @@ enum RestTone {
         return out
     }
 
+    /**
+     * One of the page's small beeps (RestAlertPlugin beep, Settings → When the phone is on silent →
+     * Every sound): lib/sound.js tone()'s sine, reaching `peak` in 20 ms and fading from there at
+     * once (no hold), as a WAV in memory with a 50 ms tail. Short enough to render on the spot.
+     */
+    static func beepClip(freq: Double, dur: Double, peak: Double) -> Data {
+        let tone = renderNotes([[freq, dur, 0]], peak: peak, hold: 0, harmonics: sine)
+        return wav(tone + [Int16](repeating: 0, count: Int(0.05 * Double(rate))))
+    }
+
     static func withTail(_ tone: [Int16]) -> [Int16] {
         tone + [Int16](repeating: 0, count: Int(tailSec * Double(rate)))
     }

@@ -113,3 +113,47 @@ describe('vibrate on silent', () => {
     expect(DEF.vibrateOnSilent).toBe(false)
   })
 })
+
+// Owner 2026-12-19: Settings → When the phone is on silent (lib/silent-mode.ts).
+describe('when the phone is on silent', () => {
+  const endWith = async over => {
+    toneNative.mockClear()
+    withSettings({ sound: true, restSound: 'bell', ...over })
+    useUI.getState().startRest(2)
+    await vi.advanceTimersByTimeAsync(3000)
+    return toneNative.mock.calls.at(-1)?.[1]?.onSilent
+  }
+  it('the end tone rings through for Rest end and voice and Every sound only', async () => {
+    expect(await endWith({ soundSilentMode: 'quiet', soundOnSilent: false })).toBe(false)
+    expect(await endWith({ soundSilentMode: 'buzz', soundOnSilent: false })).toBe(false)
+    expect(await endWith({ soundSilentMode: 'cue', soundOnSilent: true })).toBe(true)
+    expect(await endWith({ soundSilentMode: 'all', soundOnSilent: true })).toBe(true)
+  })
+
+  it('a native end tone that failed plays the page chime, never the native side again', async () => {
+    toneNative.mockImplementationOnce(() => Promise.resolve(false))
+    await endWith({ soundSilentMode: 'all', soundOnSilent: true })
+    expect(chime).toHaveBeenCalledWith(true, 'bell', { page: true })
+  })
+
+  it('Vibrate only: the 3-2-1 taps and the end buzzes through the cue buzzer, Vibrate off or on', async () => {
+    const { setCueBuzzer } = await import('../lib/cue-buzz.js')
+    const buzzer = vi.fn(() => Promise.resolve(true))
+    setCueBuzzer(buzzer)
+    try {
+      withSettings({ sound: true, vibrate: false, soundSilentMode: 'buzz' })
+      useUI.getState().startRest(5)
+      await vi.advanceTimersByTimeAsync(6000)
+      expect(buzzer.mock.calls).toEqual([[30], [30], [30], [[200, 100, 200]]])
+      expect(alertBuzz).not.toHaveBeenCalled()
+    } finally { setCueBuzzer(null) }
+  })
+
+  it('without it the 3-2-1 does not buzz and the end goes through alertBuzz as before', async () => {
+    withSettings({ sound: true, vibrate: true })
+    useUI.getState().startRest(5)
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(vibrate).not.toHaveBeenCalled()
+    expect(alertBuzz).toHaveBeenCalledWith([200, 100, 200])
+  })
+})

@@ -28,6 +28,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hold", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tone", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "beep", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "buzz", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setAccent", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
@@ -58,7 +59,9 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
         var since: Double = Date().timeIntervalSince1970 * 1000
     }
     private var pending: Pending?
-    /// The tones playing now, by their CueAudioLedger id (an end tone, an own clip, a hype clip).
+    /// The small beeps rendered so far (CueBeep.clipKey): the 3-2-1 and a set tick are a few sounds.
+    private var beepClips: [String: Data] = [:]
+    /// The tones playing now, by their CueAudioLedger id (an end tone, an own clip, a hype clip, a beep).
     private var players: [Int: AVAudioPlayer] = [:]
     /// The spoken lines not finished yet, to their CueAudioLedger id.
     private var lines: [ObjectIdentifier: Int] = [:]
@@ -184,8 +187,9 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
 
     @objc func tone(_ call: CAPPluginCall) {
         let kind = RestTone.normalised(call.getString("kind"))
-        // Settings → "Play even on silent": .playback rings through the switch, and mixing plus
-        // ducking keeps it from stopping the music, which only turns down for the tone.
+        // Settings → When the phone is on silent (Rest end and voice, Every sound): .playback rings
+        // through the switch, and mixing plus ducking keeps it from stopping the music, which only
+        // turns down for the tone.
         let onSilent = call.getBool("onSilent") ?? false
         DispatchQueue.global(qos: .userInitiated).async {
             guard let url = RestTone.soundFile(kind) ?? RestTone.soundFile("chime") else {
@@ -199,7 +203,7 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
                     return
                 }
                 // Plays over the user's music and never stops it; the music ducks for it only with
-                // "Play even on silent" (CueAudioLedger).
+                // Rest end and voice or Every sound (CueAudioLedger).
                 let id = self.beginSound(.tone, onSilent: onSilent)
                 self.players[id] = p
                 p.play()
@@ -209,6 +213,43 @@ public class RestAlertPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDe
                 }
                 call.resolve()
             }
+        }
+    }
+
+    /**
+     * The page's small beeps (Settings → When the phone is on silent → Every sound): { notes:
+     * [[freq, dur, when, peak]], onSilent }, each a sine like lib/sound.js beep() starting `when`
+     * seconds from now. The page stays .ambient in the app, so its own beeps keep to the switch;
+     * these ring through it with `onSilent`, in the session the end tone uses (mixing, the music
+     * only turned down, CueAudioLedger). Each clip is rendered once and kept.
+     */
+    @objc func beep(_ call: CAPPluginCall) {
+        let num: (Any) -> Double? = { ($0 as? Double) ?? ($0 as? NSNumber)?.doubleValue ?? ($0 as? Int).map(Double.init) }
+        let raw: [[Double]] = (call.getArray("notes") ?? []).map { (($0 as? [Any]) ?? []).compactMap(num) }
+        let notes = CueBeep.parse(raw)
+        guard !notes.isEmpty else {
+            call.reject("no notes")
+            return
+        }
+        let onSilent = call.getBool("onSilent") ?? false
+        DispatchQueue.main.async {
+            for n in notes {
+                let data: Data
+                if let kept = self.beepClips[n.clipKey] { data = kept } else {
+                    data = RestTone.beepClip(freq: n.freq, dur: n.dur, peak: n.peak)
+                    self.beepClips[n.clipKey] = data
+                }
+                guard let p = try? AVAudioPlayer(data: data) else { continue }
+                let id = self.beginSound(.beep, onSilent: onSilent)
+                self.players[id] = p
+                p.prepareToPlay()
+                if n.when > 0 { p.play(atTime: p.deviceCurrentTime + n.when) } else { p.play() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + n.when + p.duration + 0.1) {
+                    self.players[id] = nil
+                    self.endSound(id)
+                }
+            }
+            call.resolve()
         }
     }
 

@@ -2,13 +2,16 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Settings, { RestSoundSheet } from './Settings.jsx'
+import Settings, { RestSoundSheet, silentModeOptions } from './Settings.jsx'
 import { chime, unlock } from '../lib/sound.js'
+import { bindUI } from '../components/ui.jsx'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const mocks = vi.hoisted(() => {
-  const state = { S: null }
+  const state = { S: null, sheet: null }
+  // SelectRow's picker: kept so a test can render it and tap an option.
+  state.openSheet = render => { state.sheet = render; return { close: () => {} } }
   state.snapshot = () => ({
     S: state.S,
     user: null,
@@ -28,7 +31,7 @@ vi.mock('../store/useStore.js', () => {
   return { useStore, DEF: { reminder: { time: '17:30' } }, hasData: () => false }
 })
 vi.mock('../store/useUI.js', () => {
-  const snap = () => ({ toast: vi.fn(), openSheet: vi.fn() })
+  const snap = () => ({ toast: vi.fn(), openSheet: mocks.openSheet })
   const useUI = selector => selector ? selector(snap()) : snap()
   useUI.getState = snap
   return { useUI }
@@ -79,41 +82,105 @@ const mount = (page = 'alerts') => act(() => root.render(<Settings page={page} /
 const rowTitled = title => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === title)
 const switchIn = row => row.querySelector('[role="switch"]') || row.querySelector('input[type="checkbox"]') || row.querySelector('button')
 
-describe('Settings — play sounds when the phone is on silent', () => {
-  it('is offered on a browser with an audio session (iOS), under the sound rows, with the music trade-off spelled out', () => {
+// Owner 2026-12-19: the switch "Play even on silent" became a choice of what gets past the
+// ring/silent switch (lib/silent-mode.ts).
+describe('Settings: when the phone is on silent', () => {
+  const ROW = 'When the phone is on silent'
+  const setVibrateApi = value => Object.defineProperty(navigator, 'vibrate', { value, configurable: true, writable: true })
+  afterEach(() => { delete navigator.vibrate })
+  // The picker sheet the row opened, rendered on its own.
+  const openPicker = () => {
+    bindUI({ getState: () => ({ openSheet: mocks.openSheet }) })
+    mocks.sheet = null
+    act(() => { rowTitled(ROW).click() })
+    expect(mocks.sheet).toBeTruthy()
+    act(() => root.render(mocks.sheet(() => {})))
+  }
+
+  it('is offered on a browser with an audio session (iOS), under the sound rows, Stay quiet by default', () => {
     mount()
-    const row = rowTitled('Play even on silent')
+    const row = rowTitled(ROW)
     expect(row).toBeTruthy()
-    expect(row.querySelector('.lrow-s').textContent).toBe('Music playing on this phone stops during a workout and does not resume by itself.iPhone only')
+    expect(row.querySelector('.lrow-v').textContent).toBe('Stay quiet')
+    expect(row.querySelector('.lrow-s').textContent).toBe('Sounds and the voice follow the silent switch.iPhone only')
     const rows = [...host.querySelectorAll('.lrow')]
     expect(rows.indexOf(row)).toBe(rows.indexOf(rowTitled('Sound')) + 1)
+    expect(rowTitled('Play even on silent')).toBeUndefined()
+  })
+
+  it('an old profile with the switch on reads as Rest end and voice; on the web that spells out the music trade-off', () => {
+    mocks.S.soundOnSilent = true
+    mount()
+    const row = rowTitled(ROW)
+    expect(row.querySelector('.lrow-v').textContent).toBe('Rest end and voice')
+    expect(row.querySelector('.lrow-s').textContent).toBe('Every sound rings through silent. Music playing on this phone stops during a workout and does not resume by itself.iPhone only')
+  })
+
+  it('iPhone Safari (no vibration) offers three choices; Vibrate only is left out', () => {
+    setVibrateApi(undefined)
+    mount()
+    openPicker()
+    expect([...host.querySelectorAll('.lrow-t')].map(e => e.textContent)).toEqual(['Stay quiet', 'Rest end and voice', 'Every sound'])
+  })
+
+  it('where the phone can buzz, four choices in order, each written with the old switch beside it', () => {
+    setVibrateApi(() => true)
+    mount()
+    openPicker()
+    expect([...host.querySelectorAll('.lrow-t')].map(e => e.textContent)).toEqual(['Stay quiet', 'Vibrate only', 'Rest end and voice', 'Every sound'])
+    act(() => { rowTitled('Every sound').click() })
+    expect(mocks.S).toMatchObject({ soundSilentMode: 'all', soundOnSilent: true })
+    act(() => { rowTitled('Vibrate only').click() })
+    expect(mocks.S).toMatchObject({ soundSilentMode: 'buzz', soundOnSilent: false })
+    act(() => { rowTitled('Rest end and voice').click() })
+    expect(mocks.S).toMatchObject({ soundSilentMode: 'cue', soundOnSilent: true })
+    act(() => { rowTitled('Stay quiet').click() })
+    expect(mocks.S).toMatchObject({ soundSilentMode: 'quiet', soundOnSilent: false })
+  })
+
+  it('the row names the chosen mode and its line', () => {
+    setVibrateApi(() => true)
+    mocks.S.soundSilentMode = 'buzz'
+    mount()
+    expect(rowTitled(ROW).querySelector('.lrow-v').textContent).toBe('Vibrate only')
+    expect(rowTitled(ROW).querySelector('.lrow-s').textContent).toBe('Sounds follow the silent switch. Every timer cue vibrates, even with Vibrate off.iPhone only')
+    Object.assign(mocks.S, { soundSilentMode: 'all', soundOnSilent: true })
+    mount()
+    expect(rowTitled(ROW).querySelector('.lrow-v').textContent).toBe('Every sound')
+  })
+
+  it('Vibrate only synced to a phone that cannot buzz shows as Stay quiet', () => {
+    setVibrateApi(undefined)
+    mocks.S.soundSilentMode = 'buzz'
+    mount()
+    expect(rowTitled(ROW).querySelector('.lrow-v').textContent).toBe('Stay quiet')
+  })
+
+  it('in the app the lines say the music keeps playing', () => {
+    const app = silentModeOptions({ app: true, canBuzz: true })
+    expect(app.map(o => o.value)).toEqual(['quiet', 'buzz', 'cue', 'all'])
+    expect(app.find(o => o.value === 'cue').subtitle).toBe('The end of a rest and the voice ring through silent. Music turns down for them and keeps playing.')
+    expect(app.find(o => o.value === 'all').subtitle).toBe('Every timer sound rings through silent, the 3-2-1 and set ticks too. Music turns down for them and keeps playing.')
+    expect(silentModeOptions({ app: false, canBuzz: false }).map(o => o.value)).toEqual(['quiet', 'cue', 'all'])
   })
 
   it('is not offered where the browser has no audio session API', () => {
     setAudioSession(undefined)
     mount()
-    expect(rowTitled('Play even on silent')).toBeUndefined()
+    expect(rowTitled(ROW)).toBeUndefined()
   })
 
   it('is not offered on macOS Safari, which has the API but no ring/silent switch', () => {
     Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', configurable: true })
     Object.defineProperty(navigator, 'maxTouchPoints', { value: 0, configurable: true })
     mount()
-    expect(rowTitled('Play even on silent')).toBeUndefined()
+    expect(rowTitled(ROW)).toBeUndefined()
   })
 
   it('is not offered while Sounds is off', () => {
     mocks.S.sound = false
     mount()
-    expect(rowTitled('Play even on silent')).toBeUndefined()
-  })
-
-  it('writes soundOnSilent to the store', () => {
-    mount()
-    const sw = switchIn(rowTitled('Play even on silent'))
-    expect(sw).toBeTruthy()
-    act(() => { sw.click() })
-    expect(mocks.S.soundOnSilent).toBe(true)
+    expect(rowTitled(ROW)).toBeUndefined()
   })
 })
 

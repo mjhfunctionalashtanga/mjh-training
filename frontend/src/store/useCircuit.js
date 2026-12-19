@@ -20,6 +20,8 @@ import { modeOf, supersetUnits } from '../lib/history.js'
 import { EXIDX } from '../lib/exercises.js'
 import { exerciseNameText } from '../lib/format.js'
 import { beep, chime, vibrate, unlock } from '../lib/sound.js'
+import { cueVibrate, cueTap } from '../lib/cue-buzz.js'
+import { voiceRingsOnSilent } from '../lib/silent-mode.ts'
 import { speak, voiceOpts } from '../lib/speech.js'
 import { MOBILE } from '../lib/mobile.js'
 import { armRestAlert, disarmRestAlert } from '../lib/rest-alert.js'
@@ -58,7 +60,8 @@ export function circuitUnitAt(active, idx) {
 function say(text, opts) {
   const st = S()
   if (!text || st?.spokenCues !== true) return
-  speak(text, { ...voiceOpts(st), ...(opts || {}) })
+  // Through the silent switch as Settings → When the phone is on silent says (lib/silent-mode.ts).
+  speak(text, { ...voiceOpts(st), onSilent: voiceRingsOnSilent(st), ...(opts || {}) })
 }
 
 // The session, written as the stations finish.
@@ -88,10 +91,10 @@ function feedback(run, events, now) {
     if (now - (e.at ?? e.to ?? now) > FRESH_MS) continue
     if (e.type === 'step') {
       const nm = nameOf(run.stations[e.step.m]?.id)
-      if (e.step.k === 'work') { beep(snd, 1320, 0.32); vibrate([60, 40, 60]); say(cueWords.work(nm, e.step), { queue: false }) }
-      else if (e.step.k === 'rest') { beep(snd, 660, 0.25); vibrate(40); say(cueWords.rest(nm, e.step), { queue: false }) }
+      if (e.step.k === 'work') { beep(snd, 1320, 0.32); cueVibrate([60, 40, 60]); say(cueWords.work(nm, e.step), { queue: false }) }
+      else if (e.step.k === 'rest') { beep(snd, 660, 0.25); cueVibrate(40); say(cueWords.rest(nm, e.step), { queue: false }) }
     } else if (e.type === 'end') {
-      chime(snd, 'chime'); vibrate([120, 60, 120, 60, 200]); say(cueWords.end(), { queue: false })
+      chime(snd, 'chime'); cueVibrate([120, 60, 120, 60, 200]); say(cueWords.end(), { queue: false })
     } else if (e.type === 'split') {
       vibrate(25)
     }
@@ -173,6 +176,7 @@ export const useCircuit = create((set, get) => ({
     if (end != null && left != null && left <= 3 && left >= 1 && visible() && lastBeep !== `${end}:${left}`) {
       lastBeep = `${end}:${left}`
       beep(sound(), 880, 0.12)
+      cueTap(30)
       if (runStep(run)?.sec >= 10 || run.capEndsAt) say(String(left), { queue: false })
     }
     const r = tickRun(run, now)

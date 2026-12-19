@@ -174,4 +174,51 @@ final class CueAudioLedgerTests: XCTestCase {
         ledger.didDeactivate()
         XCTAssertFalse(ledger.holdsSession)
     }
+
+    /// Every sound: a beep mixes like a tone, rings through the switch when asked, and the music
+    /// stays down across a once-a-second 3-2-1 instead of coming up between the beeps.
+    func testBeepsHoldTheSessionAcrossACountdown() {
+        var l = CueAudioLedger()
+        let first = l.begin(.beep, onSilent: true)
+        let shape = activated(first.step)
+        XCTAssertEqual(shape, CueSessionShape.sounding(onSilent: true, speechOnly: false))
+        XCTAssertTrue(shape!.mixes)
+        l.didActivate(shape!)
+        guard case .deactivate(let wait) = l.end(first.id) else { return XCTFail("let go after the last beep") }
+        XCTAssertEqual(wait, CueAudioLedger.beepGrace)
+        XCTAssertGreaterThan(wait, 1, "longer than the second between two beeps")
+        let second = l.begin(.beep, onSilent: true)
+        XCTAssertEqual(second.step, .none, "still active in the same shape")
+        let tone = l.begin(.tone, onSilent: true)
+        XCTAssertEqual(tone.step, .none)
+        _ = l.end(second.id)
+        guard case .deactivate(let after) = l.end(tone.id) else { return XCTFail("let go") }
+        XCTAssertEqual(after, CueAudioLedger.grace, "a tone that ends last lets go as before")
+    }
+
+    func testBeepOffSilentStaysAmbient() {
+        var l = CueAudioLedger()
+        let b = l.begin(.beep, onSilent: false)
+        XCTAssertEqual(activated(b.step)?.category, .ambient)
+    }
+
+    func testCueBeepClampsAndParses() {
+        let b = CueBeep([660, 0.1, 0, 0.5])!
+        XCTAssertEqual(b, CueBeep([660, 0.1, 0, 0.5]))
+        XCTAssertEqual(b.peak, 0.5)
+        XCTAssertEqual(CueBeep([660, 0.1, 0])!.peak, CueBeep.defaultPeak)
+        XCTAssertEqual(CueBeep([660, 0.1, 0, 7])!.peak, CueBeep.defaultPeak)
+        let wild = CueBeep([1e9, 600, 99, 1])!
+        XCTAssertEqual(wild.freq, 8000)
+        XCTAssertEqual(wild.dur, 2)
+        XCTAssertEqual(wild.when, 5)
+        XCTAssertNil(CueBeep([660, 0.1]))
+        XCTAssertNil(CueBeep([.nan, 0.1, 0]))
+        XCTAssertNil(CueBeep([660, 0, 0]))
+        XCTAssertNil(CueBeep([660, 0.1, .infinity]))
+        XCTAssertEqual(CueBeep.parse(Array(repeating: [660, 0.1, 0], count: 20)).count, CueBeep.maxNotes)
+        XCTAssertEqual(CueBeep.parse([[660, 0.1, 0], [1], [1040, 0.12, 0.2]]).map(\.freq), [660, 1040])
+        XCTAssertEqual(CueBeep([660, 0.1, 0])!.clipKey, CueBeep([660, 0.1, 3])!.clipKey, "where it starts is not part of the sound")
+        XCTAssertNotEqual(CueBeep([660, 0.1, 0])!.clipKey, CueBeep([990, 0.1, 0])!.clipKey)
+    }
 }

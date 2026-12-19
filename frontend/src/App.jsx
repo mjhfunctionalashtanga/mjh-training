@@ -13,9 +13,11 @@ import { accentValue, applyAccent } from './lib/accent.js'
 import { seasonAccent } from './lib/seasonal.js'
 import { setLang, useLang, baseLang, t } from './lib/i18n.js'
 import { effectiveLang } from './lib/default-lang.js'
-import { setPlayOnSilent, setVibrate, setAlarmBuzzer, setNativeBuzzer } from './lib/sound.js'
+import { setPlayOnSilent, setVibrate, setAlarmBuzzer, setNativeBuzzer, setNativeBeeper, playOnSilentSupported } from './lib/sound.js'
+import { setCueBuzzer } from './lib/cue-buzz.js'
+import { silentModeOf, ringsOnSilent, silentWiring } from './lib/silent-mode.ts'
 import { setKnownBands } from './lib/bands.js'
-import { buzzAsAlarm } from './lib/rest-alert.js'
+import { buzzAsAlarm, silentBeeper } from './lib/rest-alert.js'
 import { setNav, notePath, keyBefore, navToWorkout, nav } from './lib/nav.js'
 import { onGymReminderOpen, readGymConfig, readGymLeft, onGymLeft } from './lib/gym-reminder.js'
 import { startForgotten, keepGoing } from './lib/forgotten-phone.js'
@@ -177,9 +179,26 @@ function Shell() {
   const loc = useLocation()
   const navType = useNavigationType()
   const { S, user, ready } = useStore()
-  // iOS: whether timer sounds get past the ring/silent switch (Settings → Sounds). Page-level,
-  // so it is applied here on load and on change rather than at each beep.
-  useEffect(() => { setPlayOnSilent(!!S.soundOnSilent) }, [S.soundOnSilent])
+  // iOS: whether timer sounds get past the ring/silent switch (Settings → Timer alerts → When the
+  // phone is on silent, lib/silent-mode.ts). Page-level, so it is applied here on load and on
+  // change rather than at each beep.
+  const silentMode = silentModeOf(S)
+  useEffect(() => { setPlayOnSilent(ringsOnSilent(silentMode)) }, [silentMode])
+  // In the iPhone app (lib/silent-mode.ts silentWiring): Every sound hands the page's beeps and
+  // chimes to the native side, through the switch; Vibrate only buzzes every timer cue through the
+  // native buzzer, Vibrate on or off (lib/cue-buzz.js). iPhone Safari cannot buzz at all.
+  useEffect(() => {
+    let gone = false
+    if (MOBILE) {
+      nativePlatform().then(p => {
+        if (gone) return
+        const w = silentWiring(useStore.getState().S, { iosApp: p === 'ios', offered: playOnSilentSupported() })
+        setNativeBeeper(w.nativeBeeps ? silentBeeper : null)
+        setCueBuzzer(w.cueBuzz ? buzzAsAlarm : null)
+      }).catch(() => {})
+    }
+    return () => { gone = true; setNativeBeeper(null); setCueBuzzer(null) }
+  }, [S.sound, silentMode])
   // The band names the set lines read (lib/bands.js), in step before this render's set lines.
   setKnownBands(S.bands)
   // Settings → Vibrate, the same way: one page-level switch rather than a check at each buzz.

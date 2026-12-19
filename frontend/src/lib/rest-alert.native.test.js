@@ -208,6 +208,32 @@ describe('the alarm buzz in the Android app', () => {
     expect(calls.tone).toEqual([{ kind: 'bell', onSilent: false, at: 1_700_000_000_000 }, { kind: 'chime', onSilent: false }])
   })
 
+  // Settings → When the phone is on silent → Every sound: the page's beeps and chimes go to the
+  // iPhone's native side, through the switch.
+  it('beepNative hands the notes over clean, and the silent beeper rings both through the switch', async () => {
+    h.platform = 'ios'
+    const calls = capture()
+    const alert = await import('./rest-alert.js')
+    await expect(alert.beepNative([[660, 0.1, 0, 0.35]])).resolves.toBe(true)
+    await expect(alert.beepNative([[1760, 0.22, 0.26, 7], ['x'], [NaN, 1, 0], [440, 0, 0]], { onSilent: true })).resolves.toBe(true)
+    await expect(alert.beepNative([])).resolves.toBe(false)
+    await expect(alert.beepNative([['x']])).resolves.toBe(false)
+    await expect(alert.silentBeeper.beep([[1040, 0.12, 0]])).resolves.toBe(true)
+    await expect(alert.silentBeeper.chime('bell')).resolves.toBe(true)
+    expect(calls.beep).toEqual([
+      { notes: [[660, 0.1, 0, 0.35]], onSilent: false },
+      { notes: [[1760, 0.22, 0.26, 0.35]], onSilent: true },
+      { notes: [[1040, 0.12, 0, 0.35]], onSilent: true },
+    ])
+    expect(calls.tone).toEqual([{ kind: 'bell', onSilent: true }])
+  })
+
+  it('beepNative answers false on an app without the call, for the page to beep', async () => {
+    h.platform = 'web'
+    const alert = await import('./rest-alert.js')
+    await expect(alert.beepNative([[660, 0.1, 0]])).resolves.toBe(false)
+  })
+
   it('answers false in a browser shell without touching any plugin', async () => {
     h.platform = 'web'
     const alert = await import('./rest-alert.js')
@@ -410,6 +436,18 @@ describe('iPhone: the rest tone never stops the music', () => {
     const core = readFileSync(new URL('../../ios/App/CueAudioCore/Sources/CueAudioCore/CueAudioLedger.swift', import.meta.url), 'utf8')
     expect(core).toMatch(/category: \.playback, mode: speechOnly \? \.voicePrompt : \.standard, mixWithOthers: true, duckOthers: true/)
     expect(core).not.toMatch(/import (UIKit|AVFoundation)/)
+  })
+
+  // Every sound: the page's beeps through the same session, never one of their own.
+  it('plays the page\'s beeps through the ledger with onSilent, rendered once and kept', () => {
+    expect(swift).toMatch(/CAPPluginMethod\(name: "beep", returnType: CAPPluginReturnPromise\)/)
+    const beep = swift.slice(swift.indexOf('@objc func beep('), swift.indexOf('@objc func speak('))
+    expect(beep).toMatch(/CueBeep\.parse\(raw\)/)
+    expect(beep).toMatch(/call\.getBool\("onSilent"\) \?\? false/)
+    expect(beep).toMatch(/self\.beginSound\(\.beep, onSilent: onSilent\)/)
+    expect(beep).toMatch(/self\.endSound\(id\)/)
+    expect(beep).toMatch(/self\.beepClips\[n\.clipKey\] = data/)
+    expect(beep).not.toMatch(/setCategory|setActive/)
   })
 
   it('the app project compiles the ledger in and CI tests it', () => {

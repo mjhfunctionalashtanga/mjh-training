@@ -9,6 +9,7 @@ import { useUI } from './store/useUI.js'
 vi.mock('./lib/sound.js', () => ({ prepareAudio: vi.fn(),
   setPlayOnSilent: vi.fn(), setVibrate: vi.fn(), setAlarmBuzzer: vi.fn(),
   beep: vi.fn(), chime: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn(),
+  setNativeBeeper: vi.fn(), playOnSilentSupported: () => false,
 }))
 vi.mock('./lib/api.js', async importOriginal => ({
   ...await importOriginal(), api: vi.fn(() => Promise.resolve({})), beacon: vi.fn(),

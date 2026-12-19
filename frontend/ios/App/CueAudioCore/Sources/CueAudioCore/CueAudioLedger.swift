@@ -25,7 +25,7 @@ public struct CueSessionShape: Equatable {
     /// Between cues: mixes, keeps to the ring/silent switch, turns nobody down.
     public static let resting = CueSessionShape(category: .ambient, mode: .standard, mixWithOthers: false, duckOthers: false)
 
-    /// While something sounds. `onSilent` (Settings → "Play even on silent") rings through the
+    /// While something sounds. `onSilent` (Settings → When the phone is on silent: Rest end and voice, Every sound) rings through the
     /// switch; `speechOnly` picks the spoken-prompt mode, which only .playback offers.
     /// Without it the sound is plain .ambient: iOS takes duckOthers only with .playback (and
     /// .playAndRecord, .multiRoute), so .ambient with it was refused and the sound played in
@@ -58,7 +58,9 @@ public enum CueSessionStep: Equatable {
  * (music ducked for good) because one ending was missed.
  */
 public struct CueAudioLedger {
-    public enum Kind: Equatable { case tone, speech }
+    /// `beep`: one of the page's small beeps (the 3-2-1, a set tick) played natively for
+    /// Settings → When the phone is on silent → Every sound (RestAlertPlugin beep).
+    public enum Kind: Equatable { case tone, speech, beep }
 
     private struct Open: Equatable {
         let kind: Kind
@@ -79,6 +81,9 @@ public struct CueAudioLedger {
     /// A short gap between two cues (a tone, then the line after it) keeps the music down instead
     /// of letting it jump up and back.
     public static let grace: TimeInterval = 0.25
+    /// After a beep the session is held longer: the 3-2-1 and a count-in beep once a second, and
+    /// letting go between them would pump the music up and down three times.
+    public static let beepGrace: TimeInterval = 1.5
 
     public init() {}
 
@@ -107,8 +112,9 @@ public struct CueAudioLedger {
 
     /// A sound ended (or was cut off). Unknown or already-ended ids change nothing.
     public mutating func end(_ id: Int) -> CueSessionStep {
-        guard open.removeValue(forKey: id) != nil else { return .none }
-        return open.isEmpty && holdsSession ? .deactivate(grace: CueAudioLedger.grace) : .none
+        guard let gone = open.removeValue(forKey: id) else { return .none }
+        let wait = gone.kind == .beep ? CueAudioLedger.beepGrace : CueAudioLedger.grace
+        return open.isEmpty && holdsSession ? .deactivate(grace: wait) : .none
     }
 
     /// Every sound of one kind ended at once (hush, a flush that cut the lines off).
@@ -150,5 +156,42 @@ public struct CueAudioLedger {
         let r = rate.isFinite && rate > 0 ? min(2, max(0.5, rate)) : 1
         let secs = Double(text.count) / (12 * r) + 3
         return min(60, max(3, secs))
+    }
+}
+
+/**
+ * One of the page's small beeps as the native side plays it (RestAlertPlugin beep, Settings →
+ * When the phone is on silent → Every sound): lib/sound.js beep()'s [freq, dur, when, peak], a
+ * sine that peaks at `peak` and fades from there at once. Clamped to what a cue can be, so a bad
+ * call cannot ask for a minute of sound or a frequency nobody hears.
+ */
+public struct CueBeep: Equatable {
+    public let freq: Double
+    public let dur: Double
+    public let when: Double
+    public let peak: Double
+
+    /// At most this many in one call (lib/rest-alert.js beepNative sends no more).
+    public static let maxNotes = 8
+    /// lib/sound.js tone()'s own peak.
+    public static let defaultPeak = 0.35
+
+    /// nil for anything that is not three finite numbers with a frequency and a length.
+    public init?(_ raw: [Double]) {
+        guard raw.count >= 3, raw[0].isFinite, raw[1].isFinite, raw[2].isFinite, raw[0] > 0, raw[1] > 0 else { return nil }
+        freq = min(8000, max(40, raw[0]))
+        dur = min(2, max(0.02, raw[1]))
+        when = min(5, max(0, raw[2]))
+        let p = raw.count > 3 ? raw[3] : CueBeep.defaultPeak
+        peak = p.isFinite && p > 0 && p <= 1 ? p : CueBeep.defaultPeak
+    }
+
+    public static func parse(_ raw: [[Double]]) -> [CueBeep] {
+        Array(raw.compactMap(CueBeep.init).prefix(maxNotes))
+    }
+
+    /// The rendered sound is the same for the same pitch, length and loudness, wherever it starts.
+    public var clipKey: String {
+        "\(Int((freq * 10).rounded()))-\(Int((dur * 1000).rounded()))-\(Int((peak * 1000).rounded()))"
     }
 }

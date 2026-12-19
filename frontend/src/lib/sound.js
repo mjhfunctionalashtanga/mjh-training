@@ -91,8 +91,25 @@ const tone = (freq, dur, when, { peak = 0.35, hold = 0, bright = false, timbre =
 // `peak` (0..1, optional): a quieter or louder tone than the usual 0.35 (the Vitruvian's rep sounds).
 export function beep(enabled, freq, dur, when, peak) {
   if (!enabled) return
-  try { tone(freq || 880, dur || 0.18, when || 0, peak > 0 && peak <= 1 ? { peak } : undefined) } catch (e) { /* */ }
+  const play = () => { try { tone(freq || 880, dur || 0.18, when || 0, peak > 0 && peak <= 1 ? { peak } : undefined) } catch (e) { /* */ } }
+  const native = nativeBeeper
+  if (!native) { play(); return }
+  let asked
+  try { asked = Promise.resolve(native.beep([[freq || 880, dur || 0.18, when || 0, peak > 0 && peak <= 1 ? peak : 0.35]])) } catch (e) { asked = Promise.resolve(false) }
+  asked.then(ok => { if (!ok) play() }, play)
 }
+
+// Settings → "When the phone is on silent" → Every sound (lib/silent-mode.ts), iPhone app only:
+// the page stays 'ambient' there (setPlayOnSilent), so its beeps keep to the switch. With this
+// set, beep() and chime() go to the native side instead (RestAlertPlugin.swift beep and tone,
+// with onSilent), which rings through the switch and only turns the music down. `{ beep(notes),
+// chime(kind) }`, each resolving false when it could not, and the page plays it then (and plays a
+// sound of one's own itself, see chime). App.jsx
+// hands it in while that mode is on; null leaves every sound on the page as before. The tempo
+// guide's queued run (queueTones) stays on the page: it is scheduled ahead on the audio clock
+// and called off as a whole, which the native side has no call for.
+let nativeBeeper = null
+export function setNativeBeeper(fns) { nativeBeeper = fns && typeof fns.beep === 'function' && typeof fns.chime === 'function' ? fns : null }
 
 // A run of beeps queued at once ([freq, dur, when] each, `when` in seconds from now), all through
 // one gain node, so the whole run can be called off: the tempo guide (components/Tempo.jsx)
@@ -174,10 +191,23 @@ export function playUserTone(enabled, tone) {
 
 // `kind` is a REST_SOUNDS id; `true` (the old "classic" switch) still means the classic beeps;
 // 'u:<hash>' a sound of one's own, with the chime when that cannot be played.
-export function chime(enabled, kind) {
+// `{ page: true }`: on the page only, never the native side (the fallback for a native end tone
+// that failed, store/useUI.js endTone).
+export function chime(enabled, kind, { page = false } = {}) {
+  if (!enabled) return
+  // A sound of one's own stays on the page: the native side may not have its file yet, and would
+  // ring the chime in its place without saying so.
+  const native = page || (typeof kind === 'string' && USER_TONE.test(kind)) ? null : nativeBeeper
+  if (!native) { chimePage(true, kind); return }
+  let asked
+  try { asked = Promise.resolve(native.chime(kind === true ? 'classic' : String(kind || 'chime'))) } catch (e) { asked = Promise.resolve(false) }
+  asked.then(ok => { if (!ok) chimePage(true, kind) }, () => chimePage(true, kind))
+}
+
+function chimePage(enabled, kind) {
   if (!enabled) return
   if (typeof kind === 'string' && USER_TONE.test(kind)) {
-    playUserTone(true, kind).then(ok => { if (!ok) chime(true, 'chime') })
+    playUserTone(true, kind).then(ok => { if (!ok) chimePage(true, 'chime') })
     return
   }
   const id = kind === true ? 'classic' : kind
@@ -209,7 +239,8 @@ export function unlock(enabled) {
   try { wake(); sleepAfter(0) } catch (e) { /* */ }
 }
 
-// Settings → "Play sounds when the phone is on silent". Offered only where it means something:
+// Settings → "When the phone is on silent" (lib/silent-mode.ts; it was the switch "Play even on
+// silent"): `on` is true for 'Rest end and voice' and 'Every sound'. Offered only where it means something:
 // a WebKit with the audio-session API (iOS 17+) on a device that has a ring/silent switch or its
 // Control Centre equivalent — iPhone, or an iPad (which reports itself as a Mac with a touch
 // screen). macOS Safari has the API but no switch, and other browsers have neither.
@@ -231,7 +262,8 @@ export const appleTouchDevice = () => {
 // In the iPhone app the page never takes 'playback' (Discord, baodor: "the app pauses my music").
 // The end of a rest rings natively there (RestAlertPlugin.swift tone), which can play through the
 // switch and only turns the music down for a moment, so the page stays 'ambient': it mixes with
-// whatever plays, and its small beeps (3-2-1, a set tick) keep to the ring/silent switch. In Safari
+// whatever plays, and its small beeps (3-2-1, a set tick) keep to the ring/silent switch, unless
+// 'Every sound' hands them to the native side (setNativeBeeper). In Safari
 // and PWAs when "play on silent" is off, 'ambient' avoids WebKit promoting 'auto' to 'playback'
 // (mixing without interrupting music; ducking is unavailable to web pages on iOS).
 const inApp = () => import.meta.env.VITE_MOBILE === '1'
@@ -288,3 +320,4 @@ export function alertBuzz(p) {
   try { asked = Promise.resolve(native(p)) } catch (e) { asked = Promise.resolve(false) }
   asked.then(ok => { if (!ok) vibrate(p) }, () => vibrate(p))
 }
+

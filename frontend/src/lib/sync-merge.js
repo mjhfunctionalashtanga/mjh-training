@@ -769,6 +769,15 @@ export function stampEdits(prev, next, now = Date.now()) {
     ed.accent = now
     ed.accentCustom = now
   }
+  // Settings → When the phone is on silent is one choice in two fields too (lib/silent-mode.ts):
+  // soundSilentMode, and soundOnSilent kept beside it for older apps. Cue to Every sound changes
+  // only the mode, and the other device's newer stamp on the switch then won and read back as a
+  // different mode. Either one changed by an app that writes the mode stamps both. (An older app
+  // changes only the switch, which the mode then yields to.)
+  if (touched && 'soundSilentMode' in next && (ed.soundSilentMode === now || ed.soundOnSilent === now)) {
+    ed.soundSilentMode = now
+    ed.soundOnSilent = now
+  }
   if (touched) {
     for (const [k, at] of Object.entries(ed)) {
       const dot = k.indexOf('.')

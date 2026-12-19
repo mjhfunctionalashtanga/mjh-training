@@ -542,3 +542,76 @@ describe('alertBuzz', () => {
     expect(calls).toEqual([])
   })
 })
+
+// Settings → When the phone is on silent → Every sound (iPhone app): App.jsx hands in the native
+// player, and the page's beeps and chimes ring through the switch there instead.
+describe('native beeper (Every sound)', () => {
+  const pageTones = () => (FakeCtx.instances[0]?.tones || []).map(t => t.freq)
+  it('without one, beeps and chimes stay on the page', () => {
+    sound.beep(true, 660, 0.1)
+    sound.chime(true, 'chime')
+    expect(pageTones()).toEqual([660, 1319, 988, 1319])
+  })
+
+  it('a beep goes to the native side as [freq, dur, when, peak], and nothing plays on the page', async () => {
+    const beep = vi.fn(() => Promise.resolve(true)), chime = vi.fn(() => Promise.resolve(true))
+    sound.setNativeBeeper({ beep, chime })
+    sound.beep(true, 660, 0.1)
+    sound.beep(true, 1760, 0.22, 0.26, 0.5)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(beep.mock.calls).toEqual([[[[660, 0.1, 0, 0.35]]], [[[1760, 0.22, 0.26, 0.5]]]])
+    expect(FakeCtx.instances).toHaveLength(0)
+  })
+
+  it('a chime goes there too (the circuit end, the fanfare), the classic switch as "classic"', async () => {
+    const beep = vi.fn(() => Promise.resolve(true)), chime = vi.fn(() => Promise.resolve(true))
+    sound.setNativeBeeper({ beep, chime })
+    sound.chime(true, 'bell')
+    sound.chime(true, true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(chime.mock.calls).toEqual([['bell'], ['classic']])
+    expect(FakeCtx.instances).toHaveLength(0)
+  })
+
+  it('the page plays what the native side could not', async () => {
+    sound.setNativeBeeper({ beep: () => Promise.resolve(false), chime: () => Promise.reject(new Error('old app')) })
+    sound.beep(true, 660, 0.1)
+    sound.chime(true, 'chime')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(pageTones()).toEqual([660, 1319, 988, 1319])
+  })
+
+  it('a sound of one\'s own stays on the page', () => {
+    const chime = vi.fn(() => Promise.resolve(true))
+    sound.setNativeBeeper({ beep: vi.fn(), chime })
+    sound.chime(true, 'u:' + 'a'.repeat(64))
+    expect(chime).not.toHaveBeenCalled()
+  })
+
+  it('{ page: true } never asks the native side (a native end tone that failed)', () => {
+    const chime = vi.fn(() => Promise.resolve(true))
+    sound.setNativeBeeper({ beep: vi.fn(), chime })
+    sound.chime(true, 'chime', { page: true })
+    expect(chime).not.toHaveBeenCalled()
+    expect(pageTones()).toEqual([1319, 988, 1319])
+  })
+
+  it('sounds off: nothing anywhere; null puts it back on the page', async () => {
+    const beep = vi.fn(() => Promise.resolve(true))
+    sound.setNativeBeeper({ beep, chime: vi.fn() })
+    sound.beep(false, 660, 0.1)
+    expect(beep).not.toHaveBeenCalled()
+    sound.setNativeBeeper(null)
+    sound.beep(true, 660, 0.1)
+    expect(beep).not.toHaveBeenCalled()
+    expect(pageTones()).toEqual([660])
+  })
+
+  it('the tempo guide\'s queued run stays on the page', () => {
+    const beep = vi.fn(() => Promise.resolve(true))
+    sound.setNativeBeeper({ beep, chime: vi.fn() })
+    sound.queueTones(true, [[440, 0.08, 0], [440, 0.08, 1]])
+    expect(beep).not.toHaveBeenCalled()
+    expect(pageTones()).toEqual([440, 440])
+  })
+})

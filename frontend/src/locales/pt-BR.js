@@ -5252,6 +5252,16 @@ export const PT_BR_OVERRIDES = {
   "From a friend or the InTrain Community.": "De um amigo ou da comunidade InTrain.",
   "That isn’t a routine link.": "Isso não é um link de rotina.",
   "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "Um link de um amigo ou de uma publicação na comunidade InTrain. Você vê a rotina antes de adicionar.",
+  "When the phone is on silent": "Quando o celular está no silencioso",
+  "Stay quiet": "Ficar em silêncio",
+  "Vibrate only": "Só vibrar",
+  "Rest end and voice": "Fim do descanso e voz",
+  "Every sound": "Todos os sons",
+  "Sounds and the voice follow the silent switch.": "Os sons e a voz seguem a chave do silencioso.",
+  "Sounds follow the silent switch. Every timer cue vibrates, even with Vibrate off.": "Os sons seguem a chave do silencioso. Cada aviso do timer vibra, mesmo com Vibração desligada.",
+  "The end of a rest and the voice ring through silent. Music turns down for them and keeps playing.": "O fim de um descanso e a voz tocam mesmo no silencioso. A música abaixa para eles e continua tocando.",
+  "Every sound rings through silent.": "Todos os sons tocam mesmo no silencioso.",
+  "Every timer sound rings through silent, the 3-2-1 and set ticks too. Music turns down for them and keeps playing.": "Todos os sons do timer tocam no silencioso, também o 3-2-1 e os toques de série. A música abaixa para eles e continua tocando.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

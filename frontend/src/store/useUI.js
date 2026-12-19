@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { uid } from '../lib/format.js'
-import { beep, chime, vibrate, alertBuzz } from '../lib/sound.js'
+import { beep, chime, vibrate } from '../lib/sound.js'
+import { silentModeOf, ringsOnSilent } from '../lib/silent-mode.ts'
 import { restSoundOf } from '../lib/rest-sounds.js'
 import { toneFor, REST_KINDS } from '../lib/user-sounds.js'
 import { api } from '../lib/api.js'
@@ -13,6 +14,7 @@ import { REST_MAX } from '../lib/duration.js'
 import { accentValue } from '../lib/accent.js'
 import { COUNT_IN_SEC, chainCues, heldSec, phaseLeft, resumedEnd, shouldWait } from '../lib/auto-holds.js'
 import { cues, bindCueState } from '../lib/spoken-cues.js'
+import { cueVibrate, cueAlertBuzz, cueTap } from '../lib/cue-buzz.js'
 import { restNextLine, restOverTitle } from '../lib/rest-next.js'
 
 // Timed holds that run themselves (lib/auto-holds.js): the workout screen hands in what comes
@@ -181,7 +183,7 @@ const runWork = (set, get) => {
     if (left <= 0) {
       if (seenLive && !wk.alerted) {
         endTone(snd, endSound, wk.endsAt)
-        alertBuzz([200, 100, 200]); get().flashTimer()
+        cueAlertBuzz([200, 100, 200]); get().flashTimer()
       }
       if (wk.overtime && left > -MAX_WORK_OVERTIME_SEC) { set({ work: { ...wk, left, alerted: true } }); return }
       const done = workDone || ownerDone(wk)
@@ -192,7 +194,7 @@ const runWork = (set, get) => {
       if (done) done(wk.total - left, { chimed: seenLive && !wk.alerted, endedAt: Math.min(Date.now(), wk.endsAt - Math.min(0, left) * 1000) })
       return
     }
-    if (left <= 3) { beep(snd, 660, 0.1); if (seenLive) cues.count(left) }
+    if (left <= 3) { beep(snd, 660, 0.1); cueTap(30); if (seenLive) cues.count(left) }
     set({ work: { ...wk, left } })
   }
   // Each tick aims at the next whole second before the end, from where the clock is now: a late
@@ -258,7 +260,7 @@ const runRest = (set, get) => {
     if (left <= 0 && tm.kind === 'switch') {
       // Over like a hold is: the chime and its buzz, then the bar goes. No "Ready", no toast:
       // the other side is the next thing, one tap away.
-      if (seenLive) { endTone(snd, endSound, tm.endsAt); alertBuzz([200, 100, 200]); get().flashTimer() }
+      if (seenLive) { endTone(snd, endSound, tm.endsAt); cueAlertBuzz([200, 100, 200]); get().flashTimer() }
       stopRestTicking()
       set({ timer: null })
       return
@@ -269,7 +271,7 @@ const runRest = (set, get) => {
         // the only one. Locked, this branch never runs and the alarm's tone does. `endsAt` lets the
         // phone ring this end once when both think they saw it (#1007).
         endTone(snd, endSound, tm.endsAt)
-        alertBuzz([200, 100, 200]); get().flashTimer()
+        cueAlertBuzz([200, 100, 200]); get().flashTimer()
         cues.restOver()
       }
       // The toast stays even when the rest ran out while the app was hidden: a guest, or anyone
@@ -284,7 +286,7 @@ const runRest = (set, get) => {
       set({ timer: { ...tm, left: 0, ready: true } })
       return
     }
-    if (left <= 3) beep(snd, 660, 0.1)
+    if (left <= 3) { beep(snd, 660, 0.1); cueTap(30) }
     if (seenLive) cues.restLeft(left, tm.total)
     set({ timer: { ...tm, left } })
   }
@@ -297,8 +299,10 @@ const runRest = (set, get) => {
 function endTone(enabled, kind, at = 0) {
   if (!enabled) return
   if (!MOBILE) { chime(enabled, kind); return }
-  const onSilent = useStore.getState().S.soundOnSilent === true
-  toneNative(kind === true ? 'classic' : kind, { onSilent, at }).then(ok => { if (!ok) chime(enabled, kind) })
+  // Settings → When the phone is on silent: Rest end and voice, or Every sound, ring it through.
+  const onSilent = ringsOnSilent(silentModeOf(useStore.getState().S))
+  // The page's chime if the native side could not, never the native side again (Every sound).
+  toneNative(kind === true ? 'classic' : kind, { onSilent, at }).then(ok => { if (!ok) chime(enabled, kind, { page: true }) })
 }
 
 export const useUI = create((set, get) => ({
@@ -761,12 +765,12 @@ const runCountIn = (set, get) => {
     if (left > 0) {
       // The moment this number came up; a tick that is late by more than a moment says nothing.
       const live = visible && now - (ci.endsAt - left * 1000) < 1500
-      if (live) { beep(snd, 660, 0.12); vibrate(60); cues.count(left) }
+      if (live) { beep(snd, 660, 0.12); cueVibrate(60); cues.count(left) }
       set({ countIn: { ...ci, left }, autoSay: live ? String(left) : get().autoSay })
       return
     }
     const live = visible && now - ci.endsAt < 1500
-    if (live) { beep(snd, 990, 0.3); vibrate(250); cues.go() }
+    if (live) { beep(snd, 990, 0.3); cueVibrate(250); cues.go() }
     stopCountInTicking()
     set({ countIn: null, autoSay: live ? t('Go!') : '' })
     try { autoHooks?.startHold?.(ci.owner, ci.endsAt) } catch { /* the play button still works */ }
