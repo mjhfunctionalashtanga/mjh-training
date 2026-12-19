@@ -6596,7 +6596,6 @@ export default {
   "Type": "نوع",
   "Version for every step": "نسخه برای هر گام",
   "Versions of {0}": "نسخه‌های {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "کدام نسخه",
   "Your plan is sorted": "برنامه شما مرتب شد",
   "Your plan is sorted.": "برنامه شما مرتب شد.",

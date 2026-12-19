@@ -6641,7 +6641,6 @@ export default {
   "Type": "ประเภท",
   "Version for every step": "เวอร์ชันสำหรับทุกขั้น",
   "Versions of {0}": "เวอร์ชันของ {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "เวอร์ชันไหน",
   "Your plan is sorted": "จัดแผนเรียบร้อยแล้ว",
   "Your plan is sorted.": "จัดแผนเรียบร้อยแล้ว",

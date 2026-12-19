@@ -6634,7 +6634,6 @@ export default {
   "Type": "Тип",
   "Version for every step": "Версия для каждого шага",
   "Versions of {0}": "Версии: {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Какая версия",
   "Your plan is sorted": "Ваш план упорядочен",
   "Your plan is sorted.": "Ваш план упорядочен.",

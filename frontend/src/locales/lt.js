@@ -6626,7 +6626,6 @@ export default {
   "Type": "Tipas",
   "Version for every step": "Versija kiekvienam žingsniui",
   "Versions of {0}": "Versijos: {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Kuri versija",
   "Your plan is sorted": "Jūsų planas sutvarkytas",
   "Your plan is sorted.": "Jūsų planas sutvarkytas.",

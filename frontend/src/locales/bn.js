@@ -6709,7 +6709,6 @@ export default {
   "Type": "ধরন",
   "Version for every step": "প্রতিটি ধাপের সংস্করণ",
   "Versions of {0}": "{0}-এর সংস্করণ",
-  "Vitruvian": "Vitruvian",
   "Which version": "কোন সংস্করণ",
   "Your plan is sorted": "আপনার প্ল্যান গোছানো হয়েছে",
   "Your plan is sorted.": "আপনার প্ল্যান গোছানো হয়েছে।",

@@ -6570,7 +6570,6 @@ export default {
   "Type": "Type",
   "Version for every step": "Version for hvert trin",
   "Versions of {0}": "Versioner af {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Hvilken version",
   "Your plan is sorted": "Din plan er sorteret",
   "Your plan is sorted.": "Din plan er sorteret.",

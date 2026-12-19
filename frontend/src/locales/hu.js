@@ -6633,7 +6633,6 @@ export default {
   "Type": "Típus",
   "Version for every step": "Verzió minden lépéshez",
   "Versions of {0}": "{0} verziói",
-  "Vitruvian": "Vitruvian",
   "Which version": "Melyik verzió",
   "Your plan is sorted": "A terved rendezve",
   "Your plan is sorted.": "A terved rendezve.",

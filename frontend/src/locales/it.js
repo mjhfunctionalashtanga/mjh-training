@@ -6640,7 +6640,6 @@ export default {
   "Type": "Tipo",
   "Version for every step": "Versione per ogni passo",
   "Versions of {0}": "Versioni di {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Quale versione",
   "Your plan is sorted": "Il tuo piano è in ordine",
   "Your plan is sorted.": "Il tuo piano è in ordine.",

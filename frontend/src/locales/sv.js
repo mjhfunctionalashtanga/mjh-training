@@ -6677,7 +6677,6 @@ export default {
   "Type": "Typ",
   "Version for every step": "Version för varje steg",
   "Versions of {0}": "Versioner av {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Vilken version",
   "Your plan is sorted": "Din plan är sorterad",
   "Your plan is sorted.": "Din plan är sorterad.",

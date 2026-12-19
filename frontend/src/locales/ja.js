@@ -6562,7 +6562,6 @@ export default {
   "Type": "種類",
   "Version for every step": "すべてのステップのバージョン",
   "Versions of {0}": "{0}のバージョン",
-  "Vitruvian": "Vitruvian",
   "Which version": "どのバージョン",
   "Your plan is sorted": "プランを整理しました",
   "Your plan is sorted.": "プランを整理しました。",

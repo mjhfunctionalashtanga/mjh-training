@@ -5039,7 +5039,6 @@ export const PT_BR_OVERRIDES = {
   "Type": "Tipo",
   "Version for every step": "Versão para cada passo",
   "Versions of {0}": "Versões de {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Qual versão",
   "Your plan is sorted": "Seu plano está organizado",
   "Your plan is sorted.": "Seu plano está organizado.",

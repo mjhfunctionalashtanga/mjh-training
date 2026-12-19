@@ -6630,7 +6630,6 @@ export default {
   "Type": "प्रकार",
   "Version for every step": "हर चरण का संस्करण",
   "Versions of {0}": "{0} के संस्करण",
-  "Vitruvian": "Vitruvian",
   "Which version": "कौन-सा संस्करण",
   "Your plan is sorted": "आपकी योजना व्यवस्थित हो गई",
   "Your plan is sorted.": "आपकी योजना व्यवस्थित हो गई।",

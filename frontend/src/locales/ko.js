@@ -6630,7 +6630,6 @@ export default {
   "Type": "유형",
   "Version for every step": "모든 단계의 버전",
   "Versions of {0}": "{0}의 버전",
-  "Vitruvian": "Vitruvian",
   "Which version": "어떤 버전",
   "Your plan is sorted": "계획이 정리됐어요",
   "Your plan is sorted.": "계획이 정리됐어요.",

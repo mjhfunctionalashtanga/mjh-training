@@ -6685,7 +6685,6 @@ export default {
   "Type": "النوع",
   "Version for every step": "الإصدار لكل خطوة",
   "Versions of {0}": "إصدارات {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "أي إصدار",
   "Your plan is sorted": "تم ترتيب خطتك",
   "Your plan is sorted.": "تم ترتيب خطتك.",

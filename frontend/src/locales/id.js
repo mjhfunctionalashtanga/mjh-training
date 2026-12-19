@@ -6595,7 +6595,6 @@ export default {
   "Type": "Jenis",
   "Version for every step": "Versi untuk setiap langkah",
   "Versions of {0}": "Versi {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Versi mana",
   "Your plan is sorted": "Rencanamu sudah rapi",
   "Your plan is sorted.": "Rencanamu sudah rapi.",

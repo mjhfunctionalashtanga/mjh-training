@@ -6623,7 +6623,6 @@ export default {
   "Type": "類型",
   "Version for every step": "每一步的版本",
   "Versions of {0}": "{0} 的版本",
-  "Vitruvian": "Vitruvian",
   "Which version": "哪個版本",
   "Your plan is sorted": "計畫已整理",
   "Your plan is sorted.": "計畫已整理。",

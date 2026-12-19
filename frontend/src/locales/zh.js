@@ -6630,7 +6630,6 @@ export default {
   "Type": "类型",
   "Version for every step": "每一步的版本",
   "Versions of {0}": "{0}的版本",
-  "Vitruvian": "Vitruvian",
   "Which version": "哪个版本",
   "Your plan is sorted": "计划已整理",
   "Your plan is sorted.": "计划已整理。",

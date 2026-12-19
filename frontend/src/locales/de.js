@@ -6650,7 +6650,6 @@ export default {
   "Type": "Art",
   "Version for every step": "Version für jeden Schritt",
   "Versions of {0}": "Versionen von {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Welche Version",
   "Your plan is sorted": "Dein Plan ist geordnet",
   "Your plan is sorted.": "Dein Plan ist geordnet.",

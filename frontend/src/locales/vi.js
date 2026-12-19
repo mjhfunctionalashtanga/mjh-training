@@ -6596,7 +6596,6 @@ export default {
   "Type": "Loại",
   "Version for every step": "Phiên bản cho mọi bước",
   "Versions of {0}": "Các phiên bản của {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Phiên bản nào",
   "Your plan is sorted": "Kế hoạch đã được sắp xếp",
   "Your plan is sorted.": "Kế hoạch đã được sắp xếp.",

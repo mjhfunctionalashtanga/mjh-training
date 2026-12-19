@@ -6630,7 +6630,6 @@ export default {
   "Type": "Tür",
   "Version for every step": "Her adım için sürüm",
   "Versions of {0}": "Sürümler: {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Hangi sürüm",
   "Your plan is sorted": "Planın düzenlendi",
   "Your plan is sorted.": "Planın düzenlendi.",

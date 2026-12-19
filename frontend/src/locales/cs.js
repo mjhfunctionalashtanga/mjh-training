@@ -6596,7 +6596,6 @@ export default {
   "Type": "Typ",
   "Version for every step": "Verze pro každý krok",
   "Versions of {0}": "Verze: {0}",
-  "Vitruvian": "Vitruvian",
   "Which version": "Která verze",
   "Your plan is sorted": "Tvůj plán je uspořádaný",
   "Your plan is sorted.": "Tvůj plán je uspořádaný.",
