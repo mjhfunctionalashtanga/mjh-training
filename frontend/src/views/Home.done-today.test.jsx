@@ -6,6 +6,7 @@ import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
 import { workoutDetailSheet } from '../sheets.jsx'
 import { startOrPreview } from '../components/StartSheets.jsx'
 import { todayISO } from '../lib/format.js'
@@ -51,12 +52,22 @@ describe('Home: the today row once today is done', () => {
     expect(startOrPreview).toHaveBeenCalledWith(['r1'])
   })
 
-  it('still starts today’s routine while it is not done', () => {
+  it('still starts today’s routine while it is not done: its preview first (MJH Training fork), then Start', () => {
+    useUI.setState({ sheets: [] })
     setS()
     act(() => root.render(<Home />))
     tapToday()
     expect(workoutDetailSheet).not.toHaveBeenCalled()
-    expect(startOrPreview).toHaveBeenCalledWith(['r1'])
+    expect(startOrPreview).not.toHaveBeenCalled()
+    const sheets = useUI.getState().sheets
+    expect(sheets).toHaveLength(1)
+    const box = document.createElement('div'); document.body.appendChild(box)
+    const r2 = createRoot(box)
+    act(() => r2.render(sheets[0].render(() => {})))
+    expect(box.querySelector('[data-routine-preview="r1"]')).not.toBeNull()
+    act(() => box.querySelector('[data-preview-start]').click())
+    expect(startOrPreview).toHaveBeenCalledWith(['r1'], { preview: false })
+    act(() => r2.unmount()); box.remove()
   })
 
   it('lists every workout done today, in order, each opening its own (#1538)', () => {

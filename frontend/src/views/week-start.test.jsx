@@ -60,6 +60,8 @@ beforeEach(() => {
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
+  // MJH Training fork: the weekday list is Plan's "How you train" page (the calendar opens first).
+  localStorage.setItem('gym_plan_view', 'schedule')
 })
 afterEach(() => {
   act(() => root.unmount())

@@ -83,3 +83,11 @@ describe('on a logged set', () => {
     expect(row.vit).toEqual(OS)
   })
 })
+
+describe('the coaching cues switch on a slot (2026-12-17, additive)', () => {
+  it('keeps on, up and off; drops anything else; absent stays absent', () => {
+    for (const c of ['on', 'up', 'off']) expect(cleanVitruvianSettings({ ...OS, cues: c })).toEqual({ ...OS, cues: c })
+    expect(cleanVitruvianSettings({ ...OS, cues: 'loud' })).toEqual(OS)
+    expect(cleanVitruvianSettings(OS)).not.toHaveProperty('cues')
+  })
+})

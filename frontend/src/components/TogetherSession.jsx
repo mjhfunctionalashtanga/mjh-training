@@ -15,6 +15,7 @@ import {
   whereRows, joinersOf, JOINED_KEY, QUEUE_KEY,
 } from '../lib/together.ts'
 import { createOffset, clockNow, stepEndsAt, fmtClock } from '../lib/together-clock.ts'
+import { HeartShareToggle } from './TogetherHeart.jsx'
 
 /**
  * The host's own "people at home may see this name" answers for ONE session: `{ sid, ok: { ref: true } }`,
@@ -99,7 +100,7 @@ export function useTogether({ api, meId }) {
   }
 
   return {
-    snap, ended, problem, joined: !!joined,
+    snap, ended, problem, joined: !!joined, meId,
     role: snap?.role ?? (joined ? joined.role : null),
     /** Start a session here, as the host. */
     async start() {
@@ -387,7 +388,7 @@ export function joinConsent(where, hostName) {
  * `account`: false with no server account (an unpaired phone): "Needs an account" instead. Anyone
  * signed in may start a session (owner, 2026-12-12; api/together.js mayHost).
  */
-export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true }) {
+export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, account = true, codeShown = true, startShown = true }) {
   const [code, setCode] = useState('')
   const [peek, setPeek] = useState(null)
   const [where, setWhere] = useState(null)
@@ -409,9 +410,10 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, a
   // One button, one code (owner, 2026-12-11): people here in the studio and people at home join with it.
   if (!tg.joined) return <Section title={t('Live session')} footer={t('Anyone signed in joins with the code: here in the studio on your machine, or at home on their own. You let each one in.')}>
     <div className="vt-pad" data-together-setup>
-      <div className="vt-row">
+      {/* While setting up, the trainer's join card has the one start button (components/JoinQrCard.jsx). */}
+      {startShown && <div className="vt-row">
         <Button size="small" variant="primary" onClick={() => tg.start()} data-together-start-session>{t('Start a session')}</Button>
-      </div>
+      </div>}
       <div className="vt-row">
         <input className="tg-code-in" value={code} onChange={e => { setCode(e.target.value); setPeek(null) }} placeholder={t('Code')} aria-label={t('Code')}
           autoCapitalize="characters" autoComplete="off" maxLength={8} data-together-code />
@@ -433,6 +435,7 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, a
   if (s.role === 'studio') return <Section title={t('Live session')}>
     <div className="vt-pad" data-together-session="studio">
       <p style={{ fontSize: 20 }}>{t('You are in. Train on {0}’s screen; your sets land in your history.', s.host)}</p>
+      <HeartShareToggle meId={tg.meId} />
       <TogetherTurn snap={s} />
       <div className="vt-row">
         <Button size="small" onClick={() => tg.leave()} data-together-leave>{t('Leave')}</Button>
@@ -461,7 +464,8 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, a
   const move = i => { const keys = s.order.slice(); [keys[i - 1], keys[i]] = [keys[i], keys[i - 1]]; tg.order(keys) }
   return <Section title={t('Live session')}>
     <div className="vt-pad" data-together-session={s.role}>
-      {host && s.code && <div className="vt-partner" data-together-code={s.code}>
+      {/* While setting up, the trainer's join card shows the code big (components/JoinQrCard.jsx). */}
+      {host && s.code && codeShown && <div className="vt-partner" data-together-code={s.code}>
         {s.url && <QrCanvas value={s.url} size={140} />}
         <div>
           <div className="vt-code">{s.code}</div>

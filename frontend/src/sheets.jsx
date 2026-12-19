@@ -81,6 +81,7 @@ import { estimate1RM, best1RM, is1RMRecord, REP_CAP, formulaOf, FORMULA_NAMES } 
 import { setTrendOn, setTrendsFor, lastTimeBefore, trendGlyph, trendLabel } from './lib/set-trend.js'
 import { mergeExercise, undoMerge, mergePreview, mergeBlocked } from './lib/exercise-merge.js'
 import { setNoteOf, withSetNote, SET_NOTE_MAX } from './lib/set-notes.js'
+import { cleanOwnCues } from './lib/up-next-cues.ts'
 import { setTagOf, setTagName } from './lib/set-tags.js'
 import { StrengthLevelBlock } from './components/StrengthLevel.jsx'
 import { exerciseHistory } from './lib/exercise-history.js'
@@ -144,6 +145,8 @@ import { checkinMode, withForm, readForm, goLighter, canGoLighter, LIGHTER_KINDS
 import { sleepHoursOn } from './lib/vitals.js'
 import DailyCheckin from './components/DailyCheckin.jsx'
 import { HIDDEN } from './brand.js'
+import { markDiscarded } from './lib/watch-sync.js'
+import { doneRows } from './lib/trainer-session.ts'
 
 const S = () => useStore.getState().S
 const update = (...a) => useStore.getState().update(...a)
@@ -2759,6 +2762,11 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
     // Mode-independent, so it is spread in below rather than folded into `flags`.
     const note = (c.note || '').trim().slice(0, 500)
     const withNote = note ? { note } : {}
+    // The coach's own cues for this exercise (MJH Training, lib/up-next-cues.ts): the Vitruvian
+    // trainer's Up next card shows them in place of the app's. Written only when there are some.
+    // The slot's Vitruvian settings ride along too: an edit here used to drop them.
+    const ownCues = cleanOwnCues(c.ownCuesText ?? c.ownCues)
+    Object.assign(withNote, ownCues.length ? { ownCues } : {}, c.vitruvian && typeof c.vitruvian === 'object' ? { vitruvian: c.vitruvian } : {})
     // Only written when there are any, so a plan that never asked for warm-ups keeps the exact
     // shape it had — and reads back as 0 either way (buildSets).
     // The slot's own warm-up choice (lib/warmup-ramp.js): Auto, a block of its own or none, written
@@ -3248,6 +3256,10 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
     <textarea className="input" rows={3} maxLength={500} style={{ marginBottom: 18 }}
       placeholder={t('Note (optional): loading cues, "bar only, then +1 plate/side each set", anything worth remembering')}
       value={c.note || ''} onChange={e => setC(x => ({ ...x, note: e.target.value }))} />
+    <h4 className="sec">{t('Your cues')}</h4>
+    <textarea className="input" rows={4} maxLength={400} style={{ marginBottom: 18 }} data-own-cues
+      placeholder={t('One cue per line, up to 4. The Vitruvian trainer shows them before this exercise, in place of the app’s.')}
+      value={c.ownCuesText ?? (Array.isArray(c.ownCues) ? c.ownCues.join('\n') : '')} onChange={e => setC(x => ({ ...x, ownCuesText: e.target.value }))} />
     {/* What saving does, when it is neither of the two usual things: the routine editor's
         Replace (#110) seeds this sheet with the slot it replaces, and saving puts the exercise
         into that slot. */}
@@ -4859,6 +4871,16 @@ function doFinishWorkout({ end: endAt, auto, kcal } = {}) {
   const st = S()
   const A = st.active
   if (!A) return
+  // The empty "Live session" that only carried a studio joiner's shared heart rate
+  // (components/TogetherHeart.jsx): their sets are saved into their history by the host's phone and
+  // reach Apple Health from there, so a Finish from anywhere (the watch, "Still training?", the
+  // button) drops it unsaved instead of adding an empty workout.
+  if (A.heartShare && !doneRows(A)) {
+    markDiscarded(A.id)
+    update(s => { if (s.active?.id === A.id) s.active = null })
+    useUI.getState().stopRest()
+    return
+  }
   const past = !!A.backfill
   // A workout logged into the past is held against the history before it, the way an edit of a
   // saved one is (rebuildPrHistory, below): it gains a badge it leads with, and a later session

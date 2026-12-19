@@ -137,6 +137,8 @@ export interface TvState {
   heart: { text: string, color: string | null, live: boolean } | null
   /** Group circuit, between turns: who is where, one person a line ("Ann: Station 2 · Bench"); during the countdown and the set, where the run is ("A1 · Round 2 of 3 · Side 1 · Bench press", vitruvian/position-line.ts); or ''. */
   where?: string
+  /** A coaching cue flashed for about a second during a set ("Up!", "Too deep"; vitruvian/coach-cues.ts), or ''. */
+  cue?: string
   /** The cable bars during a set (vitruvian/cable-bars.ts cablesForTv), or null. Sent at most every 100 ms. */
   cables?: { a: TvCableBar, b: TvCableBar, calibrated: boolean } | null
   /**
@@ -145,7 +147,23 @@ export interface TvState {
    * null without a session: the TV draws as before.
    */
   together?: TvTogether | null
+  /**
+   * The Up next card between sets (lib/up-next.ts, components/UpNextCard.jsx): the exercise, who and
+   * which side, the machine's mode and weight ("Vitruvian · TUT · 20 kg per cable", machine
+   * exercises only) with its line, the format and what it means, the cues, and the app's own still
+   * (a relative path into the app's files, or ''). The rest is `big` / `line` / `color`. Null or
+   * absent during a set: the TV draws the camera and the count as before.
+   */
+  upNext?: TvUpNext | null
+  /**
+   * The join card while setting up (owner 2026-12-18; components/JoinQrCard.jsx): "Scan to log your
+   * sets", the live session's join link (the TV draws its QR), the code, who is in so far. Null
+   * once training starts and between sets.
+   */
+  joinQr?: TvJoinQr | null
 }
+export interface TvJoinQr { title: string, code: string, link: string, names: string[] }
+export interface TvUpNext { name: string, who: string, where: string, setup: string, explain: string, plan: string, format: string, cues: string[], image: string }
 /** One TV cable bar: fractions of the bar (-1: no band yet) and the fill's colour. */
 export interface TvCableBar { f: number, lo: number, hi: number, color: string }
 
@@ -155,6 +173,9 @@ const sameButHeart = (a: TvState, b: TvState): boolean => {
     if (k === 'heart') continue
     // The together part is rebuilt from each snapshot: the same words are the same state.
     if (k === 'together') { if (a.together !== b.together && JSON.stringify(a.together ?? null) !== JSON.stringify(b.together ?? null)) return false; continue }
+    // The Up next card is rebuilt on every draw too.
+    if (k === 'joinQr') { if (a.joinQr !== b.joinQr && JSON.stringify(a.joinQr ?? null) !== JSON.stringify(b.joinQr ?? null)) return false; continue }
+    if (k === 'upNext') { if (a.upNext !== b.upNext && JSON.stringify(a.upNext ?? null) !== JSON.stringify(b.upNext ?? null)) return false; continue }
     if (a[k] !== b[k]) return false
   }
   return true

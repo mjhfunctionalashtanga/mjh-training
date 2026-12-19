@@ -17,6 +17,7 @@ const { useStore } = await import('../store/useStore.js')
 const { useUI } = await import('../store/useUI.js')
 const { default: VitruvianTrainer } = await import('./VitruvianTrainer.jsx')
 const { setTrainerTVPlugin } = await import('../lib/trainer-tv.ts')
+const { noteWatchHeartRate } = await import('../lib/phone-workout.js')
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const HOST = { id: 'u1', name: 'Michael Hall', admin: true }
@@ -110,16 +111,53 @@ afterEach(async () => {
 })
 
 describe('the host', () => {
+  it('the join QR while setting up (owner 2026-12-18): a button to start the session, then the QR, the code and who is in, on the phone and the TV; gone once training starts', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    known('u1')
+    const tv = fakeTV()
+    setTrainerTVPlugin(tv)
+    const landed = await connected()
+    const last = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
+    // No live session yet: one button, the join card's (the panel's own Start waits), never started by itself.
+    expect($('[data-join-qr="start"]')).not.toBeNull()
+    expect($('[data-together-start-session]')).toBeNull()
+    expect(server.posted('/api/together/sessions')).toHaveLength(0)
+    expect(last().joinQr ?? null).toBeNull()
+    await click('[data-join-qr-start]')
+    await tick(50)
+    expect(server.posted('/api/together/sessions')).toHaveLength(1)
+    // The QR is the session's join link, asking for "here in the studio".
+    expect($('[data-join-qr]').dataset.joinQr).toBe('ABC234')
+    expect($('[data-join-qr-link]').dataset.joinQrLink).toBe('http://x/#/together/ABC234?where=studio')
+    expect($('[data-join-qr-code]').textContent).toBe('ABC234')
+    expect($('[data-together-code]')).toBeNull()
+    expect(last().joinQr).toEqual({ title: 'Scan to log your sets', code: 'ABC234', link: 'http://x/#/together/ABC234?where=studio', names: expect.any(Array) })
+    // Someone lets in to the studio shows up by name as they arrive.
+    await server.publish({ people: [...server.snap.people, { key: 's2', ref: 'u2', name: 'Lea', where: 'studio' }] })
+    expect($('[data-join-qr-names]').textContent).toContain('Lea')
+    expect(last().joinQr.names).toContain('Lea')
+    // Start training: the card goes, on the phone and the TV; nothing reached the machine.
+    const before = landed.length
+    if (!$('[data-person="u1"]').getAttribute('aria-pressed').includes('true')) await click('[data-person="u1"]')
+    await click('[data-together-start]')
+    await tick(50)
+    expect($('[data-join-qr]')).toBeNull()
+    expect(last().joinQr ?? null).toBeNull()
+    expect($('[data-together-code]').dataset.togetherCode).toBe('ABC234')
+    expect(landed.slice(before).length).toBe(0)
+  }, 20_000)
+
   it('starts a session in Group: the code, the studio people go up, the board on the lift view and the TV', async () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u1')
     const tv = fakeTV()
     setTrainerTVPlugin(tv)
     await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     expect(server.posted('/api/together/sessions')).toHaveLength(1)
-    expect($('[data-together-code]').dataset.togetherCode).toBe('ABC234')
+    // While setting up, the join card shows the code (the panel's own code block waits until training starts).
+    expect($('[data-join-qr]').dataset.joinQr).toBe('ABC234')
     // You are the studio: one person, your own ref.
     expect(server.posted('/people')[0].body.studio).toEqual([{ ref: 'u1', name: 'Michael Hall' }])
     // Lea joins from home and lifts once; the board comes with the snapshot.
@@ -152,7 +190,7 @@ describe('the host', () => {
     const tv = fakeTV()
     setTrainerTVPlugin(tv)
     const landed = await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     const before = landed.length
     await server.publish({ waiting: [{ wk: 'w1', name: 'Lea', at: 1 }, { wk: 'w2', name: 'Tim', at: 2 }] })
@@ -182,7 +220,7 @@ describe('the host', () => {
     await click('[data-together-leave]')
     expect(localStorage.getItem('mjh_together_names_v1')).toBeNull()
     localStorage.setItem('mjh_together_names_v1', JSON.stringify({ sid: 'ts_OLDOLDOLDOLDOLDO', ok: { u1: true } }))
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     expect(server.posted('/people').at(-1).body.studio).toEqual([{ ref: 'u1', name: 'Michael Hall' }])
   }, 20_000)
@@ -191,7 +229,7 @@ describe('the host', () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u1')
     const landed = await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     const before = landed.length
     expect($('[data-clock-start]').disabled).toBe(true)
@@ -213,7 +251,7 @@ describe('the host', () => {
     const tv = fakeTV()
     setTrainerTVPlugin(tv)
     await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     await click('[data-start]')
     await tick(3100)
@@ -252,7 +290,7 @@ describe('Group: the people first, then the set', () => {
     expect(status).toBeGreaterThanOrEqual(0)
     expect(status < live && live < together && together < set).toBe(true)
     // With a session, the code and Let in are still first, then Train together, then the set.
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     await server.publish({ waiting: [{ wk: 'w1', name: 'Sam', at: 1, where: 'studio' }] })
     const [code, letIn, together2, set2] = order('[data-together-code]', '[data-together-admit="w1"]', '[data-together]', '[data-kg]')
@@ -283,7 +321,7 @@ describe('one code: someone here in the studio', () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u1')
     const landed = await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     return landed
   }
@@ -292,7 +330,7 @@ describe('one code: someone here in the studio', () => {
     const landed = await hostIt()
     // No old partner button: the session's code is the one code.
     expect($('[data-partner-start]')).toBeNull()
-    expect($('[data-together-code]').dataset.togetherCode).toBe('ABC234')
+    expect($('[data-join-qr]').dataset.joinQr).toBe('ABC234')
     const before = landed.length
     await server.publish({ waiting: [{ wk: 'w1', name: 'Sam', at: 1, where: 'studio' }, { wk: 'w2', name: 'Lea', at: 2, where: 'home' }] })
     expect($('[data-waiting-wk="w1"] [data-waiting-where]').textContent).toBe('Sam wants to join in the studio')
@@ -332,6 +370,84 @@ describe('one code: someone here in the studio', () => {
     expect(server.posted('/results').at(-1).body).toMatchObject({ key: 's1', result: { reps: target } })
   }, 30_000)
 
+  it('Sam shares his heart rate: his live count, his result and his history get HIS bpm and zone, never this phone\'s', async () => {
+    const landed = await hostIt()
+    // This phone's own wearer is at 99: that is never shown or sent under Sam's name.
+    noteWatchHeartRate({ bpm: 99, at: Date.now() })
+    const heart = bpm => ({ joiners: [{ ...SAM, heart: { bpm, zone: 4, age: 500 } }], now: Date.now() })
+    await server.publish(heart(142))
+    await click('[data-together-start]')
+    await tick(50)
+    const before = landed.length
+    await click('[data-start]')
+    await tick(3100)
+    await server.publish(heart(150))
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target - 1; i++) await rep()
+    await server.publish(heart(158))
+    await rep()
+    await tick(50)
+    const lives = server.posted('/live').map(p => p.body.live).filter(Boolean)
+    expect(lives.some(l => l.bpm === 150 && l.zone === 4)).toBe(true)
+    expect(lives.some(l => l.bpm === 99)).toBe(false)
+    expect(server.posted('/results').at(-1).body).toMatchObject({ key: 's1', result: { bpm: 158, zone: 4 } })
+    const set = server.posted('/workouts').at(-1).body.workout.entries[0].sets[0]
+    expect(set.hr).toEqual({ avg: 150, max: 158 })
+    // A reading that goes stale (20 s without a new one) is no longer shown for him.
+    await tick(25_000)
+    expect(JSON.stringify(server.posted('/live').at(-1)?.body.live ?? null)).not.toMatch(/"bpm":99/)
+    expect(landed.length).toBeGreaterThan(before) // his set ran on the machine as any set does
+  }, 40_000)
+
+  it('Sam without a shared heart rate: no bpm for him, not even this phone\'s', async () => {
+    await hostIt()
+    noteWatchHeartRate({ bpm: 99, at: Date.now() })
+    await server.publish({ joiners: [SAM], now: Date.now() })
+    await click('[data-together-start]')
+    await tick(50)
+    await click('[data-start]')
+    await tick(3100)
+    const target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target; i++) await rep()
+    await tick(50)
+    expect(server.posted('/live').some(p => p.body.live?.bpm)).toBe(false)
+    expect(server.posted('/results').at(-1).body.result.bpm).toBeUndefined()
+    expect(server.posted('/workouts').at(-1).body.workout.entries[0].sets[0].hr).toBeUndefined()
+  }, 30_000)
+
+  it('a guest on the machine: no heart at all (this phone\'s reading is the host\'s); the host\'s own set keeps it', async () => {
+    await hostIt()
+    noteWatchHeartRate({ bpm: 99, at: Date.now() })
+    await server.publish({ now: Date.now() })
+    // The host alone first: their own set carries this phone's reading, as always.
+    await click('[data-start]')
+    await tick(3100)
+    let target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target; i++) await rep()
+    await tick(50)
+    expect(server.posted('/results').at(-1).body.result.bpm).toBe(99)
+    const lives = server.posted('/live').length
+    const results = server.posted('/results').length
+    // Now only a guest on the machine.
+    noteWatchHeartRate({ bpm: 101, at: Date.now() })
+    await click('[data-add-guest]')
+    if ($('[data-person="u1"]')?.getAttribute('aria-pressed') === 'true') await click('[data-person="u1"]')
+    await click('[data-together-start]')
+    await tick(50)
+    expect($('[data-on-now]').textContent).toMatch(/Guest/)
+    await click('[data-start]')
+    await tick(3100)
+    target = Number($('[data-rep-target]').dataset.repTarget)
+    for (let i = 0; i < 3 + target; i++) await rep()
+    await tick(50)
+    const guestLives = server.posted('/live').slice(lives).map(p => p.body.live).filter(Boolean)
+    expect(guestLives.length).toBeGreaterThan(0)
+    expect(guestLives.some(l => l.bpm || l.zone)).toBe(false)
+    const guestResults = server.posted('/results').slice(results)
+    expect(guestResults.length).toBeGreaterThan(0)
+    expect(guestResults.some(r => r.body.result.bpm || r.body.result.zone)).toBe(false)
+  }, 40_000)
+
   it('someone who leaves before the start is unpicked; the chips are only ever offered, never started', async () => {
     const landed = await hostIt()
     const before = landed.length
@@ -354,7 +470,7 @@ describe('one code: someone here in the studio', () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u5')
     const landed = await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     await server.publish({ joiners: [SAM] })
     expect($('[data-person="u7"]').getAttribute('aria-pressed')).toBe('true')
@@ -603,6 +719,10 @@ describe('safety: nothing from the channel reaches the machine', () => {
     { waiting: [{ wk: 'w3', name: 'Sam', at: 3, where: 'studio', start: true }], joiners: 'nope' },
     { role: 'studio', you: 's1', joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg' }] },
     { role: 'host', joiners: [] },
+    // A shared heart rate, made up and broken: display only, whatever it says.
+    { now: Date.now(), joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg', heart: { bpm: 1e9, zone: 99, age: -5, start: true, stop: true } }] },
+    { now: 'x', joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg', heart: 'nope' }, { id: 'u1', firstName: 'Michael', heart: { bpm: 200, zone: 5, age: 0, kgPerCable: 100 } }] },
+    { role: 'host', joiners: [] },
   ]
   // Failures a live channel survives (a redeploy's 502, a proxy's bare 401 or 404, no answer); the
   // last one is our server saying the session is gone, which stops the channel and nothing else.
@@ -613,7 +733,7 @@ describe('safety: nothing from the channel reaches the machine', () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known('u1')
     const landed = await connected()
-    await click('[data-together-start-session]')
+    await click('[data-join-qr-start]')
     await tick(50)
     return landed
   }

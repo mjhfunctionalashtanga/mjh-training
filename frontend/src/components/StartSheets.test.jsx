@@ -42,14 +42,30 @@ const rowTitles = sel => [...host.querySelectorAll(sel + ' .lrow-t')].map(e => e
 const click = text => act(() => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === text || b.querySelector('.lrow-t')?.textContent === text).click())
 
 describe('the start picker (#930)', () => {
-  it('has today first, then every other routine (unscheduled ones too), then freestyle', () => {
+  it('has today first, then every other routine (unscheduled ones too) in the routine finder, then freestyle', () => {
     startPickerSheet(); renderTop()
     expect(rowTitles('.start-today')).toEqual(['Push'])
-    const all = rowTitles('.menu-list')
-    expect(all).toEqual(['Push', 'Pull', 'Morning mobility', 'Freestyle workout (pick as you go)'])
-    click('Morning mobility')
+    expect(rowTitles('.menu-list')).toEqual(['Push', 'Freestyle workout (pick as you go)'])
+    // MJH Training fork: the others through the finder; a tap opens the routine's preview, Start at its foot.
+    const others = [...host.querySelectorAll('[data-start-finder] [data-start-routine]')].map(b => b.dataset.startRoutine)
+    expect(others).toEqual(['pull', 'mob'])
+    act(() => host.querySelector('[data-start-routine="mob"]').click())
+    renderTop()
+    expect(host.querySelector('[data-routine-preview="mob"]')).not.toBeNull()
+    act(() => host.querySelector('[data-preview-start]').click())
     expect(started).toEqual([['mob']])
     expect(useUI.getState().sheets).toHaveLength(0)
+  })
+  it('Training mode: a coach\'s member and class routines are not among the others', () => {
+    useStore.setState(st => ({ S: { ...st.S, routines: [...st.S.routines,
+      { id: 'sam1', name: 'Sam · Glutes A · Studio', ex: [{ id: '0025' }] }, { id: 'sg', name: 'Small group · A · Lower', ex: [{ id: '0025' }] }],
+    coachPeople: [{ id: 'p1', name: 'Sam', kind: 'member', days: {} }] }, user: { id: 1, name: 'x', admin: true } }))
+    localStorage.setItem('mjh_app_mode_v1', 'training')
+    try {
+      startPickerSheet(); renderTop()
+      const others = [...host.querySelectorAll('[data-start-routine]')].map(b => b.dataset.startRoutine)
+      expect(others).toEqual(['pull', 'mob'])
+    } finally { localStorage.removeItem('mjh_app_mode_v1') }
   })
   it('the Start tab: a tap starts today, a long press opens the picker, "Let me pick" asks every time', () => {
     vi.useFakeTimers()

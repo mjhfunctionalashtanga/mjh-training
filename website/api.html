@@ -337,7 +337,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.6</span>
-    <span>211 endpoints</span>
+    <span>212 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -3359,6 +3359,65 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   </div>
 </details>
 
+<details class="ep" id="op-togetherSessionHeart">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/together/sessions/{id}/heart</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Together session: a studio joiner shares their heart rate (their own phone)</span>
+  </summary>
+  <div class="ep-body">
+<p>Someone let in to the studio, who switched on &quot;Share my heart rate&quot; on their own phone, sends their heart rate about every 5 s (<code>bpm</code>, and the zone their phone worked out from their own birth year). Only for themselves, only while the session is live. Kept in memory only (never in the session file), forgotten 20 s after the last one, when they leave and when the session ends; only the host's answer carries it (<code>joiners[].heart</code>), for their live count, the TV and their sets' heart points. <code>bpm: null</code> takes it back at once. Budget <code>together.heart</code> (1200 an hour).</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Query parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id <span class="p-hint">(path)</span><em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">bpm<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer <span class="p-hint">(30&ndash;250)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">zone</span>
+    <span class="p-type">integer <span class="p-hint">(1&ndash;5)</span></span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Kept (or taken back).<span class="r-sig">{ ok: always true }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc"><code>bad-heart</code>: bpm is not 30 to 250 or null.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc"><code>ended</code>, <code>waiting</code> (not let in yet), or <code>not-yours</code> (not someone let in to the studio: the host, someone at home).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc"><code>no-session</code> (also for anyone not in it).</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc"><code>rate-limited</code>.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
 <details class="ep" id="op-togetherSessionLeave">
   <summary>
     <span class="m post">POST</span>
@@ -6366,7 +6425,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">The trainer: assign one of their routines</span>
   </summary>
   <div class="ep-body">
-<p>Copies one of the trainer's own routines (with the custom exercises it needs, without media) to up to 50 members, optionally onto a weekday (<code>day</code>, 0 is Sunday). Per member the outcome is <code>applied</code>, <code>suggested</code> or <code>skipped</code> with a reason. The copy carries <code>origin</code> (kind trainer, sourceId); assigning it again replaces that copy.</p>
+<p>Copies one of the trainer's own routines (with the custom exercises it needs, without media) to up to 50 members, optionally onto a weekday (<code>day</code>, 0 is Sunday). Per member the outcome is <code>applied</code>, <code>suggested</code>, <code>skipped</code> with a reason, or <code>unchanged</code>: sent again without a message while the member already has exactly that copy on that weekday (or the same suggestion is still open), so nothing is written and no one is told again (the counts include <code>unchanged</code>). The copy carries <code>origin</code> (kind trainer, sourceId); assigning it again replaces that copy.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
@@ -6389,6 +6448,11 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-name">message</span>
     <span class="p-type">string <span class="p-hint">(&le; 300 chars)</span></span>
     <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">replace</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">With <code>day</code>: the copies of this trainer's other routines come off that weekday (the copies stay in the member's routines; the member's own routines on that day stay). Without it the routine is added beside them.</span>
   </div>
 </div>
     <p class="ep-h">Responses</p>
@@ -9279,7 +9343,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">joiners</span>
     <span class="p-type">object[]</span>
-    <span class="p-desc">The host only. People let in to the studio: the host's device adds them to its rotation by <code>id</code> and may save their sets into their own history (<code>/workouts</code>). First name and unit only.</span>
+    <span class="p-desc">The host only. People let in to the studio: the host's device adds them to its rotation by <code>id</code> and may save their sets into their own history (<code>/workouts</code>). First name and unit only, and <code>heart</code> while they share their heart rate (<code>/heart</code>).</span>
   </div>
   <div class="prow">
     <span class="p-name">joiners[].id</span>
@@ -9294,6 +9358,26 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">joiners[].unit</span>
     <span class="p-type">&quot;kg&quot; | &quot;lb&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">joiners[].heart</span>
+    <span class="p-type">object</span>
+    <span class="p-desc">Their latest shared heart rate, and how old it was (ms) when this answer was written.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">joiners[].heart.bpm</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">joiners[].heart.zone</span>
+    <span class="p-type">integer <span class="p-hint">(1&ndash;5)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">joiners[].heart.age</span>
+    <span class="p-type">integer</span>
     <span class="p-desc"></span>
   </div>
   <div class="prow">

@@ -963,8 +963,10 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     await openSettings()
     expect(sheetHosts[0].textContent).toContain('Rep sounds')
     expect(sheetHosts[0].textContent).not.toContain('Admin limits')
-    // One button, one code (2026-12-11): the live session's "Start a session"; the old partner button is gone.
-    expect($('[data-together-start-session]')).not.toBeNull()
+    // One button, one code (2026-12-11); while setting up it is the join card's (owner 2026-12-18),
+    // the only start button there; the old partner button is gone.
+    expect($('[data-join-qr-start]')).not.toBeNull()
+    expect($('[data-together-start-session]')).toBeNull()
     expect($('[data-partner-start]')).toBeNull()
     expect(api.mock.calls.some(([path]) => String(path).includes('/api/trainer/'))).toBe(false)
   })
@@ -978,7 +980,8 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     expect($('[data-vitruvian-trainer]')).not.toBeNull()
     expect($('[data-load-members]')).toBeNull()
     // anyone signed in may start a live session (owner, 2026-12-12); joining with a code stays
-    expect($('[data-together-start-session]')).not.toBeNull()
+    expect($('[data-join-qr-start]')).not.toBeNull()
+    expect($('[data-together-start-session]')).toBeNull()
     expect($('[data-together-code]')).not.toBeNull()
     expect($('[data-together-needs-account]')).toBeNull()
     await act(async () => roots.pop().unmount())
@@ -998,6 +1001,7 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
     expect($('[data-together-needs-account]')).not.toBeNull()
     expect(host.textContent).toContain('Needs an account')
     expect($('[data-together-start-session]')).toBeNull()
+    expect($('[data-join-qr-start]')).toBeNull()
     expect($('[data-load-members]')).toBeNull()
     await act(async () => roots.pop().unmount())
     localStorage.removeItem('mjh_vitruvian_way_v1') // Solo, as the other set tests
@@ -1557,6 +1561,32 @@ describe('training together on one machine', () => {
     expect($('[data-board-row="u1"]').textContent).toContain('1 of 3')
     // never a save onto the host's routines while others train
     expect(host.textContent).not.toContain('Save to a routine')
+  }, 40_000)
+
+  it('a guest who is a member on your roster (Coach mode, no account): their set is kept for them on your account, never in your workouts', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+    // The guest's name is the roster member's (the name a handed-over session gives the guest).
+    useStore.getState().update(s => { s.coachPeople = [{ id: 'p1', name: 'Guest 1', kind: 'member', place: null, days: {} }]; s.coachLog = {} })
+    await connected()
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    await liftASet()
+    await tick(50)
+    expect(own()).toHaveLength(1)
+    await liftASet()
+    await tick(50)
+    expect(host.textContent).toContain('Kept for Guest 1 on your account.')
+    expect(host.textContent).not.toContain('Guest sets are not saved')
+    const kept = useStore.getState().S.coachLog.p1
+    expect(kept).toHaveLength(1)
+    expect(kept[0].unit).toBe('kg')
+    expect(kept[0].entries.flatMap(e => e.sets)).toHaveLength(1)
+    expect(kept[0].entries[0].sets[0].r).toBeGreaterThan(0)
+    // Nothing of it in your own history or the session workout.
+    expect(own()).toHaveLength(1)
+    expect(useStore.getState().S.active.entries.flatMap(e => e.sets)).toHaveLength(1)
   }, 40_000)
 
   it('an unpaired phone (no account, 2026-12-12): Group with a guest on this phone works, and the server is never asked for anything', async () => {
@@ -3795,8 +3825,11 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     await click('[data-way="group"]')
     await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
     await tick(10)
+    // Setting up: the join card (owner 2026-12-18); never between sets.
+    expect($('[data-join-qr]')).not.toBeNull()
     await liftASet()
     await tick(50)
+    expect($('[data-join-qr]')).toBeNull()
     return landed
   }
   async function waiting() {
@@ -3810,15 +3843,15 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
   it('set end, the step moves on, the rest, "Lift to start", and only a grab sends the next frame', async () => {
     const landed = await firstSet()
     expect($('[data-class-part]').textContent).toContain('A2 · Round 1 of 2')
-    // The rest after A1 in round 1: the interval rest, 15 s, on a wall clock.
+    // The rest after A1 in round 1: the interval rest, 15 s, on the card's clock; it does not hold
+    // the lift (owner 2026-12-18): Auto's short gap, then Lift to start while the rest still counts.
     expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
-    expect($('[data-auto]').textContent).toContain('Resting · 0:15')
+    expect($('[data-upnext-rest-time]').textContent).toMatch(/^0:1[45]$/)
     expect($('[data-auto-where]').textContent).toContain('A2 · Round 1 of 2')
     const sent = landed.length
-    await tick(10_000)
-    expect($('[data-auto]').textContent).toMatch(/Resting · 0:0[45]/)
-    await tick(5_500)
+    await tick(2_600)
     expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-upnext-rest-time]').textContent).toMatch(/^0:1[23]$/)
     expect($('[data-lift-to-start]').textContent).toBe('Lift to start')
     // Jitter at the bottom: nothing.
     for (let i = 0; i < 40; i++) { box.pos = i % 2 ? 3 : 0; await tick(110) }
@@ -3859,7 +3892,7 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
     // The round rest (40 s) after A2 round 1.
     // The round rest (40 s) after A2 round 1; the grab's own pull may be counted a moment earlier.
-    expect($('[data-auto]').textContent).toMatch(/Resting · 0:(39|40)/)
+    expect($('[data-upnext-rest-time]').textContent).toMatch(/^0:(39|40)$/)
     expect(landed.filter(isProgram).length).toBeGreaterThan(1)
   }, 60_000)
 
@@ -3898,7 +3931,7 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect(landed.slice(sent).filter(isProgram)).toEqual([])
   }, 60_000)
 
-  it('Solo, a routine: the next set and the next exercise come by themselves, after the slot\'s own rest', async () => {
+  it('Solo, a routine: the next set and the next exercise come by themselves; the slot\'s own rest shows, and a grab may cut it short', async () => {
     known()
     useStore.getState().update(s => { s.restSec = 90; s.routines = [{ id: 'r1', name: 'Pull day', ex: [
       { id: '0861', sets: 2, reps: 3, restSec: 30, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 3 } },
@@ -3915,20 +3948,29 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect($('[data-auto-switch]').closest('[data-solo-run]')).not.toBeNull()
     await liftASet(); await tick(50)
     expect($('[data-solo-where]').textContent).toContain('Exercise 1 of 2 · Set 2 of 2')
-    expect($('[data-auto]').textContent).toContain('Resting · 0:30')
-    expect($('[data-auto-what]').textContent).toContain('6 kg per cable · Pump · 3 reps')
+    // The slot's 30 s rest is on the card; Lift to start is armed after the short gap (owner
+    // 2026-12-18: the rest is information, a grab may interrupt it).
+    expect($('[data-upnext-rest-time]').textContent).toMatch(/^0:(29|30)$/)
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-upnext-rest-time]').textContent).toMatch(/^0:2[78]$/)
     let sent = landed.length
-    await tick(31_000)
+    await settle()
     await grab()
     expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'pump', reps: 3, warmupReps: 3, kgPerCable: 6 }))])
     for (let k = 0; k < 6; k++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
     await tick(50)
     expect($('[data-solo-where]').textContent).toContain('Exercise 2 of 2 · Set 1 of 1')
-    // Slot 1's second set rests its own 30 s too; then the next exercise's frame on the lift.
-    expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
+    // Slot 1's second set shows its own 30 s too. Taking the whole rest is fine as well: it runs out
+    // ("Rest's up"), Lift to start stays armed, and the next exercise's frame goes on the grab.
+    expect($('[data-upnext-rest-time]').textContent).toMatch(/^0:(29|30)$/)
     sent = landed.length
-    await click('[data-skip-rest]')
-    await tick(2600)
+    await tick(32_000)
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Rest’s up')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    await tick(60_000)
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Too long')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
     await settle()
     await grab()
     expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 4, warmupReps: 3, kgPerCable: 8 }))])
@@ -3945,20 +3987,24 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     await click('[data-add-guest]')
     await click('[data-together-start]')
     await liftASet(); await tick(50)
-    expect($('[data-auto]').getAttribute('data-auto')).toBe('tap')
-    await click('[data-auto-arm]')
+    // Guest 1 has rested (never lifted): the lift arms for them after the short gap, no tap (owner 2026-12-18).
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
+    // The Up next card: the machine superset's set, its format explained with the group's rounds.
+    expect($('[data-upnext-who]').textContent).toBe('Guest 1')
+    expect($('[data-upnext-plan]').textContent).toMatch(/^Superset · /)
+    expect($('[data-upnext-format]').textContent).toBe('Two exercises back to back, then rest. Repeat for 2 rounds.')
     await tick(2600)
     await settle()
     await grab()
     for (let k = 0; k < 6; k++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
     await tick(50)
-    // Everyone did A1 round 1: A2 is loaded by itself, and Me (first) arms it.
+    // Everyone did A1 round 1: A2 is loaded by itself, and the lift arms for Me (first) without a
+    // tap, my own rest only showing (owner 2026-12-18).
     expect($('[data-class-part]').textContent).toContain('A2 · Round 1 of 2')
-    expect($('[data-auto]').getAttribute('data-auto')).toBe('tap')
-    expect($('[data-auto-arm]').textContent).toBe('Arm for Me')
+    expect($('[data-auto-arm]')).toBeNull()
     const sent = landed.length
-    await click('[data-auto-arm]')
-    await tick(2600)
+    await tick(15_000)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
     await settle()
     await grab()
     expect(landed.slice(sent).filter(isProgram)).toEqual([A2_FRAME])
@@ -4060,20 +4106,29 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect(landed.slice(sent).filter(isProgram)).toEqual([])
   }, 60_000)
 
-  it('Quick is unchanged: a set end starts nothing', async () => {
+  // Owner, 2026-12-17 ("getting on the machine starts the reps"): Quick has Auto now (the Quick
+  // describe near the end). With its switch off, a set end still starts nothing; only the rest timer runs.
+  it('Quick with Auto switched off: a set end starts nothing', async () => {
     known()
     await connected()
     await click('[data-way="quick"]')
-    expect($('[data-auto-switch]')).toBeNull()
+    expect($('[data-auto-switch]')).not.toBeNull()
+    await act(async () => { $('[data-auto-switch]').click() })
+    await tick(10)
+    expect($('[data-auto]')).toBeNull()
     await act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
     await liftASet()
     await tick(50)
     expect($('[data-auto]')).toBeNull()
+    expect($('[data-quick-rest]')).not.toBeNull()
+    await tick(5000)
+    expect($('[data-auto]')).toBeNull()
   }, 60_000)
 
-  it('turn-taking: the next person is someone else, so the display moves on and only "Arm for <Name>" arms the lift', async () => {
+  it('turn-taking (owner 2026-12-18): each person rests their own rest from when THEY got off; the lift arms for the next person as soon as the machine is free, mid-rest', async () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     known()
+    useStore.getState().update(s => { s.restSec = 30 })
     const landed = await connected()
     await click('[data-person="u1"]')
     await click('[data-add-guest]')
@@ -4081,18 +4136,754 @@ describe('Auto: the plan steps on by itself, the set starts when the handles are
     expect($('[data-on-now]').textContent).toBe('On now: Me')
     await liftASet()
     await tick(50)
+    // Guest 1 never lifted: nothing to rest, so the lift arms for them after the short gap (no tap).
     expect($('[data-on-now]').textContent).toBe('On now: Guest 1')
-    expect($('[data-auto]').getAttribute('data-auto')).toBe('tap')
-    expect($('[data-auto-arm]').textContent).toBe('Arm for Guest 1')
-    const sent = landed.length
-    await tick(20_000)
-    await grab()
-    expect(landed.slice(sent).filter(isProgram)).toEqual([])
-    await click('[data-auto-arm]')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('resting')
+    expect($('[data-auto-arm]')).toBeNull()
+    // My own rest runs on the board while Guest 1 lifts: 0:30 from my set's end.
+    expect($('[data-board-rest="u1"]').textContent).toMatch(/^Rest 0:(29|30)$/)
+    expect($('[data-board-rest="u1"]').dataset.restStage).toBe('rest')
+    expect($('[data-upnext-card]')).not.toBeNull()
+    expect($('[data-upnext-who]').textContent).toBe('Guest 1')
+    await tick(2600)
     expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
-    await settle() // the handles were left up by the lift that did nothing; down to rest first
+    let sent = landed.length
+    await settle()
     await grab()
     expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
     expect(host.querySelector('[data-live] .vt-live-who').textContent).toBe('Guest 1')
+    expect($('[data-upnext-card]')).toBeNull()
+    for (let k = 0; k < 13; k++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) }
+    await tick(50)
+    // Back to me, mid-rest (Guest 1's set was shorter than it): the rest shows, and the lift is armed
+    // for me after the short gap anyway (owner 2026-12-18: "It can interrupt their rest").
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+    const shown = $('[data-upnext-rest-time]').textContent
+    const left = Number(shown.split(':')[1])
+    expect(left).toBeGreaterThan(5)
+    expect(left).toBeLessThan(20)
+    // Beside the big time: who and the stage, not the time again.
+    expect($('[data-upnext-rest-who]').textContent).toBe('Me')
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Rest')
+    // Guest 1's own rest started as they got off.
+    expect($('[data-board-rest="guest:' + $('[data-board-row^="guest:"]').dataset.boardRow.slice(6) + '"]').textContent).toMatch(/^Rest 0:(29|30)$/)
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Rest') // still resting
+    sent = landed.length
+    await settle()
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
+    expect(host.querySelector('[data-live] .vt-live-who').textContent).toBe('Me')
+  }, 90_000)
+})
+
+describe("Quick: the rest timer between sets, and \"Lift to start\" (owner, 2026-12-17)", () => {
+  beforeEach(() => { localStorage.setItem('mjh_vitruvian_way_v1', 'quick') })
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const autoOff = () => localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+  const isProgram = h => h !== RESET && !h.startsWith('50')
+  const reps = async n => { for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+  const grab = async () => {
+    for (let i = 0; i < 8; i++) { box.pos = 0; await tick(110) }
+    for (const p of [4, 10, 18, 28, 40, 52, 64]) { box.pos = p; await tick(110) }
+  }
+  const tenReps = () => act(async () => [...host.querySelectorAll('[data-just-lift-reps] button')].find(b => b.textContent === '10 reps').click())
+  const stage = () => $('[data-quick-rest]')?.getAttribute('data-quick-rest') ?? null
+  const shown = () => [$('[data-quick-rest-label]').textContent, $('[data-quick-rest-time]').textContent]
+  function fakeTV() {
+    return {
+      status: vi.fn(async () => ({ supported: true, connected: true })),
+      update: vi.fn(async () => {}),
+      camera: vi.fn(async o => ({ on: !!o.on })),
+      addListener: vi.fn(() => ({ remove: vi.fn() })),
+    }
+  }
+  afterEach(() => setTrainerTVPlugin(null))
+
+  it('Auto off: green "Rest" counting down, "Rest’s up" (said with Voice) at 0:00, red "Too long" past it; on the TV too; the next Start clears it; a lift starts nothing', async () => {
+    known(); autoOff()
+    useStore.getState().update(s => { s.vitRepSounds = 'voice' })
+    const tv = fakeTV()
+    setTrainerTVPlugin(tv)
+    const tvNow = () => tv.update.mock.calls[tv.update.mock.calls.length - 1][0]
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    try {
+      const landed = await connected()
+      expect($('[data-quick-rest-pick]').getAttribute('data-quick-rest-pick')).toBe('90')
+      expect($('[data-auto-switch]')).not.toBeNull()
+      await tenReps()
+      await click('[data-start]')
+      await tick(3100)
+      await reps(13)
+      await tick(50)
+      expect($('[data-live]')).toBeNull()
+      expect(stage()).toBe('rest')
+      expect(shown()).toEqual(['Rest', '1:30'])
+      expect(tvNow()).toMatchObject({ big: '1:30', line: 'Rest', color: '#30d158', of: '' })
+      // Auto is off: no chain, and the handles lifted send nothing.
+      expect($('[data-auto]')).toBeNull()
+      const sent = landed.length
+      await grab()
+      expect(landed.slice(sent).filter(isProgram)).toEqual([])
+      said.mockClear()
+      await tick(90_000)
+      expect(stage()).toBe('up')
+      // The rest began as the set's release landed, a moment before this tick's start.
+      expect(shown()[0]).toBe('Rest’s up')
+      expect(shown()[1]).toMatch(/^(0:00|\+0:0[12])$/)
+      expect(said.mock.calls.map(c => c[0])).toEqual(['Rest’s up'])
+      expect(tvNow()).toMatchObject({ line: 'Rest’s up', color: '#ff9f0a' })
+      await tick(15_000)
+      expect(stage()).toBe('over')
+      expect(shown()[0]).toBe('Too long')
+      expect(shown()[1]).toMatch(/^\+0:1[5-7]$/)
+      expect(tvNow()).toMatchObject({ big: shown()[1], line: 'Too long', color: '#ff453a' })
+      await tick(60_000)
+      expect(shown()[1]).toMatch(/^\+1:1[5-7]$/)
+      expect(said.mock.calls.map(c => c[0])).toEqual(['Rest’s up'])
+      // The next set clears it (the tap is what starts it).
+      await click('[data-start]')
+      expect(stage()).toBeNull()
+      await tick(3100)
+      expect(stage()).toBeNull()
+      expect(tvNow().line).not.toBe('Too long')
+    } finally { said.mockRestore() }
   }, 60_000)
+
+  it('the length is picked by chip and remembered on this device', async () => {
+    known(); autoOff()
+    await connected()
+    await act(async () => [...host.querySelectorAll('[data-quick-rest-pick] button')].find(b => b.textContent === '60 s').click())
+    expect(localStorage.getItem('mjh_vitruvian_quick_rest_v1')).toBe('60')
+    await tenReps()
+    await click('[data-start]')
+    await tick(3100)
+    await reps(13)
+    await tick(50)
+    expect(shown()).toEqual(['Rest', '1:00'])
+    // Picked during the rest: the same rest, the new length.
+    await act(async () => [...$('[data-quick-rest]').querySelectorAll('[data-quick-rest-pick] button')].find(b => b.textContent === '3:00').click())
+    await tick(2000)
+    expect(shown()[1]).toMatch(/^2:5\d$/)
+    // Kept: a fresh trainer screen starts from it.
+    for (const r of roots.splice(0)) await act(async () => r.unmount())
+    await mount()
+    expect($('[data-quick-rest-pick]').getAttribute('data-quick-rest-pick')).toBe('180')
+    expect(localStorage.getItem('mjh_vitruvian_quick_rest_v1')).toBe('180')
+  }, 60_000)
+
+  it('Auto on: the first set starts when the handles are lifted, no Start tap, no 3-2-1', async () => {
+    known()
+    const landed = await connected()
+    await tenReps()
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-lift-to-start]')).not.toBeNull()
+    const sent = landed.length
+    await grab()
+    expect($('[data-countdown]')).toBeNull()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
+    expect($('[data-live]')).not.toBeNull()
+  }, 60_000)
+
+  for (const [name, wait, want] of [['during the rest (still green)', 2600, 'rest'], ['after the rest (red)', 120_000, 'over']]) {
+    it(`Auto on: a lift ${name} starts the next set at once and clears the timer`, async () => {
+      known()
+      const landed = await connected()
+      await tenReps()
+      await tick(2600)
+      await grab()
+      await reps(3 + 10)
+      await tick(50)
+      expect($('[data-live]')).toBeNull()
+      await tick(wait)
+      expect(stage()).toBe(want)
+      expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+      // No "Resting · 0:02" or Skip rest in Quick: the timer is the rest.
+      expect($('[data-skip-rest]')).toBeNull()
+      const sent = landed.length
+      await grab()
+      expect(landed.slice(sent).filter(isProgram)).toHaveLength(1)
+      expect($('[data-live]')).not.toBeNull()
+      expect(stage()).toBeNull()
+    }, 60_000)
+  }
+
+  it('Auto on: an open set ("No limit") that ends with the handles at rest goes on the same way', async () => {
+    known()
+    const landed = await connected()
+    await tick(2600)
+    await grab()
+    await reps(3 + 4)
+    for (let i = 0; i < 70; i++) { box.pos = 0; await tick(110) }
+    expect($('[data-live]')).toBeNull()
+    expect(stage()).toBe('rest')
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toHaveLength(1)
+  }, 60_000)
+
+  it('STOP ends "Lift to start" for good: lifting afterwards sends nothing, and it does not come back by itself', async () => {
+    known()
+    const landed = await connected()
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    const sent = landed.length
+    await click('[data-stop]')
+    await tick(50)
+    expect($('[data-auto]')).toBeNull()
+    await grab()
+    await tick(4000)
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+    expect($('[data-live]')).toBeNull()
+    expect($('[data-auto]')).toBeNull()
+    // The Start tap still works.
+    expect($('[data-start]').disabled).toBe(false)
+  }, 60_000)
+
+  for (const [name, act0] of [
+    ['the page hidden, then back', async () => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      await tick(50)
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    }],
+    ['the machine dropping the link (an alarm)', async () => { await act(async () => { fake.device.gatt.disconnect() }) }],
+    ['Cancel on the card', () => click('[data-auto-cancel]')],
+  ]) {
+    it(`${name} ends Quick's "Lift to start" and it does not come back by itself`, async () => {
+      known()
+      const landed = await connected()
+      await tick(2600)
+      expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+      const sent = landed.length
+      await act0()
+      await tick(5000)
+      await grab()
+      await tick(4000)
+      await grab()
+      expect(landed.slice(sent).filter(isProgram)).toEqual([])
+      expect($('[data-live]')).toBeNull()
+      expect($('[data-auto]')).toBeNull()
+    }, 60_000)
+  }
+
+  it('STOP during a set: the rest timer still runs, but no chain', async () => {
+    known()
+    const landed = await connected()
+    await click('[data-start]')
+    await tick(3100)
+    await reps(3 + 2)
+    await click('[data-stop]')
+    await tick(50)
+    expect($('[data-live]')).toBeNull()
+    expect(stage()).toBe('rest')
+    expect($('[data-auto]')).toBeNull()
+    const sent = landed.length
+    await tick(3000)
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+  }, 60_000)
+})
+
+// Owner, 2026-12-18: one-sided exercises (a cable lunge, a single-arm row) are a Left and a Right per
+// set, in the order the coach picked; and the first set of Solo and Group starts by lifting the
+// handles too (Auto), with Start set kept, smaller, for a tap.
+describe('sides, and the first set by lifting the handles in Solo and Group', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const autoOff = () => localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+  const isProgram = h => h !== RESET && !h.startsWith('50')
+  const reps = async n => { for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+  const grab = async () => {
+    for (let i = 0; i < 8; i++) { box.pos = 0; await tick(110) }
+    for (const p of [4, 10, 18, 28, 40, 52, 64]) { box.pos = p; await tick(110) }
+  }
+  const lunge = (extra = {}) => ({ id: 'r1', name: 'Legs', ex: [{ id: '3351', sets: 2, reps: 8, vitruvian: { v: 1, mode: 'oldSchool', kgPerCable: 5, reps: 3 }, ...extra }] })
+  /** Solo: a routine picked from the sheet. */
+  async function pickRoutine(id = 'r1') {
+    await act(async () => $('[data-solo-pick] button').click())
+    const sh = useUI.getState().sheets.at(-1)
+    const el = document.createElement('div'); document.body.appendChild(el)
+    const r = createRoot(el); roots.push(r)
+    await act(async () => { r.render(sh.render(() => useUI.getState().closeSheet(sh.id))) })
+    await act(async () => el.querySelector(`[data-solo-routine="${id}"]`).click())
+    await tick(10)
+  }
+  /** The lunge routine loaded in Solo, then Group with Me and a guest training together. */
+  async function together() {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    useStore.getState().update(s => { s.routines = [lunge()] })
+    const landed = await connected()
+    await pickRoutine()
+    await click('[data-way="group"]')
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    return landed
+  }
+  const sessionSides = () => (useStore.getState().S.active?.entries || []).flatMap(e => e.sets).map(x => x.side ?? null)
+  beforeEach(() => { useUI.setState({ sheets: [] }); known() })
+
+  it('Solo, a routine: the first set starts when the handles are lifted; Start set stays, smaller', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    useStore.getState().update(s => { s.routines = [{ id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 2, reps: 3, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 3 } }] }] })
+    const landed = await connected()
+    expect($('[data-auto]')).toBeNull() // no routine yet: nothing armed
+    await pickRoutine()
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-lift-to-start]').textContent).toBe('Lift to start')
+    expect($('[data-start]').hasAttribute('data-start-small')).toBe(true)
+    expect($('[data-start]').disabled).toBe(false)
+    const sent = landed.length
+    await grab()
+    expect($('[data-countdown]')).toBeNull()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'pump', reps: 3, warmupReps: 3, kgPerCable: 6 }))])
+    expect($('[data-live]')).not.toBeNull()
+  }, 60_000)
+
+  it('a routine handed over while the link is kept: nothing arms until a tap on this screen', async () => {
+    const { handToTrainer } = await import('../lib/trainer-handoff.js')
+    localStorage.setItem('mjh_vitruvian_way_v1', 'quick')
+    autoOff() // Quick's own first lift out of the way
+    useStore.getState().update(s => { s.routines = [{ id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 2, reps: 3, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 3 } }] }] })
+    const landed = await connected()
+    await act(async () => roots.at(-1).unmount())
+    roots.pop()
+    localStorage.setItem('mjh_vitruvian_auto_v1', '1')
+    handToTrainer({ routineId: 'r1' })
+    await mount()
+    expect($('[data-solo-run]')).not.toBeNull()
+    expect($('[data-connect]')).toBeNull() // still connected (the kept link)
+    await tick(2600)
+    expect($('[data-auto]')).toBeNull()
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+  }, 60_000)
+
+  it('Solo with Auto off: nothing is armed, the big Start set is the way in', async () => {
+    autoOff()
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    useStore.getState().update(s => { s.routines = [{ id: 'r1', name: 'Pull day', ex: [{ id: '0861', sets: 2, reps: 3, vitruvian: { v: 1, mode: 'pump', kgPerCable: 6, reps: 3 } }] }] })
+    const landed = await connected()
+    await pickRoutine()
+    await tick(2600)
+    expect($('[data-auto]')).toBeNull()
+    expect($('[data-start]').hasAttribute('data-start-small')).toBe(false)
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([])
+  }, 60_000)
+
+  it('Group: nothing is armed while people are set up; Start training arms it for whoever is on now', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    const landed = await connected()
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await tick(2600)
+    expect($('[data-auto]')).toBeNull()
+    await click('[data-together-start]')
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-auto-who]').textContent).toBe('Me')
+    expect($('[data-start]').textContent).toBe('Start set for Me')
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 10, warmupReps: 3, kgPerCable: 5 }))])
+    expect(host.querySelector('[data-live] .vt-live-who').textContent).toBe('Me')
+  }, 60_000)
+
+  it('both sides, then switch (the default): Me left, Me right, then Guest 1; a set counts after the right; each side is logged with it', async () => {
+    autoOff()
+    await together()
+    expect($('[data-on-now]').textContent).toBe('On now: Me · Left')
+    expect($('[data-up-next]').textContent).toBe('Up next: Me · Right, 3 × 5 kg/cable, Old School')
+    expect($('[data-sides-order]').getAttribute('data-sides-order')).toBe('both')
+    expect($('[data-board-row="u1"]').textContent).toContain('On the machine · Left')
+    await liftASet(); await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Me · Right')
+    expect($('[data-up-next]').textContent).toBe('Up next: Guest 1 · Left, 3 × 5 kg/cable, Old School')
+    expect($('[data-board-row="u1"]').textContent).toContain('0 of 3')
+    expect(sessionSides()).toEqual(['L'])
+    await liftASet(); await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Guest 1 · Left')
+    expect($('[data-board-row="u1"]').textContent).toContain('1 of 3')
+    expect(sessionSides()).toEqual(['L', 'R'])
+    // Each side at that person's own weight.
+    expect($('[data-kg]').textContent).toBe('5')
+  }, 90_000)
+
+  it('alternate by side (the coach\'s setting): Me left, Guest 1 left, Me right; the board toggle changes it for the session', async () => {
+    autoOff()
+    useStore.getState().update(s => { s.vitSidesMode = 'alternate' })
+    try {
+      await together()
+      expect($('[data-sides-order]').getAttribute('data-sides-order')).toBe('alternate')
+      expect($('[data-up-next]').textContent).toBe('Up next: Guest 1 · Left, 3 × 5 kg/cable, Old School')
+      await liftASet(); await tick(50)
+      expect($('[data-on-now]').textContent).toBe('On now: Guest 1 · Left')
+      expect($('[data-up-next]').textContent).toBe('Up next: Me · Right, 3 × 5 kg/cable, Old School')
+      await click('[data-sides="both"]')
+      expect($('[data-sides-order]').getAttribute('data-sides-order')).toBe('both')
+      expect($('[data-up-next]').textContent).toBe('Up next: Guest 1 · Right, 3 × 5 kg/cable, Old School')
+      expect(useStore.getState().S.vitSidesMode).toBe('alternate') // the setting itself is the coach's
+    } finally { useStore.getState().update(s => { delete s.vitSidesMode }) }
+  }, 90_000)
+
+  it('the voice says whose side is up: "Me, left side" at the start, "Me, right side" after the left', async () => {
+    autoOff()
+    useStore.getState().update(s => { s.vitRepSounds = 'voice' })
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    try {
+      await together()
+      expect(said.mock.calls.map(c => c[0])).toContain('Me, left side')
+      said.mockClear()
+      await liftASet(); await tick(50)
+      const words = said.mock.calls.map(c => c[0])
+      // After the set's "Done" (which cuts off anything before it), queued behind it, so it is heard.
+      expect(words.indexOf('Me, right side')).toBeGreaterThan(words.lastIndexOf('Done'))
+      expect(words.lastIndexOf('Done')).toBeGreaterThanOrEqual(0)
+      expect(said.mock.calls.find(c => c[0] === 'Me, right side')[1].queue).toBe(true)
+    } finally { said.mockRestore(); useStore.getState().update(s => { s.vitRepSounds = 'tones' }) }
+  }, 90_000)
+
+  it('Solo, one-sided: Left side, then Right side, then the next set; the TV and the countdown say the side', async () => {
+    autoOff()
+    const tv = { status: vi.fn(async () => ({ supported: true, connected: true })), update: vi.fn(async () => {}), camera: vi.fn(async o => ({ on: !!o.on })), addListener: vi.fn(() => ({ remove: vi.fn() })) }
+    setTrainerTVPlugin(tv)
+    try {
+      localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+      useStore.getState().update(s => { s.routines = [lunge()] })
+      await connected()
+      await pickRoutine()
+      expect($('[data-side]').textContent).toBe('Left side')
+      expect(tv.update.mock.calls.at(-1)[0].who).toBe('Left')
+      await click('[data-start]')
+      expect($('[data-count-who]').textContent).toBe('Left')
+      await tick(3100)
+      await reps(3 + 3); await tick(50)
+      expect($('[data-solo-where]').textContent).toContain('Set 1 of 2')
+      expect($('[data-side]').textContent).toBe('Right side')
+      expect(sessionSides()).toEqual(['L'])
+      await liftASet(); await tick(50)
+      expect($('[data-solo-where]').textContent).toContain('Set 2 of 2')
+      expect($('[data-side]').textContent).toBe('Left side')
+      expect(sessionSides()).toEqual(['L', 'R'])
+      // Leaving finishes the session workout: the saved rows keep their sides.
+      for (const r of roots.splice(0)) await act(async () => r.unmount())
+      await tick(50)
+      const saved = useStore.getState().S.workouts.at(-1)
+      expect(saved.entries.flatMap(e => e.sets).map(x => [x.side, x.r, x.src])).toEqual([['L', 3, 'vitruvian'], ['R', 3, 'vitruvian']])
+    } finally { setTrainerTVPlugin(null) }
+  }, 90_000)
+
+  it('Solo with Auto: after the left side, "Lift to start" for the right with only the short gap', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    useStore.getState().update(s => { s.restSec = 90; s.routines = [lunge()] })
+    const landed = await connected()
+    await pickRoutine()
+    await liftASet(); await tick(50)
+    await tick(2600)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    expect($('[data-auto-who]').textContent).toBe('Right side')
+    const sent = landed.length
+    await grab()
+    expect(landed.slice(sent).filter(isProgram)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 5 }))])
+  }, 90_000)
+
+  it('a class\'s one-sided move (two slots, Side 1 then Side 2) keeps the class\'s order: Left for everyone, then Right; no Sides toggle (a known gap: "both" does not reorder it)', async () => {
+    autoOff()
+    const vit = { v: 1, mode: 'oldSchool', reps: 3, kgPerCable: 3 }
+    const ex = ['4421', '4421', '0873'].map(id => ({ id, reps: 3, sg: 'a', sgName: 'Kickback + crunch', sgCircuit: { mode: 'intervals', work: 50, rest: 15, rounds: 1 }, vitruvian: vit }))
+    useStore.getState().update(s => { s.routines = [{ id: 'v2', name: 'Vitruvian · Glutes + Core · 20 min · 1', ex }] })
+    await connected()
+    await click('[data-way="group"]')
+    await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Vitruvian · Glutes + Core')).click())
+    await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-add-guest]')
+    await click('[data-together-start]')
+    expect($('[data-on-now]').textContent).toBe('On now: Me · Left')
+    expect($('[data-up-next]').textContent).toMatch(/^Up next: Guest 1 · Left, 3 × /)
+    expect($('[data-sides-order]')).toBeNull()
+    await liftASet(); await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Guest 1 · Left')
+    await liftASet(); await tick(50)
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('A1 · Side 2')
+    expect($('[data-on-now]').textContent).toBe('On now: Me · Right')
+  }, 90_000)
+
+  it('a "per side" routine slot with no machine settings: one side is half its reps; a two-sided exercise has no sides', async () => {
+    autoOff()
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    useStore.getState().update(s => { s.routines = [
+      { id: 'r1', name: 'Rows', ex: [{ id: '0861', sets: 1, reps: 16, side: true }] },
+      { id: 'r2', name: 'Plain', ex: [{ id: '0861', sets: 1, reps: 10 }] },
+    ] })
+    await connected()
+    await pickRoutine('r1')
+    expect($('[data-side]').textContent).toBe('Left side')
+    const repsShown = [...host.querySelectorAll('.stp-w')].find(w => w.querySelector('.stp-l')?.textContent === 'Reps').querySelector('input')
+    expect(repsShown.value).toBe('8')
+    await act(async () => $('[data-solo-list]').click())
+    await tick(10)
+    useUI.setState({ sheets: [] })
+    await pickRoutine('r2')
+    expect($('[data-side]')).toBeNull()
+  }, 60_000)
+})
+
+describe('Up next: the card before each exercise, its rest, the TV and the words (owner, 2026-12-18)', () => {
+  const known = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 15, devices: { Vee_TEST1: { sets: 1, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu1': { sets: 1, lastAt: 1 } } }))
+  const reps = async n => { for (let r = 0; r < n; r++) for (const p of [0, 35, 70, 105, 140, 105, 70, 35, 0]) { box.pos = p; await tick(110) } }
+  // Two exercises: a pull with the app's cues, then a curl with the coach's own.
+  const routine = () => ({ id: 'r1', name: 'Pull day', ex: [
+    { id: '0861', sets: 2, reps: 3, restSec: 45, vitruvian: { v: 1, mode: 'tut', kgPerCable: 6, reps: 3 } },
+    { id: '1607', sets: 1, reps: 3, ownCues: ['Elbows pinned', 'Squeeze at the top'], vitruvian: { v: 1, mode: 'oldSchool', kgPerCable: 5, reps: 3 } },
+  ] })
+  async function pickRoutine(id = 'r1') {
+    await act(async () => $('[data-solo-pick] button').click())
+    const sh = useUI.getState().sheets.at(-1)
+    const el = document.createElement('div'); document.body.appendChild(el)
+    const r = createRoot(el); roots.push(r)
+    await act(async () => { r.render(sh.render(() => useUI.getState().closeSheet(sh.id))) })
+    await act(async () => el.querySelector(`[data-solo-routine="${id}"]`).click())
+    await tick(10)
+  }
+  async function solo() {
+    known()
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+    useStore.getState().update(s => { s.routines = [routine()] })
+    const landed = await connected()
+    await pickRoutine()
+    // The exercise steps load on first need (lib/i18n.js loadDetails).
+    await act(async () => { await vi.dynamicImportSettled() })
+    await tick(10)
+    return landed
+  }
+  const lift = async () => { await click('[data-start]'); await tick(3100); await reps(3 + 3); await tick(50) }
+  beforeEach(() => { useUI.setState({ sheets: [] }); useStore.getState().update(s => { delete s.vitSpeakUpNext; delete s.vitRepSounds }) })
+  afterEach(() => { setTrainerTVPlugin(null) })
+
+  it('Solo: the card before the first set, gone during it, back with the rest counting down in Quick\'s colours', async () => {
+    await solo()
+    const card = $('[data-upnext-card]')
+    expect(card).not.toBeNull()
+    expect(card.dataset.upnextCard).toBe('0861')
+    // The machine's mode on its own, the format on its own.
+    expect($('[data-upnext-mode]').textContent).toBe('TUT')
+    expect($('[data-upnext-setup]').dataset.upnextSetup).toBe('Vitruvian · TUT · 6 kg per cable')
+    expect($('[data-upnext-explain]').textContent).toBe('The slower the better.')
+    expect($('[data-upnext-plan]').textContent).toMatch(/^Straight sets · 2 × 3 · Rest 0:45 · About \d+ min$/)
+    expect($('[data-upnext-format]').textContent).toBe('All sets of one exercise, resting between sets.')
+    expect($('[data-upnext-cues]').dataset.upnextCues).toBe('steps')
+    expect(host.querySelectorAll('[data-upnext-cue]').length).toBeGreaterThanOrEqual(3)
+    expect($('[data-upnext-rest]')).toBeNull() // nothing to rest yet
+    await click('[data-start]')
+    expect($('[data-upnext-card]')).toBeNull() // the countdown: gone
+    await tick(3100)
+    expect($('[data-upnext-card]')).toBeNull()
+    await reps(3 + 3)
+    await tick(50)
+    // Set 1 done: set 2 of the same exercise is up, with its 45 s rest.
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('0861')
+    expect($('[data-upnext-rest]').dataset.upnextRest).toBe('rest')
+    expect($('[data-upnext-rest-time]').textContent).toMatch(/^0:4[45]$/)
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Rest')
+    await tick(45_000)
+    expect($('[data-upnext-rest]').dataset.upnextRest).toBe('up')
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Rest’s up')
+    await tick(16_000)
+    expect($('[data-upnext-rest]').dataset.upnextRest).toBe('over')
+    expect($('[data-upnext-rest-stage]').textContent).toBe('Too long')
+  }, 90_000)
+
+  it('a set started and stopped before a working rep: the old rest is gone, no stale red clock', async () => {
+    await solo()
+    await lift()
+    expect($('[data-upnext-rest]')).not.toBeNull()
+    await click('[data-start]')
+    await tick(3100)
+    await click('[data-stop]')
+    await tick(50)
+    await tick(120_000)
+    expect($('[data-upnext-card]')).not.toBeNull()
+    expect($('[data-upnext-rest]')).toBeNull()
+  }, 90_000)
+
+  it('the coach\'s own cues win over the app\'s', async () => {
+    await solo()
+    await lift()
+    await lift()
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('1607')
+    expect($('[data-upnext-cues]').dataset.upnextCues).toBe('own')
+    expect([...host.querySelectorAll('[data-upnext-cue]')].map(x => x.textContent)).toEqual(['Elbows pinned', 'Squeeze at the top'])
+    expect($('[data-upnext-setup]').dataset.upnextSetup).toBe('Vitruvian · Old School · 5 kg per cable')
+  }, 90_000)
+
+  it('the TV gets the card between sets, nothing of it during a set', async () => {
+    const tv = { status: vi.fn(async () => ({ supported: true, connected: true })), update: vi.fn(async () => {}), camera: vi.fn(async o => ({ on: !!o.on })), addListener: vi.fn(() => ({ remove: vi.fn() })) }
+    setTrainerTVPlugin(tv)
+    await solo()
+    const last = () => tv.update.mock.calls.at(-1)[0]
+    expect(last().upNext).toMatchObject({ setup: 'Vitruvian · TUT · 6 kg per cable', explain: 'The slower the better.', format: 'All sets of one exercise, resting between sets.' })
+    expect(last().upNext.name).toBeTruthy()
+    expect(last().upNext.cues.length).toBeGreaterThanOrEqual(3)
+    // The app's own still, as a path in the app's files (the TV checks it again).
+    expect(last().upNext.image).toMatch(/^(exercise-media\/still\/[A-Za-z0-9_-]+\.webp)?$/)
+    await click('[data-start]')
+    await tick(3100)
+    expect(last().upNext).toBeNull()
+    await reps(3 + 3)
+    await tick(50)
+    expect(last().upNext).not.toBeNull()
+    // The rest in the count's place, in its colour.
+    expect(last().big).toMatch(/^0:4[45]$/)
+    expect(last().line).toBe('Rest')
+    expect(last().color).toBe('#30d158')
+  }, 90_000)
+
+  it('said once per exercise with Voice, queued behind what is being said; cut when the set starts', async () => {
+    useStore.getState().update(s => { s.vitRepSounds = 'voice' })
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    const hushed = vi.spyOn(speech, 'hush')
+    try {
+      await solo()
+      await tick(800)
+      const intro = said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))
+      expect(intro).toHaveLength(1)
+      // Brief: name, mode, sets and rest; the first cue only with voice cues on (on with Voice).
+      expect(intro[0][0]).toMatch(/^Next: .+\. TUT, 2 sets of 3, 45 seconds rest\. [^.]+\.$/)
+      expect(intro[0][1].queue).toBe(true)
+      hushed.mockClear()
+      await click('[data-start]')
+      expect(hushed).toHaveBeenCalled()
+      await tick(3100)
+      await reps(3 + 3)
+      await tick(900)
+      // Set 2 of the same exercise: not said again.
+      expect(said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))).toHaveLength(1)
+      // Switched off: nothing.
+      useStore.getState().update(s => { s.vitSpeakUpNext = false })
+      await lift()
+      await tick(900)
+      expect(said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))).toHaveLength(1)
+    } finally { said.mockRestore(); hushed.mockRestore() }
+  }, 90_000)
+
+  it('the voice cues off: the intro says no cue', async () => {
+    useStore.getState().update(s => { s.vitRepSounds = 'voice'; s.vitCoachCues = 'off' })
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    try {
+      await solo()
+      await tick(800)
+      const intro = said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))
+      expect(intro).toHaveLength(1)
+      expect(intro[0][0]).toMatch(/^Next: [^.]+\. TUT, 2 sets of 3, 45 seconds rest\.$/)
+    } finally { said.mockRestore(); useStore.getState().update(s => { delete s.vitCoachCues }) }
+  }, 30_000)
+
+  it('Group: a class shows the card on the lift view; the class list shows none, sends none to the TV and says nothing', async () => {
+    const tv = { status: vi.fn(async () => ({ supported: true, connected: true })), update: vi.fn(async () => {}), camera: vi.fn(async o => ({ on: !!o.on })), addListener: vi.fn(() => ({ remove: vi.fn() })) }
+    setTrainerTVPlugin(tv)
+    useStore.getState().update(s => { s.vitRepSounds = 'voice' })
+    const speech = await import('../lib/speech.js')
+    const said = vi.spyOn(speech, 'speak').mockImplementation(async () => {})
+    try {
+      known()
+      localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+      const vit = (mode, reps, kg) => ({ v: 1, mode, reps, kgPerCable: kg })
+      const ss = [['6544', vit('oldSchool', 3, 7.5)], ['6552', vit('tut', 4, 6)]].map(([id, v]) => ({ id, reps: v.reps, sg: 'a', sgName: 'Squat · hinge', sgCircuit: { mode: 'circuit', rounds: 2 }, sgRest: 40, vitruvian: v }))
+      useStore.getState().update(s => { s.routines = [{ id: 'v1', name: 'Vitruvian · Lower · 20 min · 1', ex: ss }] })
+      await connected()
+      await click('[data-way="group"]')
+      expect($('[data-upnext-card]')).toBeNull()
+      await act(async () => [...host.querySelectorAll('button, [role=button]')].find(b => b.textContent.includes('Vitruvian · Lower · 20 min · 1')).click())
+      await tick(10)
+      expect($('[data-upnext-card]')).not.toBeNull()
+      expect(tv.update.mock.calls.at(-1)[0].upNext).not.toBeNull()
+      await tick(800)
+      // A superset's first set is said as the part, with its first exercise.
+      const intro = said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))
+      expect(intro).toHaveLength(1)
+      expect(intro[0][0]).toMatch(/^Next: superset A, 2 rounds\. First: [^.]+\.( [^.]+\.)?$/)
+      // A2 (the superset's second exercise): said as the exercise, not as the part again.
+      await click('[data-next-circuit]')
+      await tick(800)
+      const again = said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))
+      expect(again).toHaveLength(2)
+      expect(again[1][0]).toMatch(/^Next: [^.]+\. TUT, /)
+      await click('[data-class-list]')
+      await tick(900)
+      expect($('[data-upnext-card]')).toBeNull()
+      expect(tv.update.mock.calls.at(-1)[0].upNext).toBeNull()
+      // Never said for the list.
+      expect(said.mock.calls.filter(c => String(c[0]).startsWith('Next: '))).toHaveLength(2)
+    } finally { said.mockRestore() }
+  }, 30_000)
+
+  it('Solo, a shelf workout (a machine superset): the card, with the superset explained', async () => {
+    known()
+    localStorage.setItem('mjh_vitruvian_way_v1', 'solo')
+    localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+    const vit = (mode, reps, kg) => ({ v: 1, mode, reps, kgPerCable: kg })
+    const ss = [['6544', vit('oldSchool', 3, 7.5)], ['6552', vit('pump', 4, 6)]].map(([id, v]) => ({ id, reps: v.reps, sg: 'a', sgName: 'Squat · hinge', sgCircuit: { mode: 'circuit', rounds: 2 }, sgRest: 40, vitruvian: v }))
+    useStore.getState().update(s => { s.routines = [{ id: 'v1', name: 'Vitruvian · Lower · 20 min · 1', ex: ss }, routine()] })
+    await connected()
+    await click('[data-way="solo"]')
+    await act(async () => $('[data-solo-pick] button').click())
+    const sh = useUI.getState().sheets.at(-1)
+    const el = document.createElement('div'); document.body.appendChild(el)
+    const r = createRoot(el); roots.push(r)
+    await act(async () => { r.render(sh.render(() => useUI.getState().closeSheet(sh.id))) })
+    await act(async () => el.querySelector('[data-solo-filter="vitruvian"]').click())
+    await act(async () => el.querySelector('[data-solo-routine="v1"]').click())
+    await tick(10)
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('6544')
+    expect($('[data-upnext-mode]').textContent).toBe('Old School')
+    expect($('[data-upnext-explain]').textContent).toBe('Like a barbell. The same weight up and down.')
+    expect($('[data-upnext-format]').textContent).toBe('Two exercises back to back, then rest. Repeat for 2 rounds.')
+    await lift()
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('6552')
+    expect($('[data-upnext-explain]').textContent).toBe('The faster the better.')
+  }, 60_000)
+
+  it('the settings: "Say the count" at the top by default, at the bottom by choice; none with rep sounds off', async () => {
+    useStore.getState().update(s => { s.vitRepSounds = 'voice'; delete s.vitCountAt })
+    await solo()
+    await openSettings()
+    const on = () => $('[data-count-at] button[aria-pressed="true"]').textContent
+    expect(on()).toBe('At the top')
+    await act(async () => [...$('[data-count-at]').querySelectorAll('button')].find(b => b.textContent === 'At the bottom').click())
+    await tick(10)
+    expect(useStore.getState().S.vitCountAt).toBe('bottom')
+    expect(on()).toBe('At the bottom')
+    useStore.getState().update(s => { s.vitRepSounds = 'off' })
+    await tick(10)
+    expect($('[data-count-at]')).toBeNull()
+  }, 30_000)
+
+  it('the settings: "Say what is next" follows Voice until set', async () => {
+    useStore.getState().update(s => { s.vitRepSounds = 'voice'; delete s.vitSpeakUpNext })
+    await solo()
+    await openSettings()
+    const on = () => $('[data-speak-up-next] button[aria-pressed="true"]').textContent
+    expect(on()).toBe('On')
+    await act(async () => [...$('[data-speak-up-next]').querySelectorAll('button')].find(b => b.textContent === 'Off').click())
+    await tick(10)
+    expect(useStore.getState().S.vitSpeakUpNext).toBe(false)
+    expect(on()).toBe('Off')
+  }, 30_000)
 })

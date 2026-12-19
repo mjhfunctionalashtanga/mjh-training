@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client'
 import { useStore } from '../store/useStore.js'
 import { startFlow } from '../sheets.jsx'
 import { startPickerSheet } from '../components/StartSheets.jsx'
+import { useUI } from '../store/useUI.js'
 import Home from './Home.jsx'
 
 const nav = vi.fn()
@@ -51,11 +52,14 @@ describe('Home — the way to the Start screen when a plan already owns today', 
     expect(door()).toBeTruthy()
   })
 
-  it('opens the start picker (#930) without starting anything', () => {
+  it('opens Choose a workout (#930) without starting anything', () => {
     setS(); mount()
+    const open = vi.spyOn(useUI.getState(), 'openSheet')
     act(() => { door().dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-    expect(startPickerSheet).toHaveBeenCalled()
+    expect(open).toHaveBeenCalled()
+    expect(startPickerSheet).not.toHaveBeenCalled()
     expect(startFlow).not.toHaveBeenCalled()
+    open.mockRestore()
   })
 
   it('is still there on a rest day, where freestyle is the only thing left to start', () => {

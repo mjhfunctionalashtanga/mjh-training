@@ -1,5 +1,4 @@
-import { favRoutinesFirst, isFavRoutine } from '../lib/routine-favs.js'
-import Icon from './Icon.jsx'
+import { favRoutinesFirst } from '../lib/routine-favs.js'
 import { useMemo } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -15,21 +14,31 @@ import { speedUnitOf } from '../lib/speed.js'
 import { glyphOf } from '../lib/glyphs.js'
 import { leftoversBefore } from '../lib/leftovers.js'
 import { Button, Row } from './ui.jsx'
+import { RoutineFinder, useCatalogue } from './RoutineFinder.jsx'
+import { ownOnly } from '../lib/routine-finder.js'
+import { memberNames } from '../lib/coach-roster.js'
+import { useAppMode } from './app-mode.js'
+import { openPreview } from './CoachHome.jsx'
 import MiniBodyMap from './MiniBodyMap.jsx'
 
 const ui = () => useUI.getState()
+// The same gate as App.jsx's /vitruvian route and Home's entry (views/Home.jsx): the flag and Bluetooth.
+const vitruvianHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
+  ((typeof navigator !== 'undefined' && !!navigator.bluetooth) || (import.meta.env.VITE_MOBILE === '1' && globalThis.Capacitor?.getPlatform?.() === 'ios'))
 const S = () => useStore.getState().S
 
 // Settings → Workout → "Preview before starting" (#976): a planned session opens on what it
 // holds, with Start at its foot, instead of starting on the tap. Off (the default) starts at once,
 // the way it always did. Every start of a planned session goes through here.
-export function startOrPreview(routineIds) {
+// `preview: false`: the caller showed its own preview already (MJH Training fork: RoutinePreview's
+// Start); the exercises you did not get to are still offered first.
+export function startOrPreview(routineIds, { preview = true } = {}) {
   const ids = [].concat(routineIds || [])
   // #985: the last session ended before its routine did. Asked once per such session, then the
   // answer is remembered (S.leftoverSeen) and Start goes back to one tap.
   const left = ids.length ? leftoversBefore(S(), todayISO(), ids) : null
-  if (left) return askLeftovers(left, ids)
-  if (S().previewStart === true && ids.length) { previewSheet(ids); return }
+  if (left) return askLeftovers(left, ids, preview)
+  if (preview && S().previewStart === true && ids.length) { previewSheet(ids); return }
   startFlow(ids)
 }
 
@@ -40,14 +49,14 @@ export function startWithLeftovers(left, ids = []) {
   answered(left)
   startFlow(ids, { lead: left })
 }
-function askLeftovers(left, ids) {
+function askLeftovers(left, ids, preview = true) {
   const n = left.ex.length
   menuSheet({
     title: tn('You didn’t get to {0} exercise last time', 'You didn’t get to {0} exercises last time', n),
     subtitle: leftFrom(left),
     items: [
       { icon: 'play', label: tn('Start with the {0} exercise you didn’t get to', 'Start with the {0} exercises you didn’t get to', n), sub: t('Then today’s plan, as usual'), onClick: () => startWithLeftovers(left, ids) },
-      { icon: 'skipForward', label: t('Just today’s plan'), sub: t('Let them go. No one’s counting.'), onClick: () => { answered(left); startOrPreview(ids) } },
+      { icon: 'skipForward', label: t('Just today’s plan'), sub: t('Let them go. No one’s counting.'), onClick: () => { answered(left); startOrPreview(ids, { preview }) } },
     ],
   })
 }
@@ -59,11 +68,18 @@ function askLeftovers(left, ids) {
 // none), and a freestyle session last. One tap starts it, or opens its preview.
 function StartPicker({ close }) {
   const st = useStore(s => s.S)
+  // MJH Training fork (owner, 2026-12-17): the other routines through the routine finder (search,
+  // chips, groups), a tap opening the routine's preview with Start at its foot. Training mode (and
+  // anyone who does not coach): your own only, no member's routines and no classes.
+  const [mode, , coaches] = useAppMode()
   const today = todayISO()
   const sessions = daySessionsStatus(st, today).filter(x => x.routines.length)
   const planned = new Set(sessions.flatMap(x => x.ids))
   // Starred routines first (lib/routine-favs.js, #327), each half in Plan's order.
-  const others = favRoutinesFirst((st.routines || []).filter(r => !planned.has(r.id)))
+  const others = useMemo(() => favRoutinesFirst((st.routines || []).filter(r => !planned.has(r.id))), [st.routines, [...planned].join('|')])
+  const all = useCatalogue(others, { coach: coaches, people: memberNames(st.coachPeople) })
+  const items = mode === 'coach' ? all : ownOnly(all)
+  const vitruvian = vitruvianHere()
   const go = ids => { close(); startOrPreview(ids) }
   const nameOf = s => deriveSessionName(s.routines.map(r => r.name))
   const firstOpen = sessions.find(x => !x.done)
@@ -88,13 +104,11 @@ function StartPicker({ close }) {
           onClick={() => go(s.ids)} />)}
       </div>
     </>}
-    {others.length > 0 && <>
+    {items.length > 0 && <div data-start-finder style={{ marginBottom: 14 }}>
       <h4 className="sec">{sessions.length ? t('Other routines') : t('Your routines')}</h4>
-      <div className="list menu-list" style={{ marginBottom: 14 }}>
-        {others.map(r => <Row key={r.id} icon={glyphOf(r.emoji)} title={isFavRoutine(r) ? <><Icon name="starFill" className="fav-star" />{r.name}</> : r.name} subtitle={exCount((r.ex || []).length)}
-          accessory="chevron" onClick={() => go([r.id])} />)}
-      </div>
-    </>}
+      <RoutineFinder items={items} collections={mode === 'coach'} barFrom={8} attr="start-routine"
+        onOpen={it => openPreview(it.rt, { vitruvian })} />
+    </div>}
     <div className="list menu-list" style={{ marginBottom: 14 }}>
       <Row icon="shuffle" title={t('Freestyle workout (pick as you go)')} accessory="chevron" onClick={() => { close(); startFlow([]) }} />
     </div>

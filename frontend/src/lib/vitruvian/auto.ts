@@ -4,7 +4,8 @@
 // down, then "Lift to start": the next set is sent only once the app sees the handles picked up
 // (grab.ts). Pure: the chain as a reducer, and where each step's rest comes from.
 //
-//   off      nothing armed. The first set of a run is still a Start tap; any set that ends
+//   off      nothing armed. The first set of a run is still a Start tap (Quick: "Lift to start",
+//            armed once by 'lift-to-start', owner 2026-12-17); any set that ends
 //            normally (delivered, reason 'complete') with a next step starts the chain again.
 //   resting  the plan's rest, on a wall clock (`endsAt`), then `waiting` (or `tap`).
 //   tap      the next turn is someone else (training together): their name shows, and only a
@@ -39,6 +40,8 @@ export type AutoEvent =
   | { type: 'arm' }
   | { type: 'grab' }
   | { type: 'cancel' }
+  /** Quick's first set (owner, 2026-12-17): "Lift to start" with no set before it, once. */
+  | { type: 'lift-to-start', at: number }
 
 /**
  * The shortest wait between a set's end and "Lift to start", whatever the plan's rest: the release
@@ -75,6 +78,9 @@ export function autoStep(s: AutoState, ev: AutoEvent): AutoState {
       return s.phase === 'tap' ? { phase: 'waiting', who: s.who ?? null } : s
     case 'grab':
       return s.phase === 'waiting' ? AUTO_OFF : s
+    // Only from nothing armed; the same short gap as after a set, so the handles settle first.
+    case 'lift-to-start':
+      return s.phase === 'off' ? { phase: 'resting', endsAt: ev.at + AUTO_MIN_GAP_MS, then: 'wait', who: null } : s
     default: return s
   }
 }

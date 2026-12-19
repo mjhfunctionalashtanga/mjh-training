@@ -29,7 +29,8 @@ import { exerciseNameText } from '../lib/format.js'
 import { exOr } from '../lib/exercises.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { Button, Stepper } from './ui.jsx'
-import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RepCounter, StopButton, alarmText, fmtKg } from './VitruvianMachine.jsx'
+import { useVitruvianPass, useVitruvianSafety, SafetyNotes, useVitruvianMachine, RepCounter, StopButton, alarmText, fmtKg, CoachFlash } from './VitruvianMachine.jsx'
+import { tempoOf } from '../lib/tempo.js'
 import { cleanVitruvianSettings, settingsOfResult, TRAINER_MODES, KG_STEP, LIVE_STEP_KG, ECHO_ECC_MAX, ECHO_ECC_WARN_ABOVE, ECHO_ECC_DEFAULT, unitOf, unitToKg, fmtWeight, floorToUnit, stepWeight, atCap, liveStep, liveAtCap, LIVE_STEP_IN, MIN_IN } from '../lib/vitruvian/control.ts'
 
 const MODE_NAMES = { oldSchool: 'Old School', pump: 'Pump', tut: 'TUT', eccentricOnly: 'Eccentric', echo: 'Echo' }
@@ -183,6 +184,8 @@ function MachineDock({ pass, onFill }) {
       choice: { ...choice, kgPerCable: choice.kgPerCable ?? 0 },
       onArmed: () => { pendingRef.current = { spot } },
       unit,
+      // Coaching cues: the slot's own switch (`vitruvian.cues`) and the exercise's tempo (or the set's).
+      coach: { cues: slot.settings.cues ?? null, tempo: (() => { const e = active?.entries?.[slot.idx]; return e ? tempoOf(e.target, slot.i >= 0 ? e.sets?.[slot.i] : null) : null })() },
     })
   }
 
@@ -243,6 +246,7 @@ function MachineDock({ pass, onFill }) {
 
     {running ? <div className="vwp-live" data-vit-live>
       <RepCounter count={count} warmupTarget={machine.warmupTarget} numAttr="data-vit-reps" />
+      {running && <CoachFlash flash={machine.coachFlash} />}
       {loadedKg !== null && <div className="vt-kg">
         <button className="vt-kg-b" onClick={() => machine.changeLive(liveStep(loadedKg, -1, unit, cap, LIVE_STEP_KG))} disabled={!inWarmup || loadedKg <= unitToKg(MIN_IN[unit], unit) + 1e-6} aria-label={t('Less weight')}>−</button>
         <div className="vt-kg-v"><b data-vit-live-kg>{W(loadedKg)}</b><span className="sub">{perCable}</span></div>

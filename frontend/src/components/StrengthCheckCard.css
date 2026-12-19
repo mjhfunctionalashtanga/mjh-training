@@ -1,0 +1,41 @@
+/* The Strength check card (components/StrengthCheckCard.jsx), in Progress's look: the left side in the
+   accent, the right in teal, both cables in the accent; hairline grids, numbers in text ink. */
+.sc{display:flex;flex-direction:column;gap:8px}
+.sc .pg-card-h{margin-bottom:0}
+.sc-move{border-top:var(--hair) solid var(--sep);padding-top:10px;margin-top:2px}
+.sc-move-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.sc-move-n{font-weight:600;font-size:var(--fs-subhead);overflow-wrap:anywhere}
+.sc-table{display:grid;gap:2px;font-size:var(--fs-footnote)}
+.sc-tr{display:grid;grid-template-columns:minmax(64px,1.1fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.9fr);gap:6px;align-items:baseline}
+.sc-th{color:var(--label-2);font-size:var(--fs-caption)}
+.sc-side{color:var(--label-2)}
+.sc-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc-num b{font-size:var(--fs-body);font-weight:650}
+.sc-num .pg-delta{display:flex;width:max-content;margin:2px 0 0;padding:0 6px 0 4px;font-size:var(--fs-caption2)}
+.sc-lr{display:flex;align-items:center;gap:6px;font-size:var(--fs-footnote);color:var(--label-2);margin:8px 0 0;line-height:var(--lh-small)}
+.sc-lr.flag{color:var(--label)}
+.sc-lr .icn{color:var(--orange);flex:none}
+.sc-note{font-size:var(--fs-caption);color:var(--label-2);margin:4px 0 0;line-height:var(--lh-small)}
+.sc-honest{font-size:var(--fs-caption);color:var(--label-3);margin:6px 0 2px;line-height:var(--lh-small)}
+.sc-curve{margin:8px 0 0}
+.sc-curve svg{display:block;width:100%;height:110px;background:var(--surface-2);border-radius:8px}
+.sc-grid{stroke:var(--sep);stroke-width:1;vector-effect:non-scaling-stroke}
+.sc-line{stroke-width:2.25;stroke-linejoin:round;stroke-linecap:round}
+.sc-line.sc-L,.sc-line.sc-both{stroke:var(--acc)}
+.sc-line.sc-R{stroke:var(--teal)}
+.sc-axis{display:flex;justify-content:space-between;font-size:var(--fs-caption2);color:var(--label-3);margin-top:3px}
+.sc-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--fs-caption);color:var(--label-2);margin-top:4px;font-variant-numeric:tabular-nums}
+.sc-legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-inline-end:6px;vertical-align:middle}
+.sc-legend i.sc-L,.sc-legend i.sc-both{background:var(--acc)}
+.sc-legend i.sc-R{background:var(--teal)}
+.sc-hist{border-top:var(--hair) solid var(--sep);padding-top:10px}
+.sc-hist h4{margin:0 0 6px;font-size:var(--fs-footnote);font-weight:600}
+.sc-hist-s{overflow-x:auto}
+.sc-hist table{border-collapse:collapse;font-size:var(--fs-caption);font-variant-numeric:tabular-nums;min-width:100%}
+.sc-hist th,.sc-hist td{padding:4px 8px 4px 0;text-align:start;white-space:nowrap;font-weight:400}
+.sc-hist thead th{color:var(--label-2)}
+.sc-hist tbody th{color:var(--label-2);max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.sc .btn{align-self:flex-start;margin-top:4px}
+.sc-suggest{display:flex;flex-direction:column;gap:10px}
+.sc-suggest p{margin:0;color:var(--label-2);font-size:var(--fs-subhead);line-height:var(--lh-small)}
+.sc-suggest-a{display:flex;gap:8px;flex-wrap:wrap}

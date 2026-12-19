@@ -15,12 +15,12 @@ const { default: TogetherJoin } = await import('./TogetherJoin.jsx')
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let host, root
-async function mount(code, props = {}, base = 'together') {
+async function mount(code, props = {}, base = 'together', query = '') {
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
   await act(async () => {
-    root.render(<MemoryRouter initialEntries={[`/${base}/${code}`]}><Routes>
+    root.render(<MemoryRouter initialEntries={[`/${base}/${code}${query}`]}><Routes>
       <Route path="/together/:code" element={<TogetherJoin {...props} />} />
       <Route path="/partner/:code" element={<TogetherJoin defaultWhere="studio" {...props} />} />
     </Routes></MemoryRouter>)
@@ -110,6 +110,28 @@ describe('joining a live session from home', () => {
     expect(host.querySelector('[data-declined]').textContent).toBe('Michael said not now.')
     await click('[data-ask-again]')
     expect(bodies().at(-1)).toEqual(['/api/together/join', { code: 'ABC234', confirm: true, where: 'studio' }])
+  })
+
+  it('the trainer\'s join QR (?where=studio, owner 2026-12-18): "here in the studio" picked; then it waits for the host to let them in', async () => {
+    const SID = 'ts_AAAAAAAAAAAAAAAA'
+    let held = null
+    api.mockImplementation(async (p, o) => {
+      if (p === '/api/together/join') return JSON.parse(o.body).confirm ? { ok: true, joined: false, waiting: true, where: 'studio', id: SID, host: 'Michael' } : { ok: true, joined: false, host: 'Michael' }
+      if (p.startsWith(`/api/together/sessions/${SID}`)) {
+        if (p.includes('since=')) return new Promise(res => { held = res })
+        return { id: SID, rev: 1, role: 'waiting', where: 'studio', host: 'Michael', people: [], order: [], live: {}, board: [] }
+      }
+      throw new Error('unexpected ' + p)
+    })
+    await mount('ABC234', { canTrain: false }, 'together', '?where=studio')
+    expect(host.querySelector('[data-join-where]').dataset.joinWhere).toBe('studio')
+    await click('[data-join]')
+    expect(bodies()[1]).toEqual(['/api/together/join', { code: 'ABC234', confirm: true, where: 'studio' }])
+    expect(host.querySelector('[data-waiting="studio"]').textContent).toBe('Waiting for Michael to let you in.')
+    await settle()
+    await act(async () => { held({ id: SID, rev: 2, role: 'studio', you: null, host: 'Michael', people: [], order: [], live: {}, board: [] }) })
+    await settle()
+    expect(host.querySelector('[data-joined="studio"]')).not.toBeNull()
   })
 
   it('the old partner link (#/partner/<code>) is the same join, with "here in the studio" picked', async () => {

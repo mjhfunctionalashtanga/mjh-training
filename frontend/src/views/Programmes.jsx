@@ -19,7 +19,7 @@ import { REST } from '../lib/rotation.js'
 import { starterProgrammeOptions, buildStarterProgramme } from '../lib/starter.js'
 import { exView, viewTarget, exUnitOf } from '../lib/ex-unit.js'
 import {
-  programmesOf, programmeById, programmeStatus, newProgramme, saveProgramme, deleteProgramme, resizeWeeks,
+  programmesOf, isStepProgramme, programmeById, programmeStatus, newProgramme, saveProgramme, deleteProgramme, resizeWeeks,
   stepWeek, cleanWeek, currentSchedule, startProgramme, pauseProgramme, resumeProgramme, endProgramme,
   repeatProgramme, programmeRoutineIds, pctWeight, rpeAs, cleanPct, programmeChip, MAX_WEEKS, REPEAT_BUMP,
 } from '../lib/programmes.js'
@@ -109,7 +109,8 @@ export default function Programmes() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
-  const list = programmesOf(S)
+  // Programs of steps (lib/step-programs.ts) live on Plan, with their versions; this list is the blocks of weeks.
+  const list = programmesOf(S).filter(p => !isStepProgramme(p))
   const runningId = programmeStatus(S)?.programme.id
 
   const create = () => {

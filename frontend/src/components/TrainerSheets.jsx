@@ -11,7 +11,7 @@ import { renderQrToCanvas } from '../lib/qr.js'
 import { assignRoutine, assignProgramme, assignOutcome, assignResult, commentOn, getOverview, makeCode, makeGymCode, sendOps, trainerError, weekdayName, exName, getGymDoor, setGymDoor, removeGymDoor } from '../lib/trainer-api.js'
 import { confirmSheet } from '../sheets.jsx'
 import { forgetDoors } from '../lib/door-codes.js'
-import { programmesOf, programmeRoutineIds } from '../lib/programmes.js'
+import { programmesOf, programmeRoutineIds, isStepProgramme } from '../lib/programmes.js'
 import { MEASUREMENT_FIELDS } from '../lib/measurements.js'
 import { CATALOGUE, searchExercises } from '../lib/exercises.js'
 import { Section, Row, SelectRow, Button, TextArea, TextField, NumberField, SearchField } from './ui.jsx'
@@ -185,7 +185,7 @@ export function AssignSheet({ members, close, done }) {
 export function SendProgrammeSheet({ members: given, programmeId, close, done }) {
   const toast = useUI(s => s.toast)
   const S = useStore(s => s.S)
-  const programmes = programmesOf(S).filter(p => programmeRoutineIds(S, p).length)
+  const programmes = programmesOf(S).filter(p => !isStepProgramme(p) && programmeRoutineIds(S, p).length)
   const [pid, setPid] = useState(programmeId ?? programmes[0]?.id ?? null)
   const [loaded, setLoaded] = useState(null)
   const [who, setWho] = useState('')

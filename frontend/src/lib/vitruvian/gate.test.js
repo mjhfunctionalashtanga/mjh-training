@@ -163,7 +163,7 @@ describe('Vitruvian gate', () => {
   })
 
   it('the join screen, the rotation helper and the together components import nothing from the folder', () => {
-    for (const f of ['lib/machine-rotation.ts', 'components/VitruvianTogether.jsx', 'lib/together.ts', 'lib/together-clock.ts', 'components/TogetherSession.jsx', 'views/TogetherJoin.jsx']) {
+    for (const f of ['lib/machine-rotation.ts', 'components/VitruvianTogether.jsx', 'lib/together.ts', 'lib/together-clock.ts', 'components/TogetherSession.jsx', 'components/TogetherHeart.jsx', 'views/TogetherJoin.jsx']) {
       const src = readFileSync(join(SRC, f), 'utf8')
       expect(specsOf(src).filter(s => /vitruvian\//i.test(s)), f).toEqual([])
       expect(src, f).not.toMatch(SET_STARTERS)

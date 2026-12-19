@@ -150,3 +150,19 @@ export const buildStarterProgramme = (id, name, now = Date.now()) => {
   for (const { day, routineId } of plan.schedule) (days[day] = days[day] || []).push(routineId)
   return { routines: plan.routines, programme: { id: uid(), name, at: now, src: id, days, weeks: JSON.parse(JSON.stringify(def.weeks)) } }
 }
+
+// The app's own routines, as a library to pick from (MJH Training fork, Build a plan's "All
+// routines", owner 2026-12-18): every starter plan's routines once by name, with stable ids
+// ("builtin-<plan>-<key>") so a pick survives a re-render; copied in with fresh ids when used.
+export const libraryRoutines = () => {
+  const seen = new Set()
+  const out = []
+  for (const [pid, plan] of Object.entries(PLANS)) {
+    for (const [key, name, emoji, list] of plan.routines) {
+      if (seen.has(name)) continue
+      seen.add(name)
+      out.push({ id: `builtin-${pid}-${key}`, name, emoji, ex: list.map(starterEntry), builtin: true })
+    }
+  }
+  return out
+}

@@ -209,6 +209,80 @@ test('connect, share, read, assign, suggest, comment, undo, lead, disconnect: 40
   assert.equal((await call('u_tim', 'GET', '/api/trainer/member?id=u_lea')).status, 404);
 });
 
+// "Send this week to their app" tapped twice (MJH Training fork, Coach mode): the second time writes
+// nothing, adds no Undo entry and no second suggestion; a changed routine goes through again.
+test('assign sent again unchanged: nothing written, no second notice or suggestion', async t => {
+  const h = await start(t);
+  const { call } = h;
+  await connected(h, { metrics: 'view', plans: 'apply' });
+  const first = (await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm1', day: 4 })).body;
+  assert.deepEqual(first.results.map(r => r.outcome), ['applied']);
+  const S1 = h.state('u_lea');
+  const undos1 = (await call('u_lea', 'GET', '/api/sharing/inbox')).body.undo.length;
+  const again = (await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm1', day: 4 })).body;
+  assert.deepEqual(again.results.map(r => r.outcome), ['unchanged']);
+  assert.deepEqual([again.applied, again.unchanged], [0, 1]);
+  const S2 = h.state('u_lea');
+  assert.equal(S2._rev, S1._rev);
+  assert.equal(S2.routines.filter(r => r.origin?.sourceId === 'm1').length, 1);
+  assert.deepEqual(S2.week['4'], S1.week['4']);
+  assert.equal((await call('u_lea', 'GET', '/api/sharing/inbox')).body.undo.length, undos1);
+  // The same routine on another weekday is a change: it goes onto that day, still one copy.
+  const fri = (await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm1', day: 5 })).body;
+  assert.deepEqual(fri.results.map(r => r.outcome), ['applied']);
+  // The coach changed the routine: it goes through again and replaces the copy.
+  const M = h.state('u_marco');
+  M.routines[0] = { ...M.routines[0], ex: [...M.routines[0].ex, { id: 'deadlift' }], _ts: Date.now() + 1000 };
+  fs.writeFileSync(path.join(h.dataDir, 'state-u_marco.json'), JSON.stringify(M));
+  const changed = (await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm1', day: 4 })).body;
+  assert.deepEqual(changed.results.map(r => r.outcome), ['applied']);
+  const S3 = h.state('u_lea');
+  const copies = S3.routines.filter(r => r.origin?.sourceId === 'm1');
+  assert.equal(copies.length, 1);
+  assert.ok(copies[0].ex.some(e => e.id === 'deadlift'));
+  // With a message it is always sent (the message is the news).
+  const note = (await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm1', day: 4, message: 'Same as last week' })).body;
+  assert.deepEqual(note.results.map(r => r.outcome), ['applied']);
+});
+
+test('assign with replace: another routine on that weekday takes the place of this trainer\'s old copy, the member\'s own stay', async t => {
+  const h = await start(t, {}, { week: { 4: ['r1'] } });
+  const { call } = h;
+  await connected(h, { metrics: 'view', plans: 'apply' });
+  const M = h.state('u_marco');
+  M.routines.push({ id: 'm2', name: 'Upper', ex: [{ id: 'bench' }] });
+  fs.writeFileSync(path.join(h.dataDir, 'state-u_marco.json'), JSON.stringify(M));
+  await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm1', day: 4, replace: true });
+  const a = h.state('u_lea').routines.find(r => r.origin?.sourceId === 'm1').id;
+  assert.deepEqual(h.state('u_lea').week['4'], ['r1', a]);
+  const r = (await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm2', day: 4, replace: true })).body;
+  assert.deepEqual(r.results.map(x => x.outcome), ['applied']);
+  const S = h.state('u_lea');
+  const b = S.routines.find(r_ => r_.origin?.sourceId === 'm2').id;
+  assert.deepEqual(S.week['4'], ['r1', b]);                  // her own Push A stays, the old copy is off the day
+  assert.ok(S.routines.some(r_ => r_.id === a));             // the copy itself stays in her routines
+  const again = (await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm2', day: 4, replace: true })).body;
+  assert.deepEqual(again.results.map(x => x.outcome), ['unchanged']);
+  // Without replace, as before: added beside.
+  await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm1', day: 4 });
+  assert.deepEqual(h.state('u_lea').week['4'], ['r1', b, a]);
+});
+
+test('assign at "Suggest" sent twice: one open suggestion, not two', async t => {
+  const h = await start(t);
+  const { call } = h;
+  await connected(h, { metrics: 'view', plans: 'suggest' });
+  const a = (await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm1', day: 2 })).body;
+  assert.deepEqual(a.results.map(r => r.outcome), ['suggested']);
+  const b = (await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm1', day: 2 })).body;
+  assert.deepEqual(b.results.map(r => r.outcome), ['unchanged']);
+  const open = (await call('u_lea', 'GET', '/api/sharing/inbox')).body.items.filter(i => i.kind === 'suggest' && i.status === 'open');
+  assert.equal(open.length, 1);
+  // Another weekday is another suggestion.
+  const c = (await call('u_marco', 'POST', '/api/trainer/assign', { memberIds: ['u_lea'], routineId: 'm1', day: 3 })).body;
+  assert.deepEqual(c.results.map(r => r.outcome), ['suggested']);
+});
+
 test('a suggestion of a connection that ended lapses; "changed since" asks before undoing', async t => {
   const h = await start(t);
   const { call } = h;

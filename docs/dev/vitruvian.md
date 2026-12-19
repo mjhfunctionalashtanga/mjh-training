@@ -74,8 +74,8 @@ All in `frontend/src/lib/vitruvian/`, TypeScript, pure, tested with vitest:
    0xFF itself is sent only for an open set, asked for explicitly (`SetPlan.open`); a missing or 0
    rep count is refused, never read as "no limit".
 6. **Not allowed yet:** progression/regression (its meaning is unverified, see below). The
-   machine's own Just Lift mode (no rep target) runs only from Quick's Start set with "No limit"
-   ("Just Lift" below), and the session ends it.
+   machine's own Just Lift mode (no rep target) runs only from a Quick set with "No limit" (its
+   Start set, or Auto's grab in Quick: "Auto" below) ("Just Lift" below), and the session ends it.
 7. **Command log.** Every command written or attempted is kept with time, lifter, weight and whether
    it was delivered, for incident review.
 
@@ -229,11 +229,24 @@ range, workoutmachineappfree's bottom zone `app.js:919-930`) and releases there,
 last rep at the latest (`COMPLETE_GRACE_MS`, a slow eccentric or an unknown range). The machine
 finishes a counted set at the bottom of the last rep on its own ("the machine thinks the set isn't
 finished until the bottom of the final rep", `app.js:1066`), so the two agree. The cues:
-after rep N-2 "Two more", after rep N-1 **"Last one"** (said as the last rep begins; "One more"
+"Two more" in place of the count of rep N-2, **"Last one"** in place of rep N-1's ("One more"
 was heard during rep N as "one more after this"), nothing on rep N, and "Done" (or the finish
-tones) only from the finished set, with the release delivered. The last-rep tone plays as the last
-rep begins too. `set-end.test.js` walks calibration 1..3 and working 1..10 for each source; the
-workout panel test walks the screen's counter and cues rep by rep.
+tones) only from the finished set, with the release delivered. **Since 2026-12-17** (owner: "I also
+want it to say 'last one' before the next one sooner") "Two more" and "Last one" are said at the
+TOP of rep N-2 and rep N-1, where the handle turns to come back (`coach-cues.ts` 'top' event,
+`rep-cues.ts` `earlyPhraseFor`): "Last one" is heard during rep N-1's return, before the last rep
+starts, instead of near the bottom as rep N begins. Their counts then say nothing. A rep whose top
+was not seen (no range learned from the Form check) falls back to the old timing at the count; each
+is said once. The last-rep tone moved the same way (`earlyToneFor`). `set-end.test.js` walks
+calibration 1..3 and working 1..10 for each source (the fallback path); `rep-cues.test.js` the
+early path; the workout panel test walks the screen's counter and cues rep by rep.
+**Since 2026-12-18** (owner: "It said the number at the bottom, and I think it should say the number
+at the top. Maybe we should have the option") the count has a choice, "Say the count" (`S.vitCountAt`,
+synced; the trainer settings under Rep sounds and Coach settings, Coaching defaults): **At the top**
+(the default) says every working rep's number at its top too (`earlyPhraseFor(counted, target,
+'top')`), "Two more" / "Last one" where they were, nothing for the last rep; **At the bottom** is the
+timing above. A rep with no top seen still says its number at the bottom, once. Tones follow it (the
+rep beep at the top). The Form check "3, 2, 1", "Go!" and "Done" do not move. UNVERIFIED at the machine.
 
 **STOP, field report 2026-12-11** ("the stop button doesn't really work", "did nothing as far as I
 could tell"). Found and fixed:
@@ -387,7 +400,8 @@ tapped. Now one line (`lib/vitruvian/position-line.ts` `classPosition`, `soloPos
 `positionLine`: the position, then the exercise, without "Cable") shows big over the 3-2-1 and the
 live count (`data-count-where`, `data-live-where`), on the camera overlay (`data-overlay-where`) and
 on the TV in `where` (empty there during a set before; between turns it is still who is where). A
-class or shelf workout in Group or Solo, and a Solo routine; Quick has none. Tests:
+class or shelf workout in Group or Solo, and a Solo routine; Quick has none (between Quick sets the
+camera and TV show the rest timer instead, "Quick's rest timer" below). Tests:
 `position-line.test.js`; screen: "the camera mirror and the TV" (shelf in Group and Solo, a class of
 two circuits), "Quick · Solo · Group" (a Solo routine).
 
@@ -416,8 +430,8 @@ when it is written, the load ramps in over the 3 calibration reps), so **arming 
 sees the lift**. Phoenix (read for the idea only, `HandleStateDetector.kt`) does the same in its app.
 
 - **The switch.** "Auto" on the set bar beside Next set (Solo's routine bar, the class and shelf
-  bar, a rotation's own row), kept on this device (`mjh_vitruvian_auto_v1`), **on** unless switched
-  off. Quick and Just Lift are unchanged, and the workout's machine panel keeps one tap per set.
+  bar, a rotation's own row, and Quick's card), kept on this device (`mjh_vitruvian_auto_v1`), **on**
+  unless switched off. The workout's machine panel keeps one tap per set.
 - **The chain** (`lib/vitruvian/auto.ts`, a pure reducer: off, resting, tap, waiting). The first set
   of a run is a Start tap (3-2-1) as before. A set that ended **normally** (the release delivered, and
   reason `complete`, or `stall` with at least one working rep, which is filed like a normal end;
@@ -476,7 +490,82 @@ sample while a release may land; the kept link's hidden; the learned range), and
 `VitruvianTrainer.test.jsx` "Auto" (set end, step, rest, wait, jitter and drift send nothing, the
 grab sends the next step's exact frame; the Go cue; the next set and its round rest; each cancel
 path; voice stop; leaving; hidden and back; a Start tap while waiting; the server away; the switch
-off; Quick unchanged; a rotation that needs "Arm for Guest 1").
+off; Quick with the switch off; a rotation that needs "Arm for Guest 1"), and "Quick: the rest
+timer between sets, and Lift to start" (below).
+
+### Quick uses Auto too (owner, 2026-12-17)
+
+"Getting on the machine starts the reps, you don't have to push Start set." With the switch on:
+
+- **The first set is "Lift to start" as well** (a rule change: everywhere else the first set of a
+  run is still a Start tap). Armed **once** when Quick can take a set (`machine.canStart`: connected,
+  the session there, nothing running), through `autoStep` `lift-to-start` (off → the 2 s gap →
+  waiting), so the handles settle first. STOP, space, Escape, voice "stop", Cancel, the page hidden
+  or an alarm end it **and it stays ended**: it arms again only after something the user does: a
+  Connect tap, coming back to Quick, or the switch turned off and on (never because the link came
+  back by itself, and not while an alarm shows). In Quick the grab detector always learns where the
+  handles settle (no exercise to match the last set's band to). Start set stays on the card and still works (its
+  3-2-1; a tap cancels the wait).
+- **After a Quick set** the chain goes on when it ended normally: `complete`, a `stall` with a
+  working rep, or an open set ("No limit", Quick's default) ended with the handles held at the bottom
+  (`rest`, with a working rep; `quick-rest.ts` `quickEndedNormally`; `endedNormally` itself is
+  unchanged for plans). The chain's own rest is only the 2 s gap (`autoNextAfter` returns 0; no
+  "Resting · 0:02" or Skip rest shown in Quick); then the handle watch runs **while the rest timer
+  is still counting**, so a lift starts the next set at once, mid-rest or long after (the timer just
+  clears). Never after STOP (the timer still runs then, but nothing is armed).
+- Every check is the same as any Auto grab: the plan check, the first-set and step-up caps,
+  `confirm`, `startSet`, no 3-2-1. STOP, gate, deload and the BLE frames are untouched
+  (`gate.test.js` unchanged). Switch off: Quick is the Start tap per set, as before.
+
+### The first set in Solo and Group (owner, 2026-12-18)
+
+"Check out the start set in the panels, since we have the voice and the auto-start when you pick up
+handles." With Auto on, the first set of a run starts by lifting the handles there too, the same way
+as Quick (the same `lift-to-start` event, the same grab detector, the same `start({ auto: true })`
+path with every check and no 3-2-1):
+
+- **Solo**: once a routine or a shelf workout is picked (Solo with one exercise and no routine has no
+  Auto, so nothing arms there).
+- **Group**: once people train together (Start training), for whoever is "On now"; the card says who
+  (and which side). A class loaded with nobody picked yet arms nothing: people are still being set
+  up. Between different people the chain still asks "Arm for <Name>" as before.
+- Armed **once**, as in Quick: STOP, Cancel, hidden or an alarm end it for good; it arms again only
+  after a tap (Connect, a way, a routine, a class, Start training, the switch on again), never after
+  a set and never because the link came back. A routine handed over from Coach mode arms nothing
+  until a tap on this screen (the handoff never starts a set), even with the link kept.
+- While "Lift to start" waits (and during its 2 s gap, which shows no "Resting"), **Start set stays,
+  smaller** (`data-start-small`), for a tap; with Auto off it is the big button as before.
+- The workout's own machine panel (`VitruvianWorkoutPanel.jsx`) has no Auto: one Start tap per set,
+  unchanged.
+
+### Quick's rest timer (owner, 2026-12-17)
+
+"In Quick, it would be great if a timer ran between rest. User can pick the rest, it goes from green
+(rest) to red (too long!)." `lib/vitruvian/quick-rest.ts` (pure, `quick-rest.test.js`),
+`components/QuickRest.jsx` (`useQuickRest`, the panel and the chips; it reaches `lib/vitruvian` only
+through `VitruvianMachine.jsx`, the gate's boundary).
+
+- **When:** a Quick set (your own, no rotation) ends with at least one working rep, any way that
+  logs it (the target, the handles at rest, a stall, or STOP). It is cleared by the next set's
+  countdown or start (a tap, voice, or Auto's grab), by leaving Quick, or by **Hide timer**.
+- **The length:** chips **60 s · 90 s · 2:00 · 3:00** on Quick's card and on the timer, 90 s by
+  default, kept on this device (`mjh_vitruvian_quick_rest_v1`; anything else reads as 90). A pick
+  during a rest changes that rest.
+- **What it shows,** on a wall clock (a late timer never stretches it), drawn again only when the
+  second or the stage changes: **Rest** counting down in green (`#30d158`); at 0:00 **Rest’s up** in
+  amber (`#ff9f0a`), counting up "+0:05"; from +0:15 **Too long** in red (`#ff453a`). The word, the
+  colour and the "+" all change, so it does not rely on colour alone. Big on the lift view (a
+  coloured card, the time at 72 px), and in the count's place on the camera overlay and the TV
+  (`big` = the time, `line` = the word, `color` = the stage; the TV's existing fields, no Swift
+  change).
+- **The sound at 0:00,** once per rest: "Rest’s up" spoken (queued, never cutting a word) when the
+  rep sounds are Voice; otherwise two short soft beeps (with the rep sounds Off too). It waits while
+  the web's speech is talking (the phone apps' own voice cannot be asked) and is skipped if 0:00
+  went by more than 5 s ago (the page was away). It never starts a set, changes the load or sends
+  anything.
+
+**UNVERIFIED:** how the amber and red read on the TV across a room and on the camera overlay, and
+whether +0:15 of amber is the right grace.
 
 **UNVERIFIED on the machine** (every threshold above, in "What is a guess" too): what the positions
 read with the handles resting in their docks, how much they wander unloaded, and how fast a real
@@ -629,6 +718,64 @@ stop during a pending start), `voice-status.test.js` (every line), `VitruvianTra
 the button's start and countdown; not while disconnected or during a set; "stop"
 cancels the countdown and releases a set; the STOP button still works; re-armed after an end; Turn
 off and leaving tear it down; the mic takes over and gives back).
+
+## Coaching cues (owner, 2026-12-17)
+
+"Like in a squat if you go below the desired rep, or when you're at the bottom, it can drive up, or
+say something like 'Slow that down' if it starts getting faster." `lib/vitruvian/coach-cues.ts`
+(pure, `coach-cues.test.js`), run by the machine hook from the `sample` and `reps` events it already
+gets. **They only speak and flash.** The engine has no session, no link and no frame: it cannot stop
+a set, change the load, release, or write anything; the STOP paths, the gate, deload and the safety
+rules are untouched (`gate.test.js` unchanged).
+
+- **The range** is learned in each set's 3 Form check reps, from their turnarounds (the median of
+  their bottoms and of their tops), not from where the handles sat before the first pull. So it is
+  per person and per exercise, and in Train Together each lifter's set learns their own. No cues
+  during the Form check itself. A range under 10 units: no cues at all (and the countdown words
+  fall back to the count, above).
+- **Direction:** the machine resists the cable going out, so the lift is always the cable getting
+  longer and "bottom" is the short-cable end for every exercise (the bottom of a squat, the chest on
+  a press, arms long on a row or curl), as `reps.ts` already counts. When the Form check's bottoms
+  disagree (spread over 25 % of the range) the depth words are dropped for that set and only the
+  tempo words run.
+- **The words:** "Up!" when the handle reaches the bottom 8 % of the range on the way down (not on
+  the last rep, where the load lets go); "Too deep" 12 % under the bottom; "A little lower" when a
+  rep turns around more than 20 % above the bottom; "Slow that down" after 2 reps in a row faster
+  than 70 % of the expected rep time (bottom to bottom: the slot's tempo, "3-1-1-0" = 5 s, else the
+  Form check's median); "Good" after every 3rd clean rep in a row (not on the rep before the last).
+  The same correction at most every 2nd rep. "Slow that down" and "Good" are said at the next top,
+  before the lowering.
+- **Never over the count:** a named count word ("Go!", "Two more", "Last one", "Done", "Form check,
+  3") holds every coaching word back for 1.5 s; a number holds them 0.9 s, except "Up!", which is
+  queued right behind the number ("Four, up!") because the position count falls just before the
+  bottom. Two coaching words 0.9 s apart at least ("Too deep" may follow "Up!" at once). Coaching
+  words never flush the speech queue. A count NUMBER within 0.6 s after a spoken word queues behind
+  it instead of cutting it (a machine count lands at the bottom, just after "Up!"); a named count
+  word still cuts. A word held back is still flashed.
+- **Wobbles:** a turnaround above half the range in the working reps (a dip at lockout, a re-grip)
+  is not a rep's bottom: no "A little lower", no tempo reading, and no second top (so "Last one" is
+  never said twice). Words are only spoken or flashed while the session is running: never after
+  STOP, a safety stop or the release.
+- **Speaking and flashing:** spoken only when the rep sounds are Voice (through `t()` and the voice
+  language handling, as the count); always flashed for 1.2 s, big and green, on the lift view, the
+  workout panel, the camera overlay (`overlay.cue`) and the TV, where it takes the count line's
+  place in green (`TrainerTVPlugin.swift`, `cue` in `TvState`; edited without an iOS build here).
+- **The switches:** Settings in the trainer, "Coaching cues" On / "Up!" only / Off
+  (`S.vitCoachCues`, synced); unset, it is On when the rep sounds are Voice and Off otherwise. Per
+  exercise, "Coaching cues for this exercise" Default / On / "Up!" only / Off under "Save to a
+  routine…", written straight onto the routine slot as `vitruvian.cues` (the shared shape, additive:
+  `cleanVitruvianSettings` keeps it, an older reader drops it; Save keeps it). A Train Together
+  lifter's own routine slot decides for their sets; the workout panel reads the slot copied into the
+  workout (`target.vitruvian.cues`) and the set's or exercise's tempo.
+
+**UNVERIFIED, all of it**, until a light-weight field test: every number above is a constant in
+`COACH` (`coach-cues.ts`) to tune: TURN_FRAC 0.12, LEARN_TURN_UNITS 4, MIN_RANGE 10,
+LEARN_AGREE_FRAC 0.25, TOP_MIN_FRAC 0.5, UP_ZONE_FRAC 0.08, DEEP_FRAC 0.12, SHORT_FRAC 0.2,
+FAST_FRAC 0.7, FAST_REPS 2, CORRECTION_COOLDOWN_REPS 2, GOOD_EVERY 3, NUMBER_HOLD_MS 900,
+NAMED_HOLD_MS 1500, WORD_GAP_MS 900, FLASH_MS 1200, NUMBER_QUEUE_AFTER_WORD_MS 600. Not known yet: whether "Up!" lands at the right
+moment after the phone's speech delay, whether queuing it behind the number sounds right or late,
+whether the Form check reps (lighter) are a fair tempo yardstick, and how noisy the positions are
+at the turnarounds.
 
 ## Camera mirror and the TV
 
@@ -1034,6 +1181,14 @@ filed one workout per set for oneself.
 Pure state machine: `frontend/src/lib/machine-rotation.ts` (tests beside it). The screen:
 `views/VitruvianTrainer.jsx` with `components/VitruvianTogether.jsx`.
 
+The circuit chooser and "Run a routine…" use the shared routine picker, and Coach mode can hand a
+routine (and a person) to this screen: `docs/dev/coach-modes.md` (owner, 2026-12-17). A routine handed over to
+train together that is not a class runs whole, as a class's parts (`lib/trainer-classes.ts`
+`routinePlanOf`: each circuit with its stations and rounds, each plain machine exercise taking turns,
+Next circuit / Next exercise or Auto moving on; owner 2026-12-18). Its parts with nothing on the
+machine (a plain warm-up, a circuit with no machine slot) are stations-only: shown with Next, never
+loaded, started or armed (`start()` refuses, Auto off there); see coach-modes.md.
+
 - 1 to 6 people: Me, coached members (admins), people let in to the studio with the live session's
   code, guests.
 - **Partner**: sets alternate A, B, A, B on the same exercise, N sets each.
@@ -1042,8 +1197,8 @@ Pure state machine: `frontend/src/lib/machine-rotation.ts` (tests beside it). Th
   machine and the stations; the host ticks each person's stations on the board, and a round closes
   when that person's stations and machine set are done. A ticked station is logged for that person
   once per round (`stationWorkout`).
-- Each person keeps their own settings and weight (their slot, else their last top weight, else
-  5 kg) and the host can change them before Start; while a set runs, that person's settings are
+- Each person keeps their own settings and weight (what they really lifted last time, built on;
+  else their slot; else 5 kg: "Real weights, built on" below) and the host can change them before Start; while a set runs, that person's settings are
   locked. Every set goes through the full flow: plan check, 3-2-1, the 100 kg maximum,
   STOP. Rest is shared (the next person is on as soon as the last set ends).
 - The board, in big type for a tablet across the room: "On now", "Up next: Andrea, 8 × 12 kg/cable,
@@ -1052,6 +1207,81 @@ Pure state machine: `frontend/src/lib/machine-rotation.ts` (tests beside it). Th
 - Where each set goes: Me → one's own history; a member → coach mode above; someone let in to the
   studio → `POST /api/together/sessions/{id}/workouts` (their own history); a guest → nowhere, with
   "Guest sets are not saved. Make an account to keep these."
+
+### Real weights, built on (owner, 2026-12-18)
+
+"It would be cool if the user's real weights could be pre loaded and built on", "unlike Echo, which
+doesn't require a weight, but TUT, Old School, Pump are helpful." Pure helper:
+`frontend/src/lib/vit-weights.ts` (tests beside it); the screen calls it from `choiceFor`.
+
+- **Where last time comes from.** You: your history, only rows done on the machine (`src:
+  'vitruvian'` with their settings). A roster member with no account (a named guest): the sets kept
+  for them, `S.coachLog`. A linked member: their `tv/members` workout lines, which carry only the top
+  weight (no reps, no mode), so their weight is preloaded and held, never stepped. Today's sets are
+  not "last time". Sets of the same mode family only: TUT and TUT Beast together, every other weight
+  mode on its own. Echo is never a weight: an Echo exercise keeps its slot's settings, or your last
+  Echo level and eccentric % when there are Echo sets.
+- **Precedence.** (1) The last lifted, built on, when the session is newer than the routine slot's
+  last save (`_f.ex`, else `_ts`), when the save time is unknown (a member's routine comes without
+  one), or when the slot holds what was lifted (on its 0.5 kg grid). (2) The slot's weight when it was
+  saved after the last session with another weight: the coach typed it in and meant it. (3) The
+  slot's weight when nothing was lifted, else 5 kg. The save time counts only for a slot that is the
+  person's own (your own routine; a roster member's routine named for them); a class's slot or a
+  roster member's slot used for your set has none, so what you lifted wins. A linked member's top
+  weights carry no mode and may come from other kit (a gym's cable stack), so their own slot comes
+  first there, as before. The save time is the routine's, not the slot's: editing another slot of the
+  routine after a session also makes this slot's weight win (shown as "from the routine").
+- **Built on.** The app's own engine, `lib/progression.js` `nextPrescription`, over the last 8
+  sessions (one per day, so a member's one-set-per-workout log reads as one session), in weight per
+  cable in the person's unit. The rule: the slot's `prog`, else the routine's, else the profile's
+  default (linear unless changed). The step per cable is half the exercise's step (the slot's `inc`,
+  else the app's default: 5 kg / 10 lb for back and legs, 2.5 kg / 5 lb otherwise), floored to the
+  machine's grid (0.5 kg, or whole pounds), one grid step at least. Every set at its rep target: up a
+  step (18 kg × 10, 10, 10 → 20.5 kg on a row). A miss: the same weight. Misses in a row (three under
+  linear): eased back (the engine's deload). Off: as last lifted.
+- **The cap** (`machine.capFor`, the protocol's 100 kg per cable; there is no per-person or first-set
+  cap since 2026-12-11, checked) clamps it; the board then says "the machine's most".
+- **The board**, under each person: "Last time 18 kg × 10 · Today 20.5 kg" in their unit ("· eased
+  back", "· from the routine" when that is why). Today is the weight on their settings now, so a
+  stepper nudge before the set shows.
+- **Save**: when everyone is done (the Done view, or a last stations-only part's card), a "Save Sam's weights" / "Save my weights" tap per
+  person writes the weight each exercise was last lifted at this session into the slot it came from:
+  only `kgPerCable` (0.5 kg steps), the mode, reps, cues and sides stay; not an Echo slot or one set to
+  another mode family. You: your own routine's slot (never a class's, which every guest starts from,
+  nor a roster member's). A roster member: the coach's routine named for
+  them ("Sam · …") when that is the one loaded. A linked member: not saved ("Sam's routine is in their
+  own app: change it there."). `POST /api/trainer/ops` `routine.put` exists, but it replaces the
+  routine's `ex` whole and the trainer only has the trimmed `tv/members` copy, so sending it back
+  would strip the member's slot fields; left out. Nothing is ever saved without the tap.
+
+### Sides: one-sided exercises (owner, 2026-12-18)
+
+`frontend/src/lib/machine-sides.ts` (tests beside it). A cable lunge, a single-arm row, a single-leg
+RDL is a **Left and a Right per set**:
+
+- **Which**: the routine slot's "per side" switch (`side: true`) or its own order
+  (`vitruvian.sides`), else the name: the catalogue's single arm / one leg / unilateral
+  (`isOneLimb`), plus lunges, split squats, step-ups, kickbacks (not two-arm or rope ones), woodchops,
+  Pallof presses, side bends, hip abduction. "Alternate" moves are not (both sides in one set).
+- **The order, people taking turns**: "Both sides, then switch" (A left, A right, B left, B right;
+  the default) or "Alternate by side" (A left, B left, A right, B right). The coach's setting
+  `S.vitSidesMode`, the slot's `vitruvian.sides` over it, and the board's **Sides** toggle over both
+  for the session. A side is half a set: "1 of 3", group rounds and Done count after the Right.
+  Each person keeps their weight for both sides. Two-sided exercises keep the rotation's turns.
+- **Solo**: Left, then Right, then the next set (the routine steps on after the Right); a "per side"
+  slot with no machine settings runs half its reps per side (its `reps` are both sides together).
+- **A class's one-sided move** is already two slots (`superset.side` 1 and 2): it is shown as Left and
+  Right, never expanded again. People taking turns there go Left for everyone, then Right (the
+  class's order, whatever the setting; no Sides toggle there). A one-sided move in a single class
+  slot is expanded, so it takes two machine sets per round.
+- **Shown and said**: "On now: Sam · Left", "Up next: Sam · Right, 8 × 12 kg/cable, Old School", the
+  row's status with its side, the countdown, the live view, the camera and the TV (`who`). With Voice
+  rep sounds: "Sam, left side" when a rotation starts or the turn moves, "Right side" after your left.
+- **Auto**: the same person's other side follows with the short gap only (no full rest); someone
+  else is "Arm for <Name>" as always. The learned handle band is kept per side.
+- **Logged**: each side is its own row tagged `side: 'L' | 'R'` (shown as Left / Right in the
+  workout), and the note says "Left side" or "Right side" (a server that keeps only known set fields
+  still has it there).
 
 ## Partner sessions (friends with an account): now the live session's studio side
 
@@ -1162,6 +1392,7 @@ with response; the table keeps the read-only layer's view.
 | Calibration (warm-up) reps | Always 3 | The JS app fixes 3; Cable's web app clamps 1..3. His machine does 3 whatever the frame says (build 5, 2026-12-11): never send anything else. |
 | The mode-profile numbers | Copied as captured | Their meaning is undocumented in both references. |
 | Auto's grab thresholds | Rest: inside the band and under 3 units/s for 500 ms. Grab: over the band by 5 units (or 10 % of the range) with 8 units/s held 200 ms. Band: learned bottom + 5 % (2 units at least), or 3 units over the settled baseline | The position unit is unknown and nobody has watched an unloaded machine's positions while the handles rest or are picked up. Chosen to miss a lift rather than invent one. |
+| Coaching cue tolerances | `COACH` in `coach-cues.ts` (see "Coaching cues") | Chosen on paper from simulated position streams; never heard against a real set. |
 | Models and firmware | Not checked | Neither reference detects them. Cable says V-Form and Trainer+. |
 
 ## Read-only session 1 (the tablet at the machine)
@@ -1288,6 +1519,141 @@ Michael's own test device. Never on a client.
 - [ ] Only once every box is ticked, and the disconnect behaviour is known and acceptable, raise the
       question of switching the flag on for supervised sessions. Clients sign a waiver naming the
       software as unofficial and coach-supervised.
+
+## Up next (owner, 2026-12-18)
+
+Between sets, in a plan (a Solo routine or shelf workout, a Group class or handed routine, people
+taking turns, a stations-only part), the trainer shows a card for what comes next
+(`components/UpNextCard.jsx`, built in `views/VitruvianTrainer.jsx`, pure parts in
+`lib/up-next.ts` and `lib/up-next-cues.ts`). It is gone as soon as a set or its countdown starts.
+It only shows: Start, Lift to start (Auto) and how sets start are unchanged.
+
+- **The exercise:** its name and the app's own picture (`<Media>`, so the animation quality
+  setting applies; nothing for a custom exercise without one).
+- **The machine's mode, Vitruvian exercises only:** a small "Vitruvian" tag, the mode and the
+  weight exactly as the trainer shows it for that mode, then the mode's line in the owner's words:
+  Old School "Like a barbell. The same weight up and down.", TUT (and TUT Beast) "The slower the
+  better.", Pump "The faster the better.", Eccentric "Control the descent. No weight on the way
+  up.", Echo "Matches your effort, so you can only go so fast." No "up to" or "max" wording.
+  A station off the machine never shows a mode.
+- **The format, any exercise:** the plan line (`planLine`: format, sets × reps or time, rest,
+  about how long; circuits through `lib/circuit-copy.js`), and what the format means with the
+  part's own numbers (`formatExplainer`: straight sets, superset or tri-set/giant set, circuit,
+  AMRAP, EMOM, intervals, run/walk). There is no "for time" format in the app, so none here.
+- **Cues:** the coach's own ("Your cues" in the exercise sheet, `slot.ownCues`, up to 4 lines of
+  80 characters, carried in plan files, dropped when the slot's exercise is replaced), else 3 or 4
+  shortened from the catalogue steps (`cuesFor`: English is trimmed by rules; other languages get
+  their first three sentences, cut at a word).
+- **The rest:** a big countdown in Quick's colours (green, amber "Rest's up" at 0:00 for 15 s,
+  then red "Too long"; `restClock`, checked against `quick-rest.ts`).
+
+**Each person's own rest when taking turns.** A person's rest starts when THEIR set ends (not on
+a Left half) and lasts the part's rest (or the profile's). The board shows each waiting person's
+own countdown; beside the card's big time it says "Sam · Left", then "Sam · Left · ready" (the
+TV's line keeps "ready in 0:20"). The rest is information, not a lock (owner, 2026-12-18: "It can
+interrupt their rest if it wants to"): with Auto, Lift to start arms for whoever is up as soon as
+the machine is free, after Auto's usual 2 s gap, mid-rest or not, and their rest stops when they
+grab. In a rotation without stations the "Arm for <Name>" tap is gone; a group circuit with
+stations still waits for it. The same person's other side keeps the 2 s gap. Solo and a Group
+class work the same way (one timer from the end of the set, shown on the card). Quick keeps its
+own rest timer. UNVERIFIED at the machine.
+
+**Said aloud** (`S.vitSpeakUpNext`, "Say what is next" in the trainer settings and in Coaching
+defaults; unset, it follows Voice rep sounds): once per exercise, queued behind what is being
+said, cut when a set starts, and brief: "Next: goblet squat. TUT, 3 sets of 8, 90 seconds rest."
+then the first cue only when the voice cues are on. A circuit or a machine superset is said as the
+part: "Next: circuit 2, 3 rounds. First: goblet squat." The format and mode lines are not said.
+The catalogue cues are said only in the language they are written in; the coach's own always.
+
+**On the TV** (`TvState.upNext`, `TrainerTVPlugin.swift` `applyUpNext`): between sets the card
+replaces the camera: name, who and side, the Vitruvian line, the mode's line, the rest big in its
+colour, the plan, the format line, the cues; the app's own 180 px still when the page names one
+(`exercise-media/still/<id>.webp` from the app bundle, nothing else). The moving demo stays on the
+phone. The set starting brings the camera and count back. `-MJHTrainerTVDemoUpNext YES` shows a
+sample.
+
+Not there yet: a running EMOM minute clock or AMRAP time left (the trainer runs no clock for
+those; the card shows their plan line and meaning), handle or cable positions (not in the
+catalogue), and catalogue steps that name a side ("right foot forward") even when the trainer
+starts on the left.
+
+## Strength check (owner, 2026-12-18)
+
+Also called the Strength assessment. A fixed-protocol Echo test that gives objective force readings,
+used in coaching and offered to new members as their baseline. `frontend/src/lib/strength-check.ts`
+(pure, imports nothing from `lib/vitruvian`; tests beside it), the trainer runs it, the card shows it.
+
+**The protocol, the same every time** (so two checks compare):
+
+- 1 to 3 moves. Default: a one-leg press (catalogue 2611 "lever horizontal one leg press": the
+  catalogue has no cable leg press, it is done on the machine and logged under that id), a single-arm
+  row (0189) and a single-arm chest press (11764). Two-sided options: seated row, deadlift, squat,
+  bench press, shoulder press (both cables, compared cable against cable).
+- Per move: **2 warm-up sets of 5 reps at Echo Hard** (the easiest level), each side for a one-sided
+  move, then **the test: 3 all-out reps per side at one fixed Echo level** (default Harder) and
+  eccentric % (100). The machine always does its 3 Form check (calibration) reps first, so a test set
+  is 3 calibration + 3 test reps; only the 3 test reps are read.
+- Setup notes per move (seat, strap, stance) are kept with the check. The next check starts from the
+  last one's moves, level and notes (`nextSetup`); a level changed from last time is said in the sheet.
+- Real counts: the default three one-sided moves are **18 machine sets** (2 warm-ups + 1 test, × 2
+  sides, × 3 moves), each with its 3 Form check reps. That is more like 15 to 20 minutes than 10 with
+  rests; one move is 6 sets.
+
+**How it runs.** No new machine control and nothing in `lib/vitruvian` changed. The setup sheet
+(`components/StrengthCheckSetup.jsx`, from Solo's "Strength check" row or a hand-off) makes a routine
+(`checkRoutine`, never saved to the routines) that runs in **Solo** like any other: a warm-up slot
+(2 sets) and a test slot (1 set) per move, one-sided slots marked `side: true` so Solo does Left then
+Right. `start()` sends a check step exactly as its slot says (Echo, its reps, its level) whatever the
+controls show. The line under the run bar says "Warm-up 1 of 2 · Easy, about half effort" or "Test: 3
+all-out reps · As hard and fast as you can on the way up". When the last set is in, the result card
+opens.
+
+**The trace.** `components/VitruvianMachine.jsx` now keeps every sample the link already polls while a
+set runs (`{ t: time seen, a/b: positions, la/lb: loads kg, wu/w: warm-up and working counts }`, at
+most 4,000) and hands it to `onFinished(r, { trace })`. It only listens (try/catch, like the cues);
+the session, STOP and the link are untouched. The trainer reads it only for a check set and drops it
+after filing.
+
+**The numbers** (per side, over the lifting part of each test rep: lowest cable position to highest):
+
+| Figure | How |
+|---|---|
+| Peak | highest force, kg: both cables added (two-sided) or the working cable (one-sided: the cable that travelled more), best of the 3 reps |
+| Mean | average force over the lifting part, averaged over the reps |
+| Curve | force at 0, 5, … 100 % of that rep's own travel (21 points, interpolated, readings that go back down the way are skipped), averaged over the reps |
+| Range | cable travel in the machine's position units (UNVERIFIED as mm: the doc above notes a ~2.7 m pull read 141.5), averaged |
+| Top speed | fastest travel per second over two-reading spans (~10 readings a second, so coarse) |
+| Left v right | (stronger − weaker) / stronger by peak; 10 % or more is flagged. Two-sided: cable A as left, cable B as right, as the cable bars draw them |
+| v last check | the latest earlier check with the same move, sides, level and eccentric %: % change in peak and mean; otherwise "set up differently", no percentage |
+
+The card says it plainly: force readings for that movement and setup, not a clinic measure of joint
+torque; range and speed are the machine's own position readings, for comparing checks.
+
+**Where it is kept.** On the set rows themselves, as `sc` (`{ id, i, role: 'w' | 't', lvl, ecc, sd?,
+setup?, m?, cab? }`), so it rides every path a set already takes: your session workout (finishedRow
+keeps it), sync (whole workouts), a roster client's `S.coachLog` (`withSet` keeps set fields), "Move
+their sets to their account" and a coach logging for a member (`api/trainers/ops.js` logSet keeps a
+cleaned `sc`, `api/trainers/strength-check.js`), and a member's projection to their coach
+(`projections.js` cleanSet keeps it). Warm-up rows are also `phase: 'warmup'`, so Progress's lifts and
+records leave them out. Only summaries are stored, never the samples. `checksOf()` reads the checks
+back from any of those lists.
+
+**Where it shows.** The Strength check card (`components/StrengthCheckCard.jsx`): the latest check
+(or any, by date chip), per move the figures per side with the change since last time, L/R, the curve
+(SVG, left in the accent, right in teal), the setup notes, and every check side by side. In your own
+Stats (Lifts, a card in Customize), a member's Progress tab, and a roster client's Progress sheet.
+Start points: the card's "Start a strength check" (where the trainer can be reached), a roster
+client's page in Coach mode ("Strength check": their sets kept for them on your account), Solo's
+"Strength check" row, and on Home for someone new (2 workouts or fewer, no check yet) "Set your
+baseline: a strength check of about 15 minutes", with Not now (kept on the device). The hand-off
+(`lib/trainer-handoff.js` `{ strengthCheck: true, person? }`) only opens the setup sheet: it never
+connects or starts a set.
+
+**Needs the machine (UNVERIFIED):** that the trace's loads during an all-out Echo rep are the force
+(peak and mean look right against the machine's own readout); the position unit (range, speed); that
+cable A is the lifter's left for a two-sided move; that a one-leg press and the two single-arm moves
+put the load on one cable, and which; that Echo Harder lets an all-out rep reach a true peak (or
+whether Hardest or Epic reads better), and how repeatable the peak is between two checks a day apart.
 
 ## Sources and licences
 

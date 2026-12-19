@@ -50,9 +50,9 @@ function readOpen() {
   try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {} } catch (e) { return {} }
 }
 /** Whether a folder shows its routines on this device: as last left, else open (the archive folded). */
-export function folderOpen(name, saved = readOpen()) {
+export function folderOpen(name, saved = readOpen(), fallback = !isArchive(name)) {
   const k = cleanFolder(name).toLowerCase()
-  return typeof saved[k] === 'boolean' ? saved[k] : !isArchive(name)
+  return typeof saved[k] === 'boolean' ? saved[k] : fallback
 }
 export function setFolderOpen(name, open) {
   const saved = readOpen()

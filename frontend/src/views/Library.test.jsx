@@ -248,3 +248,26 @@ describe('Library filters, several picks', () => {
     expect(clears()).toEqual(['Clear: cable'])
   })
 })
+
+describe('Library: the Vitruvian chip (MJH Training fork)', () => {
+  afterEach(() => { vi.unstubAllEnvs() })
+  it('is not there outside the Vitruvian build', () => {
+    expect(render().querySelector('[data-lib-vitruvian]')).toBeNull()
+  })
+  it('keeps only exercises the trainer can run on the machine, and clears on a second tap', () => {
+    vi.stubEnv('VITE_VITRUVIAN', '1')
+    const host = render()
+    const chip = host.querySelector('[data-lib-vitruvian]')
+    expect(chip).not.toBeNull()
+    expect(chip.getAttribute('aria-pressed')).toBe('false')
+    act(() => { chip.click() })
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+    const shown = names(host)
+    expect(shown.length).toBeGreaterThan(0)
+    const byName = new Map(EXDB.map(e => [e.n, e]))
+    for (const n of shown) expect(byName.get(n)?.eq, n).toBe('cable')
+    act(() => { chip.click() })
+    expect(chip.getAttribute('aria-pressed')).toBe('false')
+    expect(names(host).some(n => byName.get(n)?.eq !== 'cable')).toBe(true)
+  })
+})

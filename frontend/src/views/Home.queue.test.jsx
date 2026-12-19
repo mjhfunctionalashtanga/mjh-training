@@ -11,7 +11,6 @@ import { useStore } from '../store/useStore.js'
 import { startFlow } from '../sheets.jsx'
 import { todayISO, isoOf, fmtDate } from '../lib/format.js'
 import Home from './Home.jsx'
-import { setLang } from '../lib/i18n.js'
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => () => {} }))
 vi.mock('../sheets.jsx', () => ({
@@ -147,16 +146,34 @@ describe('Home — coach week progress row', () => {
     expect(todayTitle()).toBe('Core')
   })
 
-  it('a pass this app manages gets its own copy, not the coach-week wording', () => {
+  // MJH Training fork (owner, 2026-12-18): your own loop is the week strip and one "Next" line,
+  // as a fixed week is; only a coach's week keeps the progress row.
+  const nextLine = () => host.querySelector('[data-home-next]')?.textContent
+  it('a pass this app manages shows the week strip and the next session, not a progress row', () => {
+    setS({
+      queue: queue({ rotationId: 'r1' }),
+      rotation: { id: 'r1', sequence: ['d1', 'd2', 'd3'], label: 'US W1' },
+      workouts: [logged('d1')],
+    })
+    mount()
+    expect(host.querySelector('.queue')).toBeNull()
+    expect(host.querySelectorAll('.week .wday').length).toBe(7)
+    expect(todayTitle()).toBe('US W1 D2')
+    expect(nextLine()).toMatch(/^Next: US W1 D3 · \w+$/)
+  })
+
+  // A finished round refills itself when its last workout is saved (lib/rotation.js refillAfter);
+  // one that arrives complete (from another device) still shows the week and asks for nothing.
+  it('a round of your own loop that is complete keeps the week strip and needs no tap to go on', () => {
     setS({
       queue: queue({ rotationId: 'r1' }),
       rotation: { id: 'r1', sequence: ['d1', 'd2', 'd3'], label: 'US W1' },
       workouts: [logged('d1'), logged('d2'), logged('d3')],
     })
     mount()
-    expect(status()).toBe('Round complete')
-    // your own loop counts in rounds, like Plan; a coach week keeps the bare count (above)
-    expect(host.querySelectorAll('.queue .row .small')[1].textContent).toBe('3 of 3 done this round.')
+    expect(host.querySelector('.queue')).toBeNull()
+    expect(host.querySelectorAll('.week .wday').length).toBe(7)
+    expect([...host.querySelectorAll('button')].some(b => /start new pass|start the loop/i.test(b.textContent))).toBe(false)
   })
 
   it('a managed pass waiting on its startsOn says so without naming a coach week', () => {
@@ -166,7 +183,9 @@ describe('Home — coach week progress row', () => {
       rotation: { id: 'r1', sequence: ['d1', 'd2', 'd3'], label: 'US W1' },
     })
     mount()
-    expect(status()).toBe('Next round starts ' + fmtDate(startsOn, true) + '.')
+    expect(host.querySelector('.queue')).toBeNull()
+    expect(todayTitle()).toBe('Rest day')
+    expect(nextLine()).toMatch(/^Next: US W1 D1 · \w+$/)
   })
 
   it('own routines on the weekday ride along beside the queue session', () => {
@@ -220,7 +239,6 @@ describe('Home — coach week progress row', () => {
     })
     mount()
     expect(card()).toMatch(/^2 \/ 4 this week · 2 workouts total$/)
-    expect(host.querySelectorAll('.queue .row .small')[1].textContent).toBe('1 of 3 done this round.')
   })
 
   it('without a queue the weekday dots are back', () => {
@@ -366,9 +384,8 @@ describe('Home — the today row follows today\'s plan, not just the last sessio
       workouts: [at('d1', now - 3600000)],
     })
     mount()
-    expect(chipTexts()).toEqual(['US W1 D1Up next', 'US W1 D2Later', 'US W1 D3Later'])
-    expect(status()).toBe('Next: US W1 D1, today')
     expect(todayTitle()).toBe('US W1 D1')
+    expect(host.querySelector('[data-home-next]').textContent).toMatch(/^Next: US W1 D2 · \w+$/)
     expect(tag()).toBe('Start')
   })
 })
@@ -376,18 +393,11 @@ describe('Home — the today row follows today\'s plan, not just the last sessio
 describe('Home: your own loop', () => {
   // QA round 2 (2026-10-06): the loop's name was saved as text in the language it was made in, so
   // a loop made in English still read "Rotation" after switching to Arabic.
-  it('is called Rotation in the language on screen, whatever an older save kept as its name', async () => {
-    const rot = { id: 'rot', sequence: ['d1', 'd2'], label: 'Rotation' }
-    try {
-      await setLang('ar')
-      setS({ rotation: rot, scheduleMode: 'rotation', queue: queue({ ids: ['d1', 'd2'], label: 'Rotation', rotationId: 'rot' }) })
-      mount()
-      expect(host.querySelector('.queue .row .small').textContent).toBe('التناوب')
-      setS({ rotation: { ...rot, label: '' }, scheduleMode: 'rotation', queue: queue({ ids: ['d1', 'd2'], label: '', rotationId: 'rot' }) })
-      mount()
-      expect(host.querySelector('.queue .row .small').textContent).toBe('التناوب')
-    } finally { await act(() => setLang('en')) }
-    // A coach's week keeps the name its planner gave it.
+  it('has no Rotation card of its own; a coach\'s week keeps the name its planner gave it', () => {
+    setS({ rotation: { id: 'rot', sequence: ['d1', 'd2'], label: 'Rotation' }, scheduleMode: 'rotation', queue: queue({ ids: ['d1', 'd2'], label: 'Rotation', rotationId: 'rot' }) })
+    mount()
+    expect(host.querySelector('.queue')).toBeNull()
+    expect(host.querySelectorAll('.week .wday').length).toBe(7)
     setS()
     mount()
     expect(host.querySelector('.queue .row .small').textContent).toBe('US W1')

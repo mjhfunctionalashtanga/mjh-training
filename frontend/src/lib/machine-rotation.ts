@@ -9,8 +9,9 @@
 //   single   one person (coach mode with one member, or yourself): set after set.
 //   partner  2 to 6 people, the same exercise, each at their own weight: A, B, A, B, ...
 //            `setsEach` sets each.
-//   group    2 to 6 people, a circuit: the Vitruvian is one station, the other stations come from
-//            a circuit routine. A round is one machine set plus every off-machine station (the
+//   group    1 to 6 people, a circuit: the Vitruvian is one station, the other stations come from
+//            a circuit routine (one person: a coach running a client through a circuit, owner
+//            2026-12-18, "Coach Sam on the Vitruvian": machine set, their stations, machine set). A round is one machine set plus every off-machine station (the
 //            coach ticks those per person). `setsEach` is the number of rounds. Whoever has not
 //            had this round's machine set is next on; when nobody can go yet, the machine waits.
 //
@@ -96,15 +97,16 @@ export function cleanChoice(c: Choice): Choice {
 }
 
 /**
- * A new session. Throws RangeError for the wrong number of people (single: 1; partner and group:
- * 2 to 6), a repeated id, a person without an id or name, or a group without an off-machine station.
+ * A new session. Throws RangeError for the wrong number of people (single: 1; partner: 2 to 6;
+ * group: 1 to 6), a repeated id, a person without an id or name, or a group without an off-machine station.
  */
 export function newRotation(opts: { pattern: Pattern, people: PersonInput[], setsEach?: number, stations?: Station[] }): Rotation {
   const { pattern } = opts
   const people = opts.people || []
   if (pattern !== 'single' && pattern !== 'partner' && pattern !== 'group') throw new RangeError(`unknown pattern ${String(pattern)}`)
-  if (pattern === 'single' ? people.length !== 1 : people.length < MIN_GROUP || people.length > MAX_PEOPLE) {
-    throw new RangeError(pattern === 'single' ? 'one person' : `${MIN_GROUP} to ${MAX_PEOPLE} people`)
+  const least = pattern === 'group' ? 1 : MIN_GROUP
+  if (pattern === 'single' ? people.length !== 1 : people.length < least || people.length > MAX_PEOPLE) {
+    throw new RangeError(pattern === 'single' ? 'one person' : `${least} to ${MAX_PEOPLE} people`)
   }
   const ids = new Set<string>()
   for (const p of people) {
@@ -242,6 +244,25 @@ export function removePerson(r: Rotation, id: string): Rotation {
   if (at === r.on) return { ...next, on: nextFrom(next, at - 1) }
   const on = r.on > at ? r.on - 1 : r.on
   return { ...next, on: on >= 0 && people[on] && mayGoOn(next, people[on]!) ? on : nextFrom(next, on) }
+}
+
+/**
+ * Someone added mid-session (owner 2026-12-18, "pop in another person"): last in the turn order,
+ * nothing done yet, at the same sets (or rounds) as everyone. A single session becomes partner. A
+ * person on the machine stays on (a running set too); a machine that was waiting gets the next
+ * person who may go. Refused (same state) when full, for a repeated id, or without an id or name.
+ * Anything else on the session (a sides record, `sideNext`) is kept: the new person starts on the Left.
+ */
+export function addPerson<R extends Rotation>(r: R, p: PersonInput): R {
+  if (!p || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string' || !p.name.trim()) return r
+  if (r.people.length >= MAX_PEOPLE || r.people.some(x => x.id === p.id)) return r
+  const person: Person = {
+    id: p.id, name: p.name.trim(), kind: p.kind, unit: p.unit === 'lb' ? 'lb' : 'kg', choice: cleanChoice(p.choice),
+    sets: 0, lastReps: null, lastKg: null, rounds: 0, stationsDone: [],
+  }
+  const next = { ...r, pattern: r.pattern === 'single' ? 'partner' : r.pattern, people: [...r.people, person] } as R
+  if (next.on < 0 && !next.running) return { ...next, on: nextFrom(next, next.people.length - 2) }
+  return next
 }
 
 export type BoardStatus = 'on' | 'next' | 'stations' | 'rest' | 'done'

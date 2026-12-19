@@ -32,6 +32,7 @@ export const BUDGETS = {
   'together.live': { max: 7200, windowMs: H },        // live counts: about one a second, two hours
   'together.result': { max: 900, windowMs: H },       // finished sets
   'together.log': { max: 300, windowMs: H },          // sets saved into a studio joiner's history (was partner.log)
+  'together.heart': { max: 1200, windowMs: H },       // a studio joiner's shared heart rate: one each 5 s is 720
   'me.liveName': { max: 60, windowMs: H },            // "Show my first name in live classes"
   // Welcome invites (MJH Training fork): a client's link with their plan, a studio's front-desk code
   'welcome.admin': { max: 100, windowMs: 24 * H },    // new client / studio invites per admin per day

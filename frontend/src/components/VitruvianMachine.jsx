@@ -37,19 +37,27 @@ import { MOBILE } from '../lib/mobile.js'
 import { countParts } from '../lib/lift-camera.ts'
 import { keptSlots, keptChanged, forgetVitruvian } from '../lib/vitruvian-kept.js'
 import { useStore } from '../store/useStore.js'
-import { Button } from './ui.jsx'
+import { Button, Section, Segmented } from './ui.jsx'
 import {
-  repEvents, toneFor, phraseFor, startPhrase, repSoundsOf, FINISH_TONES, FINISH_PHRASE, FORM_CHECK_TONES, WARMUP_REPS,
+  repEvents, toneFor, phraseFor, startPhrase, repSoundsOf, countAtOf, FINISH_TONES, FINISH_PHRASE, FORM_CHECK_TONES, WARMUP_REPS,
+  earlyPhraseFor, earlyToneFor, CoachCues, COACH, COACH_PHRASES, coachCuesOf, slotCues, cleanVitruvianSettings, numberQueues,
   controlGate, gateCheck, openControlLink, createTrainerSession, trainerPlan, bindKeptLifecycle,
   loadTrainerSettings, recordLoadedSet, MAX_KG_PER_CABLE, vitruvianEnabled, bluetoothAvailable, capInUnit,
   safetyAccepted, rememberSafety,
   createCableTracker, BAR_COLORS, createGrabDetector,
+  restView, restChipText, readQuickRest, writeQuickRest, QUICK_REST_CHOICES, QUICK_REST_UP_TONES,
 } from '../lib/vitruvian/control.ts'
+
+// Quick's rest timer (components/QuickRest.jsx) reaches lib/vitruvian through this file, the one
+// boundary components may use (gate.test.js): display and sound helpers only, nothing that sends.
+export { restView, restChipText, readQuickRest, writeQuickRest, QUICK_REST_CHOICES, QUICK_REST_UP_TONES }
 
 const GATE_RECHECK_MS = 30_000
 /** The release (protocol.ts releaseFrame): STOP's frame when there is no session to send it. */
 const RELEASE = Uint8Array.of(0x0a, 0x00, 0x00, 0x00)
 const COUNTDOWN_FROM = 3
+/** The most samples a set's trace keeps (a 3-minute set polled every 100 ms is 1,800). */
+const TRACE_MAX = 4000
 export const fmtKg = v => (Math.round(v * 10) / 10).toString()
 const pct = f => (typeof f === 'number' ? Math.round(f * 100) : null)
 
@@ -68,16 +76,16 @@ function englishOnly() {
     return voices.length > 0 && !voices.some(v => voiceSpeaks(v.lang, speechLang()))
   } catch { return false }
 }
-function sayCue(p) {
+export function sayCue(p, queue = false) {
   try {
     const S = useStore.getState().S
     const en = englishOnly()
     const args = p.args || []
     const text = 'n' in p ? String(p.n) : en ? args.reduce((s, a, i) => s.replaceAll(`{${i}}`, String(a)), p.text) : t(p.text, ...args)
-    void speak(text, { ...voiceOpts(S), queue: false, ...(en ? { lang: 'en-US' } : {}) })
+    void speak(text, { ...voiceOpts(S), queue, ...(en ? { lang: 'en-US' } : {}) })
   } catch { /* a cue never gets in the way of a set */ }
 }
-const playTones = tones => { for (const [f, d, w, peak] of tones) beep(true, f, d, w, peak) }
+export const playTones = tones => { for (const [f, d, w, peak] of tones) beep(true, f, d, w, peak) }
 const soundsNow = () => { try { return repSoundsOf(useStore.getState().S) } catch { return 'off' } }
 /** Set ends that get the finish sound (the safety stops have their own alarm). `rest`: an open set's end. */
 const FINISH_REASONS = new Set(['complete', 'user', 'stall', 'rest'])
@@ -162,6 +170,57 @@ export function RepCounter({ count, warmupTarget, numAttr }) {
       {c.reps === null ? <span data-form-check>{c.formCheck}</span> : <b data-rep-count>{c.reps}</b>}
     </div>
   </>
+}
+
+// ---------------------------------------------------------------------------------------------
+// Coaching cues on screen (lib/vitruvian/coach-cues.ts): the word flashed, the setting, the
+// per-exercise switch. They only speak and flash; nothing here touches a set.
+
+/** The word flashed big on the lift view (the camera overlay and the TV get it as `cue`). */
+export function CoachFlash({ flash }) {
+  if (!flash?.text) return null
+  return <div key={flash.key} className="vt-coach-flash" role="status" aria-live="assertive" data-coach-flash>
+    <style>{COACH_CSS}</style>{flash.text}
+  </div>
+}
+const COACH_CSS = `
+.vt-coach-flash { text-align: center; font-size: 34px; font-weight: 800; letter-spacing: .5px; color: #30d158; margin: 4px 0 2px; animation: vt-coach-in .18s ease-out; }
+@keyframes vt-coach-in { from { transform: scale(.85); opacity: 0 } to { transform: none; opacity: 1 } }
+`
+const coachOptions = () => [{ value: 'on', label: t('On') }, { value: 'up', label: t('Up! only') }, { value: 'off', label: t('Off') }]
+
+/** The trainer's setting: the default for every exercise (S.vitCoachCues, synced like the rep sounds). */
+export function CoachCuesSetting() {
+  const S = useStore(s => s.S)
+  const update = useStore(s => s.update)
+  return <Section title={t('Coaching cues')} footer={t('During the working reps, measured against your form check reps: “Up!” at the bottom, “Too deep”, “A little lower”, “Slow that down”, and now and then “Good”. Spoken when the rep sounds are Voice, and always shown on screen. They never stop or change a set.')}>
+    <div className="vt-pad" data-coach-cues-setting>
+      <Segmented options={coachOptions()} value={coachCuesOf(S)} onChange={v => update(st => { st.vitCoachCues = v })} />
+    </div>
+  </Section>
+}
+
+/**
+ * One exercise's own switch, saved on its routine slot (`vitruvian.cues`, the shared shape). Shown
+ * only for a slot that carries machine settings; "Like the setting" takes the field away.
+ */
+export function CoachCuesSlot({ routineId, slot, exId }) {
+  const routines = useStore(s => s.S.routines)
+  const update = useStore(s => s.update)
+  const e = (routines || []).find(r => r?.id === routineId)?.ex?.[slot]
+  if (!e || String(e.id) !== String(exId) || !cleanVitruvianSettings(e.vitruvian)) return null
+  const value = slotCues(e.vitruvian.cues) ?? 'default'
+  const set = v => update(st => {
+    const x = (st.routines || []).find(r => r?.id === routineId)?.ex?.[slot]
+    if (!x || String(x.id) !== String(exId) || !x.vitruvian) return
+    if (v === 'default') delete x.vitruvian.cues
+    else x.vitruvian.cues = v
+  })
+  return <Section title={t('Coaching cues for this exercise')}>
+    <div className="vt-pad" data-coach-cues-slot>
+      <Segmented options={[{ value: 'default', label: t('Default') }, ...coachOptions()]} value={value} onChange={set} />
+    </div>
+  </Section>
 }
 
 /**
@@ -304,6 +363,11 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
   const sessionRef = useRef(adopted.current?.session ?? null)
   /** This screen's listeners on the session, taken off when it goes (the session stays). */
   const sessionOffs = useRef([])
+  // The set's trace (owner, 2026-12-18, the Strength check, lib/strength-check.ts): every sample the
+  // link already polls while a set runs, with the rep counts at that moment, handed to onFinished as
+  // its second argument. It only listens: nothing here reaches the session or the link, and a
+  // failure in it never gets in the way of a set. At most TRACE_MAX samples (a 3-minute set at 100 ms).
+  const traceRef = useRef({ list: [], warmup: 0, working: 0 })
   const countdownRef = useRef(null)
   const cb = useRef({})
   cb.current = { onRoleChange, onFinished, onCancelled, onStop }
@@ -404,6 +468,7 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
     for (const off of sessionOffs.current.splice(0)) off()
     if (keptSlots.session && keptSlots.session === sessionRef.current) forgetVitruvian()
     sessionRef.current = null
+    coachRef.current = null
     setState('disconnected')
     setLive(null)
     setLoadedKg(null)
@@ -411,7 +476,8 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
   }
 
   // The rep sounds of the set running: the last count heard, its warm-up and target.
-  const cueRef = useRef({ prev: null, warmup: 3, target: null })
+  // `early`: the working reps whose "Two more" / "Last one" was already said at their top (below).
+  const cueRef = useRef({ prev: null, warmup: 3, target: null, early: new Set() })
   const repCue = r => {
     const c = cueRef.current
     const prev = c.prev
@@ -419,8 +485,45 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
     const mode = soundsNow()
     if (mode === 'off') return
     for (const e of repEvents(prev, r, c.warmup)) {
-      if (mode === 'tones') { const tn = toneFor(e); if (tn) playTones(tn) }
-      else { const p = phraseFor(e, c.target); if (p) sayCue(p) }
+      const saidEarly = e.kind === 'rep' && c.early.has(e.n)
+      if (mode === 'tones') { const tn = toneFor(e, saidEarly); if (tn) playTones(tn) }
+      // A number right after a spoken coaching word (a machine count lands at the bottom, just after
+      // "Up!") queues behind it instead of cutting it off; named cues always come at once.
+      else { const p = phraseFor(e, c.target, saidEarly); if (p) { sayCue(p, 'n' in p && numberQueues(coachSaidAt.current, Date.now())); heardCount('n' in p ? 'number' : 'named') } }
+    }
+  }
+  // Coaching cues (lib/vitruvian/coach-cues.ts, owner 2026-12-17): one engine per set, fed the
+  // samples and counts the session already sends. It only speaks and flashes: nothing here reaches
+  // the session or the link. The flash shows on the lift view, the camera and the TV (`coachFlash`).
+  const coachRef = useRef(null)
+  /** When a coaching word was last spoken (for numberQueues). */
+  const coachSaidAt = useRef(null)
+  const [coachFlash, setCoachFlash] = useState(null)
+  const flashTimer = useRef(null)
+  const flash = text => {
+    if (flashTimer.current) clearTimeout(flashTimer.current)
+    setCoachFlash(text ? { text, key: Date.now() } : null)
+    flashTimer.current = text ? setTimeout(() => { flashTimer.current = null; setCoachFlash(null) }, COACH.FLASH_MS) : null
+  }
+  useEffect(() => () => { if (flashTimer.current) clearTimeout(flashTimer.current) }, [])
+  const heardCount = kind => { try { coachRef.current?.heard(kind, Date.now()) } catch { /* never in the way */ } }
+  const coachSample = smp => {
+    const k = coachRef.current
+    // Only while a set runs: never a word after STOP, a safety stop or the release.
+    if (!k || !smp || sessionRef.current?.state !== 'running') return
+    const at = Date.now()
+    for (const e of k.sample(smp.positionA, smp.positionB, at)) {
+      const mode = soundsNow()
+      if (e.kind === 'top') {
+        // "Two more" / "Last one" at the top of reps N-2 / N-1 (rep-cues.ts earlyPhraseFor).
+        const c = cueRef.current
+        if (c.early.has(e.counted + 1)) continue
+        if (mode === 'voice') { const p = earlyPhraseFor(e.counted, c.target); if (p) { c.early.add(e.counted + 1); sayCue(p); heardCount('named') } }
+        else if (mode === 'tones') { const tn = earlyToneFor(e.counted, c.target); if (tn) { c.early.add(e.counted + 1); playTones(tn) } }
+      } else {
+        flash(t(COACH_PHRASES[e.word]))
+        if (e.speak && mode === 'voice') { sayCue({ text: COACH_PHRASES[e.word] }, true); coachSaidAt.current = at }
+      }
     }
   }
   // The set just went out (owner, 2026-12-12, build 19): Voice says "Form check, 3" on every path (a
@@ -429,7 +532,7 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
   // beeps to say the machine took it (a tap had its 3-2-1); the start tone comes where "Go!" falls.
   const startCue = (warmup, tapped) => {
     const mode = soundsNow()
-    if (mode === 'voice') { const p = startPhrase(warmup); if (p) sayCue(p) }
+    if (mode === 'voice') { const p = startPhrase(warmup); if (p) { sayCue(p); heardCount('named') } }
     else if (mode === 'tones' && !tapped) playTones(FORM_CHECK_TONES)
   }
   // "Done" and the finish sound: only once the set ended and the release reached the machine.
@@ -479,21 +582,45 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
     } finally { setBusy(false) }
   }
 
+  /** One sample of the set running into its trace: time seen, both cables' position and load, the counts. */
+  const traceSample = smp => {
+    if (!smp || sessionRef.current?.state !== 'running') return
+    const tr = traceRef.current
+    if (tr.list.length >= TRACE_MAX) return
+    tr.list.push({ t: Date.now(), a: smp.positionA, b: smp.positionB, la: smp.loadA, lb: smp.loadB, wu: tr.warmup, w: tr.working })
+  }
+
   /** This screen's listeners on a session (a new one, or one kept from an earlier screen). */
   function attach(s) {
     for (const off of sessionOffs.current.splice(0)) off()
     const offs = sessionOffs.current
-    offs.push(s.on('state', setState))
+    offs.push(s.on('state', st => {
+      // A new set: its trace starts empty.
+      if (st === 'starting') traceRef.current = { list: [], warmup: 0, working: 0 }
+      setState(st)
+    }))
     offs.push(s.on('alarm', a => setAlarm(a)))
     offs.push(s.on('reps', r => {
+        try { coachRef.current?.reps(r) } catch { /* a cue never gets in the way of a set */ }
+        traceRef.current.warmup = Number(r?.warmup) || 0
+        traceRef.current.working = Number(r?.working) || 0
         setCount(r); repCue(r)
         // The form check is over: the bars' band is frozen (the machine's own range, when it fits).
         if (r.range) cableTracker.current.machineRange(r.range.top, r.range.bottom)
         if (r.warmup >= (cueRef.current.warmup ?? WARMUP_REPS)) { cableTracker.current.formCheckDone(); tellCables(cableTracker.current.view()) }
     }))
-    offs.push(s.on('sample', smp => { if (smp) tellCables(cableTracker.current.sample(smp.positionA, smp.positionB)) }))
+    offs.push(s.on('sample', smp => {
+      if (smp) tellCables(cableTracker.current.sample(smp.positionA, smp.positionB))
+      try { traceSample(smp) } catch { /* the trace never gets in the way of a set */ }
+      try { coachSample(smp) } catch { /* a cue never gets in the way of a set */ }
+    }))
     offs.push(s.on('live', l => { setLive(l); setLoadedKg(l.kgPerCable) }))
-    offs.push(s.on('finished', r => { finishCue(r); cb.current.onFinished?.(r) }))
+    offs.push(s.on('finished', r => {
+      coachRef.current = null; coachSaidAt.current = null; flash(null); finishCue(r)
+      const trace = traceRef.current.list
+      traceRef.current = { list: [], warmup: 0, working: 0 }
+      cb.current.onFinished?.(r, { trace })
+    }))
   }
 
   /** Disconnect (a tap): the release, then the link really closed (the plugin cancels the
@@ -568,7 +695,9 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
    * the countdown begins. `countdown: false` (a voice "start set" only): the same checks, then the
    * set is sent at once with a "Go" cue instead of the 3-2-1. True when the countdown (or set) began.
    */
-  const start = ({ lifter, choice, onArmed, unit = 'kg', countdown: withCountdown = true }) => {
+  // `coach` { cues, tempo }: the exercise's own coaching switch ('on' | 'up' | 'off', null for the
+  // setting) and its tempo ("3-1-1-0"), kept apart from `choice` (which is the plan the checks see).
+  const start = ({ lifter, choice, onArmed, unit = 'kg', countdown: withCountdown = true, coach = null }) => {
     const s = sessionRef.current
     if (!s || !connected || running || countdownRef.current) return false
     setAlarm(null)
@@ -598,7 +727,11 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
       if (!s.confirm(c)) { setProblem(t('The set was cancelled.')); cb.current.onCancelled?.(); return }
       startCue(c.warmupReps ?? WARMUP_REPS, withCountdown)
       setCount({ warmup: 0, working: 0, target: c.reps, source: 'position' })
-      cueRef.current = { prev: { warmup: 0, working: 0, target: c.reps }, warmup: c.warmupReps ?? WARMUP_REPS, target: c.reps }
+      cueRef.current = { prev: { warmup: 0, working: 0, target: c.reps }, warmup: c.warmupReps ?? WARMUP_REPS, target: c.reps, early: new Set() }
+      try {
+        coachRef.current = new CoachCues({ warmupTarget: c.warmupReps ?? WARMUP_REPS, target: c.reps ?? null, mode: coach?.cues ?? coachCuesOf(useStore.getState().S), tempo: coach?.tempo ?? null })
+      } catch { coachRef.current = null }
+      flash(null)
       setWarmupTarget(c.warmupReps ?? WARMUP_REPS)
       setLive(null)
       setLoadedKg(c.kgPerCable)
@@ -668,7 +801,7 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
   const inWarmup = running && !!sessionRef.current?.inWarmup
 
   return {
-    connected, linkState, device, busy, state, running, alarm, setAlarm, countdown, count, live, loadedKg, inWarmup, warmupTarget,
+    connected, linkState, device, busy, state, running, alarm, setAlarm, countdown, count, live, loadedKg, inWarmup, warmupTarget, coachFlash,
     problem, setProblem, settings, setSettings, capFor, canStart, cables,
     connect, disconnect, stop, start, changeLive, watchForLift, roleKey,
   }

@@ -29,7 +29,7 @@
 import { OrgError } from './org-store.js';
 import { CATEGORY_IDS, cleanScopes, rank } from './scopes.js';
 import { summarize, project, customNames, progressPhotos } from './projections.js';
-import { cleanOps, applyOps, applyRestores, fingerprintOf, OpError, OP_CATEGORY, customCopy, routineCopy, cleanLog } from './ops.js';
+import { cleanOps, applyOps, applyRestores, fingerprintOf, OpError, OP_CATEGORY, customCopy, routineCopy, cleanLog, opsChange, sameOps } from './ops.js';
 import { originFor } from '../origin.js';
 import { tvMember } from './tv.js';
 import { sendableProgramme, scheduledIds, SEND_MAX_BYTES } from './programme-shape.js';
@@ -251,6 +251,19 @@ export function dashboardRoutes({ json, readBody, userById, audit, org, perms, l
         { op: 'routine.put', routine, origin: origin_ },
         ...(day != null ? [{ op: 'week.add', day }] : []),
       ];
+      // `replace` (Coach mode's Send this week): the weekday then holds this routine in place of the
+      // copies of this trainer's OTHER routines there (a day given another routine is not doubled).
+      // The member's own routines on that day stay. Without it, as before: added beside them.
+      const replace = body.replace === true && day != null;
+      const opsFor = mid => {
+        if (!replace) return ops;
+        const S = state.read(mid) || {};
+        const onDay = [].concat((S.week && typeof S.week === 'object' ? S.week[String(day)] : null) || []);
+        const rts = Array.isArray(S.routines) ? S.routines : [];
+        const theirs = id => { const r = rts.find(x => x && x.id === id); return r?.origin?.kind === 'trainer' && r.origin.id === String(user.id) && r.origin.sourceId !== String(src.id); };
+        const keep = onDay.filter(id => !theirs(id));
+        return keep.length === onDay.length ? ops : [{ op: 'week.set', day, ids: keep }, ...ops];
+      };
       const message = text(body.message, 300);
       const by = label(user);
       const results = [];
@@ -263,14 +276,21 @@ export function dashboardRoutes({ json, readBody, userById, audit, org, perms, l
         const a = perms.can(user, 'apply', { memberId: mid }, 'plans');
         const s = a.ok ? a : perms.can(user, 'suggest', { memberId: mid }, 'plans');
         if (!s.ok) { results.push({ memberId: mid, name, outcome: 'skipped', reason: s.status === 403 ? 'level' : 'not-shared' }); continue; }
+        // Sent again with nothing new (the routine and its weekday already as they are, or the same
+        // suggestion still open), and no message with it: nothing is written, no second notice, no
+        // Undo entry.
+        const mops = opsFor(mid);
+        const already = !message && (!opsChange(state.read(mid), mops, { by })
+          || (!a.ok && log.inbox(mid).some(i => i.kind === 'suggest' && i.status === 'open' && i.from?.id === user.id && sameOps(i.ops, mops))));
+        if (already) { results.push({ memberId: mid, name, outcome: 'unchanged' }); continue; }
         try {
           if (a.ok) {
-            applyFor(member, ops, by, { grantId: a.via });
+            applyFor(member, mops, by, { grantId: a.via });
             if (message) log.addInbox(mid, { kind: 'comment', from: by, grantId: a.via, text: message, about: routine.name });
             notify.push(mid, 'change', [user.name]);
             results.push({ memberId: mid, name, outcome: 'applied' });
           } else {
-            suggest(member, ops, by, s.via, message);
+            suggest(member, mops, by, s.via, message);
             results.push({ memberId: mid, name, outcome: 'suggested' });
           }
         } catch (e) {
@@ -278,10 +298,10 @@ export function dashboardRoutes({ json, readBody, userById, audit, org, perms, l
           results.push({ memberId: mid, name, outcome: 'skipped', reason: e.code });
         }
       }
-      audit(req, 'trainer.assign', { user, msg: `${routine.name} → ${results.filter(r => r.outcome !== 'skipped').length}` });
+      audit(req, 'trainer.assign', { user, msg: `${routine.name} → ${results.filter(r => r.outcome === 'applied' || r.outcome === 'suggested').length}` });
       json(res, 200, { ok: true, results,
         applied: results.filter(r => r.outcome === 'applied').length, suggested: results.filter(r => r.outcome === 'suggested').length,
-        skipped: results.filter(r => r.outcome === 'skipped').length });
+        skipped: results.filter(r => r.outcome === 'skipped').length, unchanged: results.filter(r => r.outcome === 'unchanged').length });
     }),
 
     // "Send a programme": one of the trainer's own programmes and every routine it schedules, as
