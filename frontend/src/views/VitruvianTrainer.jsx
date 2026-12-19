@@ -1371,7 +1371,11 @@ function Trainer({ pass }) {
    * once, last in the order, mid-workout too (lib/machine-rotation.ts addPerson; a one-sided move
    * starts them on the Left). Their weights as at Start: their history, built on (choiceFor). On a
    * stations-only part they join the people kept for the next machine part. Only this tap adds
-   * anyone: the live session's joiners are offered here, never put in by themselves.
+   * anyone: the live session's joiners are offered here, never put in by themselves. It does not end
+   * Auto (owner 2026-12-18): the chain goes on for whoever is up (its "Arm for {name}" names the new
+   * person when they are); a machine that was waiting for nobody with the chain already ended gets
+   * "Lift to start" armed again for the new order. A roster client linked to an account comes in as
+   * that account (loaded first when Load my members was not tapped), so their sets go to it.
    */
   const joinIn = c => {
     if (!c) return
@@ -1383,7 +1387,9 @@ function Trainer({ pass }) {
       // The loaded part's slot, as Start takes it (a circuit's machine slot; a handed routine's plain exercise).
       const base = (r0.pattern === 'group' || selPart?.plain) && selClass && selClass.id === circuitId && selPart && String(selPart.exId) === String(exId) ? partBase(selClass, classSel.part) : null
       const choice = choiceFor(c, base)
+      const waited = r0.on < 0 && !r0.running
       setRot(r => (r ? addPerson(r, { ...person, choice }) : r))
+      if (waited) rearmFirstLift()
     } else if (held) {
       if (held.people.some(x => x.id === c.id) || held.people.length >= MAX_PEOPLE) return
       setHeld(h => (h ? { ...h, pattern: h.pattern === 'single' ? 'partner' : h.pattern, people: [...h.people, person] } : h))
@@ -1401,13 +1407,40 @@ function Trainer({ pass }) {
     const ids = new Set(candidates.map(c => c.id))
     for (const cp of cleanRoster(useStore.getState().S.coachPeople)) {
       if (cp.kind !== 'member' || names.has(cp.name.toLowerCase()) || (cp.uid && ids.has(cp.uid))) continue
-      out.push({ id: `roster:${cp.id}`, name: cp.name, roster: true })
+      out.push({ id: `roster:${cp.id}`, name: cp.name, roster: true, ...(cp.uid ? { uid: cp.uid } : {}) })
     }
     return out
   })()
-  const addFromList = p => (p.roster ? joinIn(addGuest(p.name)) : joinIn(candidates.find(c => c.id === p.id)))
+  /** A roster client linked to an account (cp.uid), added before "Load my members": that account, loaded first. */
+  const pendingJoin = useRef(null)
+  useEffect(() => {
+    const c = pendingJoin.current
+    if (!c || !members) return
+    pendingJoin.current = null
+    joinIn(c)
+  }, [members])
+  const joinLinked = async (cp, name) => {
+    try {
+      const r = await coach.members(localDay())
+      const list = Array.isArray(r?.members) ? r.members : []
+      const m = list.find(x => x.id === cp.uid)
+      if (m) {
+        for (const x of list) peopleData.current.set(x.id, { routines: x.routines, workouts: x.workouts, exNames: x.exNames || {} })
+        pendingJoin.current = { id: m.id, name: m.firstName || name, kind: 'member', unit: m.unit === 'lb' ? 'lb' : 'kg' }
+        setMembers(list)
+        return
+      }
+    } catch { /* below: by name */ }
+    joinIn(addGuest(name))
+  }
+  const addFromList = p => {
+    if (!p.roster) { joinIn(candidates.find(c => c.id === p.id)); return }
+    const cp = p.uid && coach ? { uid: p.uid } : null
+    if (cp) void joinLinked(cp, p.name)
+    else joinIn(addGuest(p.name))
+  }
   const addSomeone = (rot ? !finished(rot) : !!held) ? <AddSomeone
-    people={addable} onAdd={manual(addFromList)} onAddGuest={manual(name => joinIn(addGuest(name)))}
+    people={addable} onAdd={addFromList} onAddGuest={name => joinIn(addGuest(name))}
     onLoadMembers={coach ? loadMembers : null} membersLoaded={!!members}
     scan={user && (!sess.joined || sess.role === 'host') ? { live: sess.joined, onStart: () => sess.start() } : null}
     full={onTurns.length >= MAX_PEOPLE}

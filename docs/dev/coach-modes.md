@@ -166,7 +166,9 @@ where }` (additive; "Change tags" in the preview). Each tag set by hand wins.
   the turns, mid-workout too (`addPerson`: last in the order, nothing done yet, a single session
   becomes partner, a one-sided move starts them on the Left): you, a member or roster client by
   name, a guest by name (nothing saved), or someone let in with the live session's code ("Scan to
-  join" starts the session; its QR is on the screen). Only the host's tap adds anyone.
+  join" starts the session; its QR is on the screen). Only the host's tap adds anyone. Adding does
+  not end Auto: the chain goes on for whoever is up. A roster client linked to an account (`uid`)
+  comes in as that account, loaded first if Load my members was not tapped.
   Test: `VitruvianTrainer.handoff.test.jsx`.
 
 ## Coach settings (owner, 2026-12-18)
