@@ -214,6 +214,15 @@ next read them like any routine):
 | `timed` | 1 to 3 blocks of up to 5 stations, 40 s on, 20 s off, rounds sized to the time, a 60 s break between blocks; every station by the clock | `sgCircuit: { mode: 'intervals', work: 40, rest: 20, rounds, after }`, `mode: 'time'` |
 | `free` | Free reign: nothing built (`buildVariant` returns null, `pickFor` kind `'free'`) | |
 
+**One attachment a block** (owner, 2026-12-18). On the machine (Vitruvian only, or presets with
+machine stations) every AMRAP, EMOM or timed block keeps its machine stations on ONE set-up, as his
+own Vitruvian versions are: two handles, one handle, the bar, ankle straps (read from
+`lib/cable-exercises.ts`, `Movement.rig`), bench stations together. Blocks on the same set-up come in
+a row and the first goes on with what the warm-up ended on, so it changes only between blocks. More
+set-ups than blocks: the least important set-up is left out (fewer stations, never mixed). A
+superset pairs two machine stations only on the same set-up and bench, and its machine pairs are
+ordered by set-up the same way. The sample lines show the set-up after the exercise.
+
 Competing (`competes`): the same family of movement, the same main muscle, or one's main muscle a
 helper of the other's (a bench press and a triceps extension), or two big lower-body lifts (a squat
 and a deadlift). A class redone in a format is no longer a class (the one-machine-per-circuit rule
@@ -335,12 +344,12 @@ pick at every time: estimated minutes, then circuit rounds or sets per block; "�
 ```
   [Warm-up] world's greatest stretch: 1 × 6 (per side total)
   [Warm-up] jumping jack: 1 × 60 s
-  cable goblet squat: 4 × 10 · Vitruvian oldSchool
-  cable bench press: 3 × 8 · Vitruvian tut
-  cable seated row: 3 × 10 · Vitruvian echo
-  cable romanian deadlift: 3 × 10 · Vitruvian oldSchool
-  [Arms, rest 60 s] cable lateral raise: 3 × 12 · Vitruvian pump
-  [Arms, rest 60 s] cable curl: 3 × 12 · Vitruvian oldSchool
+  cable goblet squat: 4 × 10 · Vitruvian oldSchool · handles
+  cable bench press: 3 × 8 · Vitruvian tut · handles, bench
+  cable seated row: 3 × 10 · Vitruvian echo · handles
+  cable romanian deadlift: 3 × 10 · Vitruvian oldSchool · handles
+  [Arms, rest 60 s] cable lateral raise: 3 × 12 · Vitruvian pump · handles
+  [Arms, rest 60 s] cable curl: 3 × 12 · Vitruvian oldSchool · handles
   front plank: 3 × 45 s
 ```
 
@@ -428,15 +437,15 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 ### Class 003 · Studio · 45 min
 
 ```
-  [Circuit 1, 3 rounds] cable goblet squat: 3 × 10 · Vitruvian oldSchool
+  [Circuit 1, 3 rounds] cable goblet squat: 3 × 10 · Vitruvian oldSchool · handles
   [Circuit 1, 3 rounds] kettlebell swing: 3 × 40 s
   [Circuit 1, 3 rounds] push-up: 3 × 40 s
   [Circuit 1, 3 rounds] jumping jack: 3 × 40 s
-  [Circuit 2, 3 rounds] cable seated row: 3 × 10 · Vitruvian oldSchool
+  [Circuit 2, 3 rounds] cable seated row: 3 × 10 · Vitruvian oldSchool · handles
   [Circuit 2, 3 rounds] dumbbell rear lunge: 3 × 40 s (per side total)
   [Circuit 2, 3 rounds] mountain climber: 3 × 40 s
   [Circuit 2, 3 rounds] front plank: 3 × 40 s
-  [Circuit 3, 3 rounds] cable shoulder press: 3 × 10 · Vitruvian oldSchool
+  [Circuit 3, 3 rounds] cable shoulder press: 3 × 10 · Vitruvian oldSchool · handles
   [Circuit 3, 3 rounds] dumbbell romanian deadlift: 3 × 40 s
   [Circuit 3, 3 rounds] assault bike run: 3 × 40 s
   [Circuit 3, 3 rounds] dead bug: 3 × 40 s
@@ -545,10 +554,10 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
   [Warm-up] band lateral walk: 2 × 20
   barbell hip thrust: 4 × 8
   dumbbell bulgarian split squat: 3 × 20 (per side total)
-  cable standing hip thrust: 3 × 12 · Vitruvian tut
-  [Finisher, rest 45 s] cable donkey kickback: 3 × 24 (per side total) · Vitruvian oldSchool
-  [Finisher, rest 45 s] cable standing hip abduction v. 3: 3 × 30 (per side total) · Vitruvian oldSchool
-  cable pull through: 3 × 12
+  cable standing hip thrust: 3 × 12 · Vitruvian tut · handles
+  [Finisher, rest 45 s] cable donkey kickback: 3 × 24 (per side total) · Vitruvian oldSchool · ankleStraps
+  [Finisher, rest 45 s] cable standing hip abduction v. 3: 3 × 30 (per side total) · Vitruvian oldSchool · ankleStraps
+  cable pull through: 3 × 12 · handles
 ```
 
 **Sam · Glutes A · Vitruvian · 45 min** (45 → 49 min, ok)
@@ -639,14 +648,14 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 
 ```
   barbell bench press: 4 × 6
-  lying lat pulldown: 4 × 10 · Vitruvian oldSchool
+  lying lat pulldown: 4 × 10 · Vitruvian oldSchool · handles
   dumbbell incline bench press: 3 × 10
-  cable one arm bent over row: 3 × 20 (per side total) · Vitruvian eccentricOnly
-  [Chest and back, rest 60 s] cable standing fly: 3 × 12
-  [Chest and back, rest 60 s] cable lying face pull: 3 × 15
+  cable one arm bent over row: 3 × 20 (per side total) · Vitruvian eccentricOnly · oneHandle
+  [Chest and back, rest 60 s] cable standing fly: 3 × 12 · handles
+  [Chest and back, rest 60 s] cable lying face pull: 3 × 15 · handles
   [Arms, rest 60 s] dumbbell standing triceps extension: 3 × 12
   [Arms, rest 60 s] dumbbell hammer curl: 3 × 12
-  cable horizontal pallof press: 3 × 20 (per side total)
+  cable horizontal pallof press: 3 × 20 (per side total) · oneHandle
 ```
 
 **Upper Push Pull B · Vitruvian · 45 min** (54 → 50 min, ok)
@@ -743,32 +752,32 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 ## How × With × Duration
 
 
-**Strength A · Supersets · 45 min** (from "Strength A · Studio · 45 min": how superset, with presets; 41 → 41 min, ok)
+**Strength A · Supersets · 45 min** (from "Strength A · Studio · 45 min": how superset, with presets; 41 → 40 min, ok)
 
 ```
   [Warm-up] world's greatest stretch: 1 × 6 (per side total)
   [Warm-up] jumping jack: 1 × 60 s
-  [Superset 1, rest 90 s] cable goblet squat: 5 × 10 · Vitruvian oldSchool
-  [Superset 1, rest 90 s] cable lateral raise: 5 × 12 · Vitruvian pump
-  [Superset 2, rest 90 s] cable bench press: 4 × 8 · Vitruvian tut
-  [Superset 2, rest 90 s] cable seated row: 4 × 10 · Vitruvian echo
-  [Superset 3, rest 90 s] cable romanian deadlift: 3 × 10 · Vitruvian oldSchool
-  [Superset 3, rest 90 s] cable curl: 3 × 12 · Vitruvian oldSchool
-  front plank: 3 × 45 s
+  [Superset 1, rest 90 s] cable goblet squat: 5 × 10 · Vitruvian oldSchool · handles
+  [Superset 1, rest 90 s] cable lateral raise: 5 × 12 · Vitruvian pump · handles
+  [Superset 2, rest 90 s] cable bench press: 4 × 8 · Vitruvian tut · handles, bench
+  [Superset 2, rest 90 s] front plank: 4 × 45 s
+  [Superset 3, rest 90 s] cable seated row: 3 × 10 · Vitruvian echo · handles
+  [Superset 3, rest 90 s] cable romanian deadlift: 3 × 10 · Vitruvian oldSchool · handles
+  cable curl: 3 × 12 · Vitruvian oldSchool · handles
 ```
 
 **Upper Push Pull B · Vitruvian only · Supersets · 30 min** (from "Upper Push Pull B": how superset, with vitruvian; 54 → 32 min, ok)
 
 ```
-  [Superset 1, rest 120 s] cable bench press: 4 × 6
-  [Superset 1, rest 120 s] lying lat pulldown: 4 × 10 · Vitruvian oldSchool
-  [Superset 2, rest 90 s] cable incline bench press: 3 × 10
-  [Superset 2, rest 90 s] cable one arm bent over row: 3 × 20 (per side total) · Vitruvian eccentricOnly
-  [Superset 3, rest 60 s] cable standing fly: 2 × 12
-  [Superset 3, rest 60 s] cable lying face pull: 2 × 15
-  [Superset 4, rest 60 s] cable standing neutral grip overhead triceps extension: 1 × 12
-  [Superset 4, rest 60 s] cable horizontal pallof press: 1 × 20 (per side total)
-  cable hammer curl: 1 × 12
+  cable bench press: 3 × 6 · handles, bench
+  [Superset 1, rest 90 s] lying lat pulldown: 3 × 10 · Vitruvian oldSchool · handles
+  [Superset 1, rest 90 s] cable standing fly: 3 × 12 · handles
+  cable incline bench press: 2 × 10 · handles, bench
+  [Superset 3, rest 60 s] cable lying face pull: 1 × 15 · handles
+  [Superset 3, rest 60 s] cable standing neutral grip overhead triceps extension: 1 × 12 · handles
+  cable hammer curl: 1 × 12 · handles
+  [Superset 2, rest 60 s] cable one arm bent over row: 2 × 20 (per side total) · Vitruvian eccentricOnly · oneHandle
+  [Superset 2, rest 60 s] cable horizontal pallof press: 2 × 20 (per side total) · oneHandle
 ```
 
 **Strength A · No equipment · AMRAP · 20 min** (from "Strength A · Studio · 45 min": how amrap, with none; 41 → 21 min, ok)
@@ -789,27 +798,39 @@ Time fitting (estimated minutes for 20 / 30 / 45 / 60):
 ```
   [Warm-up] band lateral walk: 2 × 20
   [EMOM 1] barbell hip thrust: 5 × 8  {EMOM 15 min}
-  [EMOM 1] dumbbell bulgarian split squat: 5 × 10 (per side total)  {EMOM 15 min}
-  [EMOM 1] cable standing hip thrust: 5 × 10 · Vitruvian tut  {EMOM 15 min}
-  [EMOM 2] cable donkey kickback: 5 × 12 (per side total) · Vitruvian oldSchool  {EMOM 14 min}
-  [EMOM 2] cable standing hip abduction v. 3: 5 × 12 (per side total) · Vitruvian oldSchool  {EMOM 14 min}
-  [EMOM 2] cable pull through: 5 × 10  {EMOM 14 min}
+  [EMOM 1] cable standing hip thrust: 5 × 10 · Vitruvian tut · handles  {EMOM 15 min}
+  [EMOM 1] cable pull through: 5 × 10 · handles  {EMOM 15 min}
+  [EMOM 2] dumbbell bulgarian split squat: 5 × 10 (per side total)  {EMOM 14 min}
+  [EMOM 2] cable donkey kickback: 5 × 12 (per side total) · Vitruvian oldSchool · ankleStraps  {EMOM 14 min}
+  [EMOM 2] cable standing hip abduction v. 3: 5 × 12 (per side total) · Vitruvian oldSchool · ankleStraps  {EMOM 14 min}
+```
+
+**Sam · Glutes A · Vitruvian only · AMRAP · 45 min** (from "Sam · Glutes A · Gym": how amrap, with vitruvian; 45 → 46 min, ok)
+
+```
+  [Warm-up] cable hip abduction (toe out): 2 × 40 (per side total) · ankleStraps
+  [AMRAP 1] cable donkey kickback: 1 × 24 (per side total) · Vitruvian oldSchool · ankleStraps  {AMRAP 13 min}
+  [AMRAP 1] cable standing hip abduction v. 3: 1 × 30 (per side total) · Vitruvian oldSchool · ankleStraps  {AMRAP 13 min}
+  [AMRAP 2] hip thrusts: 1 × 12  {AMRAP 13 min}
+  [AMRAP 2] cable lunge: 1 × 20 (per side total) · oneHandle  {AMRAP 13 min}
+  [AMRAP 3] cable standing hip thrust: 1 × 12 · Vitruvian tut · handles  {AMRAP 13 min}
+  [AMRAP 3] cable pull through: 1 × 12 · handles  {AMRAP 13 min}
 ```
 
 **Class 003 · No equipment · Timed · 45 min** (from "Class 003 · Studio · 45 min": how timed, with none; 39 → 50 min, ok)
 
 ```
   [Timed 1] air squat: 4 × 40 s  {40/20 s × 4, 60 s after}
-  [Timed 1] hip thrusts: 4 × 40 s  {40/20 s × 4, 60 s after}
-  [Timed 1] push-up: 4 × 40 s  {40/20 s × 4, 60 s after}
-  [Timed 1] jumping jack: 4 × 40 s  {40/20 s × 4, 60 s after}
-  [Timed 2] bodyweight row in doorway: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 1] bodyweight row in doorway: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 1] front plank: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 1] bodyweight single leg deadlift: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 2] hip thrusts: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 2] jumping jack: 4 × 40 s  {40/20 s × 4, 60 s after}
   [Timed 2] bodyweight rear lunge: 4 × 40 s (per side total)  {40/20 s × 4, 60 s after}
-  [Timed 2] mountain climber: 4 × 40 s  {40/20 s × 4, 60 s after}
-  [Timed 2] front plank: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 2] high knee run: 4 × 40 s  {40/20 s × 4, 60 s after}
+  [Timed 3] push-up: 4 × 40 s  {40/20 s × 4}
+  [Timed 3] mountain climber: 4 × 40 s  {40/20 s × 4}
   [Timed 3] pike push up: 4 × 40 s  {40/20 s × 4}
-  [Timed 3] bodyweight single leg deadlift: 4 × 40 s  {40/20 s × 4}
-  [Timed 3] high knee run: 4 × 40 s  {40/20 s × 4}
   [Timed 3] dead bug: 4 × 40 s  {40/20 s × 4}
 ```
 

@@ -37,9 +37,11 @@ const slotLine = s => {
   const rx = s.mode === 'time' ? `${s.sets ?? 1} × ${s.sec} s` : s.mode === 'cardio' ? `${s.sets ?? 1} × ${s.min} min` : `${s.sets ?? 1} × ${s.vitruvian?.reps && !s.reps ? s.vitruvian.reps : s.reps ?? '?'}`
   const side = s.side ? ' (per side total)' : ''
   const where = s.sg ? `[${s.sgName || s.sg}${s.sgCircuit?.rounds && s.sgCircuit.mode === 'circuit' ? `, ${s.sgCircuit.rounds} rounds` : ''}${s.sgRest && !s.sgCircuit ? `, rest ${s.sgRest} s` : ''}] ` : ''
+  const rig = lib.movement(String(s.id))?.rig
   const vit = s.vitruvian ? ` · Vitruvian ${s.vitruvian.mode}` : ''
+  const set = rig ? ` · ${rig.rig}${rig.bench ? ', bench' : ''}` : ''
   const tempo = s.tempo ? ` · tempo ${s.tempo}` : ''
-  return `${where}${nm(s.id)}: ${rx}${side}${vit}${tempo}`
+  return `${where}${nm(s.id)}: ${rx}${side}${vit}${set}${tempo}`
 }
 
 for (const w of SAMPLES) {
@@ -78,7 +80,7 @@ for (const w of SAMPLES) {
 // How × With × Duration: the workout restructured, in full.
 const COMBOS = [
   [STRENGTH, 'superset', 'presets', 45], [UPPER, 'superset', 'vitruvian', 30], [STRENGTH, 'amrap', 'none', 20],
-  [GLUTES, 'emom', 'presets', 30], [CLASS, 'timed', 'none', 45], [UPPER, 'sets', 'none', 15],
+  [GLUTES, 'emom', 'presets', 30], [GLUTES, 'amrap', 'vitruvian', 45], [CLASS, 'timed', 'none', 45], [UPPER, 'sets', 'none', 15],
 ]
 say(md ? '\n## How × With × Duration\n' : '\n\n##### How × With × Duration')
 for (const [w, how, wi, minutes] of COMBOS) {

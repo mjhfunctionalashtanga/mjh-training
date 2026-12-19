@@ -68,6 +68,20 @@ describe('every How × With × Duration builds', () => {
                 expect(ex[idx[0]].sets).toBe(ex[idx[1]].sets)
               }
             }
+            // The machine set up once a block: its stations share one attachment (and a superset pair
+            // its bench too), and blocks on the same attachment come in a row.
+            if (how !== 'sets') {
+              const rigs = []
+              for (const [, idx] of groupsOf(ex)) {
+                const on = idx.map(i => ex[i]).filter(s => s.vitruvian || mv(s.id)?.eq === 'vitruvian')
+                const set = new Set(on.map(s => mv(s.id)?.rig?.rig ?? 'handles'))
+                expect(set.size, `${on.map(s => mv(s.id).name).join(', ')}`).toBeLessThanOrEqual(1)
+                if (how === 'superset' && on.length === 2) expect(!!mv(on[0].id).rig?.bench).toBe(!!mv(on[1].id).rig?.bench)
+                if (set.size) rigs.push([...set][0])
+              }
+              const seen = new Set()
+              rigs.forEach((r, i) => { if (i && rigs[i - 1] !== r) expect(seen.has(r), `attachment ${r} comes back: ${rigs.join(' ')}`).toBe(false); seen.add(r) })
+            }
             if (how === 'emom') for (const s of ex.filter(e => e.sgCircuit)) {
               const sec = emomWorkSec(s, mv(s.id))
               expect(sec, `${mv(s.id)?.name}: ${sec} s of each minute`).toBeLessThanOrEqual(45)
@@ -144,6 +158,18 @@ describe('circuits', () => {
     expect(formatOf(build(STRENGTH_DAY, 'emom', 'presets').workout)).toBe('emom')
     expect(formatOf(STRENGTH_DAY)).toBe('sets')
     expect(formatOf(build(STRENGTH_DAY, 'timed', 'none').workout)).toBe('timed')
+  })
+})
+
+describe('one attachment a block', () => {
+  it('Vitruvian only: AMRAP blocks each on one set-up, the warm-up set-up first', () => {
+    const v = build(GLUTE_DAY, 'amrap', 'vitruvian', 45)
+    const ex = v.workout.ex
+    const blocks = [...groupsOf(ex).values()].filter(idx => ex[idx[0]].sgCircuit).map(idx => new Set(idx.map(i => mv(ex[i].id)).filter(m => m.eq === 'vitruvian').map(m => m.rig?.rig)))
+    for (const b of blocks) expect(b.size).toBeLessThanOrEqual(1)
+    expect(new Set(blocks.flatMap(b => [...b])).size).toBeGreaterThan(1) // more than one set-up, one a block
+    // The first block goes on with what the warm-up ended on.
+    expect([...blocks[0]][0]).toBe(mv(ex[0].id).rig?.rig)
   })
 })
 

@@ -20,7 +20,7 @@
 // lib/vitruvian (gate.test.js).
 //
 // Pure. Classifications are cached per exercise object (a WeakMap), so the catalogue is read once.
-import { cableExercises, type CableSource } from './cable-exercises.ts'
+import { cableExercises, type Attachment, type CableSource } from './cable-exercises.ts'
 import { isOneSided } from './machine-sides.ts'
 
 export const PATTERNS = [
@@ -101,6 +101,8 @@ export interface Movement {
   hold: boolean
   /** Measured in metres (catalogue "track": "distance"): carries, sleds. */
   distance: boolean
+  /** On the Vitruvian: its attachment and bench (null off the machine). */
+  rig: RigInfo | null
   /** Needs a pull-up bar (or something to hang from or row under): pull-ups, chin-ups, hanging
    *  moves, inverted rows, bar dips. Only with the "Pull-up bar" kit (exercise-swap.ts KIT). */
   needsBar: boolean
@@ -220,13 +222,22 @@ const ROWER_NAME = /\b(rowing machine|rower|row erg|concept ?2)\b/i
 
 /** The set of exercise ids the Vitruvian can run (cableExercises), per list, remembered. */
 const vitCache = new WeakMap<readonly ExLike[], Set<string>>()
+/** For each such set, the attachment and bench of each exercise (cableExercises). */
+const rigCache = new WeakMap<ReadonlySet<string>, Map<string, { attachment: Attachment, bench: boolean }>>()
 export function vitruvianIds(list: readonly ExLike[]): Set<string> {
   const hit = vitCache.get(list)
   if (hit) return hit
-  const ids = new Set(cableExercises(list).map(c => String(c.ex.id)))
+  const cables = cableExercises(list)
+  const ids = new Set(cables.map(c => String(c.ex.id)))
+  rigCache.set(ids, new Map(cables.map(c => [String(c.ex.id), { attachment: c.attachment, bench: c.bench }])))
   vitCache.set(list, ids)
   return ids
 }
+
+/** How the machine is set up for an exercise: the attachment ('handles' split into two handles or
+ *  one, as the owner's own Vitruvian versions are), and whether it is on the bench. */
+export type Rig = 'handles' | 'oneHandle' | Exclude<Attachment, 'handles'>
+export interface RigInfo { rig: Rig, bench: boolean }
 
 /**
  * The equipment class of an exercise. `vitIds`: the exercises the machine runs (vitruvianIds);
@@ -294,10 +305,13 @@ export function movementOf(ex: ExLike, vitIds: ReadonlySet<string>): Movement {
     complexity: complexityOf(ex, pattern, eq),
     hold: ex.hd === true || ex.hd === 1,
     distance: !!(ex as { ds?: unknown }).ds,
+    rig: null,
     needsBar: eq === 'bodyweight' && NEEDS_BAR.test(nameOf(ex)) && (!NO_BAR_AFTER_ALL.test(nameOf(ex)) || /\binverted row/i.test(nameOf(ex))),
     plyo: str(ex.cat).toLowerCase() === 'plyometrics',
     by,
   }
+  const r = eq === 'vitruvian' ? rigCache.get(vitIds)?.get(m.id) : undefined
+  if (r) m.rig = { rig: r.attachment === 'handles' ? (m.oneSided ? 'oneHandle' : 'handles') : r.attachment, bench: r.bench }
   movementCache.set(ex, { vit: vitIds, m })
   return m
 }

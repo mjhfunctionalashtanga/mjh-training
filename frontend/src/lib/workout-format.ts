@@ -90,13 +90,79 @@ const ungrouped = (s: Slot): Slot => {
   return out
 }
 
-/** Keeps the `max` stations that matter most (main lifts first, then in order), in their order. */
-function choose(work: number[], ex: readonly Slot[], moveOf: MoveOf, max: number): { keep: number[], dropped: number[] } {
-  if (work.length <= max) return { keep: work, dropped: [] }
-  const rank = (i: number) => { const m = moveOf(ex[i] as Slot); return m && MAIN_PATTERNS.has(m.pattern) ? 0 : 1 }
-  const order = [...work].sort((a, b) => rank(a) - rank(b) || a - b)
-  const keep = new Set(order.slice(0, max))
-  return { keep: work.filter(i => keep.has(i)), dropped: work.filter(i => !keep.has(i)) }
+
+/** A machine station: Vitruvian settings, or an exercise the Vitruvian runs. */
+const onMachine = (s: Slot, m: Movement | null) => isMachineSlot(s) || m?.eq === 'vitruvian'
+/** The machine set-up a station needs, or null off the machine (an unknown attachment counts as handles). */
+const rigOf = (s: Slot, m: Movement | null): string | null => (onMachine(s, m) ? m?.rig?.rig ?? 'handles' : null)
+const benchOf = (m: Movement | null) => !!m?.rig?.bench
+
+/**
+ * Circuit blocks with the machine set up once a block (owner, 2026-12-18): every machine station of a
+ * block on ONE attachment (two handles, one handle, the bar, ankle straps…), as in his own Vitruvian
+ * versions, bench stations together, and the blocks ordered by attachment so it changes only between
+ * blocks. Each set-up takes a block of its own; when there are more set-ups than blocks the least
+ * important ones are left out: fewer stations, never mixed.
+ * Off-machine stations fill the blocks after. Main lifts are kept before accessories.
+ */
+export function circuitBlocks(work: readonly number[], ex: readonly Slot[], moveOf: MoveOf, want: number, max: number, startRig: string | null = null): { parts: number[][], dropped: number[] } {
+  const mv = (i: number) => moveOf(ex[i] as Slot)
+  const isMain = (i: number) => { const m = mv(i); return !!m && MAIN_PATTERNS.has(m.pattern) }
+  const rigs = new Map<string, number[]>()
+  const free: number[] = []
+  for (const i of work) {
+    const r = rigOf(ex[i] as Slot, mv(i))
+    if (r == null) { free.push(i); continue }
+    const g = rigs.get(r); if (g) g.push(i); else rigs.set(r, [i])
+  }
+  // Each set-up's stations, bench ones together.
+  let chunks = [...rigs.entries()].map(([rig, list]) => ({ rig, list: [...list].sort((a, b) => Number(benchOf(mv(b))) - Number(benchOf(mv(a))) || a - b) }))
+  const k = Math.max(1, Math.min(3, want))
+  const dropped: number[] = []
+  // More set-ups than blocks: keep the ones with the most main lifts, then the most stations.
+  chunks.sort((a, b) => b.list.filter(isMain).length - a.list.filter(isMain).length || b.list.length - a.list.length || (a.list[0] ?? 0) - (b.list[0] ?? 0))
+  while (chunks.length > k) dropped.push(...(chunks.pop() as { list: number[] }).list)
+  // Fewer set-ups than blocks: the biggest set-up splits (bench stations stay together).
+  while (chunks.length && chunks.length < k) {
+    const big = chunks.reduce((a, b) => (b.list.length > a.list.length ? b : a))
+    if (big.list.length < 2 * 2) break
+    const half = Math.ceil(big.list.length / 2)
+    chunks.splice(chunks.indexOf(big) + 1, 0, { rig: big.rig, list: big.list.slice(half) })
+    big.list = big.list.slice(0, half)
+  }
+  const blocks: number[][] = chunks.map(c => c.list.slice(0, max))
+  for (const c of chunks) dropped.push(...c.list.slice(max))
+  while (blocks.length < k) blocks.push([])
+  // Off-machine stations into the smallest blocks, main lifts first, up to `max` a block.
+  const order = [...free].sort((a, b) => Number(isMain(b)) - Number(isMain(a)) || a - b)
+  for (const i of order) {
+    const b = blocks.filter(x => x.length < max).sort((x, y) => x.length - y.length)[0]
+    if (b) b.push(i); else dropped.push(i)
+  }
+  // Same set-ups next to each other (they were sorted by importance, now by where they first came).
+  const parts = blocks.filter(b => b.length)
+  const rigOfBlock = (b: number[]) => { const i = b.find(j => rigOf(ex[j] as Slot, mv(j)) != null); return i == null ? null : rigOf(ex[i] as Slot, mv(i)) }
+  const firstOfRig = new Map<string, number>()
+  for (const b of parts) { const r = rigOfBlock(b); if (r != null) firstOfRig.set(r, Math.min(firstOfRig.get(r) ?? Infinity, Math.min(...b))) }
+  parts.sort((a, b) => {
+    const ra = rigOfBlock(a), rb = rigOfBlock(b)
+    // The set-up the warm-up ended on goes first: no change after it.
+    const ka = ra == null ? Math.min(...a) : ra === startRig ? -1 : firstOfRig.get(ra) ?? 0
+    const kb = rb == null ? Math.min(...b) : rb === startRig ? -1 : firstOfRig.get(rb) ?? 0
+    return ka - kb || Math.min(...a) - Math.min(...b)
+  })
+  // Within a block: the machine's bench stations together, else the order they came in.
+  for (const b of parts) b.sort((x, y) => {
+    const bx = rigOf(ex[x] as Slot, mv(x)) != null && benchOf(mv(x)) ? 0 : 1, by = rigOf(ex[y] as Slot, mv(y)) != null && benchOf(mv(y)) ? 0 : 1
+    return bx - by || x - y
+  })
+  return { parts, dropped: dropped.sort((a, b) => a - b) }
+}
+
+/** The set-up the warm-up ends on (its last machine station), or null. */
+const lastRig = (ex: readonly Slot[], warm: readonly number[], moveOf: MoveOf): string | null => {
+  for (let j = warm.length - 1; j >= 0; j--) { const s = ex[warm[j] as number] as Slot; const r = rigOf(s, moveOf(s)); if (r != null) return r }
+  return null
 }
 
 /** Supersets: compatible exercises in pairs, the rest straight sets. */
@@ -114,7 +180,10 @@ export function toSupersets(ex: readonly Slot[], moveOf: MoveOf): Formatted {
     for (const b of work) {
       if (used.has(b)) continue
       const mb = moveOf(ex[b] as Slot)
-      const sc = ma && mb ? pairScore(ma, mb) : 0
+      // Two machine stations in a pair share the set-up (one attachment, same bench).
+      const ra = rigOf(ex[a] as Slot, ma), rb = rigOf(ex[b] as Slot, mb)
+      const sameRig = ra == null || rb == null || (ra === rb && benchOf(ma) === benchOf(mb))
+      const sc = ma && mb && sameRig ? pairScore(ma, mb) : 0
       if (sc > bestScore) { best = b; bestScore = sc }
     }
     const sa = ungrouped(ex[a] as Slot)
@@ -129,7 +198,35 @@ export function toSupersets(ex: readonly Slot[], moveOf: MoveOf): Formatted {
     out.push({ ...sa, ...meta }, { ...sb, ...meta })
     from.push(a, best)
   }
-  return { ex: out, from, dropped: [] }
+  return byRig(out, from, warm.length, moveOf, lastRig(ex, warm, moveOf))
+}
+
+/**
+ * The superset blocks after the warm-up, those on the machine moved so the same set-up comes in a
+ * row (the attachment changes only between them); blocks off the machine keep their places.
+ */
+function byRig(out: Slot[], from: number[], start: number, moveOf: MoveOf, startRig: string | null): Formatted {
+  type B = { slots: Slot[], from: number[], rig: string | null }
+  const blocks: B[] = []
+  for (let i = start; i < out.length; i++) {
+    const s = out[i] as Slot
+    const last = blocks[blocks.length - 1]
+    if (s.sg && last && last.slots[0]?.sg === s.sg) { last.slots.push(s); last.from.push(from[i] as number); continue }
+    blocks.push({ slots: [s], from: [from[i] as number], rig: null })
+  }
+  for (const b of blocks) b.rig = b.slots.map(s => rigOf(s, moveOf(s))).find(r => r != null) ?? null
+  const machine = blocks.filter(b => b.rig != null)
+  const first = new Map<string, number>()
+  if (startRig != null) first.set(startRig, -1)
+  machine.forEach((b, i) => { if (!first.has(b.rig as string)) first.set(b.rig as string, i) })
+  const sorted = machine.map((b, i) => ({ b, i })).sort((x, y) => (first.get(x.b.rig as string) ?? 0) - (first.get(y.b.rig as string) ?? 0) || x.i - y.i).map(x => x.b)
+  let mi = 0
+  const order = blocks.map(b => (b.rig != null ? sorted[mi++] as B : b))
+  return {
+    ex: [...out.slice(0, start), ...order.flatMap(b => b.slots)],
+    from: [...from.slice(0, start), ...order.flatMap(b => b.from)],
+    dropped: [],
+  }
 }
 
 /** How many blocks a format makes for a time: 1 up to 20 min, 2 up to 40, else 3; never more than the stations allow. */
@@ -175,12 +272,12 @@ function asStation(s: Slot, sec: number): Slot {
 /** AMRAP: the work in 1 to 3 blocks of up to 5 stations, each with its share of the time as its cap. */
 export function toAmrap(ex: readonly Slot[], minutes: number, moveOf: MoveOf): Formatted {
   const { warm, work } = split(ex, moveOf)
-  const k = blockCount(minutes, work.length, 2)
-  const { keep, dropped } = choose(work, ex, moveOf, k * 5)
+  const { parts, dropped } = circuitBlocks(work, ex, moveOf, blockCount(minutes, work.length, 2), 5, lastRig(ex, warm, moveOf))
+  const k = parts.length
   const avail = Math.max(4 * k, minutes - warmMinutes(ex, warm))
   const out: Slot[] = warm.map(i => ({ ...(ex[i] as Slot) }))
   const from: number[] = [...warm]
-  chunk(keep, k).forEach((part, b) => {
+  parts.forEach((part, b) => {
     const cap = Math.max(4, Math.round(avail / k)) * 60
     for (const i of part) {
       const s = ex[i] as Slot
@@ -229,12 +326,12 @@ export function emomWorkSec(s: Slot, m: Movement | null): number {
 /** EMOM: the work in 1 to 3 blocks of 2 to 4 stations, one station a minute, whole rounds. */
 export function toEmom(ex: readonly Slot[], minutes: number, moveOf: MoveOf): Formatted {
   const { warm, work } = split(ex, moveOf)
-  const k = blockCount(minutes, work.length, 2)
-  const { keep, dropped } = choose(work, ex, moveOf, k * 4)
+  const { parts, dropped } = circuitBlocks(work, ex, moveOf, blockCount(minutes, work.length, 2), 4, lastRig(ex, warm, moveOf))
+  const k = parts.length
   const avail = Math.max(4 * k, minutes - warmMinutes(ex, warm))
   const out: Slot[] = warm.map(i => ({ ...(ex[i] as Slot) }))
   const from: number[] = [...warm]
-  chunk(keep, k).forEach((part, b) => {
+  parts.forEach((part, b) => {
     const n = part.length
     const rounds = Math.max(1, Math.round(avail / k / n))
     for (const i of part) {
@@ -255,12 +352,11 @@ export const TIMED_AFTER = 60
 /** Timed: the work in 1 to 3 blocks of 2 to 5 stations, 40 s on and 20 s off, rounds sized to the time. */
 export function toTimed(ex: readonly Slot[], minutes: number, moveOf: MoveOf): Formatted {
   const { warm, work } = split(ex, moveOf)
-  const k = blockCount(minutes, work.length, 2)
-  const { keep, dropped } = choose(work, ex, moveOf, k * 5)
+  const { parts, dropped } = circuitBlocks(work, ex, moveOf, blockCount(minutes, work.length, 2), Math.max(2, Math.min(5, Math.floor((minutes - warmMinutes(ex, warm)) / blockCount(minutes, work.length, 2) / 2))), lastRig(ex, warm, moveOf))
+  const k = parts.length
   const avail = Math.max(4 * k, minutes - warmMinutes(ex, warm))
   const out: Slot[] = warm.map(i => ({ ...(ex[i] as Slot) }))
   const from: number[] = [...warm]
-  const parts = chunk(keep, k)
   parts.forEach((part, b) => {
     const n = part.length
     const last = b === parts.length - 1
