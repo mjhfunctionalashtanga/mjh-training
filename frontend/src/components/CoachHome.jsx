@@ -5,7 +5,9 @@
 //   Coach mode (an admin or a trainer only): "This week", each day with the members training and
 //   their session ("Thu · Sam · Glutes A (Studio)"); then only "Your session today" and "Classes
 //   today"; then Members (each with their weekly days) and Find a routine. A tap on a session opens
-//   its preview, and from there Start, Start on the Vitruvian, or Train together with them picked.
+//   its preview. A routine with machine parts (owner 2026-12-18): "Coach Sam on the Vitruvian" (only
+//   Sam lifts, you coach) or "Join Sam (take turns)" for a client's; "Start on the Vitruvian" for
+//   your own. A routine with no machine parts: Start workout.
 //   Training mode: Home as it was, your own plan, and Find a routine over your own routines.
 //
 // The roster is the coach's own (S.coachPeople, lib/coach-roster.js): it works for a client with no
@@ -56,7 +58,15 @@ export function ModeSwitch({ mode, onChange }) {
   </div>
 }
 
-/** The routine's buttons: Start (a workout in the app), on the Vitruvian, or together with `person`. */
+/**
+ * The routine's buttons (owner 2026-12-18: three start buttons were confusing, and "you can't do a
+ * Vitruvian workout without a Vitruvian"). With machine parts, only the machine's buttons:
+ *   a client's (`person`): Coach {name} on the Vitruvian (they lift, you coach: only they are on the
+ *     turns, their sets kept for them, nothing in your history), then Join {name} (take turns: you
+ *     and they, as Train together was);
+ *   your own: Start on the Vitruvian.
+ * No machine parts (or a build without the machine): Start workout, as before.
+ */
 // Every sheet goes first (the preview may sit on Find a routine or Members), then the start.
 // Start goes the way every planned start goes (StartSheets startOrPreview: the exercises you did not
 // get to last time are offered first), without the older preview: this one was it. `ids`: what
@@ -67,18 +77,23 @@ function actionsFor(rt, { person = null, vitruvian: here = false, ids = null } =
   // version has none: it starts as a workout in the app).
   const vitruvian = here && (rt.ex || []).some(isMachineSlot)
   const starts = ids && ids.length ? ids : [rt.id]
+  if (!vitruvian) return () => [{ label: t('Start workout'), icon: 'play', attr: 'preview-start', onClick: () => leaveTo(() => startOrPreview(starts, { preview: false })) }]
+  if (!person) return () => [{ label: t('Start on the Vitruvian'), icon: 'dumbbell', attr: 'preview-vitruvian', onClick: () => leaveTo(() => toTrainer(rt, null)) }]
   return () => [
-    { label: t('Start workout'), icon: 'play', attr: 'preview-start', onClick: () => leaveTo(() => startOrPreview(starts, { preview: false })) },
-    ...(vitruvian ? [{ label: t('Start on the Vitruvian'), icon: 'dumbbell', attr: 'preview-vitruvian', onClick: () => leaveTo(() => { handToTrainer({ routineId: rt.id }); nav('/vitruvian') }) }] : []),
-    ...(vitruvian && person ? [{ label: t('Train together with {0}', person.name), icon: 'personCircle', attr: 'preview-together',
-      onClick: () => leaveTo(() => { handToTrainer({ routineId: rt.id, person: { name: person.name, uid: person.uid }, withMe: true }); nav('/vitruvian') }) }] : []),
+    { label: t('Coach {0} on the Vitruvian', person.name), icon: 'dumbbell', attr: 'preview-coach', onClick: () => leaveTo(() => toTrainer(rt, person, false)) },
+    { label: t('Join {0} (take turns)', person.name), icon: 'personCircle', attr: 'preview-together', onClick: () => leaveTo(() => toTrainer(rt, person, true)) },
   ]
+}
+/** Hands the routine to the trainer and opens it: alone, or with `person` (withMe: you take turns with them; without: you coach, they lift). */
+function toTrainer(rt, person, withMe = false) {
+  handToTrainer(person ? { routineId: rt.id, person: { name: person.name, uid: person.uid }, withMe } : { routineId: rt.id })
+  nav('/vitruvian')
 }
 export const openPreview = (rt, opts = {}) => previewRoutine(rt, actionsFor(rt, opts))
 
 /**
  * A planned session's preview (Home's today row, both modes): each of its routines in turn, then
- * Start for all of them. One routine with machine settings also gets Start on the Vitruvian.
+ * Start for all of them. One routine with machine settings gets the machine's button in its place.
  */
 export function openSessionPreview(ids, { vitruvian = false } = {}) {
   const all = useStore.getState().S.routines || []
@@ -257,7 +272,8 @@ function PersonCard({ hit, open, onToggle, vitruvian, today }) {
   const sub = !p ? t('Connected account') : p.kind === 'class' ? t('Class')
     : hit.account && hit.account.member.name !== p.name ? hit.account.member.name : p.uid ? t('Connected account') : t('Member')
   const start = rt => leaveTo(() => startOrPreview([rt.id], { preview: false }))
-  const together = rt => leaveTo(() => { handToTrainer({ routineId: rt.id, person: { name: p.name, uid: p.uid }, withMe: true }); nav('/vitruvian') })
+  const coachOn = rt => leaveTo(() => toTrainer(rt, p, false))
+  const join = rt => leaveTo(() => toTrainer(rt, p, true))
   // Linked to an account you can see: their shared workouts too, as from their own sheet.
   const linked = p?.uid && hit.account ? { id: hit.account.member.id, name: hit.account.member.name, unit: hit.account.member.unit } : null
   const full = () => (p ? openPerson(p.id, vitruvian) : (ui().closeAll(), nav('/trainer/m/' + encodeURIComponent(hit.id))))
@@ -281,8 +297,11 @@ function PersonCard({ hit, open, onToggle, vitruvian, today }) {
             <button type="button" className="grow item-open cm-prt-open" onClick={() => openPreview(rt, { vitruvian, person: p.kind === 'member' ? p : null })} data-person-routine={rt.id}>
               <span className="tt">{shortTitle(rt.name, p.name)}</span>
             </button>
-            {machine && p.kind === 'member' && <button type="button" className="cm-act" onClick={() => together(rt)} aria-label={t('Train together with {0}', p.name)} data-person-together={rt.id}><Icon name="personCircle" /></button>}
-            <button type="button" className="cm-act go" onClick={() => start(rt)} aria-label={t('Start workout')} data-person-start={rt.id}><Icon name="play" /></button>
+            {/* A machine routine: Join (take turns) and Coach on the Vitruvian; no Start workout (owner 2026-12-18). */}
+            {machine && p.kind === 'member' ? <>
+              <button type="button" className="cm-act" onClick={() => join(rt)} aria-label={t('Join {0} (take turns)', p.name)} data-person-together={rt.id}><Icon name="personCircle" /></button>
+              <button type="button" className="cm-act go" onClick={() => coachOn(rt)} aria-label={t('Coach {0} on the Vitruvian', p.name)} data-person-coach={rt.id}><Icon name="dumbbell" /></button>
+            </> : <button type="button" className="cm-act go" onClick={() => start(rt)} aria-label={t('Start workout')} data-person-start={rt.id}><Icon name="play" /></button>}
           </div>
         })}
       </div>}
@@ -503,7 +522,7 @@ function PersonSheet({ id, close, vitruvian = false }) {
       <div data-their-programs>{programsFor(S, p.id).map(pr => <Row key={pr.id} icon="calendar" title={pr.name}
         subtitle={[pr.steps.map(st => st.name).join(' · '), versionLabels(pr).filter(Boolean).join(' · ')].filter(Boolean).join(' · ')} />)}</div>
     </Section>}
-    {/* Their routines (owner 2026-12-18): each opens its preview with Start, and Train together with them. */}
+    {/* Their routines (owner 2026-12-18): each opens its preview (machine routines: Coach them, or Join them). */}
     {theirs.length > 0 && <Section title={t('Their routines')}>
       <div data-their-routines>{theirs.map(rt => <Row key={rt.id} title={shortTitle(rt.name, p.name)} accessory="chevron" onClick={() => openPreview(rt, { vitruvian, person: p.kind === 'member' ? p : null })} />)}</div>
     </Section>}

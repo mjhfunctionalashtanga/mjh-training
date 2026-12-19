@@ -130,12 +130,41 @@ describe('Coach mode', () => {
     expect(slots[2].querySelector('[data-amount]').textContent).toBe('3 × 8 · Tempo 3-1-1-0 · Rest 1:30')
     expect(p.querySelector('[data-block-how]').textContent).toBe('Intervals · 40 s on, 20 s off · 2 rounds')
     expect(p.querySelector('[data-preview-tags]').textContent).toContain('Studio')
-    // Start on the Vitruvian, or together with Sam picked: handed to the trainer, then the trainer opens.
-    expect($('[data-preview-start]')).not.toBeNull()
-    await click($('[data-preview-together]'))
-    expect(takeHandoff()).toMatchObject({ routineId: 'sa', person: { name: 'Sam' }, withMe: true })
+    // A client's machine routine (owner 2026-12-18): Coach Sam (first, the big one), Join Sam; no
+    // Start workout (no Vitruvian workout without the Vitruvian) and no Start on the Vitruvian as you.
+    const labels = [...p.querySelectorAll('.rp-actions button')].map(b => b.textContent)
+    expect(labels).toEqual(['Coach Sam on the Vitruvian', 'Join Sam (take turns)'])
+    expect(p.querySelector('[data-preview-coach]').className).toContain('primary')
+    expect($('[data-preview-start]')).toBeNull()
+    expect($('[data-preview-vitruvian]')).toBeNull()
+    await click($('[data-preview-coach]'))
+    // Coach: only Sam handed (no withMe), then the trainer opens.
+    const h = takeHandoff()
+    expect(h).toMatchObject({ routineId: 'sa', person: { name: 'Sam' } })
+    expect(h.withMe).toBeUndefined()
     expect(navTo).toHaveBeenCalledWith('/vitruvian')
     expect(useUI.getState().sheets).toHaveLength(0)
+    // Join: you and Sam take turns.
+    await click($('[data-week-session="sa"]'))
+    await click($('[data-preview-together]'))
+    expect(takeHandoff()).toMatchObject({ routineId: 'sa', person: { name: 'Sam' }, withMe: true })
+  })
+
+  it('your own machine routine: only Start on the Vitruvian, as you', async () => {
+    setS({ routines: [...routines, { id: 'mv', name: 'Michael · Day 2 · Rows', ex: [{ id: '0861', sets: 3, reps: 8, vitruvian: { v: 1, mode: 'oldSchool', reps: 8, kgPerCable: 10 } }] }] })
+    await mount()
+    const field = $('[data-home-search-field]')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, 'rows')
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await drawSheets()
+    await click($('[data-search-routine="mv"]'))
+    const labels = [...$('[data-routine-preview="mv"]').querySelectorAll('.rp-actions button')].map(b => b.textContent)
+    expect(labels).toEqual(['Start on the Vitruvian'])
+    await click($('[data-preview-vitruvian]'))
+    expect(takeHandoff()).toEqual(expect.objectContaining({ routineId: 'mv' }))
+    expect(navTo).toHaveBeenCalledWith('/vitruvian')
   })
 
   it('a Home version has no machine: only Start, as a workout in the app', async () => {
@@ -335,7 +364,7 @@ describe('Coach settings: the gear on Coach mode', () => {
     expect(navTo).toHaveBeenCalledWith('/trainer')
   })
 
-  it('a member\'s own sheet lists their routines; one opens its preview with Train together, you and they picked', async () => {
+  it('a member\'s own sheet lists their routines; one opens its preview with Join (take turns), you and they picked', async () => {
     setS({ coachPeople: roster })
     await mount()
     await click($('[data-coach-settings]'))
@@ -386,6 +415,15 @@ describe('searching people and routines from Coaching', () => {
     expect(card.textContent).toContain('Today')
     expect(card.textContent).toContain('3 wk')
     expect($$('[data-person-routine]').map(b => b.getAttribute('data-person-routine'))).toEqual(['sb', 'sa', 'sh'])
+    // A machine routine: Join and Coach, no Start workout; one with no machine: Start.
+    expect($('[data-person-start="sa"]')).toBeNull()
+    expect($('[data-person-together="sa"]')).not.toBeNull()
+    expect($('[data-person-start="sb"]')).not.toBeNull()
+    expect($('[data-person-coach="sb"]')).toBeNull()
+    await click($('[data-person-coach="sa"]'))
+    const h = takeHandoff()
+    expect(h).toMatchObject({ routineId: 'sa', person: { name: 'Sam', uid: 'u9' } })
+    expect(h.withMe).toBeUndefined()
     await click($('[data-person-start="sb"]'))
     expect(startOrPreview).toHaveBeenCalledWith(['sb'], { preview: false })
   })

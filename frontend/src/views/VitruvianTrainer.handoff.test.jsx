@@ -63,7 +63,7 @@ beforeEach(() => {
   localStorage.clear()
   localStorage.setItem('mjh_vitruvian_safety_v1', '1')
   useStore.setState({ user: COACH })
-  useStore.getState().update(s => { s.workouts = []; s.routines = [studio, plain]; s.active = null; s.unit = 'kg'; s.coachPeople = [] })
+  useStore.getState().update(s => { s.workouts = []; s.routines = [studio, plain]; s.active = null; s.unit = 'kg'; s.coachPeople = []; s.coachLog = {} })
   useUI.setState({ sheets: [] })
   document.body.innerHTML = ''
 })
@@ -362,6 +362,242 @@ describe('a routine handed over from Coach mode', () => {
     expect(host.querySelectorAll('[data-station^="u1:"]')).toHaveLength(1)
     expect($('[data-stations-only]')).toBeNull()
   }, 40_000)
+
+  it('Coach Sam on the Vitruvian: only Sam on the machine, the circuit with its stations, everything kept for Sam, nothing in your history', async () => {
+    const c = (sg, name) => ({ sg, sgName: name, sgCircuit: { mode: 'circuit', rounds: 2, gap: 0 } })
+    const client = { id: 'sam-c', name: 'Sam · Coached · Studio', ex: [
+      { id: '0002', sets: 1, reps: 10 },
+      { id: '0861', sets: 2, reps: 8, vitruvian: vit(7.5), ...c('s', 'Strength') },
+      { id: '0001', sets: 2, mode: 'time', sec: 40, ...c('s', 'Strength') },
+      { id: '0861', sets: 1, reps: 8, vitruvian: vit(9) },
+    ] }
+    useStore.getState().update(s => {
+      s.routines = [studio, plain, client]
+      s.coachPeople = [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: {} }]
+    })
+    handToTrainer({ routineId: 'sam-c', person: { name: 'Sam' }, withMe: false })
+    await mount()
+    await tick(20)
+    expect($('[data-way="group"]').getAttribute('aria-pressed')).toBe('true')
+    // You are not picked: only Sam.
+    expect($('[data-person="u1"]').getAttribute('aria-pressed')).toBe('false')
+    const sam = [...host.querySelectorAll('[data-person]')].find(b => b.textContent === 'Sam')
+    expect(sam.getAttribute('aria-pressed')).toBe('true')
+    await click('[data-connect]')
+    await tick(100)
+    // The warm-up first (stations only), then the circuit.
+    expect($('[data-stations-only]')).not.toBeNull()
+    await click('[data-together-start]')
+    expect($('[data-stations-only-note]').textContent).toContain('Sam')
+    await click('[data-next-circuit]')
+    expect($('[data-class-part]').textContent).toContain('Strength')
+    expect(host.querySelectorAll('[data-board-row]')).toHaveLength(1)
+    expect($('[data-on-now]').textContent).toBe('On now: Sam')
+    // Sam's slot weight, and the circuit's station on Sam's row.
+    expect($('[data-kg]').textContent).toBe('7.5')
+    const stations = [...host.querySelectorAll('[data-station]')]
+    expect(stations).toHaveLength(1)
+    await liftASet()
+    await tick(50)
+    await act(async () => stations[0].click())
+    await tick(20)
+    // The machine set and the station, both kept for Sam on your account (one day of theirs).
+    const kept = useStore.getState().S.coachLog?.p1 || []
+    expect(kept).toHaveLength(1)
+    expect(kept[0].entries.map(e => e.id).sort()).toEqual(['0001', '0861'])
+    // Nothing of yours: no workout, no trainer session of your own (where your sets go, S.active).
+    expect(useStore.getState().S.workouts).toEqual([])
+    expect(useStore.getState().S.active).toBeFalsy()
+  }, 40_000)
+
+  it('Add someone mid-workout: you, a guest by name, a client from your roster; each goes last in the turns', async () => {
+    localStorage.setItem('mjh_vitruvian_auto_v1', '0')
+    useStore.getState().update(s => {
+      s.routines = [studio, plain, { id: 'sam-3', name: 'Sam · Rows', ex: [{ id: '0861', sets: 3, reps: 8, vitruvian: vit(6) }] }]
+      s.coachPeople = [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: {} }, { id: 'p2', name: 'Alex', kind: 'member', place: null, days: {} }]
+    })
+    handToTrainer({ routineId: 'sam-3', person: { name: 'Sam' } })
+    await mount()
+    await tick(20)
+    await click('[data-connect]')
+    await tick(100)
+    await click('[data-together-start]')
+    expect(host.querySelectorAll('[data-board-row]')).toHaveLength(1)
+    await liftASet()
+    await tick(50)
+    await click('[data-add-someone-open]')
+    const names = () => [...host.querySelectorAll('[data-add-person]')].map(b => b.textContent)
+    // You and Alex (a roster client) may come in; Sam is already on.
+    expect(names()).toEqual(['Me', 'Alex'])
+    await click('[data-add-person="u1"]')
+    expect($('[data-add-someone-panel]')).toBeNull()
+    expect([...host.querySelectorAll('[data-board-row]')].map(r => r.dataset.boardRow)[1]).toBe('u1')
+    expect($('[data-on-now]').textContent).toBe('On now: Sam')
+    // A guest by name.
+    await click('[data-add-someone-open]')
+    const input = $('[data-add-guest-name]')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Robin')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click('[data-add-guest-go]')
+    // A roster client, by search.
+    await click('[data-add-someone-open]')
+    const search = host.querySelector('[data-add-search] input') || $('[data-add-search]')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, 'ale')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(names()).toEqual(['Alex'])
+    await click('[data-add-person]')
+    const rows = [...host.querySelectorAll('[data-board-row]')].map(r => r.textContent)
+    expect(rows).toHaveLength(4)
+    expect(rows[2]).toContain('Robin')
+    expect(rows[3]).toContain('Alex')
+    // Sam's second set, then you, then the guest, then Alex.
+    await liftASet()
+    await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+    await liftASet()
+    await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Robin')
+    await liftASet()
+    await tick(50)
+    expect($('[data-on-now]').textContent).toBe('On now: Alex')
+    await liftASet()
+    await tick(50)
+    // Each counted on the board. Sam's and Alex's sets kept for them on your account, as many as
+    // their rows count; yours in your own
+    // trainer session (S.active); the guest's nowhere.
+    expect($('[data-board-row="u1"]').textContent).toContain('1 of 3')
+    const S = useStore.getState().S
+    const counted = id => Number(/(\d+) of 3/.exec($(`[data-board-row="${id}"]`).textContent)[1])
+    const keptFor = pid => (S.coachLog?.[pid] || [])[0].entries[0].sets.length
+    expect(counted([...host.querySelectorAll('[data-board-row]')][0].dataset.boardRow)).toBe(2)
+    expect(keptFor('p1')).toBe(2)
+    expect(keptFor('p2')).toBe(1)
+    expect(S.active.entries.flatMap(e => e.sets)).toHaveLength(1)
+  }, 60_000)
+
+  it('Add someone on a warm-up with no machine: they come along to the circuit', async () => {
+    const c = { sg: 's', sgName: 'Strength', sgCircuit: { mode: 'circuit', rounds: 2, gap: 0 } }
+    const client = { id: 'sam-w2', name: 'Sam · Warm first', ex: [
+      { id: '0002', sets: 1, reps: 10 },
+      { id: '0861', sets: 2, reps: 8, vitruvian: vit(7.5), ...c },
+      { id: '0001', sets: 2, mode: 'time', sec: 40, ...c },
+    ] }
+    useStore.getState().update(s => { s.routines = [studio, plain, client]; s.coachPeople = [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: {} }] })
+    handToTrainer({ routineId: 'sam-w2', person: { name: 'Sam' } })
+    await mount()
+    await tick(20)
+    await click('[data-together-start]')
+    expect($('[data-stations-only-note]').textContent).toContain('Sam')
+    await click('[data-add-someone-open]')
+    await click('[data-add-person="u1"]')
+    expect($('[data-stations-only-note]').textContent).toContain('Me')
+    await click('[data-next-circuit]')
+    expect([...host.querySelectorAll('[data-board-row]')].map(r => r.dataset.boardRow)).toHaveLength(2)
+    expect(host.querySelectorAll('[data-station^="u1:"]')).toHaveLength(1)
+    expect(fake.command.landed).toEqual([])
+  })
+
+  it('one guest with Group circuit left over from two people, nothing loaded: set after set, as before', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    await mount()
+    await tick(20)
+    await click('[data-add-guest]')
+    await click('[data-person="u1"]')
+    const group = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Group circuit')
+    await act(async () => group.click())
+    await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-together-start]')
+    expect($('.vt-problem')).toBeNull()
+    expect(host.querySelectorAll('[data-board-row]')).toHaveLength(1)
+    expect(host.querySelectorAll('[data-station]')).toHaveLength(0)
+  })
+
+  it('Add someone keeps Auto going: the chain carries on, the next set starts by the handles', async () => {
+    useStore.getState().update(s => {
+      s.routines = [studio, plain, { id: 'sam-3', name: 'Sam · Rows', ex: [{ id: '0861', sets: 3, reps: 8, vitruvian: vit(6) }] }]
+      s.coachPeople = [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: {} }]
+    })
+    handToTrainer({ routineId: 'sam-3', person: { name: 'Sam' } })
+    await mount()
+    await tick(20)
+    await click('[data-connect]')
+    await tick(100)
+    await click('[data-together-start]')
+    await liftASet()
+    await tick(50)
+    const phase = $('[data-auto]')?.getAttribute('data-auto')
+    expect(['resting', 'waiting']).toContain(phase)
+    await click('[data-add-someone-open]')
+    await click('[data-add-person="u1"]')
+    // Not ended by the tap.
+    expect($('[data-auto]')?.getAttribute('data-auto')).toBe(phase)
+    await tick(300_000)
+    expect($('[data-auto]').getAttribute('data-auto')).toBe('waiting')
+    // Sam goes again by lifting the handles, then you.
+    expect($('[data-lift-to-start]')).not.toBeNull()
+    // A grab (settled, then picked up quickly) sends Sam's next set: the set runs.
+    for (let i = 0; i < 8; i++) { box.pos = 0; await tick(110) }
+    for (const p of [4, 10, 18, 28, 40, 52, 64]) { box.pos = p; await tick(110) }
+    expect($('[data-live]')).not.toBeNull()
+    expect($('[data-on-now]').textContent).toBe('On now: Sam')
+  }, 60_000)
+
+  it('Add someone while the machine waits for nobody (Sam at the stations): Auto goes on, armed for the new person on a tap', async () => {
+    const c = { sg: 's', sgName: 'Strength', sgCircuit: { mode: 'circuit', rounds: 2, gap: 0 } }
+    useStore.getState().update(s => {
+      s.routines = [studio, plain, { id: 'sam-c2', name: 'Sam · Circuit', ex: [
+        { id: '0861', sets: 2, reps: 8, vitruvian: vit(7.5), ...c },
+        { id: '0001', sets: 2, mode: 'time', sec: 40, ...c },
+      ] }]
+      s.coachPeople = [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: {} }]
+    })
+    handToTrainer({ routineId: 'sam-c2', person: { name: 'Sam' } })
+    await mount()
+    await tick(20)
+    await click('[data-connect]')
+    await tick(100)
+    await click('[data-together-start]')
+    await liftASet()
+    await tick(300_000)
+    expect($('[data-on-now]')).toBeNull()
+    expect($('[data-waiting]')).not.toBeNull()
+    const phase = $('[data-auto]').getAttribute('data-auto')
+    await click('[data-add-someone-open]')
+    await click('[data-add-person="u1"]')
+    await tick(3000)
+    // The chain is not ended; it now names the new person (Arm for Me, as for anyone up next).
+    expect($('[data-on-now]').textContent).toBe('On now: Me')
+    expect($('[data-auto]').getAttribute('data-auto')).toBe(phase)
+    expect($('[data-auto-arm]').textContent).toBe('Arm for Me')
+    await click('[data-auto-arm]')
+    expect($('[data-lift-to-start]')).not.toBeNull()
+  }, 60_000)
+
+  it('a roster client with an account, added before Load my members: their account, not kept on yours', async () => {
+    api.mockImplementation(path => (String(path).startsWith('/api/trainer/tv/members')
+      ? Promise.resolve({ members: [{ id: 'm9', firstName: 'Alex', unit: 'kg', canLog: true, routines: [], workouts: [], exNames: {} }] })
+      : Promise.resolve({ user: COACH })))
+    useStore.getState().update(s => {
+      s.routines = [studio, plain, { id: 'sam-3', name: 'Sam · Rows', ex: [{ id: '0861', sets: 3, reps: 8, vitruvian: vit(6) }] }]
+      s.coachPeople = [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: {} }, { id: 'p2', name: 'Alex', kind: 'member', place: null, days: {}, uid: 'm9' }]
+    })
+    handToTrainer({ routineId: 'sam-3', person: { name: 'Sam' } })
+    await mount()
+    await tick(200)
+    await click('[data-together-start]')
+    await click('[data-add-someone-open]')
+    expect($('[data-load-members]')).not.toBeNull()
+    await click('[data-add-person="roster:p2"]')
+    await tick(50)
+    // Their account on the turns (m9), no guest named Alex.
+    expect([...host.querySelectorAll('[data-board-row]')].map(r => r.dataset.boardRow)).toEqual([expect.any(String), 'm9'])
+    expect($('[data-board-row="m9"]').textContent).toContain('Alex')
+  })
 
   it('is taken once: opening the trainer again loads nothing', async () => {
     handToTrainer({ routineId: 'own-1' })

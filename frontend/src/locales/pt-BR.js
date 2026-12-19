@@ -4898,7 +4898,6 @@ export const PT_BR_OVERRIDES = {
   "Studio": "Estúdio",
   "Their account": "A conta deles",
   "Thursday circuit": "Circuito de quinta",
-  "Train together with {0}": "Treinar juntos com {0}",
   "Training days": "Dias de treino",
   "Training mode": "Modo treino",
   "Upper body": "Parte superior",
@@ -5105,6 +5104,16 @@ export const PT_BR_OVERRIDES = {
   "Or pick {0} to {1} routines, one a day": "Ou escolha de {0} a {1} rotinas, uma por dia",
   "Picked: {0}": "Escolhidas: {0}",
   "Built into the app": "Inclusas no app",
+  "Coach {0} on the Vitruvian": "Treinar {0} na Vitruvian",
+  "Join {0} (take turns)": "Entrar com {0} (revezando)",
+  "Add someone": "Adicionar alguém",
+  "Search your people": "Buscar sua turma",
+  "Guest name": "Nome do convidado",
+  "Add as guest": "Adicionar como convidado",
+  "Nothing is saved for a guest.": "Nada é salvo para um convidado.",
+  "Scan to join": "Escanear para entrar",
+  "They scan the code on this screen, then you let them in.": "Eles escaneiam o código nesta tela e depois você deixa entrar.",
+  "{0} joins the turns.": "{0} entra no revezamento.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

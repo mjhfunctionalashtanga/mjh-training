@@ -35,8 +35,12 @@ Today's row on Home opens the preview too, in both modes (each routine of a two-
 Start for all of them); Start goes through `startOrPreview(ids, { preview: false })`, so the
 exercises left over last time are still offered first and the older preview is not stacked on it.
 
-A session tapped opens its preview, with **Start workout** (a workout in the app), **Start on the
-Vitruvian** (when a slot has machine settings), and **Train together with <name>**.
+A session tapped opens its preview (owner 2026-12-18: three start buttons were confusing, and "you
+can't do a Vitruvian workout without a Vitruvian"). A routine with machine settings on a slot, in the
+Vitruvian build, gets only the machine's buttons: a client's gets **Coach <name> on the Vitruvian**
+(the big one: only they lift, you coach) and **Join <name> (take turns)** (you and they, as Train
+together was); your own gets **Start on the Vitruvian**. A routine with no machine parts (or the build
+without the machine) keeps **Start workout**. The search card's row icons follow the same rule.
 
 ## The roster: `S.coachPeople`
 
@@ -149,9 +153,23 @@ where }` (additive; "Change tags" in the preview). Each tag set by hand wins.
   gets the part (routine name, "Warm-up" or the circuit, its name) and its stations in `cls`; its
   line on the TV still says "Circuit n of N" counting every part (`classLine`), and the studio
   people are not published during such a part (no rotation): both left for later.
-  **Train together with <name>** also
-  hands `withMe: true`: you are picked first, then them, so Start is the only tap left. It never
-  connects and never starts a set; the safety flow is untouched. Test: `VitruvianTrainer.handoff.test.jsx`.
+  **Join <name> (take turns)** also
+  hands `withMe: true`: you are picked first, then them, so Start is the only tap left.
+  **Coach <name> on the Vitruvian** hands no `withMe`: only they are picked. Their weights come from
+  their history (`vit-weights.ts`), their sets and ticked stations are kept for them (a roster
+  client: `S.coachLog`; a linked member: their own account, as Train together), nothing goes into
+  your own history. The one exception is Train together's too: a linked member whose "My coach may
+  log my workouts" is off gets the machine set filed in your history, with a warning line. One person you coach on a circuit runs as Group with one person
+  (`machine-rotation.ts`: group is 1 to 6), so the circuit's stations are on their row; yourself
+  alone stays set after set. Neither hand-off connects or starts a set; the safety flow is untouched.
+  **+ Add someone** under the rotation board (and on a stations-only part) pops another person into
+  the turns, mid-workout too (`addPerson`: last in the order, nothing done yet, a single session
+  becomes partner, a one-sided move starts them on the Left): you, a member or roster client by
+  name, a guest by name (nothing saved), or someone let in with the live session's code ("Scan to
+  join" starts the session; its QR is on the screen). Only the host's tap adds anyone. Adding does
+  not end Auto: the chain goes on for whoever is up. A roster client linked to an account (`uid`)
+  comes in as that account, loaded first if Load my members was not tapped.
+  Test: `VitruvianTrainer.handoff.test.jsx`.
 
 ## Coach settings (owner, 2026-12-18)
 
@@ -161,7 +179,7 @@ A gear at the top of Coach mode's Home (and a "Coach settings" row under Find a 
 - **Add a client** (admins only, as Admin): Admin's own New client sheet
   (`components/AdminNewClient.jsx`, loaded on the tap). Admin keeps its button.
 - **Members**: the roster sheet. A member's own sheet now lists **Their routines** (named for them,
-  or on one of their days); each opens the preview with Start and Train together with them.
+  or on one of their days); each opens the preview (machine routines: Coach them or Join them).
 - **Trainer dashboard** (`/trainer`), for a trainer or a lead, as in Settings.
 - **Coaching defaults** (the Vitruvian build): Coaching cues (`S.vitCoachCues`, the trainer's
   setting) and **Sides on one-sided exercises**: `S.vitSidesMode = 'both' | 'alternate'`,
