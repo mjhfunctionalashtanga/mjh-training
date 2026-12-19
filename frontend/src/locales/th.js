@@ -6534,6 +6534,8 @@ export default {
   "Sides on one-sided exercises": "ข้างในท่าฝึกข้างเดียว",
   "Both sides, then switch": "ทั้งสองข้าง แล้วสลับคน",
   "Alternate by side": "สลับตามข้าง",
+  "As programmed": "ตามโปรแกรม",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "ตามโปรแกรม: รูทีนระบุแต่ละข้างแยกกันอยู่แล้ว จึงไม่แบ่งอะไรเพิ่ม",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "ฝึกด้วยกันในท่าข้างเดียว: แต่ละคนทำทั้งสองข้างก่อนถึงคนถัดไป หรือทุกคนทำข้างหนึ่ง แล้วทุกคนทำอีกข้าง",
   "Their routines": "รูทีนของเขา",
   "Left side": "ข้างซ้าย",

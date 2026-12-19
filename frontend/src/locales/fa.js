@@ -6489,6 +6489,8 @@ export default {
   "Sides on one-sided exercises": "دو طرف در تمرین‌های یک‌طرفه",
   "Both sides, then switch": "هر دو طرف، بعد تعویض",
   "Alternate by side": "یک در میان بر اساس طرف",
+  "As programmed": "طبق برنامه",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "طبق برنامه: روتین هر طرف را جدا آورده است، پس چیزی تقسیم نمی‌شود.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "تمرین با هم در یک حرکت یک‌طرفه: هر نفر هر دو طرف را پیش از نفر بعدی انجام می‌دهد، یا همه یک طرف را و بعد همه طرف دیگر را.",
   "Their routines": "روتین‌های او",
   "Left side": "سمت چپ",

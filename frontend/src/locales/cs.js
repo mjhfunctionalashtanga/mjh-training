@@ -6489,6 +6489,8 @@ export default {
   "Sides on one-sided exercises": "Strany u jednostranných cviků",
   "Both sides, then switch": "Obě strany, pak výměna",
   "Alternate by side": "Střídat po stranách",
+  "As programmed": "Podle programu",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Podle programu: rutina uvádí každou stranu zvlášť, takže se nic nedělí.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Společný trénink u jednostranného cviku: každý udělá obě strany, než přijde další, nebo všichni jednu stranu a pak všichni druhou.",
   "Their routines": "Rutiny klienta",
   "Left side": "Levá strana",

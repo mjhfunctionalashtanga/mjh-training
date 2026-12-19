@@ -34,7 +34,7 @@ function CoachSettingsSheet() {
   const update = useStore(s => s.update)
   const cues = coachCuesSetting(S)
   const sides = sidesModeOf(S)
-  const sideOptions = [{ value: 'both', label: t('Both sides, then switch') }, { value: 'alternate', label: t('Alternate by side') }]
+  const sideOptions = [{ value: 'both', label: t('Both sides, then switch') }, { value: 'alternate', label: t('Alternate by side') }, { value: 'programmed', label: t('As programmed') }]
   return <div data-coach-settings-sheet>
     <h3 style={{ marginBottom: 10 }}>{t('Coach settings')}</h3>
     {vitruvianBuild() && <Section title={t('Coaching defaults')} footer={t('Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.')}>
@@ -48,6 +48,7 @@ function CoachSettingsSheet() {
           {sideOptions.map(o => <button key={o.value} type="button" className={'chip nocap' + (sides === o.value ? ' on' : '')} aria-pressed={sides === o.value}
             data-sides={o.value} onClick={() => update(st => { st.vitSidesMode = o.value })}>{o.label}</button>)}
         </div>
+        {sides === 'programmed' && <div className="sub" data-sides-programmed>{t('As programmed: the routine lists each side on its own, so nothing is split.')}</div>}
         {/* Where the trainer says each rep's number (rep-cues.ts countAtOf, read here without the
             folder: missing is at the top). */}
         <div className="cs-label">{t('Say the count')}</div>

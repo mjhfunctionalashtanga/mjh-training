@@ -42,7 +42,7 @@ import {
   board, removePerson, addPerson, startingKg, slotMatches, routinesWith, stationWorkout,
   whoIsWhere,
 } from '../lib/machine-rotation.ts'
-import { isOneSided, sidesModeFor, sideOf, sidedFinish, sidedUpNext, sidedBoard, resetSide, ownSideAfter, classSide, repsPerSide, markSide, sidePhrase } from '../lib/machine-sides.ts'
+import { isOneSided, splitsSides, sidesModeFor, sideOf, sidedFinish, sidedUpNext, sidedBoard, resetSide, ownSideAfter, classSide, repsPerSide, markSide, sidePhrase } from '../lib/machine-sides.ts'
 import { Button, Row, Section, Segmented, Stepper, Switch } from '../components/ui.jsx'
 import { TogetherSetup, RotationBoard, AddSomeone, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { useTogether, useClockStep, TogetherPanel, TogetherTurn, TogetherBoard, TogetherWaiting, TogetherClock, TOGETHER_SESSION_CSS } from '../components/TogetherSession.jsx'
@@ -1083,7 +1083,10 @@ function Trainer({ pass }) {
     if (classOn && classSide(selPart) && String(selPart.exId) === String(ex0)) return false
     const ex = exOr(String(ex0))
     const name = p ? peopleData.current.get(p.id)?.exNames?.[ex0] : null
-    return isOneSided(ex.missing ? (name ? { n: name, custom: true } : null) : ex, planSlotFor(p))
+    const slot = planSlotFor(p)
+    // "As programmed" (Coach settings): the routine lists each side, so only a slot marked per side splits.
+    if (!splitsSides(sidesModeFor({ session: sessionSides, slot, setting: sidesSetting }), slot)) return false
+    return isOneSided(ex.missing ? (name ? { n: name, custom: true } : null) : ex, slot)
   }
   const sidesMode = sidesModeFor({ session: sessionSides, slot: planSlotFor(cur), setting: sidesSetting })
   const sideOpts = { mode: sidesMode, oneSided: oneSidedFor }

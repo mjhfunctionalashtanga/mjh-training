@@ -6578,6 +6578,8 @@ export default {
   "Sides on one-sided exercises": "الجانبان في التمارين أحادية الجانب",
   "Both sides, then switch": "الجانبان، ثم التبديل",
   "Alternate by side": "بالتناوب حسب الجانب",
+  "As programmed": "كما في البرنامج",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "كما في البرنامج: الروتين يذكر كل جانب على حدة، فلا يُقسم شيء.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "عند التدريب معًا على تمرين أحادي الجانب: كل شخص يؤدي الجانبين قبل الشخص التالي، أو يؤدي الجميع جانبًا واحدًا ثم الجميع الجانب الآخر.",
   "Their routines": "تمارينه",
   "Left side": "الجانب الأيسر",

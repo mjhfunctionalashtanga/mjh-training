@@ -6516,6 +6516,8 @@ export default {
   "Sides on one-sided exercises": "單側動作的左右",
   "Both sides, then switch": "兩側做完再換人",
   "Alternate by side": "按側輪替",
+  "As programmed": "依照課表",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "依照課表：課表已分別列出每一側，所以不會再拆分。",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "一起練單側動作時：每人做完兩側再輪到下一個人，或所有人先做一側，再一起做另一側。",
   "Their routines": "其訓練安排",
   "Left side": "左側",

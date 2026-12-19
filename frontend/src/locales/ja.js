@@ -6455,6 +6455,8 @@ export default {
   "Sides on one-sided exercises": "片側種目のサイド",
   "Both sides, then switch": "両側を終えてから交代",
   "Alternate by side": "サイドごとに交代",
+  "As programmed": "プログラムどおり",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "プログラムどおり：ルーティンに左右が別々に入っているので、分けません。",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "一緒に片側種目を行うとき：各自が両側を終えてから次の人へ、または全員が片側を終えてから全員が反対側へ。",
   "Their routines": "その人のルーティン",
   "Left side": "左側",

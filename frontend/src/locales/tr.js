@@ -6523,6 +6523,8 @@ export default {
   "Sides on one-sided exercises": "Tek taraflı egzersizlerde taraflar",
   "Both sides, then switch": "İki taraf, sonra değiş",
   "Alternate by side": "Tarafa göre dönüşümlü",
+  "As programmed": "Programdaki gibi",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Programdaki gibi: rutin her tarafı ayrı listeler, bu yüzden hiçbir şey bölünmez.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Tek taraflı bir egzersizde birlikte antrenman: herkes sıradakinden önce iki tarafı da yapar ya da herkes bir tarafı, sonra herkes diğerini yapar.",
   "Their routines": "Rutinleri",
   "Left side": "Sol taraf",

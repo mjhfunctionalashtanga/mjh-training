@@ -6489,6 +6489,8 @@ export default {
   "Sides on one-sided exercises": "Hai bên ở bài tập một bên",
   "Both sides, then switch": "Cả hai bên, rồi đổi",
   "Alternate by side": "Luân phiên theo bên",
+  "As programmed": "Theo chương trình",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Theo chương trình: bài tập đã liệt kê từng bên riêng, nên không chia gì thêm.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Tập cùng nhau ở bài một bên: mỗi người làm cả hai bên trước người tiếp theo, hoặc mọi người làm một bên, rồi mọi người làm bên kia.",
   "Their routines": "Các bài tập của họ",
   "Left side": "Bên trái",

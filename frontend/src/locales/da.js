@@ -6463,6 +6463,8 @@ export default {
   "Sides on one-sided exercises": "Sider på ensidige øvelser",
   "Both sides, then switch": "Begge sider, så skift",
   "Alternate by side": "Skift efter side",
+  "As programmed": "Som programmeret",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Som programmeret: rutinen har hver side for sig, så intet deles op.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Træning sammen på en ensidig øvelse: hver person tager begge sider før den næste, eller alle tager den ene side og så alle den anden.",
   "Their routines": "Deres rutiner",
   "Left side": "Venstre side",
