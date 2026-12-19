@@ -49,12 +49,19 @@ describe('a superset or circuit', () => {
     expect(groupTiming(pair({ sgRest: 60 }, { sgRest: 60 }), [0, 1], 90)).toBe('Go straight to the next exercise · rest 1:00 after each round')
     expect(groupTiming(pair(), [0], 90)).toBe('')
   })
-  it('a circuit: its gap between stations, its round rest, its break after the last round', () => {
+  it('a circuit: what ticking its sets times, never the clock’s gap', () => {
     const c = { sgCircuit: { mode: 'circuit', rounds: 3, gap: 15 }, sgRest: 60 }
-    expect(groupTiming(pair(c, c), [0, 1], 90)).toBe('Rest 0:15 between exercises · rest 1:00 after each round')
-    const straight = { sgCircuit: { mode: 'circuit', rounds: 3, gap: 0, after: 120 }, sgRest: 90 }
-    expect(groupTiming(pair(straight, straight), [0, 1], 90)).toBe('Go straight to the next exercise · rest 1:30 after each round · then 2:00 before what comes next')
+    expect(groupTiming(pair(c, c), [0, 1], 90)).toBe('Go straight to the next exercise · rest 1:00 after each round')
+    // No rest of its own: the default after each round, as the ticks time it; no gap, no break after.
+    const bare = { sgCircuit: { mode: 'circuit', rounds: 3, gap: 15, after: 120 } }
+    expect(groupTiming(pair(bare, bare), [0, 1], 90)).toBe('Go straight to the next exercise · rest 1:30 after each round')
+    expect(groupTiming(pair(bare, bare).slice(0, 1), [0], 90)).toBe('Rest 1:30 after each round')
     expect(isGroup(pair(c, c).slice(0, 1), [0])).toBe(true)
+  })
+  it('intervals: only a round rest of its own', () => {
+    const i = { sgCircuit: { mode: 'intervals', work: 40, rest: 20, rounds: 4 } }
+    expect(groupTiming(pair(i, i), [0, 1], 90)).toBe('')
+    expect(groupTiming(pair({ ...i, sgRest: 60 }, { ...i, sgRest: 60 }), [0, 1], 90)).toBe('Rest 1:00 after each round')
   })
   it('EMOM rests what is left of the interval; AMRAP’s heading says it all', () => {
     const e = { sgCircuit: { mode: 'emom', every: 60, count: 10 } }

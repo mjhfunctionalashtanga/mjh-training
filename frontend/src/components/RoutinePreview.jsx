@@ -13,6 +13,7 @@ import { cleanCircuit } from '../lib/circuit.js'
 import { nameWithoutRounds } from '../lib/circuit-copy.js'
 import { routineEntries, exerciseTiming, groupTiming, sessionSummary, isGroup } from '../lib/session-timing.js'
 import { supersetUnits } from '../lib/history.js'
+import { restSecFor } from '../lib/supersetFlow.js'
 import { fmtDuration } from '../lib/duration.js'
 import { blocksOf, routineTags, isMachineSlot } from '../lib/routine-tags.js'
 import { Button } from './ui.jsx'
@@ -98,7 +99,7 @@ export function RoutinePreview({ rt, actions = [], canTag = true }) {
               const machine = machineOf(e)
               const k = entryIndex(live.ex, b.idx[i])
               const timing = k < 0 ? '' : inGroup
-                ? exerciseTiming(entries, k, restSec, { inGroup: true, groupRest: 0 })
+                ? exerciseTiming(entries, k, restSec, { inGroup: true, groupRest: restSecFor(entries, unit, restSec) })
                 : exerciseTiming(entries, k, restSec)
               const tempo = e.tempo ? t('Tempo {0}', String(e.tempo)) : ''
               return <li key={b.idx[i]} className="rp-slot" data-preview-slot={b.idx[i]}>
@@ -110,7 +111,7 @@ export function RoutinePreview({ rt, actions = [], canTag = true }) {
               </li>
             })}
           </ol>
-          {h.after && !gLine && <div className="rp-after sub">{h.after}</div>}
+          {h.after && <div className="rp-after sub">{h.after}</div>}
         </li>
       })}
     </ol>

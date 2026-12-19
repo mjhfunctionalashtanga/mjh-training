@@ -69,34 +69,26 @@ export function exerciseTiming(entries, idx, defaultRestSec, { inGroup = false, 
 
 /**
  * A superset's or circuit's line: "Go straight to the next exercise · rest 1:30 after each round".
- * The rest after a round is what ticking the sets times (restSecFor: the group's own rest, else
- * the longest of its exercises', else the profile's). A circuit adds its gap between stations and
- * the break after its last round; an EMOM rests what is left of each interval. AMRAP and timed
- * intervals already say their clock in the heading, so only their extra rest is added. '' when
- * there is nothing more to say.
+ * What ticking its sets times (the workout screen has no other rule for a group): no rest between
+ * its exercises, then restSecFor after the round (the group's own rest, else the longest of its
+ * exercises', else the profile's). A circuit's gap between stations and its break after the last
+ * round are the clock's only (components/CircuitPlayer.jsx), so they are left to the circuit's own
+ * card. An EMOM rests what is left of each interval; AMRAP and timed intervals say their clock in
+ * the heading, intervals add their round rest when the group has one. '' when there is nothing more.
  */
 export function groupTiming(entries, unit, defaultRestSec) {
   if (!unit?.length) return ''
   const circ = circuitOf(entries, unit, { onTarget: true })
-  const multi = unit.length > 1
-  const rest = restSecFor(entries, unit, defaultRestSec)
-  const after = circ && circ.after > 0 ? t('then {0} before what comes next', fmtClock(circ.after)) : ''
-  const join = (...parts) => parts.filter(Boolean).join(' · ')
   if (circ?.mode === 'emom') return t('Rest for what’s left of each interval')
   if (circ?.mode === 'amrap' || circ?.program === 'runwalk') return ''
   if (circ?.mode === 'intervals') {
     const roundRest = supersetMeta(entries, unit, { onTarget: true }).rest
-    return join(roundRest > 0 ? t('Rest {0} after each round', fmtClock(roundRest)) : '', after)
+    return roundRest > 0 ? t('Rest {0} after each round', fmtClock(roundRest)) : ''
   }
-  if (circ?.mode === 'circuit') {
-    const gap = circ.gap > 0 ? fmtClock(circ.gap) : ''
-    if (!multi) return join(rest > 0 ? t('Rest {0} after each round', fmtClock(rest)) : t('No rest between rounds'), after)
-    const line = gap
-      ? (rest > 0 ? t('Rest {0} between exercises · rest {1} after each round', gap, fmtClock(rest)) : t('Rest {0} between exercises · no rest between rounds', gap))
-      : (rest > 0 ? t('Go straight to the next exercise · rest {0} after each round', fmtClock(rest)) : t('Go straight to the next exercise · no rest between rounds'))
-    return join(line, after)
-  }
-  if (!multi) return ''
+  if (unit.length < 2 && !circ) return ''
+  const rest = restSecFor(entries, unit, defaultRestSec)
+  // A circuit of one exercise: just its rounds.
+  if (unit.length < 2) return rest > 0 ? t('Rest {0} after each round', fmtClock(rest)) : t('No rest between rounds')
   return rest > 0 ? t('Go straight to the next exercise · rest {0} after each round', fmtClock(rest)) : t('Go straight to the next exercise · no rest between rounds')
 }
 
