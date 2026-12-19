@@ -1,8 +1,9 @@
 // A routine handed to the Vitruvian trainer from a preview (MJH Training fork, owner 2026-12-17:
 // "pull it up" from the week, then start). Kept in memory for the next time the trainer opens, and
 // taken once. It only names what to load: { routineId, person?: { name, uid? }, withMe? } (person:
-// Train Together with them picked; withMe: you are picked too, so the two of you take turns, owner
-// 2026-12-18). The trainer loads it the way a tap in its own lists does; it never connects to the
+// Group with them picked. withMe: you are picked too, so the two of you take turns, "Join Sam (take
+// turns)"; without it only they are on the machine and you coach, "Coach Sam on the Vitruvian",
+// owner 2026-12-18). The trainer loads it the way a tap in its own lists does; it never connects to the
 // machine and never starts a set.
 let pending = null
 

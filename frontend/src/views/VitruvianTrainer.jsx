@@ -38,13 +38,13 @@ import { speechLang } from '../lib/speech.js'
 import { cleanCircuit } from '../lib/circuit.js'
 import { buildLoggedWorkout, appendLoggedWorkout } from '../lib/log-workout.js'
 import {
-  newRotation, onMachine, setStarted, setCancelled, skip, adjust, markStation, stationDone, finished,
-  board, removePerson, startingKg, slotMatches, routinesWith, stationWorkout,
+  newRotation, onMachine, setStarted, setCancelled, skip, adjust, markStation, stationDone, finished, MAX_PEOPLE,
+  board, removePerson, addPerson, startingKg, slotMatches, routinesWith, stationWorkout,
   whoIsWhere,
 } from '../lib/machine-rotation.ts'
 import { isOneSided, sidesModeFor, sideOf, sidedFinish, sidedUpNext, sidedBoard, resetSide, ownSideAfter, classSide, repsPerSide, markSide, sidePhrase } from '../lib/machine-sides.ts'
 import { Button, Row, Section, Segmented, Stepper, Switch } from '../components/ui.jsx'
-import { TogetherSetup, RotationBoard, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
+import { TogetherSetup, RotationBoard, AddSomeone, TOGETHER_CSS } from '../components/VitruvianTogether.jsx'
 import { useTogether, useClockStep, TogetherPanel, TogetherTurn, TogetherBoard, TogetherWaiting, TogetherClock, TOGETHER_SESSION_CSS } from '../components/TogetherSession.jsx'
 import { clockSegments } from '../lib/together-clock.ts'
 import { tvTogether, resultOf, studioOf, bestSetWork } from '../lib/together.ts'
@@ -64,7 +64,7 @@ import { useCatalogue } from '../components/RoutineFinder.jsx'
 import { previewRoutine } from '../components/RoutinePreview.jsx'
 import { useAppMode } from '../components/app-mode.js'
 import { groupItems, ownOnly } from '../lib/routine-finder.js'
-import { memberNames, memberNamed, routinesOf } from '../lib/coach-roster.js'
+import { memberNames, memberNamed, routinesOf, cleanRoster } from '../lib/coach-roster.js'
 import { withSet, cleanCoachLog } from '../lib/coach-log.js'
 import { planWeight, setsFromWorkouts, setsFromCoachLog, setsFromLines, lastEcho, slotSavedAtOf, modeFamily } from '../lib/vit-weights.ts'
 import { collectionOf } from '../lib/routine-tags.js'
@@ -1083,7 +1083,10 @@ function Trainer({ pass }) {
       // No stations: taking turns. Stations: the circuit, unless the host chose Partner on a circuit
       // (a handed routine's plain exercise, or a part with no machine, before it: those had none).
       const plainBefore = !was?.stations.length || !!was?.stationsOnly
-      const pat = on.pattern === 'single' ? 'single' : !p.stations.length ? 'partner' : on.pattern === 'group' || plainBefore ? 'group' : 'partner'
+      // One person: Group on a circuit when it is someone you coach (as startTogether), else set after set.
+      const one = on.people.length === 1
+      const pat = one ? (p.stations.length && on.people[0].kind !== 'me' ? 'group' : 'single')
+        : on.pattern === 'single' ? 'single' : !p.stations.length ? 'partner' : on.pattern === 'group' || plainBefore ? 'group' : 'partner'
       if (pat === 'group') peopleData.current.set('__circuit', { name: selClass.name, routineId: selClass.id })
       setRot(newRotation({ pattern: pat, people: on.people.map(c => ({ id: c.id, name: c.name, kind: c.kind, unit: c.unit, choice: choiceFor(c, base) })), setsEach: p.rounds, stations: p.stations }))
       setHeld(null)
@@ -1147,7 +1150,8 @@ function Trainer({ pass }) {
       // Not a class (owner 2026-12-18, "Train together with Sam"): the whole routine, as a class's
       // parts (routinePlanOf) run by the same Group flow: a circuit with its stations and rounds, a
       // plain exercise taking turns for its sets, then the next, Next circuit or Auto moving on.
-      // You are picked first, then them.
+      // withMe ("Join Sam (take turns)"): you are picked first, then them. Without ("Coach Sam on the
+      // Vitruvian", owner 2026-12-18): only them; their sets are kept for them, none in your history.
       goGroup(!cls ? routinePlanOf(rt, canRunSlot, isMachineSlot) : null)
       if (h.withMe) setPicked(ids => (ids.includes(meId) ? ids : [meId, ...ids]))
       // Picked at once by name; a member's own account takes the place once the coach tools are
@@ -1271,7 +1275,9 @@ function Trainer({ pass }) {
     setSetupProblem('')
     const people = picked.map(id => candidates.find(c => c.id === id)).filter(Boolean)
     if (!people.length) return
-    const pat = people.length === 1 ? 'single' : pattern
+    // One person: set after set, unless it is someone you coach through a circuit (owner 2026-12-18,
+    // "Coach Sam on the Vitruvian"): then Group, so their stations are ticked and kept for them.
+    const pat = people.length === 1 ? (pattern === 'group' && people[0].kind !== 'me' ? 'group' : 'single') : pattern
     // A handed routine's stations-only part first (its warm-up): the people are set, nothing is on
     // the machine; Next takes them to the first machine part. Started by this tap, as below.
     if (onStationsPart && selClass && circuitId === selClass.id) {
@@ -1357,6 +1363,52 @@ function Trainer({ pass }) {
         {x.kind === 'me' ? t('Save my weights') : t("Save {0}'s weights", x.name)}</Button>
       : <span key={x.personId} className="sub" data-weights-not-saved={x.personId}>{t("{0}'s routine is in their own app: change it there.", x.name)}</span>))}
   </div> : null
+  /**
+   * "+ Add someone" (owner 2026-12-18, "pop in another person"): the person goes into the turns at
+   * once, last in the order, mid-workout too (lib/machine-rotation.ts addPerson; a one-sided move
+   * starts them on the Left). Their weights as at Start: their history, built on (choiceFor). On a
+   * stations-only part they join the people kept for the next machine part. Only this tap adds
+   * anyone: the live session's joiners are offered here, never put in by themselves.
+   */
+  const joinIn = c => {
+    if (!c) return
+    setPicked(ids => (ids.includes(c.id) ? ids : [...ids, c.id]))
+    const person = { id: c.id, name: c.name, kind: c.kind, unit: c.unit }
+    const r0 = rotRef.current
+    if (r0) {
+      if (r0.people.some(x => x.id === c.id) || r0.people.length >= MAX_PEOPLE) return
+      // The loaded part's slot, as Start takes it (a circuit's machine slot; a handed routine's plain exercise).
+      const base = (r0.pattern === 'group' || selPart?.plain) && selClass && selClass.id === circuitId && selPart && String(selPart.exId) === String(exId) ? partBase(selClass, classSel.part) : null
+      const choice = choiceFor(c, base)
+      setRot(r => (r ? addPerson(r, { ...person, choice }) : r))
+    } else if (held) {
+      if (held.people.some(x => x.id === c.id) || held.people.length >= MAX_PEOPLE) return
+      setHeld(h => (h ? { ...h, pattern: h.pattern === 'single' ? 'partner' : h.pattern, people: [...h.people, person] } : h))
+    } else return
+    say(t('{0} joins the turns.', c.name), 'ok')
+  }
+  const onTurns = rot ? rot.people : held ? held.people : []
+  const inTurns = id => onTurns.some(x => x.id === id)
+  // Who may come in: you, your members with an account (once loaded), the people let in with the
+  // session's code, guests named today, then the clients on your roster not listed already (they
+  // come in by name, their sets kept for them on your account, as a handed client does).
+  const addable = (() => {
+    const out = candidates.filter(c => !inTurns(c.id)).map(c => ({ id: c.id, name: c.name }))
+    const names = new Set(candidates.map(c => c.name.toLowerCase()))
+    const ids = new Set(candidates.map(c => c.id))
+    for (const cp of cleanRoster(useStore.getState().S.coachPeople)) {
+      if (cp.kind !== 'member' || names.has(cp.name.toLowerCase()) || (cp.uid && ids.has(cp.uid))) continue
+      out.push({ id: `roster:${cp.id}`, name: cp.name, roster: true })
+    }
+    return out
+  })()
+  const addFromList = p => (p.roster ? joinIn(addGuest(p.name)) : joinIn(candidates.find(c => c.id === p.id)))
+  const addSomeone = (rot ? !finished(rot) : !!held) ? <AddSomeone
+    people={addable} onAdd={manual(addFromList)} onAddGuest={manual(name => joinIn(addGuest(name)))}
+    onLoadMembers={coach ? loadMembers : null} membersLoaded={!!members}
+    scan={user && (!sess.joined || sess.role === 'host') ? { live: sess.joined, onStart: () => sess.start() } : null}
+    full={onTurns.length >= MAX_PEOPLE}
+  /> : null
   const endTogether = () => { setRot(null); setHeld(null); setLast(null); setSessionSides(null) }
   /** Skip: the next person on, and their side said. */
   const skipTurn = () => {
@@ -2076,6 +2128,7 @@ function Trainer({ pass }) {
       waitingText={!cur && !finished(rot) ? t('Nobody can take the machine yet: finish your stations.') : ''}
       weightLine={weightLine}
     />}
+    {rot && countdown === null && addSomeone}
 
     {/* Done when nothing is left: the session, or a class's last circuit (before that, Next circuit
         goes on; the back above still leaves at any time). */}
@@ -2164,6 +2217,7 @@ function Trainer({ pass }) {
       {stationsShown && shownView === 'lift' && <StationsOnlyCard part={selPart} nameOf={id => nameOf(id, null)}
         people={held ? held.people.map(c => c.name) : null}
         onDone={held && classSel.part + 1 >= selClass.parts.length ? manual(() => { endTogether(); leave() }) : null} />}
+      {stationsShown && shownView === 'lift' && held && !rot && addSomeone}
 
       {shownView === 'lift' && <>
       {/* Solo: a routine (today's first) run set by set, or no routine: one exercise, below. */}

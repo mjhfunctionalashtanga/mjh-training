@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   newRotation, onMachine, upNext, setStarted, setFinished, setCancelled, skip, adjust, markStation, finished, board,
-  removePerson, startingKg, lastTopW, slotMatches, routinesWith, stationWorkout, cleanChoice, personDone, stationNow, whoIsWhere,
+  removePerson, addPerson, startingKg, lastTopW, slotMatches, routinesWith, stationWorkout, cleanChoice, personDone, stationNow, whoIsWhere,
 } from './machine-rotation.ts'
 
 const choice = (kg = 5, over = {}) => ({ exId: '0861', mode: 'oldSchool', reps: 8, kgPerCable: kg, echoLevel: 'hard', eccentricPct: 75, ...over })
@@ -9,7 +9,9 @@ const person = (id, name, kg = 5, kind = 'member') => ({ id, name, kind, unit: '
 const two = (over = {}) => newRotation({ pattern: 'partner', people: [person('a', 'Andrea', 12), person('m', 'Me', 20, 'me')], setsEach: 2, ...over })
 
 describe('who may be in a session', () => {
-  it('single is one person; partner and group are 2 to 6, no one twice', () => {
+  it('single is one person; partner is 2 to 6, group 1 to 6; no one twice', () => {
+    expect(newRotation({ pattern: 'group', people: [person('a', 'A')], stations: [{ id: 'plank', reps: 0, sec: 30 }] }).people).toHaveLength(1)
+    expect(() => newRotation({ pattern: 'group', people: [], stations: [{ id: 'plank', reps: 0, sec: 30 }] })).toThrow(/1 to 6/)
     expect(() => newRotation({ pattern: 'single', people: [] })).toThrow(RangeError)
     expect(newRotation({ pattern: 'single', people: [person('a', 'A')] }).people).toHaveLength(1)
     expect(() => newRotation({ pattern: 'partner', people: [person('a', 'A')] })).toThrow(/2 to 6/)
@@ -84,6 +86,49 @@ describe('partner: A, B, A, B', () => {
     const r = skip(three) // B on
     expect(onMachine(removePerson(r, 'a')).name).toBe('B')
     expect(onMachine(removePerson(r, 'c')).name).toBe('B')
+  })
+})
+
+describe('someone added mid-session', () => {
+  const stations = [{ id: 'pushup', reps: 10, sec: 0 }]
+  it('goes last in the turn order with nothing done; a single session becomes partner', () => {
+    let r = newRotation({ pattern: 'single', people: [person('s', 'Sam')], setsEach: 2 })
+    r = setFinished(setStarted(r), { reps: 8, kgPerCable: 5 })
+    r = addPerson(r, person('g', 'Guest'))
+    expect(r.pattern).toBe('partner')
+    expect(r.people.map(p => p.name)).toEqual(['Sam', 'Guest'])
+    expect(r.people[1]).toMatchObject({ sets: 0, rounds: 0, lastReps: null })
+    expect(onMachine(r).name).toBe('Sam')
+    r = setFinished(setStarted(r), { reps: 8, kgPerCable: 5 })
+    expect(onMachine(r).name).toBe('Guest')
+  })
+  it('a running set stays on; a waiting machine gets the new person', () => {
+    const run = setStarted(two())
+    const after = addPerson(run, person('g', 'Guest'))
+    expect(after.running).toBe(true)
+    expect(onMachine(after).name).toBe('Andrea')
+    let g = newRotation({ pattern: 'group', people: [person('s', 'Sam')], setsEach: 2, stations })
+    g = setFinished(setStarted(g), { reps: 8, kgPerCable: 5 })
+    expect(onMachine(g)).toBeNull()
+    g = addPerson(g, person('g', 'Guest'))
+    expect(g.pattern).toBe('group')
+    expect(onMachine(g).name).toBe('Guest')
+  })
+  it('refused when full, for someone already in, or with no name; a sides record is kept', () => {
+    const six = newRotation({ pattern: 'partner', people: Array.from({ length: 6 }, (_, i) => person('p' + i, 'P' + i)) })
+    expect(addPerson(six, person('x', 'X'))).toBe(six)
+    const r = { ...two(), sideNext: { a: 'R' } }
+    expect(addPerson(r, person('a', 'Again'))).toBe(r)
+    expect(addPerson(r, person('b', ' '))).toBe(r)
+    expect(addPerson(r, person('b', 'Bo')).sideNext).toEqual({ a: 'R' })
+  })
+  it('one person in a group circuit: machine set, their stations, then the machine again', () => {
+    let g = newRotation({ pattern: 'group', people: [person('s', 'Sam')], setsEach: 2, stations })
+    g = setFinished(setStarted(g), { reps: 8, kgPerCable: 5 })
+    expect(onMachine(g)).toBeNull()
+    g = markStation(g, 's', 0)
+    expect(onMachine(g).name).toBe('Sam')
+    expect(g.people[0].rounds).toBe(1)
   })
 })
 

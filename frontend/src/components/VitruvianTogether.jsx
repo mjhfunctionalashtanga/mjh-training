@@ -3,8 +3,10 @@
 // only. It imports nothing from lib/vitruvian and starts nothing: views/VitruvianTrainer.jsx owns
 // the machine and runs every set through its safety flow; the rotation itself is
 // lib/machine-rotation.ts.
+import { useState } from 'react'
 import { t } from '../lib/i18n.js'
-import { Button, Section, Segmented, Stepper } from './ui.jsx'
+import { matchesName } from '../lib/people-search.js'
+import { Button, Section, Segmented, Stepper, SearchField, TextField } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { MAX_PEOPLE } from '../lib/machine-rotation.ts'
 import { RoutineFinder } from './RoutineFinder.jsx'
@@ -65,6 +67,49 @@ export function TogetherSetup({
   </Section>
 }
 
+/**
+ * "+ Add someone" on the turns (owner 2026-12-18, "Train together should also let me pop in another
+ * person"): one tap opens it under the board, mid-workout too. `people`: who may come in, not on
+ * the turns yet ([{ id, name, note? }]: your members and clients, people let in with the session's
+ * code), searched by name; `onAdd(person)`. A guest by name (`onAddGuest(name)`: nothing saved to
+ * an account). `scan`: { live, onStart } when a live session can be started or is running (its
+ * code and QR are on this screen; the person you let in then shows in the list). Only the host's
+ * taps add anyone. Presentation only, as the rest of this file.
+ */
+export function AddSomeone({ people, onAdd, onAddGuest, onLoadMembers = null, membersLoaded = true, scan = null, full = false }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [guest, setGuest] = useState('')
+  if (!open) return <div className="vt-row vt-add" data-add-someone>
+    <Button size="sm" icon="plus" onClick={() => setOpen(true)} disabled={full} data-add-someone-open>{t('Add someone')}</Button>
+  </div>
+  const shown = q.trim() ? people.filter(p => matchesName(p.name, q)) : people
+  const close = () => { setOpen(false); setQ(''); setGuest('') }
+  const pick = p => { onAdd(p); close() }
+  const addGuest = () => { const n = guest.trim(); if (!n) return; onAddGuest(n); close() }
+  return <Section title={t('Add someone')}>
+    <div className="vt-pad" data-add-someone-panel>
+      {onLoadMembers && !membersLoaded && <div className="vt-row"><Button size="sm" onClick={onLoadMembers} data-load-members>{t('Load my members')}</Button></div>}
+      {people.length > 0 && <SearchField value={q} onChange={e => setQ(e.target.value)} onClear={() => setQ('')} placeholder={t('Search your people')} aria-label={t('Search your people')}
+        autoCorrect="off" autoCapitalize="words" spellCheck={false} data-add-search />}
+      <div className="vt-chips" data-add-people>
+        {shown.map(p => <button key={p.id} type="button" className="vt-chip" onClick={() => pick(p)} disabled={full} data-add-person={p.id}>{p.name}</button>)}
+      </div>
+      {q.trim() && !shown.length && <p className="sub" data-add-none>{t('No one by that name')}</p>}
+      <div className="vt-row vt-add-guest">
+        <TextField value={guest} onChange={e => setGuest(e.target.value)} placeholder={t('Guest name')} aria-label={t('Guest name')}
+          autoCapitalize="words" autoCorrect="off" spellCheck={false} onKeyDown={e => { if (e.key === 'Enter') addGuest() }} data-add-guest-name />
+        <Button size="sm" onClick={addGuest} disabled={full || !guest.trim()} data-add-guest-go>{t('Add as guest')}</Button>
+      </div>
+      <p className="sub">{t('Nothing is saved for a guest.')}</p>
+      {scan && (scan.live
+        ? <p className="sub" data-add-scan-live>{t('They scan the code on this screen, then you let them in.')}</p>
+        : <div className="vt-row"><Button size="sm" icon="qr" onClick={scan.onStart} data-add-scan>{t('Scan to join')}</Button></div>)}
+      <div className="vt-row"><Button size="sm" onClick={close} data-add-close>{t('Close')}</Button></div>
+    </div>
+  </Section>
+}
+
 const SIDES_ORDER = [
   { value: 'both', label: () => t('Both sides, then switch') },
   { value: 'alternate', label: () => t('Alternate by side') },
@@ -117,6 +162,8 @@ export const TOGETHER_CSS = `
 .vt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
 .vt-chip { border: 1px solid var(--line, rgba(127,127,127,.4)); background: none; color: inherit; border-radius: 999px; padding: 10px 16px; font-size: 18px; font-weight: 600; min-height: 44px; }
 .vt-chip.small { padding: 6px 12px; font-size: 15px; min-height: 36px; }
+.vt-add-guest { align-items: center; }
+.vt-add-guest .input, .vt-add-guest input { flex: 1; min-width: 0; }
 .vt-chip.on { background: var(--acc); border-color: var(--acc); color: #fff; }
 .vt-chip:disabled { opacity: .4; }
 .vt-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
