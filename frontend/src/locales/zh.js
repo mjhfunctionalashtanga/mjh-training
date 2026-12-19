@@ -6798,4 +6798,5 @@ export default {
   "Echo Epic": "Echo 史诗",
   "Hardest": "最难",
   "Epic": "史诗",
+  "Who's training this week": "本周谁在训练",
 }

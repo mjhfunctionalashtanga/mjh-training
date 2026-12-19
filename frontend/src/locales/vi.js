@@ -6764,4 +6764,5 @@ export default {
   "Echo Epic": "Echo Cực hạn",
   "Hardest": "Khó nhất",
   "Epic": "Cực hạn",
+  "Who's training this week": "Ai tập trong tuần này",
 };

@@ -6801,4 +6801,5 @@ export default {
   "Echo Epic": "Echo Epikus",
   "Hardest": "Legnehezebb",
   "Epic": "Epikus",
+  "Who's training this week": "Ki edz ezen a héten",
 }

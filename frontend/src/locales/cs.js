@@ -6764,4 +6764,5 @@ export default {
   "Echo Epic": "Echo Epické",
   "Hardest": "Nejtěžší",
   "Epic": "Epické",
+  "Who's training this week": "Kdo tento týden trénuje",
 }

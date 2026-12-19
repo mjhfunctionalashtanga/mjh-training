@@ -5207,6 +5207,7 @@ export const PT_BR_OVERRIDES = {
   "Echo Epic": "Echo Épico",
   "Hardest": "O mais difícil",
   "Epic": "Épico",
+  "Who's training this week": "Quem treina esta semana",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

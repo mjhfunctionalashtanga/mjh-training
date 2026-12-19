@@ -6853,4 +6853,5 @@ export default {
   "Echo Epic": "Echo ملحمي",
   "Hardest": "الأصعب",
   "Epic": "ملحمي",
+  "Who's training this week": "من يتدرب هذا الأسبوع",
 }

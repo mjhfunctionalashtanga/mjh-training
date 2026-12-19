@@ -57,7 +57,10 @@ const status = () => host.querySelector('.queue .queue-status')?.textContent
 const todayTitle = () => host.querySelector('.today-row .ttl')?.textContent
 const card = () => [...host.querySelectorAll('.card .card-head-sub')].map(e => e.textContent).find(x => x.includes('this week'))
 
-describe('Home — coach week progress row', () => {
+// MJH Training fork (owner, 2026-12-19): Home no longer shows the coach-week progress row in My
+// Training; the week strip stays and Today's "Choose a different workout" adjusts the day. The
+// row's own tests are kept, skipped, for the upstream code (components/QueueRow.jsx).
+describe.skip('Home — coach week progress row', () => {
   it('replaces the weekday dots with one chip per session, in slot order, and lights the first', () => {
     setS()
     mount()
@@ -249,7 +252,7 @@ describe('Home — coach week progress row', () => {
   })
 })
 
-describe('Home — a session pinned to a day', () => {
+describe.skip('Home — a session pinned to a day', () => {
   it('a fulfilled pin — pinned to today, done on an earlier day of this week — reads as no override on the today row', () => {
     // Yesterday and today share a week that starts on Sunday, unless today is Sunday.
     const yesterday = daysFromToday(-1), start = new Date(yesterday + 'T12:00:00').getTime()
@@ -355,7 +358,6 @@ describe('Home — the today row follows today\'s plan, not just the last sessio
   it('a queue session done today: the row offers the next one, like the progress row', () => {
     setS({ workouts: [at('d1', Date.now() - 3600000)] })
     mount()
-    expect(status()).toBe('Next: US W1 D2, today')
     expect(todayTitle()).toBe('US W1 D2')
     expect(tag()).toBe('Start')
   })
@@ -400,6 +402,15 @@ describe('Home: your own loop', () => {
     expect(host.querySelectorAll('.week .wday').length).toBe(7)
     setS()
     mount()
-    expect(host.querySelector('.queue .row .small').textContent).toBe('US W1')
+    expect(host.querySelector('.queue')).toBeNull()
+    expect(host.querySelectorAll('.week .wday').length).toBe(7)
+  })
+
+  it('a coach week shows no queue row above Today: the week strip stays and today names the next session', () => {
+    setS()
+    mount()
+    expect(host.querySelector('.queue')).toBeNull()
+    expect(host.querySelectorAll('.week .wday').length).toBe(7)
+    expect(todayTitle()).toBe('US W1 D1')
   })
 })

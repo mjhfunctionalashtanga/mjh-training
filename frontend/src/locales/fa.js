@@ -6764,4 +6764,5 @@ export default {
   "Echo Epic": "Echo حماسی",
   "Hardest": "سخت‌ترین",
   "Epic": "حماسی",
+  "Who's training this week": "چه کسی این هفته تمرین می‌کند",
 }

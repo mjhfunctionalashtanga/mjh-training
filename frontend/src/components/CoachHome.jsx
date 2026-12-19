@@ -162,7 +162,7 @@ export function CoachHome({ vitruvian = false }) {
     </div>
     {q.trim() ? <SearchResults q={q} roster={roster} routines={S.routines} vitruvian={vitruvian} today={today} /> : <>
     <div className="card" data-week-strip>
-      <CardHead icon="calendar" tint="var(--acc)" title={t('This week')} />
+      <CardHead icon="calendar" tint="var(--acc)" title={t("Who's training this week")} />
       {anyone ? <div className="list cm-week">
         {rows.filter(r => r.entries.length || r.iso === today).map(r => <div key={r.iso} className={'cm-day' + (r.iso === today ? ' today' : r.iso < today ? ' past' : '')} data-week-day={r.day}>
           <div className="cm-dname">{t(DAY_SHORT[r.day])}{r.iso === today ? ` · ${t('Today')}` : ''}</div>

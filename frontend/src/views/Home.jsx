@@ -17,7 +17,6 @@ import { deriveSessionName } from '../lib/session-merge.js'
 import LineChart from '../components/LineChart.jsx'
 import Icon from '../components/Icon.jsx'
 import CardHead from '../components/CardHead.jsx'
-import QueueRow from '../components/QueueRow.jsx'
 import MiniBodyMap from '../components/MiniBodyMap.jsx'
 import { queueOf, queueView, weekTally, pinState } from '../lib/queue.js'
 import { workoutsLeft } from '../lib/week-left.js'
@@ -138,10 +137,6 @@ export default function Home() {
   const ahead = calendarRange(S, addDays(todayISO(), 1), addDays(todayISO(), 21), todayISO())
   const nextDay = Object.values(ahead).find(d => d.planned.length) || null
   const program = runningProgram(S)
-  // This card shows one thing or the other — QueueRow for a live queue, or Rotation chosen with
-  // nothing built yet (S.scheduleMode), in which case there is no queue for QueueRow to render and
-  // an empty-state card takes its place. Plan does the same in rotation mode: no weekday grid, only
-  // the days that add a routine the loop does not have (Plan.jsx, "Also on fixed days").
   const rotating = scheduleModeOf(S) === 'rotation'
   // A planner-written queue (no rotationId) still names its weekday when it hasn't started yet —
   // that copy predates rotation and stays as it is. Our own rotation has no weekday of its own
@@ -150,9 +145,6 @@ export default function Home() {
   // fixed-week model leaking into a schedule that was never weekday-based.
   const liveQ = queueOf(S)
   const plannerQueue = !!queue && !liveQ?.rotationId
-  // Ownership, not mere presence of a rotationId: a stale id left over from a rebuilt rotation
-  // would otherwise still read as "this app manages it" (lib/rotation.js).
-  const managedQueue = !!liveQ && !!S.rotation && liveQ.rotationId === S.rotation.id
   // On a rest day, saying when you train next beats leaving the row as a full stop.
   const next = !S.active && !todayRoutines.length && !(rotating && !plannerQueue) ? nextTrainingDay(S, todayISO()) : null
   // The streak card's fraction: this calendar week's workouts over the weekdays with a plan, or,
@@ -182,7 +174,6 @@ export default function Home() {
   // A chip on the coach week's progress row starts that one routine, in any order. A session
   // already in progress wins, as on the today row — starting another would overwrite it.
   const progChip = programmeChip(S)
-  const onQueueStart = id => { if (S.active) nav('/workout'); else startOrPreview([id]) }
   // A weekday trained separately (#908): each of its sessions gets a row of its own below, with
   // its own Start and its own Done. Only while nothing runs; a running one is the row above.
   const apartSessions = S.active ? [] : daySessionsStatus(S, todayISO()).filter(x => x.routines.length)
@@ -210,15 +201,9 @@ export default function Home() {
     <div className="card">
       {/* A running programme (lib/programmes.js) wrote this week's plan: where it stands, one tap from its screen. */}
       {progChip && <button type="button" className="chip ichip prog-chip" onClick={() => nav('/plan/programmes')}><Icon name="calendar" /><span>{progChip}</span></button>}
-      {/* A coach week runs by order, not by weekday, so its progress row stands in for the
-          seven dots (components/QueueRow.jsx). The today row below stays as it is: the queue's
-          next session reaches it through effectiveRoutineIds like any planned routine. */}
-      {/* MJH Training fork (owner, 2026-12-18): your own loop or program is the week strip and one
-          "Next" line, like a fixed week; a coach's week (a planner's queue) keeps its progress row. */}
-      {rotating && !managedQueue ? (queue ? <QueueRow S={S} today={todayISO()} onStart={onQueueStart} managed={managedQueue} /> : <div className="empty">
-        {t('No rotation yet. Add routines to it in Plan.')}
-        <div style={{ marginTop: 10 }}><Button size="sm" variant="tinted" onClick={() => nav('/plan')}>{t('Set up in Plan')}</Button></div>
-      </div>) : <>
+      {/* MJH Training fork (owner, 2026-12-19): no queue row above Today in My Training. The week
+          strip always shows; a different session is chosen with Today's "Choose a different workout". */}
+      <>
         <div className="row between" style={{ marginBottom: 8 }}>
           <button className="iconbtn" style={{ width: 30, height: 30, fontSize: 'var(--fs-subhead)' }} onClick={() => setWeekOffset(w => w - 1)} aria-label={t('Previous week')}><Icon name="chevronLeft" /></button>
           <div className="small muted" style={{ fontWeight: 500 }}>{wkLabel}</div>
@@ -229,7 +214,7 @@ export default function Home() {
           <span className="grow">{t('Next: {0}', nextDay.planned.map(p => label(p.name, p)).join(' + ') + ' · ' + t(DAYS[new Date(nextDay.iso + 'T12:00:00').getDay()]))}</span>
           <Icon name="chevronRight" className="chev" />
         </button>}
-      </>}
+      </>
       {/* The week's plan as a countdown (#753, lib/week-left.js): "2 of 4 left this week". */}
       {left && <div className={'small dim wkleft' + (left.left > 0 ? '' : ' done')}>
         {left.left > 0 ? tn('{0} of {1} left this week', '{0} of {1} left this week', left.left, left.of) : t('All done this week. Nice.')}

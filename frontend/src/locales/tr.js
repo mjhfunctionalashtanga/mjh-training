@@ -6798,4 +6798,5 @@ export default {
   "Echo Epic": "Echo Epik",
   "Hardest": "En zor",
   "Epic": "Epik",
+  "Who's training this week": "Bu hafta kim antrenman yapıyor",
 }

@@ -6794,4 +6794,5 @@ export default {
   "Echo Epic": "Echo Epiškai",
   "Hardest": "Sunkiausiai",
   "Epic": "Epiškai",
+  "Who's training this week": "Kas treniruojasi šią savaitę",
 }

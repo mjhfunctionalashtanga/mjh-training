@@ -6798,4 +6798,5 @@ export default {
   "Echo Epic": "Echo एपिक",
   "Hardest": "सबसे कठिन",
   "Epic": "एपिक",
+  "Who's training this week": "इस हफ़्ते कौन ट्रेनिंग कर रहा है",
 }
