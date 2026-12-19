@@ -11,7 +11,7 @@ import { StreakRuleWelcome } from '../components/StreakRule.jsx'
 import { fmtNum, fmtDate, todayISO, isoOf, weekStartOf, weekDayOffset, DAYS, DAYN } from '../lib/format.js'
 import { t, tn, dateLocale } from '../lib/i18n.js'
 import { bwSheet, goalSheet, dayOverrideSheet, calendarSheet, starterPlanSheet, bwDeltaColor, weighInsSheet, workoutDetailSheet } from '../sheets.jsx'
-import { startOrPreview, startPickerSheet } from '../components/StartSheets.jsx'
+import { startOrPreview } from '../components/StartSheets.jsx'
 import { daySessionsStatus } from '../lib/day-sessions.js'
 import { deriveSessionName } from '../lib/session-merge.js'
 import LineChart from '../components/LineChart.jsx'
@@ -44,9 +44,9 @@ import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
 import { CoachHome, ModeSwitch, useAppMode, openBrowse, openSessionPreview } from '../components/CoachHome.jsx'
 import { calendarRange, addDays } from '../lib/plan-calendar.ts'
 import { runningProgram, stepOf } from '../lib/step-programs.ts'
-import { usePlanLabel, pickForMe, planDaySheet, MyProgramPill } from '../components/PlanSheets.jsx'
-import WayPicker from '../components/WayPicker.jsx'
+import { usePlanLabel, pickForMe, planDaySheet, chooseWorkoutSheet } from '../components/PlanSheets.jsx'
 import { dueRestores, settleProgram } from '../lib/version-picker.ts'
+import { dropUnusedBuilt } from '../lib/pick-apply.ts'
 
 // The same gate as App.jsx's /vitruvian route: the flag and Bluetooth here, for everyone (owner, 2026-12-12).
 const vitruvianHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
@@ -68,7 +68,11 @@ export default function Home() {
   // Only once the profile is in: before that an upgrade looks like a fresh install and its notes are lost.
   const ready = useStore(s => s.ready)
   // A version swapped for a day gone by goes back (lib/version-picker.ts settleProgram).
-  useEffect(() => { if (dueRestores(useStore.getState().S).length) useStore.getState().update(s => { settleProgram(s) }) }, [])
+  // A day built for you and neither kept nor trained goes too (lib/pick-apply.ts).
+  useEffect(() => {
+    const S0 = useStore.getState().S
+    if (dueRestores(S0).length || S0.routines.some(r => r?.built && !r.built.kept && r.built.on < todayISO())) useStore.getState().update(s => { settleProgram(s); dropUnusedBuilt(s) })
+  }, [])
   useEffect(() => { if (ready) lookOnStart(useStore.getState().S, () => nav('/settings/about')) }, [ready])
 
   const today = new Date()
@@ -198,8 +202,6 @@ export default function Home() {
         <CardHead icon="dumbbell" tint="var(--acc)" title={t('Vitruvian trainer')} open={{ onClick: () => nav('/vitruvian') }} action={<Icon name="chevronRight" className="chev" />} />
       </div>}
     </> : <>
-      {/* On program or off (owner 2026-12-18): one clear line before the week. */}
-      <div className="ppill-row"><MyProgramPill onOn={() => { try { sessionStorage.setItem('mjh_plan_focus', 'program') } catch { /* scrolls anyway */ } nav('/plan') }} /></div>
     <div className="card">
       {/* A running programme (lib/programmes.js) wrote this week's plan: where it stands, one tap from its screen. */}
       {progChip && <button type="button" className="chip ichip prog-chip" onClick={() => nav('/plan/programmes')}><Icon name="calendar" /><span>{progChip}</span></button>}
@@ -277,8 +279,6 @@ export default function Home() {
           : routine ? <span className="row" style={{ gap: 8 }}><MiniBodyMap routines={todayRoutines} body={S.body} /><span className="tag acc">{t('Start')}</span></span>
           : <Icon name="plus" className="chev" />}
       </div>}
-      {/* Today is a step of your program: how, with what and how long, one tap apart (lib/version-picker.ts). */}
-      {!S.active && !doneToday && routine && todayStep && <WayPicker key={todayStep.step.id} programId={todayStep.program.id} step={todayStep.step} current={routine.id} />}
       {/* openNutrition's fasting window (lib/sister-nutrition.js), when this device is linked. */}
       <FastingLine />
       {/* The row above starts today's plan in one tap, and so does the Start button in the tab
@@ -290,7 +290,7 @@ export default function Home() {
       {/* MJH Training fork: the picker's other routines are the routine finder (search, chips,
           groups), your own only in Training mode: no client names, no class shelves. */}
       {!S.active && <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}>
-        <Button size="sm" variant="ghost" className="dim" icon="swap" onClick={startPickerSheet} data-choose-workout>
+        <Button size="sm" variant="ghost" className="dim" icon="swap" onClick={() => chooseWorkoutSheet()} data-choose-workout>
           {t('Choose a different workout')}
         </Button>
       </div>}

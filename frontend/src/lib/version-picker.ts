@@ -39,6 +39,9 @@ const isCircuit = (k: unknown): k is Circuit => (CIRCUITS as readonly unknown[])
 
 /** How a routine trains, from its blocks. */
 export function kindOf(rt: Routine | null | undefined): Kind {
+  // A built one says what it was built as (lib/pick-for-me.ts continuity).
+  const said = isMap(rt?.continuity) ? rt.continuity.how : null
+  if (said === 'sets' || said === 'superset' || isCircuit(said)) return said
   const blocks = blocksOf(rt) as { sg: unknown; clock: { mode?: string } | null; slots: unknown[] }[]
   const clocks = blocks.map(b => b.clock?.mode).filter((m): m is string => !!m)
   if (clocks.includes('amrap')) return 'amrap'
@@ -51,6 +54,8 @@ export function kindOf(rt: Routine | null | undefined): Kind {
 
 /** What a routine is done with: the machine only, nothing, or your own kit. */
 export function withOf(rt: Routine | null | undefined, exInfo?: ExLookup): With {
+  const said = isMap(rt?.continuity) ? rt.continuity.with : null
+  if ((WITH as readonly unknown[]).includes(said)) return said as With
   const slots = (blocksOf(rt) as { slots: unknown[] }[]).flatMap(b => b.slots)
   if (slots.length && slots.every(isMachineSlot)) return 'vitruvian'
   if (rt && slots.length && inferEquipment(rt, exInfo) === 'bodyweight') return 'none'

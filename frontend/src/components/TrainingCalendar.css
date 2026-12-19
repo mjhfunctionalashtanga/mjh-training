@@ -148,23 +148,6 @@
 .tcal-cell.is-done.is-off, .tcal-pill.is-done.is-off, .tcal-key .k.is-off {
   background: repeating-linear-gradient(135deg, var(--acc) 0 5px, color-mix(in srgb, var(--acc) 55%, var(--surface)) 5px 10px); }
 .tcal-cell.is-done.is-off .tcal-word, .tcal-pill.is-done.is-off { text-shadow: 0 0 6px color-mix(in srgb, var(--acc) 80%, transparent); }
-.pday-off { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
-  background: var(--surface-3); color: var(--label-2); }
-
-/* The status pill: On program · name · Day n of N, or Off program. */
-.ppill { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 30px; padding: 4px 12px 4px 9px; border: 0; border-radius: 999px;
-  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: start; }
-.ppill .ppill-dot { flex: none; width: 8px; height: 8px; border-radius: 4px; }
-.ppill .ppill-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ppill.is-on { background: color-mix(in srgb, var(--acc) 16%, var(--surface)); color: var(--acc-ink, var(--acc)); }
-.ppill.is-on .ppill-dot { background: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 25%, transparent); }
-.ppill.is-off { background: var(--surface-2); color: var(--label-2); }
-.ppill.is-off .ppill-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--label-3, var(--label-2)); }
-.ppill .chev { flex: none; font-size: 11px; opacity: .7; }
-[dir="rtl"] .ppill .chev { transform: scaleX(-1); }
-.ppill-row { margin: 2px 0 10px; display: flex; }
-.hdr .ppill { margin-top: 6px; }
-
 /* The way to train a day (components/WayPicker.jsx). */
 .ways { margin-top: 10px; display: grid; gap: 6px; }
 .ways-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

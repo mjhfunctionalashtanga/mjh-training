@@ -17,7 +17,6 @@ import { planOn, clearDay, canMove, moveItem, swapDay } from '../lib/plan-day.ts
 import {
   runningProgram, programsFor, startProgram, stopProgram, chooseVersion, chooseProgramVersion, stepStates, versionLabels,
 } from '../lib/step-programs.ts'
-import { programStatus } from '../lib/program-status.ts'
 import { proposePrograms, proposalKeys, applyProposal, undoProposal, isEmptyProposal } from '../lib/program-proposal.ts'
 import { queueOf } from '../lib/queue.js'
 import { workoutDetailSheet, dayOverrideSheet, confirmSheet } from '../sheets.jsx'
@@ -28,6 +27,7 @@ import { Button, Check } from './ui.jsx'
 import { useAppMode } from './app-mode.js'
 import Icon from './Icon.jsx'
 import WayPicker from './WayPicker.jsx'
+import { runPickForMe } from './pick-run.js'
 import './TrainingCalendar.css'
 
 const ui = () => useUI.getState()
@@ -57,9 +57,9 @@ export function usePlanLabel() {
 
 /* --------------------------------- Pick for me --------------------------------- */
 
-// The next round wires a picker here (lib/pick-* is another lane's); until then, an honest toast.
-let picker = null
-/** Sets what Pick for me does: `fn({ iso, close })`. */
+// Pick for me runs the engine (components/pick-run.js); setPickForMe can put another in its place.
+let picker = runPickForMe
+/** Sets what Pick for me does: `fn({ iso, close, stepId?, programId?, step?, how?, with?, minutes? })`. */
 export const setPickForMe = fn => { picker = fn }
 export const pickForMe = (opts = {}) => (picker ? picker(opts) : ui().toast(t('Pick for me is coming soon.')))
 /** Whether Pick for me does something yet (the picker rows ask it to build a version only then). */
@@ -116,12 +116,11 @@ function setsLine(e, unit) {
   return [tn('{0} set', '{0} sets', sets.length), how].filter(Boolean).join(' · ')
 }
 
-function DoneCard({ w, unit, label, off }) {
+function DoneCard({ w, unit, label }) {
   const entries = (w.entries || []).filter(e => e && e.id != null)
   return <button type="button" className="pday-done item-open" style={{ display: 'block', width: '100%', textAlign: 'start', border: 0, font: 'inherit', color: 'inherit', cursor: 'pointer' }}
     onClick={() => workoutDetailSheet(w)} data-day-done={w.id}>
     <div className="row between"><span className="tt">{label(w.name) || t('Workout')}</span><Icon name="chevronRight" className="chev" /></div>
-    {off && <span className="pday-off" data-day-off>{t('Off program')}</span>}
     {entries.slice(0, 6).map((e, i) => <div key={i} className="pday-ex"><b>{exerciseNameText(exOr(String(e.id)))}</b><span>{setsLine(e, unit)}</span></div>)}
     {entries.length > 6 && <div className="pday-ex">{tn('{0} more exercise', '{0} more exercises', entries.length - 6)}</div>}
   </button>
@@ -139,11 +138,10 @@ function PlannedCard({ iso, p, close, today, label }) {
   return <div className="pday-plan" data-day-planned={p.routineId}>
     <div className="tt">{label(p.name, p)}</div>
     {sub && <div className="ss">{sub}</div>}
-    {step && <WayPicker programId={run.program.id} step={step} current={p.routineId} iso={iso} />}
     <div className="pday-acts">
       {rt && <Button variant="primary" icon="play" data-day-start onClick={() => { ui().closeAll(); startOrPreview([rt.id], { preview: false }) }}>{t('Start')}</Button>}
       {rt && <Button variant="tinted" icon="list" data-day-preview onClick={() => openPreview(rt, { vitruvian: machineHere() })}>{t('Preview')}</Button>}
-      <Button variant="tinted" icon="swap" data-day-swap onClick={() => swapSheet(iso, p)}>{t('Swap')}</Button>
+      <Button variant="tinted" icon="swap" data-day-swap onClick={() => swapSheet(iso, p)}>{t('Choose a different workout')}</Button>
       {movable && <Button variant="tinted" icon="calendar" data-day-move onClick={() => moveSheet(iso, p, close)}>{t('Move')}</Button>}
     </div>
   </div>
@@ -163,7 +161,7 @@ function DaySheet({ iso, close }) {
   return <div data-day-sheet={iso}>
     <h3 className="pday-h">{iso === today ? t('Today') : fmtDate(iso, true)}</h3>
     <div className="pday-sub">{iso === today ? fmtDate(iso, true) : d.state === 'missed' ? t('Planned, not logged') : d.state === 'rest' ? t('Rest day') : past && !d.done.length ? t('Nothing logged') : ''}</div>
-    {d.done.map(w => <DoneCard key={w.id} w={w.workout} unit={S.unit} label={label} off={!!w.off} />)}
+    {d.done.map(w => <DoneCard key={w.id} w={w.workout} unit={S.unit} label={label} />)}
     {planned.map(p => <PlannedCard key={p.routineId + p.from} iso={iso} p={p} close={close} today={today} label={label} />)}
     {!d.done.length && !planned.length && !past && <div className="pday-plan">
       <div className="tt">{d.state === 'rest' ? t('A day off') : t('Nothing planned')}</div>
@@ -188,29 +186,42 @@ function DaySheet({ iso, close }) {
 }
 export const planDaySheet = iso => ui().openSheet(close => <DaySheet iso={iso} close={close} />)
 
-/* ------------------------------------ Swap ------------------------------------- */
+/* ------------------------------- Choose a workout ------------------------------- */
 
-function SwapSheet({ iso, item, close }) {
+// One sheet for Home's "Choose a different workout" and the calendar day's (owner 2026-12-18):
+// Quick change (How?, With?, Duration for the day's program step, built by Pick for me when
+// nothing saved fits), then Something else entirely: Pick for me, an open session, and the library.
+function ChooseSheet({ iso, item, close }) {
   const S = useStore(s => s.S)
   const label = usePlanLabel()
   const run = runningProgram(S)
   const step = item?.step && run ? run.program.steps.find(st => st.id === item.step.stepId) : null
+  const today = iso === todayISO()
   const swap = id => {
     let how = 'day'
-    update(s => { how = swapDay(s, iso, item, id) })
+    update(s => { if (item) how = swapDay(s, iso, item, id); else planOn(s, iso, id) })
     ui().closeAll()
     const name = label(S.routines.find(r => r.id === id)?.name || '')
     ui().toast(how === 'version' ? t('{0}: {1} from now on.', step?.name || name, versionName(step?.versions.find(v => v.routineId === id)?.label)) : t('{0} planned for {1}', name, fmtDate(iso, true)))
   }
-  return <div data-swap-sheet={iso}>
-    <h3 style={{ marginBottom: 4 }}>{t('Swap {0}', label(item?.name || '', item))}</h3>
-    <div className="pday-sub">{iso === todayISO() ? t('Today') : fmtDate(iso, true)}</div>
-    {step && <div style={{ marginBottom: 14 }}><WayPicker programId={run.program.id} step={step} current={item.routineId} iso={iso} /></div>}
-    <button type="button" className="item pday-pick" onClick={() => pickForMe({ iso, close })} data-pick-for-me>
-      <span className="lrow-i"><Icon name="sparkles" /></span>
-      <div className="grow"><div className="tt">{t('Pick for me')}</div><div className="ss">{t('A workout that fits today')}</div></div>
-    </button>
-    <h4 className="sec">{t('Something else from your library')}</h4>
+  return <div data-swap-sheet={iso} data-choose-sheet>
+    <h3 style={{ marginBottom: 4 }}>{t('Choose a workout')}</h3>
+    <div className="pday-sub">{[today ? t('Today') : fmtDate(iso, true), item ? label(item.name || '', item) : null].filter(Boolean).join(' · ')}</div>
+    {step && <>
+      <h4 className="sec" style={{ marginTop: 0 }}>{t('Quick change')}</h4>
+      <div style={{ marginBottom: 14 }}><WayPicker programId={run.program.id} step={step} current={item.routineId} iso={iso} /></div>
+    </>}
+    <h4 className="sec" style={step ? undefined : { marginTop: 0 }}>{t('Something else entirely')}</h4>
+    <div className="list" style={{ marginBottom: 12 }}>
+      <button type="button" className="item pday-pick" onClick={() => pickForMe({ iso, close, stepId: step?.id })} data-pick-for-me>
+        <span className="lrow-i"><Icon name="sparkles" /></span>
+        <div className="grow"><div className="tt">{t('Pick for me')}</div><div className="ss">{t('A workout that fits today')}</div></div>
+      </button>
+      {today && <button type="button" className="item" onClick={() => { ui().closeAll(); startOrPreview([], { preview: false }) }} data-choose-open>
+        <span className="lrow-i"><Icon name="play" /></span>
+        <div className="grow"><div className="tt">{t('Start an open session')}</div><div className="ss">{t('An open session, nothing planned')}</div></div>
+      </button>}
+    </div>
     <SwapFinder onPick={swap} />
     {item?.step && <p className="sect-f">{t('Another workout here keeps the program in order: this step moves to the next day.')}</p>}
   </div>
@@ -221,7 +232,13 @@ function SwapFinder({ onPick }) {
   const all = useCatalogue(S.routines, { coach: coaches, people: memberNames(cleanRoster(S.coachPeople)) })
   return <RoutineFinder items={ownOnly(all)} barFrom={1} attr="swap-routine" onOpen={it => onPick(it.id)} />
 }
-export const swapSheet = (iso, item) => ui().openSheet(close => <SwapSheet iso={iso} item={item} close={close} />)
+export const swapSheet = (iso, item) => ui().openSheet(close => <ChooseSheet iso={iso} item={item} close={close} />)
+/** "Choose a different workout" for a day: what is planned on it (today's step) handed to the same sheet. */
+export function chooseWorkoutSheet(iso = todayISO()) {
+  const S = useStore.getState().S
+  const item = calendarRange(S, iso, iso, todayISO())[iso]?.planned?.[0] || null
+  return swapSheet(iso, item)
+}
 
 /* ------------------------------------ Move ------------------------------------- */
 
@@ -424,42 +441,3 @@ const REVIEW_CSS = `
 .rv-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 0 4px; background: var(--bg-el, var(--bg)); }
 `
 
-/* --------------------------------- on or off program -------------------------------- */
-
-/** The status pill: "On program · name · Day n of N" (a tap goes to it) or "Off program" (a tap offers one). */
-export function ProgramPill({ status, onOn, onOff, attr = 'mine' }) {
-  const st = status
-  const text = st.on ? [t('On program'), st.name, st.day ? t('Day {0} of {1}', st.day, st.of) : null].filter(Boolean).join(' · ') : t('Off program')
-  const go = st.on ? onOn : onOff
-  const Tag = go ? 'button' : 'span'
-  return <Tag {...(go ? { type: 'button', onClick: go } : {})} className={'ppill ' + (st.on ? 'is-on' : 'is-off')} data-program-pill={attr} data-on={st.on ? '1' : '0'}>
-    <i className="ppill-dot" aria-hidden="true" /><span className="ppill-t">{text}</span>{go && <Icon name="chevronRight" className="chev" />}
-  </Tag>
-}
-
-/** Your own pill, read from the store. */
-export function MyProgramPill({ onOn }) {
-  const S = useStore(s => s.S)
-  return <ProgramPill status={programStatus(S, todayISO())} onOn={onOn} onOff={offProgramSheet} />
-}
-
-/** Off program: start one, find them in your plan, or let the app pick today's workout. */
-function OffProgram({ close }) {
-  const S = useStore(s => s.S)
-  const user = useStore(s => s.user)
-  const mine = programsFor(S)
-  const canSort = !mine.length && proposePrograms(S, { ownName: user?.name || '' }).programs.some(p => !p.person)
-  const row = (icon, title, sub, onClick, a) => <button type="button" className="item" onClick={onClick} data-off-action={a}>
-    <span className="lrow-i"><Icon name={icon} /></span><div className="grow"><div className="tt">{title}</div>{sub && <div className="ss">{sub}</div>}</div>
-    <Icon name="chevronRight" className="chev" /></button>
-  return <div data-off-program-sheet>
-    <h3 style={{ marginBottom: 4 }}>{t('Off program')}</h3>
-    <p className="sub" style={{ marginBottom: 12 }}>{t('You train from your library day by day. A program plans your days and keeps its order.')}</p>
-    <div className="list">
-      {mine.length > 0 && row('play', t('Start a program'), null, () => { close(); startProgramSheet() }, 'start')}
-      {canSort && row('folder', t('Find programs in my plan'), null, () => { close(); reviewSheet() }, 'sort')}
-      {row('sparkles', t('Pick for me'), t('A workout that fits today'), () => { close(); pickForMe({ iso: todayISO() }) }, 'pick')}
-    </div>
-  </div>
-}
-export const offProgramSheet = () => ui().openSheet(close => <OffProgram close={close} />)

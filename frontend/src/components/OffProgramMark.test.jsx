@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// On program or off (owner 2026-12-18): the pill on Home and Plan, the off-program mark in the
-// calendar and its key.
+// Off program in the calendar (owner 2026-12-18): a subtle mark on a day trained outside the
+// program, and its key. (The On/Off pill was taken out the same day.)
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,9 +9,7 @@ import { useUI } from '../store/useUI.js'
 import { saveProgram, startProgram } from '../lib/step-programs.ts'
 import { calendarRange } from '../lib/plan-calendar.ts'
 import { todayISO } from '../lib/format.js'
-import { MyProgramPill, ProgramPill } from './PlanSheets.jsx'
 import TrainingCalendar from './TrainingCalendar.jsx'
-import Plan from '../views/Plan.jsx'
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('../sheets.jsx', () => ({
@@ -34,40 +32,6 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove() })
 const setS = S => useStore.setState(s => ({ S: { ...s.S, ...S }, user: null }))
 const pill = () => host.querySelector('[data-program-pill]')
-
-describe('the program pill', () => {
-  it('says Off program with none running, and a tap offers one', () => {
-    setS(base())
-    act(() => root.render(<MyProgramPill onOn={vi.fn()} />))
-    expect(pill().textContent).toBe('Off program')
-    expect(pill().dataset.on).toBe('0')
-    const open = vi.spyOn(useUI.getState(), 'openSheet')
-    act(() => pill().click())
-    expect(open).toHaveBeenCalled()
-    open.mockRestore()
-  })
-
-  it('says On program with the name and the step up next, and a tap goes to it', () => {
-    const S = base(); saveProgram(S, prog); startProgram(S, 'pg', { today })
-    setS(S)
-    const onOn = vi.fn()
-    act(() => root.render(<MyProgramPill onOn={onOn} />))
-    expect(pill().textContent).toBe('On program · Coach 2-day · Day 1 of 2')
-    act(() => pill().click())
-    expect(onOn).toHaveBeenCalled()
-  })
-
-  it('is plain text where there is nowhere to go', () => {
-    act(() => root.render(<ProgramPill status={{ on: false }} />))
-    expect(pill().tagName).toBe('SPAN')
-  })
-
-  it('sits in Plan\'s header', () => {
-    setS(base())
-    act(() => root.render(<Plan />))
-    expect(host.querySelector('.hdr [data-program-pill]').textContent).toBe('Off program')
-  })
-})
 
 describe('off program in the calendar', () => {
   it('stripes a day trained outside the program and puts it in the key', () => {

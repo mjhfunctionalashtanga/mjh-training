@@ -273,12 +273,13 @@ describe('Training mode', () => {
     expect($('[data-finder-collection-chips]')).toBeNull()
     expect(sheetHost.textContent).not.toContain('Sam')
   })
-  it('Choose a different workout opens the start picker (its other routines are the finder: StartSheets.test.jsx)', async () => {
+  it('Choose a different workout opens the Choose a workout sheet (Quick change, then something else)', async () => {
     localStorage.setItem('mjh_app_mode_v1', 'training')
     setS()
     await mount()
     await click($('[data-choose-workout]'))
-    expect(startPickerSheet).toHaveBeenCalledTimes(1)
+    expect($('[data-choose-sheet]')).not.toBeNull()
+    expect(startPickerSheet).not.toHaveBeenCalled()
   })
   it('the today row opens its preview, in Training mode too', async () => {
     localStorage.setItem('mjh_app_mode_v1', 'training')
@@ -330,24 +331,6 @@ describe('Coach settings: the gear on Coach mode', () => {
     expect($('[data-coach-add-client]')).toBeNull()
     await click($('[data-coach-dashboard] button'))
     expect(navTo).toHaveBeenCalledWith('/trainer')
-  })
-
-  it('a member\'s sheet says On program with their program, Off program without one', async () => {
-    const sam = roster.find(p => p.name === 'Sam')
-    const openSam = async () => {
-      await mount()
-      await click($('[data-coach-settings]'))
-      await click($('[data-coach-members] button'))
-      await click([...$$('[data-members-sheet] button')].find(b => b.textContent.includes('Sam')))
-      return $('[data-program-pill="person"]')
-    }
-    setS({ coachPeople: roster, programmes: {}, programme: null })
-    expect((await openSam()).textContent).toBe('Off program')
-    const ids = routines.filter(r => /Glutes/.test(r.name)).map(r => r.id)
-    setS({ coachPeople: roster, programme: null, programmes: { sg: { id: 'sg', name: 'Sam · Glutes', people: [sam.id], weeks: [{}],
-      steps: [{ id: 'a', name: 'Glutes A', versions: [{ routineId: ids[0], label: '' }] }, { id: 'b', name: 'Glutes B', versions: [{ routineId: ids[1] ?? ids[0], label: '' }] }] } } })
-    expect((await openSam()).textContent).toBe('On program · Glutes')
-    setS({ programmes: {}, programme: null })
   })
 
   it('a member\'s own sheet lists their routines; one opens its preview with Train together, you and they picked', async () => {

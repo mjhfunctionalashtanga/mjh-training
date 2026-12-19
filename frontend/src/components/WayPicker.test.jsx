@@ -69,14 +69,33 @@ describe('the way picker', () => {
     expect(runningProgram(useStore.getState().S).program.restore).toBeUndefined()
   })
 
-  it('Circuits opens AMRAP, EMOM and Timed; one with none saved is marked and noted', () => {
+  it('Circuits opens AMRAP, EMOM and Timed; one with none saved is marked, and built for the day', () => {
     render()
     act(() => way('circuit').click())
     expect(way('amrap').getAttribute('aria-pressed')).toBe('true')
     expect(queueOf(useStore.getState().S).ids[0]).toBe('c1')
     expect(way('emom').classList.contains('built')).toBe(true)
     act(() => way('emom').click())
-    expect(host.querySelector('[data-way-built]').textContent).toContain('Built for you soon')
+    const S = useStore.getState().S
+    const id = queueOf(S).ids[0]
+    expect(id).toMatch(/^pick-/)
+    const rt = S.routines.find(r => r.id === id)
+    expect(rt.built).toEqual({ on: today })
+    expect(rt.continuity).toMatchObject({ how: 'emom', with: 'presets', step: 'a', programId: 'pg' })
+    expect(host.querySelector('[data-way-built]')).toBeNull()
+    // Kept from now on, it stays.
+    act(() => root.render(<WayPicker programId="pg" step={runningProgram(S).program.steps[0]} current={id} />))
+    act(() => host.querySelector('[data-way-keep]').click())
+    expect(useStore.getState().S.routines.find(r => r.id === id).built.kept).toBe(true)
+  })
+
+  it('Supersets with No equipment builds a body-weight superset day', () => {
+    render()
+    act(() => way('none').click())
+    act(() => way('superset').click())
+    const S = useStore.getState().S
+    const rt = S.routines.find(r => r.id === queueOf(S).ids[0])
+    expect(rt.continuity).toMatchObject({ how: 'superset', with: 'none', equipment: ['bodyweight'] })
   })
 
   it('Free reign greys With and offers an open session', () => {
@@ -94,12 +113,40 @@ describe('the way picker', () => {
     expect(runningProgram(useStore.getState().S).program.how).toEqual({ how: 'superset', with: 'presets' })
   })
 
-  it('Swap shows the picker and names the library below it', () => {
+  it('Choose a workout: Quick change on top, then something else entirely', () => {
     const S = useStore.getState().S
     act(() => root.render(<Host />))
     act(() => swapSheet(today, { routineId: queueOf(S).ids[0], name: 'Day 1 · Bench', step: { programId: 'pg', stepId: 'a', index: 0 } }))
-    expect(host.querySelector('[data-swap-sheet] [data-way-picker="a"]')).not.toBeNull()
-    expect(host.querySelector('[data-swap-sheet]').textContent).toContain('Something else from your library')
+    const sheet = host.querySelector('[data-choose-sheet]')
+    expect(sheet.querySelector('h3').textContent).toBe('Choose a workout')
+    expect(sheet.querySelector('[data-way-picker="a"]')).not.toBeNull()
+    expect(sheet.textContent).toContain('Quick change')
+    expect(sheet.textContent).toContain('Something else entirely')
+    expect(sheet.querySelector('[data-pick-for-me]')).not.toBeNull()
+  })
+})
+
+describe('Pick for me, wired', () => {
+  it('with nothing said, runs the step with its last choice, building it when none is saved, and opens its preview', async () => {
+    const { rememberChoice } = await import('../lib/version-picker.ts')
+    const { pickForMe, pickerWired } = await import('./PlanSheets.jsx')
+    expect(pickerWired()).toBe(true)
+    useStore.getState().update(s => { rememberChoice(s, 'pg', { how: 'circuit', circuit: 'emom', with: 'none' }) })
+    const open = vi.spyOn(useUI.getState(), 'openSheet')
+    let id
+    act(() => { id = pickForMe({ iso: today }) })
+    const S = useStore.getState().S
+    expect(id).toMatch(/^pick-/)
+    expect(queueOf(S).ids[0]).toBe(id)
+    expect(S.routines.find(r => r.id === id).continuity).toMatchObject({ how: 'emom', with: 'none' })
+    expect(open).toHaveBeenCalled()
+    open.mockRestore()
+  })
+  it('with a saved version that fits, runs that one', async () => {
+    const { pickForMe } = await import('./PlanSheets.jsx')
+    let id
+    act(() => { id = pickForMe({ iso: today }) })
+    expect(id).toBe('g1')
   })
 })
 

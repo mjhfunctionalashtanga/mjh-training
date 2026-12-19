@@ -4978,7 +4978,6 @@ export const PT_BR_OVERRIDES = {
   "A loop of {0}": "Um ciclo de {0}",
   "A workout that fits today": "Um treino que combina com hoje",
   "All types": "Todos os tipos",
-  "Another version": "Outra versão",
   "Another workout here keeps the program in order: this step moves to the next day.": "Outro treino aqui mantém a ordem do programa: este passo vai para o dia seguinte.",
   "Any focus": "Qualquer foco",
   "Any kit": "Qualquer equipamento",
@@ -5011,7 +5010,6 @@ export const PT_BR_OVERRIDES = {
   "Pick for me": "Escolha por mim",
   "Pick for me is coming soon.": "“Escolha por mim” chega em breve.",
   "Pick the day.": "Escolha o dia.",
-  "Plain": "Simples",
   "Plan a different workout here": "Planejar outro treino aqui",
   "Plan a workout": "Planejar um treino",
   "Plan a workout for {0}": "Planejar um treino para {0}",
@@ -5050,7 +5048,6 @@ export const PT_BR_OVERRIDES = {
   "Your training": "Seu treino",
   "added to your members": "adicionadas aos seus membros",
   "for {0}": "para {0}",
-  "{0} from now on": "{0} daqui em diante",
   "{0} moved to {1}.": "{0} foi para {1}.",
   "{0} of {1} done this round": "{0} de {1} feitos nesta rodada",
   "{0} started.": "{0} começou.",
@@ -5063,10 +5060,7 @@ export const PT_BR_OVERRIDES = {
   "{0} step": "{0} passo",
   "{0} steps": "{0} passos",
   // --- MJH Training: on program or off ---
-  "On program": "No programa",
   "Off program": "Fora do programa",
-  "Day {0} of {1}": "Dia {0} de {1}",
-  "You train from your library day by day. A program plans your days and keeps its order.": "Você treina dia a dia pela sua biblioteca. Um programa planeja seus dias e mantém a ordem dele.",
   // --- MJH Training: how to train a day ---
   "How?": "Como?",
   "With?": "Com o quê?",
@@ -5076,14 +5070,19 @@ export const PT_BR_OVERRIDES = {
   "Timed": "Por tempo",
   "My presets": "Meus presets",
   "Built for you": "Feito para você",
-  "Built for you soon.": "Em breve feito para você.",
-  "Built for you soon. For now: {0}.": "Em breve feito para você. Por enquanto: {0}.",
   "An open session, nothing planned": "Uma sessão livre, nada planejado",
   "Start an open session": "Começar uma sessão livre",
   "Use this from now on": "Usar isto de agora em diante",
   "For today only": "Só hoje",
-  "Something else from your library": "Outra coisa da sua biblioteca",
   "about {0} min": "cerca de {0} min",
+  // --- MJH Training: choose a workout ---
+  "Choose a workout": "Escolher um treino",
+  "Quick change": "Troca rápida",
+  "Something else entirely": "Algo bem diferente",
+  "Built for you: {0}": "Feito para você: {0}",
+  "Nothing could be built for that. The day stays as it was.": "Não deu para montar nada assim. O dia continua como estava.",
+  "Start a program and Pick for me builds its days.": "Comece um programa e \"Escolha por mim\" monta os dias dele.",
+  "Open the Vitruvian trainer": "Abrir o treinador Vitruvian",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

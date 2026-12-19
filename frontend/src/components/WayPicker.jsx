@@ -4,8 +4,7 @@
 //   Duration  15 · 20 · 30 · 45 · 60 min (the day's own length lit; never remembered)
 // A tap runs the matching saved version for that day only (lib/version-picker.ts); "Use this from
 // now on" keeps it. No saved version for the choice: the chip wears a sparkle ("built for you"),
-// and the Pick for me hook is asked to build it (buildVariant contract: { how, with, minutes,
-// step, base, iso }); until that is wired, the closest saved version runs, with a note.
+// and Pick for me builds it (components/pick-run.js → lib/pick-for-me.ts), run for that day only.
 import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -20,11 +19,16 @@ import {
 import { startOrPreview } from './StartSheets.jsx'
 import { pickForMe, pickerWired, versionName } from './PlanSheets.jsx'
 import { EQUIPMENT_LABEL, exInfoOf } from './RoutineFinder.jsx'
+import { keepBuilt } from '../lib/pick-apply.ts'
+import { nav } from '../lib/nav.js'
 import { Button } from './ui.jsx'
 import Icon from './Icon.jsx'
 
 const ui = () => useUI.getState()
 const update = fn => useStore.getState().update(fn)
+// The same test as Home's and the previews': the flag, and Bluetooth (or the iPhone app).
+const machineHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
+  ((typeof navigator !== 'undefined' && !!navigator.bluetooth) || (import.meta.env.VITE_MOBILE === '1' && globalThis.Capacitor?.getPlatform?.() === 'ios'))
 
 /** Every word on the rows, in one place. */
 export const WAY_WORDS = {
@@ -76,7 +80,8 @@ export default function WayPicker({ programId, step, current, iso = todayISO() }
     const r = resolve(step, next, S.routines, exInfo)
     if (r.kind === 'free') return
     if (r.kind === 'build' && pickerWired()) {
-      pickForMe({ iso, how: r.request.how, with: r.request.with, minutes: r.request.minutes, step, base: r.request.base, programId })
+      const baseRt = r.request.base ? S.routines.find(x => x.id === r.request.base.routineId) : null
+      pickForMe({ iso, how: r.request.how, with: r.request.with, minutes: r.request.minutes ?? (baseRt ? durationOf(baseRt) : 30), step, base: r.request.base, programId })
       return
     }
     const v = r.kind === 'saved' ? r.version : r.closest
@@ -119,14 +124,14 @@ export default function WayPicker({ programId, step, current, iso = todayISO() }
       {DURATIONS.map(d => <Chip key={d} attr={'min-' + d} on={choice.minutes === d} saved={chips.minutes[d]} onClick={() => pick({ ...choice, minutes: d })}>{WAY_WORDS.minutes(d)}</Chip>)}
     </div>
     {detail && <div className="ways-detail" data-way-detail>{detail}</div>}
-    {res.kind === 'build' && <div className="ways-note" data-way-built>
-      <Icon name="sparkles" /> {shown ? t('Built for you soon. For now: {0}.', versionName(shown.label)) : t('Built for you soon.')}
-    </div>}
     <div className="ways-acts">
       {free && <Button variant="tinted" size="sm" icon="play" data-way-free-start
         onClick={() => { ui().closeAll(); startOrPreview([], { preview: false }) }}>{t('Start an open session')}</Button>}
+      {/* On the machine: the trainer, where Quick (Just Lift) is one tap. Only where it can run. */}
+      {free && machineHere() && <Button variant="tinted" size="sm" icon="dumbbell" data-way-trainer
+        onClick={() => { ui().closeAll(); nav('/vitruvian') }}>{t('Open the Vitruvian trainer')}</Button>}
       {!free && today && <Button size="sm" data-way-keep
-        onClick={() => { update(s => { keepVersion(s, programId, step.id) }); ui().toast(t('{0}: {1} from now on.', step.name, versionName(shown?.label))) }}>{t('Use this from now on')}</Button>}
+        onClick={() => { update(s => { if (rt?.built) keepBuilt(s, programId, step.id, rt.id); else keepVersion(s, programId, step.id) }); ui().toast(t('{0}: {1} from now on.', step.name, versionName(shown?.label))) }}>{t('Use this from now on')}</Button>}
       {!free && today && <span className="ways-today">{t('For today only')}</span>}
     </div>
     <span hidden data-way-kind={kindOfChoice(choice)} />
