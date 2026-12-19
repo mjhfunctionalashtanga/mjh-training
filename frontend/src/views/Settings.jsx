@@ -1415,7 +1415,7 @@ export default function Settings({ page = null, find = null, via = null, entryKe
         {/* InTrain (was MJH Training): the name it goes by, and the project it is built on (AGPL, NOTICE.md). */}
         {APP_NAME} is built on {UPSTREAM_NAME} by {UPSTREAM_AUTHOR}.<br />
         openGym v{__APP_VERSION__} · {t('free & open source (AGPL v3)')}<br />
-        <a href={SOURCE_URL} target="_blank" rel="noopener"><span>{t('Source code')}</span></a><br />
+        <a href={SOURCE_URL} target="_blank" rel="noopener"><span>{t('Source code')}</span></a> · <a href="https://github.com/DuarteSantos8/openGym" target="_blank" rel="noopener"><span>{UPSTREAM_NAME}</span></a><br />
         {/* InTrain: the privacy policy and support pages (App Store guideline 5.1.1), brand.js. */}
         <a href={PRIVACY_URL} target="_blank" rel="noopener"><span>{t('Privacy policy')}</span></a> · <a href={SUPPORT_URL} target="_blank" rel="noopener"><span>{t('Support')}</span></a><br />
         {/* Attribution the media licence asks for word for word (agreement §8c), so it is not translated.

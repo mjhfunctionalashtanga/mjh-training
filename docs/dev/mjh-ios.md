@@ -1,6 +1,9 @@
-# MJH Training on iPhone
+# InTrain on iPhone (formerly MJH Training)
 
-The `mjh` branch builds the openGym iPhone app (`frontend/ios`, Capacitor) as **MJH Training**.
+The `mjh` branch builds the openGym iPhone app (`frontend/ios`, Capacitor) as **InTrain** (renamed
+from "MJH Training" on 2026-12-19). The bundle id, App Group, keychain group and URL scheme did not
+change with the name; the App Store Connect record's name is changed there by hand. Tables below
+that say "MJH Training" mean the shown name, which is now "InTrain".
 GitHub's Mac runner builds an unsigned Release archive (`.github/workflows/mjh-ios.yml`). Michael
 signs, exports and uploads it to TestFlight on his Mac (`scripts/ios/mjh-export-upload.sh`).
 Nothing is signed in CI and nothing heavy is built locally.
@@ -106,10 +109,10 @@ app record is tied to its bundle id for good.
 
 | What | Upstream | MJH Training | Set in |
 |---|---|---|---|
-| Home-screen name | `openGym` | `MJH Training` | `App/Info.plist` `CFBundleDisplayName`. No `InfoPlist.strings` localises it |
-| Watch app, widgets and complications names | `openGym` | `MJH Training` | `CFBundleDisplayName` in `Watch/`, `OpenGymWidgets/` and `WatchWidgets/Info.plist` |
-| Downloader name | `openGym animations` | `MJH Training animations` | `AnimationPacksDownloader/Info.plist` |
-| iPhone permission prompts that named the app | "openGym" | "MJH Training" | `App/Info.plist` (6 strings; the two Bluetooth ones also name the Vitruvian trainer), `App/en.lproj` and `App/it.lproj/InfoPlist.strings` (1 string each). `check-native-localizations.mjs` passes |
+| Home-screen name | `openGym` | `InTrain` | `App/Info.plist` `CFBundleDisplayName`. No `InfoPlist.strings` localises it |
+| Watch app, widgets and complications names | `openGym` | `InTrain` | `CFBundleDisplayName` in `Watch/`, `OpenGymWidgets/` and `WatchWidgets/Info.plist` |
+| Downloader name | `openGym animations` | `InTrain animations` | `AnimationPacksDownloader/Info.plist` |
+| iPhone permission prompts that named the app | "openGym" | "InTrain" | `App/Info.plist` (6 strings; the two Bluetooth ones also name the Vitruvian trainer), `App/en.lproj` and `App/it.lproj/InfoPlist.strings` (1 string each). `check-native-localizations.mjs` passes |
 | App icon (iPhone) | openGym mark | the elephant, 1024x1024, opaque | `App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` |
 | App icon (watch) | openGym mark | the same elephant | `Watch/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` |
 | Alternate icons (Settings → App icon) | 9 openGym variants | **left out of the build** (build 16): the picker is hidden (`brand.js` `HIDDEN.appIcons`), and the build empties `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` (`mjh-ios.yml` step "No alternate app icons"). The committed project keeps upstream's list, which `scripts/app-icons.test.mjs` checks | `project.pbxproj` at build time, `src/views/Settings.jsx` |
@@ -149,7 +152,7 @@ Apple product (iPhone, iPad, Apple Watch, Watch, Siri). All of them were checked
   (`ios/ci/voice-strings.mjs`).
 
 **None names an Apple product. Nothing needed changing.** Phrases use `\(.applicationName)`, so
-Siri now says "MJH Training" by itself. Three spoken or shown texts still say "openGym":
+Siri now says "InTrain" by itself. Three spoken or shown texts still say "openGym":
 
 - "Logs your body weight without opening openGym." (the LogWeight description);
 - "Open openGym once, then ask me again." (a Siri answer);
@@ -328,7 +331,7 @@ upload on, or `--build 83.1`.
 | `frontend/ios/App/App/RestAlertPlugin.swift` | two `SpeechInputPlugin.holdsAudio` guards (apply's activation, letGo): no category change or deactivation while the mic listens | low |
 | `frontend/ios/App/App/Info.plist`, `{en,it}.lproj/InfoPlist.strings`, `frontend/scripts/check-native-localizations.mjs` | the microphone text names the trainer's mic; `NSSpeechRecognitionUsageDescription` added (and to the checked keys) | low |
 | `frontend/ios/App/{Watch,WatchWidgets,OpenGymWidgets,AnimationPacksDownloader}/Info.plist` | display name, companion id, `MJHAppGroup`, `BAAppGroupID` | low |
-| `frontend/ios/App/App/{en,it}.lproj/InfoPlist.strings` | "openGym" → "MJH Training" in the photo-library text; the mic and speech texts above | low |
+| `frontend/ios/App/App/{en,it}.lproj/InfoPlist.strings` | "openGym" → "InTrain" in the photo-library text; the mic and speech texts above | low |
 | `frontend/ios/App/App/WidgetViews.swift` | `GymLink.scheme`, the links built from it | low |
 | `frontend/ios/App/App/VoiceIntents.swift` | the Start link uses `GymLink.scheme` | low |
 | `frontend/ios/App/App/WorkoutActivity.swift`, `Watch/WidgetState.swift` | App Group from `MJHAppGroup` | low |

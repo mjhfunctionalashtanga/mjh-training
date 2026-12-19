@@ -27,7 +27,7 @@ const FLOW_TTL_MS = 10 * 60000;
 const HANDOFF_TTL_MS = 2 * 60000;
 const MAX_PENDING = 5000;
 const MAX_MESSAGE = 2000;
-const APP_NAME = 'MJH Training';
+const APP_NAME = 'InTrain'; // the name WordPress shows for the application password (was MJH Training)
 
 const rand = (n = 32) => crypto.randomBytes(n).toString('base64url');
 const s256 = v => crypto.createHash('sha256').update(v).digest('base64url');

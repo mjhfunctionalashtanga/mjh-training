@@ -98,7 +98,7 @@ test('start: WordPress authorize screen with our app id and state inside both re
   assert.equal(r.status, 302);
   const u = new URL(r.headers.get('location'));
   assert.equal(u.origin + u.pathname, h.mock.site + '/wp-admin/authorize-application.php');
-  assert.equal(u.searchParams.get('app_name'), 'MJH Training');
+  assert.equal(u.searchParams.get('app_name'), 'InTrain');
   assert.equal(u.searchParams.get('app_id'), APP_ID);
   const ok = new URL(u.searchParams.get('success_url'));
   const no = new URL(u.searchParams.get('reject_url'));

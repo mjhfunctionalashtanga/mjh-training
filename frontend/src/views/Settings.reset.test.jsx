@@ -157,6 +157,8 @@ describe('Settings — footer', () => {
   it('links the source code to its home on GitHub, on About & updates', () => {
     act(() => root.render(<Settings page="about" />))
     const link = [...host.querySelectorAll('a')].find(a => a.textContent === 'Source code')
-    expect(link.getAttribute('href')).toBe('https://github.com/mjhfunctionalashtanga/mjh-training') // InTrain's own source (AGPL); openGym is credited beside it
+    expect(link.getAttribute('href')).toBe('https://github.com/mjhfunctionalashtanga/mjh-training') // InTrain's own source (AGPL)
+    const upstream = [...host.querySelectorAll('a')].find(a => a.textContent === 'openGym')
+    expect(upstream.getAttribute('href')).toBe('https://github.com/DuarteSantos8/openGym') // and the project it is built on
   })
 })
