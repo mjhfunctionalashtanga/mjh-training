@@ -6740,4 +6740,7 @@ export default {
   "Let people log their own sets": "각자 자기 세트를 기록하게 하기",
   "Scan to log your sets": "스캔해서 내 세트 기록하기",
   "They scan a code on their own phone and their sets land in their own history.": "각자 자기 휴대폰으로 코드를 스캔하면 세트가 자기 기록에 남습니다.",
+  "Share my heart rate": "내 심박수 공유",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "이 세션의 모든 사람이 스튜디오 TV, 순위표, 자기 휴대폰에서 내 심박수를 봅니다.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "이 앱을 열어 두고 Apple Watch나 심박수를 재는 AirPods를 착용하세요.",
 }

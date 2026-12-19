@@ -6706,4 +6706,7 @@ export default {
   "Let people log their own sets": "بگذارید هر کس ست‌های خودش را ثبت کند",
   "Scan to log your sets": "برای ثبت ست‌هایتان اسکن کنید",
   "They scan a code on their own phone and their sets land in their own history.": "با گوشی خودشان یک کد را اسکن می‌کنند و ست‌هایشان در سابقهٔ خودشان ثبت می‌شود.",
+  "Share my heart rate": "ضربان قلبم را به اشتراک بگذار",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "همه در این جلسه ضربان قلبت را می‌بینند، روی تلویزیون استودیو، جدول و گوشی‌هایشان.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "این برنامه را باز نگه دار و Apple Watch یا AirPods با سنجش ضربان را همراه داشته باش.",
 }

@@ -6705,4 +6705,7 @@ export default {
   "Let people log their own sets": "Biarkan semua mencatat set mereka sendiri",
   "Scan to log your sets": "Pindai untuk mencatat set kamu",
   "They scan a code on their own phone and their sets land in their own history.": "Mereka memindai kode di ponsel sendiri, dan set mereka masuk ke riwayat mereka sendiri.",
+  "Share my heart rate": "Bagikan detak jantungku",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Semua orang di sesi ini melihat detak jantungmu, di TV studio, papan skor, dan ponsel mereka.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Biarkan aplikasi ini terbuka, dengan Apple Watch atau AirPods pengukur detak jantung terpasang.",
 };

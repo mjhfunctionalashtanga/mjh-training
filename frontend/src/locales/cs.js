@@ -6706,4 +6706,7 @@ export default {
   "Let people log their own sets": "Ať si každý zapisuje své série",
   "Scan to log your sets": "Naskenuj a zapisuj své série",
   "They scan a code on their own phone and their sets land in their own history.": "Naskenují kód svým telefonem a jejich série se uloží do jejich vlastní historie.",
+  "Share my heart rate": "Sdílet můj tep",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Všichni v této session vidí váš tep, na televizi ve studiu, na žebříčku i ve svých telefonech.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Nechte tuto aplikaci otevřenou a mějte na sobě Apple Watch nebo AirPods, které měří tep.",
 }

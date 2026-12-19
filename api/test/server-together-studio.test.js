@@ -365,3 +365,77 @@ test('a host with no admin and no flag: logs for the person they let in, nobody 
   assert.deepEqual([r.status, r.body.code], [403, 'ended']);
   assert.deepEqual(h.state('u_lea').workouts.filter(w => w.id.startsWith('vt_pia')).map(w => w.id), ['vt_pia1']);
 });
+
+// A studio joiner shares their heart rate (owner, 2026-12-18): their own phone posts it, only for
+// themselves, only while let in to the studio and the session is live; memory only, forgotten after
+// 20 s, on leave and at the end; only the host's answer carries it. Their sets keep `hr` in history.
+test('a studio joiner shares their heart rate: only theirs, only the host sees it, memory only', async t => {
+  const h = await start(t);
+  const { call } = h;
+  const { id, code } = (await call('u_host', 'POST', '/api/together/sessions', {})).body;
+  const heart = (uid, body) => call(uid, 'POST', S(id) + '/heart', body);
+
+  // Not in it: the same 404 as no session. Waiting: not yet.
+  assert.deepEqual([(await heart('u_lea', { bpm: 120 })).status, (await heart('u_lea', { bpm: 120 })).body.code], [404, 'no-session']);
+  await call('u_lea', 'POST', '/api/together/join', { code, confirm: true, where: 'studio' });
+  let r = await heart('u_lea', { bpm: 120 });
+  assert.deepEqual([r.status, r.body.code], [403, 'waiting']);
+  const w = (await call('u_host', 'GET', S(id))).body.waiting[0];
+  await call('u_host', 'POST', S(id) + '/admit', { wk: w.wk, admit: true });
+  // Someone at home and the host post their own live counts instead: not here.
+  await letIn(call, 'u_host', 'u_tim', code, id, 'home');
+  assert.equal((await heart('u_tim', { bpm: 120 })).body.code, 'not-yours');
+  assert.equal((await heart('u_host', { bpm: 120 })).body.code, 'not-yours');
+
+  // Bad readings are refused; a good one is kept with its zone.
+  for (const bad of [{ bpm: 10 }, { bpm: 400 }, { bpm: '120' }, {}]) assert.deepEqual([(await heart('u_lea', bad)).status, (await heart('u_lea', bad)).body.code], [400, 'bad-heart']);
+  r = await heart('u_lea', { bpm: 142.4, zone: 4, uid: 'u_tim' });
+  assert.deepEqual([r.status, r.body], [200, { ok: true }]);
+  let host = (await call('u_host', 'GET', S(id))).body;
+  const lea = host.joiners.find(j => j.id === 'u_lea');
+  assert.deepEqual([lea.heart.bpm, lea.heart.zone, lea.heart.age >= 0 && lea.heart.age < 5000], [142, 4, true]);
+  // A zone out of range is left out, the bpm kept.
+  await heart('u_lea', { bpm: 150, zone: 9 });
+  assert.deepEqual((await call('u_host', 'GET', S(id))).body.joiners[0].heart.zone, undefined);
+  // Nobody but the host sees it: not the joiner, not someone at home; and it is never on disk.
+  for (const u of ['u_lea', 'u_tim']) assert.doesNotMatch(JSON.stringify((await call(u, 'GET', S(id))).body), /"bpm":150|"heart"/);
+  assert.doesNotMatch(fs.readFileSync(path.join(h.dataDir, 'together.json'), 'utf8'), /heart|"bpm"/);
+
+  // A new reading wakes the host's long poll; the same one again does not.
+  const rev = (await call('u_host', 'GET', S(id))).body.rev;
+  await heart('u_lea', { bpm: 150 });
+  assert.equal((await call('u_host', 'GET', S(id))).body.rev, rev);
+  await heart('u_lea', { bpm: 151 });
+  assert.equal((await call('u_host', 'GET', S(id))).body.rev, rev + 1);
+
+  // Stale after 20 s without a new one.
+  await h.setNow(clockNow + 21000);
+  assert.equal((await call('u_host', 'GET', S(id))).body.joiners[0].heart, undefined);
+  await heart('u_lea', { bpm: 130 });
+  assert.equal((await call('u_host', 'GET', S(id))).body.joiners[0].heart.bpm, 130);
+  // Taken back at once.
+  await heart('u_lea', { bpm: null });
+  assert.equal((await call('u_host', 'GET', S(id))).body.joiners[0].heart, undefined);
+
+  // The set the host saves for them keeps its heart rate; a broken one is refused.
+  const withHr = set('vt_h1');
+  withHr.entries[0].sets[0].hr = { avg: 131.4, max: 148 };
+  assert.equal((await call('u_host', 'POST', S(id) + '/workouts', { uid: 'u_lea', workout: withHr })).status, 200);
+  assert.deepEqual(h.state('u_lea').workouts.find(x => x.id === 'vt_h1').entries[0].sets[0].hr, { avg: 131, max: 148 });
+  const badHr = set('vt_h2');
+  badHr.entries[0].sets[0].hr = { avg: 150, max: 120 };
+  assert.equal((await call('u_host', 'POST', S(id) + '/workouts', { uid: 'u_lea', workout: badHr })).status, 400);
+
+  // A restart forgets it (memory only); leaving forgets it; so does the end.
+  await heart('u_lea', { bpm: 125 });
+  h.child.kill('SIGKILL');
+  const h2 = await boot(t, h.dataDir);
+  assert.equal((await h2.call('u_host', 'GET', S(id))).body.joiners[0].heart, undefined);
+  await h2.call('u_lea', 'POST', S(id) + '/heart', { bpm: 125 });
+  assert.equal((await h2.call('u_host', 'GET', S(id))).body.joiners[0].heart.bpm, 125);
+  await h2.call('u_lea', 'POST', S(id) + '/leave', {});
+  assert.deepEqual((await h2.call('u_host', 'GET', S(id))).body.joiners, []);
+  assert.equal((await h2.call('u_lea', 'POST', S(id) + '/heart', { bpm: 125 })).status, 404);
+  await h2.call('u_host', 'POST', S(id) + '/end', {});
+  assert.equal((await h2.call('u_lea', 'POST', S(id) + '/heart', { bpm: 125 })).status, 404);
+});

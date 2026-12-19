@@ -6706,4 +6706,7 @@ export default {
   "Let people log their own sets": "Để mọi người tự ghi hiệp của mình",
   "Scan to log your sets": "Quét để ghi các hiệp của bạn",
   "They scan a code on their own phone and their sets land in their own history.": "Họ quét mã bằng điện thoại của mình và các hiệp được lưu vào lịch sử của chính họ.",
+  "Share my heart rate": "Chia sẻ nhịp tim của tôi",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Mọi người trong buổi này đều thấy nhịp tim của bạn, trên TV phòng tập, bảng xếp hạng và điện thoại của họ.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Hãy để ứng dụng này mở, và đeo Apple Watch hoặc AirPods đo nhịp tim.",
 };

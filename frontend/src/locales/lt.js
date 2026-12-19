@@ -6736,4 +6736,7 @@ export default {
   "Let people log their own sets": "Tegul kiekvienas registruoja savo serijas",
   "Scan to log your sets": "Nuskenuok, kad registruotum savo serijas",
   "They scan a code on their own phone and their sets land in their own history.": "Jie nuskenuoja kodą savo telefonu, ir jų serijos patenka į jų pačių istoriją.",
+  "Share my heart rate": "Bendrinti mano pulsą",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Visi šioje sesijoje mato jūsų pulsą: studijos televizoriuje, lentelėje ir savo telefonuose.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Laikykite šią programėlę atidarytą ir dėvėkite Apple Watch arba pulsą matuojančias AirPods.",
 }

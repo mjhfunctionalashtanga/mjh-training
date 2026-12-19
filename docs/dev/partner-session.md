@@ -77,7 +77,8 @@ session) and every kind of failed poll (502, 401, 404, offline), idle and mid-se
   reference (the rotation id) stays in the host's answer only.
 - **Studio joiner** (role `studio`): someone with an MJH Training account, who need not be the host's
   member, who asked with "I'm here in the studio" and was let in. Their phone only shows (whose turn,
-  the boards, their own name); it posts nothing. The host's phone lists them (`joiners`, the host's
+  the boards, their own name); it posts nothing but, when they chose it, their own heart rate (see
+  "A studio joiner's heart rate" below). The host's phone lists them (`joiners`, the host's
   answer only: `{ id, firstName, unit }`), offers each as a chip already picked in the setup, and runs
   their sets on the studio machine like anyone's. At most 5 (the old partner session's limit).
 - **Remote lifter**: someone at home with an MJH Training account, signed in on their own phone.
@@ -254,6 +255,7 @@ The old partner session, inside the together session. Every capability it had is
   key, like anyone in the studio, so they are on the TV, the boards and the clock's who's-where, by
   name under the rules in "Names". Their own phone (`role: studio`) posts nothing (`not-yours`).
 - **Leaving.** "Leave" on their phone takes them out of `joiners`: nothing more is saved for them.
+- **Their heart rate**, if they share it: the next section.
 - **Old links.** `#/partner/<code>` opens the same join screen with "here in the studio" picked. An
   installed app from before still shows the old button until it updates; its calls to
   `/api/partner/*` answer 404.
@@ -271,6 +273,65 @@ The same card goes to the TV (`joinQr` in the TV state: title, code, link, names
 `TrainerTVPlugin.swift` draws the QR itself with CoreImage. Once training starts the card goes on
 both, and the session panel's own code block comes back (it is hidden while the card shows it).
 Nothing new between sets.
+
+### A studio joiner's heart rate (owner, 2026-12-18)
+
+Someone let in to the studio may share their Apple Watch (or heart-rate AirPods) heart rate, so when
+it is their turn on the host's machine the TV and the lift view show "♥ 142" beside their count, their
+set results carry the bpm and zone, and their heart points count on "Most work".
+
+- **Their choice, on their own iPhone.** "Share my heart rate" on the joined screen (the join screen
+  once let in, and the trainer's session panel), with the words "Everyone in this session sees your
+  heart rate, on the studio TV, the board and their phones." Off by default, one tap, remembered on
+  that device per
+  person (`mjh_together_heart_v1:<uid>`). Not shown on the web or Android: no heart rate to share there.
+- **How it is measured: the way the app already does** (`lib/phone-workout.js`). Both the phone's
+  own workout session (iOS 26, heart-rate AirPods) and the Apple Watch app run for a workout in
+  progress, and a studio joiner has none (the host's phone files their sets). So, once the server
+  says they are let in, their phone starts an empty one, **"Live session"** (`S.active.heartShare =
+  <session id>`), unless a workout of their own is running already (then that one carries it and stays
+  theirs). The Apple Watch app opens with it as with any workout started on the phone and now sends
+  its **live reading** to the phone every 5 s or so while the phone is in reach
+  (`Watch/SessionStore.swift sendLiveHeartRate`, a plain message, never queued; `WatchBridgePlugin`
+  `watchHeartRate`; `phone-workout.js noteWatchHeartRate`). That reading also reaches the host's own
+  lift view and TV now, which before showed only the watch's per-set figure.
+- **Sent** (`components/TogetherHeart.jsx`, mounted once in `App.jsx`): about every 5 s while the
+  app is open and in front, only a reading under 20 s old, with the zone worked out on their phone
+  from their own birth year (`hrZone`; no birth year: no zone, no heart points, as for anyone). It
+  stops for good on our server's `ended`, `no-session` or `not-yours`, and asks the session again
+  after 30 s without a send, so a session that ended while the phone was away still ends the
+  carrier. **Only while the app is in front**: a locked phone or another app in front sends nothing
+  until it is opened again. The app's usual keep-awake for a workout in progress applies, which lets
+  the screen lock after 15 quiet minutes (`lib/wakelock-quiet.js`).
+- **The server** (`POST /api/together/sessions/{id}/heart {bpm, zone?}`, `bpm: null` takes it back):
+  only someone let in to the studio, only for themselves, only while live; budget `together.heart`
+  1200/h. Kept **in memory only** (never in `together.json`; a restart forgets it), forgotten 20 s
+  after the last one, on leave and at the end. Only the host's answer carries it:
+  `joiners[].heart: {bpm, zone?, age}`. A new value wakes the long polls, and a steady one every
+  10 s or so (the host's copy is fresh for 20 s, as long as a long poll may wait).
+- **The host's phone** (`VitruvianTrainer.jsx`): when a studio joiner is on the machine, the heart
+  shown, sent as the live count and put on their result is **theirs** (`lib/together.ts joinerHeart`,
+  fresh within 20 s by the server's clock), or none: never the host phone's own reading under their
+  name. **Anyone else on the machine** (a joiner not sharing, a member, a guest, a client logged
+  for) shows **no heart rate** and their set gets no bpm, zone or heart points (owner, 2026-12-18):
+  the host phone's reading is the host's, shown only for the host's own sets. A set's result takes
+  the heart only when it belongs to that same lifter. The readings seen during a joiner's set go into the set
+  saved into their history as `hr: {avg, max}` (`/workouts`; `api/trainers/ops.js logSet` keeps
+  `hr` now, for coach logging too).
+- **Finished from anywhere.** A Finish of the carrier with nothing of their own in it (the watch's
+  Finish, "Still training?", the Finish button) drops it unsaved too (`sheets.jsx doFinishWorkout`).
+- **Apple Health, no double save.** The sets the host saves into their history arrive on their phone
+  as one workout per set and go to Apple Health the way every workout in their history does (Apple
+  Health switch on). So when sharing stops (switched off, they leave, the session ends) the empty
+  "Live session" is **discarded**, not saved: no extra workout in the app, none in Apple Health, the
+  watch told it was discarded (`markDiscarded`). If they logged something of their own into it
+  meanwhile, it stays for their own Finish.
+- **Privacy.** The bpm and zone go to the server, which hands them to the host's phone only. While
+  the joiner lifts, the host's phone puts them on the live count and the result, exactly as for the
+  host's own sets, so everyone in the session (people at home included) sees "♥ 142" and the heart
+  points on the board, like any lifter's. Nothing else is stored beyond the set's heart rate in their
+  own history and the bpm and zone on their session results (gone with the session). The consent
+  words say so.
 
 ## Leaderboard
 
@@ -290,7 +351,9 @@ numbers. One set scores:
 - **Echo: 1 point per 10 kg of the set's peak** (both cables);
 - **the heart: each minute of the set scores its heart-rate zone, 1 to 5.** The zone is worked out on
   the lifter's own phone (`hrZone`, from their birth year, which never leaves the phone); the
-  session gets the bpm and the zone. No reading, no heart points.
+  session gets the bpm and the zone. No reading, no heart points. On the host's machine only the
+  host's own sets and a studio joiner's shared heart rate count: never the host phone's reading for
+  anyone else.
 
 A person's points are the sum, rounded at the end; ties share a rank. The columns: points, reps, kg
 moved, the best Echo peak, heart points. Weights are kg on the wire and in the file; each screen
@@ -450,10 +513,10 @@ log-file=stdout
   birth year. The host sees each studio person's own reference (the rotation's id), nobody else
   does. A stranger gets the same 404 as a wrong id.
 - **Who may post**: the host for studio people only; a remote person for themselves only (the key
-  they send is ignored); a studio joiner for nobody. Only the host writes into a studio joiner's
+  they send is ignored); a studio joiner for nobody but their own shared heart rate (`/heart`). Only the host writes into a studio joiner's
   history (`/workouts`). Budgets per account: `together.host` 30/h, `together.join` 60/h (wrong
   codes also back off per address and account), `together.host.update` 1800/h, `together.live`
-  7200/h, `together.result` 900/h, `together.log` 300/h.
+  7200/h, `together.result` 900/h, `together.log` 300/h, `together.heart` 1200/h.
 - **Approval and names**: see "Joining needs the host" and "Names" above. Budget `me.liveName` 60/h.
 - **Audit**: `together.create`, `.ask`, `.join` (let in, studio or home), `.decline`, `.leave` and
   `.end`, with the session id only (never the code); `user.liveName.on` / `.off`. Sets, the
@@ -521,5 +584,11 @@ in this repo) does not cut `/api/` requests under 30 s. The api writes one new f
   result through a 502 sent again with the same id; the safety rule, idle and mid-set. One code:
   a studio joiner let in becomes a picked chip, the rotation has them, their set goes to `/workouts`
   with their id; a snapshot dropping them mid-rotation changes nothing; a kept `ps_` item is not sent.
+- A studio joiner's heart rate: `api/test/server-together-studio.test.js` (only theirs, only the
+  host sees it, memory only, stale after 20 s, gone on leave, end and restart, `hr` kept on the
+  saved set), `components/TogetherHeart.test.jsx` (off by default, the carrier started and
+  discarded, a workout of their own untouched, waiting for Let in), `lib/together.test.js`,
+  `lib/phone-workout.test.js` (the watch's live reading) and `VitruvianTrainer.together.test.jsx`
+  (Sam's bpm, never the host phone's, on his live count, result and history; hostile readings).
 - The Swift (TV tiles, board, turn view) type-checks against the iOS simulator SDK; it has not been
   run on a device or a TV yet.

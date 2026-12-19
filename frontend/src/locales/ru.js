@@ -6744,4 +6744,7 @@ export default {
   "Let people log their own sets": "Пусть каждый записывает свои подходы",
   "Scan to log your sets": "Отсканируйте, чтобы записывать свои подходы",
   "They scan a code on their own phone and their sets land in their own history.": "Они сканируют код своим телефоном, и их подходы попадают в их собственную историю.",
+  "Share my heart rate": "Делиться моим пульсом",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Все в этой сессии видят ваш пульс: на телевизоре в студии, в таблице и на своих телефонах.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Не закрывайте приложение и наденьте Apple Watch или AirPods, которые измеряют пульс.",
 }

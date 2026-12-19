@@ -6672,4 +6672,7 @@ export default {
   "Let people log their own sets": "各自でセットを記録してもらう",
   "Scan to log your sets": "スキャンしてセットを記録",
   "They scan a code on their own phone and their sets land in their own history.": "自分のスマホでコードをスキャンすると、セットが自分の履歴に入ります。",
+  "Share my heart rate": "心拍数を共有",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "このセッションの全員が、スタジオのテレビ、ボード、各自のスマホであなたの心拍数を見られます。",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "このアプリを開いたまま、Apple Watch か心拍数を測れる AirPods を着けておいてください。",
 }

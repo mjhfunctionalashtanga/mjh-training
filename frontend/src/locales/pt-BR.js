@@ -5149,6 +5149,9 @@ export const PT_BR_OVERRIDES = {
   "Let people log their own sets": "Deixar cada um registrar suas séries",
   "Scan to log your sets": "Escaneie para registrar suas séries",
   "They scan a code on their own phone and their sets land in their own history.": "Escaneiam um código no próprio celular e as séries ficam no próprio histórico.",
+  "Share my heart rate": "Compartilhar minha frequência cardíaca",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Todos nesta sessão veem sua frequência cardíaca, na TV do estúdio, no placar e no celular.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Deixe este app aberto, com o Apple Watch ou AirPods que medem a frequência cardíaca.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

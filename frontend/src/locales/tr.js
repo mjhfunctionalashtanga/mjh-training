@@ -6740,4 +6740,7 @@ export default {
   "Let people log their own sets": "Herkes kendi setlerini kaydetsin",
   "Scan to log your sets": "Setlerini kaydetmek için tara",
   "They scan a code on their own phone and their sets land in their own history.": "Kendi telefonlarıyla bir kodu tararlar ve setleri kendi geçmişlerine kaydedilir.",
+  "Share my heart rate": "Nabzımı paylaş",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Bu oturumdaki herkes nabzını görür: stüdyo TV’sinde, tabloda ve kendi telefonlarında.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Bu uygulamayı açık tut ve Apple Watch’unu ya da nabız ölçen AirPods’unu tak.",
 }

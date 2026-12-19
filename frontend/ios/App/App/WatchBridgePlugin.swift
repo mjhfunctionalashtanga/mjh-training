@@ -411,7 +411,19 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// The watch's events while the phone is in reach come the same way, as one message: each is
     /// stored (on disk before the answer), and the answer names the ids stored, so the watch need
     /// not send them again by transfer.
+    /// The watch's live heart rate while its workout runs (SessionStore.sendLiveHeartRate): straight to
+    /// the page (lib/watch-sync.js 'watchHeartRate'), nothing stored. It comes without a reply handler.
+    public func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        liveHeartRate(message)
+    }
+
+    private func liveHeartRate(_ message: [String: Any]) {
+        guard let bpm = message["liveHr"] as? Double else { return }
+        tell("watchHeartRate", ["bpm": bpm, "at": message["at"] as? Double ?? Date().timeIntervalSince1970 * 1000])
+    }
+
     public func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        if message["liveHr"] != nil { liveHeartRate(message); replyHandler([:]); return }
         if let list = message["events"] as? [String] {
             let got = list.compactMap { store($0) }
             if !got.isEmpty { tell("watchEvent", [:]) }

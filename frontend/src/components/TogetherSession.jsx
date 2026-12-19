@@ -15,6 +15,7 @@ import {
   whereRows, joinersOf, JOINED_KEY, QUEUE_KEY,
 } from '../lib/together.ts'
 import { createOffset, clockNow, stepEndsAt, fmtClock } from '../lib/together-clock.ts'
+import { HeartShareToggle } from './TogetherHeart.jsx'
 
 /**
  * The host's own "people at home may see this name" answers for ONE session: `{ sid, ok: { ref: true } }`,
@@ -99,7 +100,7 @@ export function useTogether({ api, meId }) {
   }
 
   return {
-    snap, ended, problem, joined: !!joined,
+    snap, ended, problem, joined: !!joined, meId,
     role: snap?.role ?? (joined ? joined.role : null),
     /** Start a session here, as the host. */
     async start() {
@@ -434,6 +435,7 @@ export function TogetherPanel({ tg, waiting = true, plan = null, clock = true, a
   if (s.role === 'studio') return <Section title={t('Live session')}>
     <div className="vt-pad" data-together-session="studio">
       <p style={{ fontSize: 20 }}>{t('You are in. Train on {0}’s screen; your sets land in your history.', s.host)}</p>
+      <HeartShareToggle meId={tg.meId} />
       <TogetherTurn snap={s} />
       <div className="vt-row">
         <Button size="small" onClick={() => tg.leave()} data-together-leave>{t('Leave')}</Button>

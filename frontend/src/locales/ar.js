@@ -6795,4 +6795,7 @@ export default {
   "Let people log their own sets": "دع كل شخص يسجّل مجموعاته",
   "Scan to log your sets": "امسح الرمز لتسجيل مجموعاتك",
   "They scan a code on their own phone and their sets land in their own history.": "يمسحون رمزًا بهاتفهم، وتُحفظ مجموعاتهم في سجلهم الخاص.",
+  "Share my heart rate": "شارك معدل نبضات قلبي",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "يرى كل من في هذه الجلسة معدل نبضات قلبك، على تلفاز الاستوديو ولوحة النتائج وهواتفهم.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "أبقِ هذا التطبيق مفتوحًا، مع ارتداء Apple Watch أو سماعات AirPods التي تقيس النبض.",
 }

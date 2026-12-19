@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import {
   createChannel, createResultQueue, createLiveSender, resultOf, studioOf, yourTurn, lifting, keyOfRef, tvTogether, classLine, sessionGone,
   displayName, isWaiting, bestSetWork, fmtPct, improvedRows, whereRows,
-  joinersOf, togetherApi,
+  joinersOf, togetherApi, joinerHeart, heartToSend, heartStops, hrOfReadings,
 } from './together.ts'
 import { createOffset } from './together-clock.ts'
 import { createTvPusher } from './lift-camera.ts'
@@ -199,7 +199,7 @@ describe('the TV payload', () => {
 describe('the together files cannot reach a machine', () => {
   // Beside gate.test.js (no lib/vitruvian import): not the machine hook either, nor the rotation's
   // set functions. What they hear is drawn; what happens on a machine is handed to them.
-  for (const f of ['lib/together.ts', 'lib/together-clock.ts', 'components/TogetherSession.jsx', 'views/TogetherJoin.jsx']) {
+  for (const f of ['lib/together.ts', 'lib/together-clock.ts', 'components/TogetherSession.jsx', 'components/TogetherHeart.jsx', 'views/TogetherJoin.jsx']) {
     it(f, () => {
       const src = readFileSync(SRC + f, 'utf8')
       const specs = [...src.matchAll(/from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]/g)].map(m => m[1] || m[2])
@@ -324,5 +324,59 @@ describe('one code: the studio and home', () => {
     const s = snap({ role: 'studio', you: 's2', turn: 's2', people: [{ key: 's2', name: 'Sam', where: 'studio' }], order: ['s2'] })
     expect(yourTurn(s)).toBe(false)
     expect(isWaiting(s)).toBe(false)
+  })
+})
+
+describe('a studio joiner\'s shared heart rate', () => {
+  const T0 = 1_000_000
+  const s = (o = {}) => snap({ now: T0, joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg', heart: { bpm: 142, zone: 4, age: 3000 } }, { id: 'u8', firstName: 'Ola', unit: 'lb' }], ...o })
+  it('the host sees it for that person only, while it is fresh, the age counting on between answers', () => {
+    expect(joinerHeart(s(), 'u7', T0)).toEqual({ bpm: 142, zone: 4 })
+    expect(joinerHeart(s(), 'u7', T0 + 16_000)).toEqual({ bpm: 142, zone: 4 })
+    expect(joinerHeart(s(), 'u7', T0 + 18_000)).toBeNull() // 21 s old
+    expect(joinerHeart(s(), 'u8', T0)).toBeNull()
+    expect(joinerHeart(s(), 'u9', T0)).toBeNull()
+    expect(joinerHeart(s(), null, T0)).toBeNull()
+    // Only the host's answer has joiners; without the server's time there is no age.
+    expect(joinerHeart(s({ role: 'studio' }), 'u7', T0)).toBeNull()
+    expect(joinerHeart(s({ now: undefined }), 'u7', T0)).toBeNull()
+  })
+  it('a broken or made-up reading is dropped, the person kept', () => {
+    const bad = [{ bpm: 1e9, zone: 4, age: 0 }, { bpm: 120, age: -5 }, 'nope', { bpm: '120', age: 0 }, { bpm: 120 }]
+    for (const heart of bad) {
+      const j = joinersOf(snap({ now: T0, joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg', heart }] }))
+      expect(j).toEqual([{ id: 'u7', firstName: 'Sam', unit: 'kg' }])
+    }
+    expect(joinersOf(snap({ joiners: [{ id: 'u7', firstName: 'Sam', unit: 'kg', heart: { bpm: 120.4, zone: 9, age: 10, start: true } }] }))[0].heart).toEqual({ bpm: 120, age: 10 })
+  })
+  it('the joiner\'s phone sends a fresh reading with its zone, nothing stale or out of range', () => {
+    const zone = b => (b > 140 ? 4 : null)
+    expect(heartToSend({ bpm: 150, at: T0 - 1000 }, T0, zone)).toEqual({ bpm: 150, zone: 4 })
+    expect(heartToSend({ bpm: 120, at: T0 }, T0, zone)).toEqual({ bpm: 120 })
+    expect(heartToSend({ bpm: 150, at: T0 - 25_000 }, T0, zone)).toBeNull()
+    expect(heartToSend({ bpm: 20, at: T0 }, T0, zone)).toBeNull()
+    expect(heartToSend(null, T0, zone)).toBeNull()
+    expect(heartToSend({ bpm: 150, at: T0 }, T0, () => 9)).toEqual({ bpm: 150 })
+  })
+  it('stops only on our server\'s words that it is over or not theirs', () => {
+    expect(['no-session', 'ended', 'not-yours'].map(c => heartStops(err(403, c)))).toEqual([true, true, true])
+    expect([err(502), err(403, 'waiting'), err(429, 'rate-limited'), new Error('offline')].map(heartStops)).toEqual([false, false, false, false])
+  })
+  it('the set\'s heart rate from the readings seen during it', () => {
+    expect(hrOfReadings([140, 150, 158])).toEqual({ avg: 149, max: 158 })
+    expect(hrOfReadings([])).toBeNull()
+    expect(hrOfReadings([NaN, 400])).toBeNull()
+  })
+  it('the api: the reading, or null to take it back', async () => {
+    const api = vi.fn(async () => ({ ok: true }))
+    const tg = togetherApi(api)
+    await tg.heart('ts_1', { bpm: 130, zone: 3 })
+    await tg.heart('ts_1', { bpm: 130 })
+    await tg.heart('ts_1', null)
+    expect(api.mock.calls.map(([p, o]) => [p, JSON.parse(o.body)])).toEqual([
+      ['/api/together/sessions/ts_1/heart', { bpm: 130, zone: 3 }],
+      ['/api/together/sessions/ts_1/heart', { bpm: 130 }],
+      ['/api/together/sessions/ts_1/heart', { bpm: null }],
+    ])
   })
 })

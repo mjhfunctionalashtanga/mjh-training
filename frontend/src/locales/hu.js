@@ -6743,4 +6743,7 @@ export default {
   "Let people log their own sets": "Mindenki a saját sorozatait naplózza",
   "Scan to log your sets": "Szkenneld be a sorozataid naplózásához",
   "They scan a code on their own phone and their sets land in their own history.": "A saját telefonjukkal beolvasnak egy kódot, és a sorozataik a saját előzményeikbe kerülnek.",
+  "Share my heart rate": "A pulzusom megosztása",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Ebben a sessionben mindenki látja a pulzusodat, a stúdió tévéjén, a ranglistán és a saját telefonján.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Hagyd nyitva ezt az appot, és viseld az Apple Watchot vagy a pulzust mérő AirPodsot.",
 }

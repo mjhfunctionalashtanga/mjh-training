@@ -6680,4 +6680,7 @@ export default {
   "Let people log their own sets": "Lad alle logge deres egne sæt",
   "Scan to log your sets": "Scan for at logge dine sæt",
   "They scan a code on their own phone and their sets land in their own history.": "De scanner en kode med deres egen telefon, og deres sæt lander i deres egen historik.",
+  "Share my heart rate": "Del min puls",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Alle i denne session ser din puls, på studiets tv, tavlen og deres telefoner.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Hold appen åben, og hav dit Apple Watch eller AirPods med pulsmåling på.",
 }

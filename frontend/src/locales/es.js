@@ -6740,4 +6740,7 @@ export default {
   "Let people log their own sets": "Que cada uno registre sus series",
   "Scan to log your sets": "Escanea para registrar tus series",
   "They scan a code on their own phone and their sets land in their own history.": "Escanean un código con su propio móvil y sus series quedan en su propio historial.",
+  "Share my heart rate": "Compartir mi frecuencia cardíaca",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "Todos en esta sesión ven tu frecuencia cardíaca, en la tele del estudio, la clasificación y sus teléfonos.",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "Mantén esta app abierta, con tu Apple Watch o unos AirPods que midan el pulso puestos.",
 }

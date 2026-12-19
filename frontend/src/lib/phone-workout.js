@@ -207,6 +207,20 @@ const tellLive = () => { for (const fn of liveListeners) { try { fn(latest) } ca
 /** The phone session's last reading (shown while it is under a minute old), or null. */
 export const liveHeartRate = (now = Date.now()) => (latest && now - latest.at < 60e3 ? latest : null)
 export function onLiveHeartRate (fn) { liveListeners.add(fn); return () => liveListeners.delete(fn) }
+/**
+ * A live reading from the Apple Watch app's own workout session (it sends one every few seconds
+ * while the phone is in reach: Watch/SessionStore.swift sendLiveHeartRate, WatchBridgePlugin's
+ * 'watchHeartRate'). The watch takes the workout instead of this phone when it can, so without this
+ * the screen, the TV and a live session would only ever see the watch's per-set figure. Shown the
+ * same way as the phone session's own reading; a newer one of either wins.
+ */
+export function noteWatchHeartRate ({ bpm, at } = {}) {
+  const b = Math.round(Number(bpm)), t = Number(at) || Date.now()
+  if (!(b >= 25 && b <= 250) || Math.abs(Date.now() - t) > 60e3) return
+  if (latest && latest.at > t) return
+  latest = { bpm: b, at: t }
+  tellLive()
+}
 
 const readRests = () => { try { const v = JSON.parse(localStorage.getItem(RESTS_KEY) || 'null'); return v && typeof v === 'object' ? v : null } catch { return null } }
 const writeRests = v => { try { localStorage.setItem(RESTS_KEY, JSON.stringify(v)) } catch { /* for this run */ } }

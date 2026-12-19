@@ -6733,4 +6733,7 @@ export default {
   "Let people log their own sets": "讓每個人記錄自己的組",
   "Scan to log your sets": "掃碼記錄你的組",
   "They scan a code on their own phone and their sets land in their own history.": "他們用自己的手機掃碼，組會記到他們自己的歷史裡。",
+  "Share my heart rate": "分享我的心率",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "本次訓練中的每個人都能看到你的心率，在工作室電視、排行榜和他們的手機上。",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "請保持本 App 開啟，並戴上 Apple Watch 或可測心率的 AirPods。",
 }

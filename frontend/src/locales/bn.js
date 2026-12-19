@@ -6819,4 +6819,7 @@ export default {
   "Let people log their own sets": "সবাইকে নিজের সেট নিজে লিখতে দিন",
   "Scan to log your sets": "আপনার সেট লিখতে স্ক্যান করুন",
   "They scan a code on their own phone and their sets land in their own history.": "তারা নিজের ফোনে একটি কোড স্ক্যান করে, আর তাদের সেট তাদের নিজের ইতিহাসে যায়।",
+  "Share my heart rate": "আমার হৃদস্পন্দন শেয়ার করুন",
+  "Everyone in this session sees your heart rate, on the studio TV, the board and their phones.": "এই সেশনের সবাই আপনার হৃদস্পন্দন দেখতে পান, স্টুডিওর টিভি, বোর্ড আর তাঁদের ফোনে।",
+  "Keep this app open, with your Apple Watch or heart-rate AirPods on.": "এই অ্যাপ খোলা রাখুন, Apple Watch বা হৃদস্পন্দন মাপা AirPods পরে থাকুন।",
 }
