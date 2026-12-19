@@ -6674,4 +6674,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "इसके लिए कुछ नहीं बन सका। दिन वैसा ही रहेगा।",
   "Start a program and Pick for me builds its days.": "एक प्रोग्राम शुरू करें, मेरे लिए चुनें उसके दिन बनाएगा।",
   "Open the Vitruvian trainer": "Vitruvian ट्रेनर खोलें",
+  "I have a pull-up bar": "मेरे पास पुल-अप बार है",
+  "Plan it": "योजना बनाएँ",
 }

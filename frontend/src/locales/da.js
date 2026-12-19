@@ -6614,4 +6614,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "Der kunne ikke bygges noget til det. Dagen forbliver, som den var.",
   "Start a program and Pick for me builds its days.": "Start et program, så bygger Vælg for mig dets dage.",
   "Open the Vitruvian trainer": "Åbn Vitruvian-træneren",
+  "I have a pull-up bar": "Jeg har en pullup-stang",
+  "Plan it": "Planlæg den",
 }

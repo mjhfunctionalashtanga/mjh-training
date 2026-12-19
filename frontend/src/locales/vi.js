@@ -6640,4 +6640,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "Không tạo được gì cho lựa chọn đó. Ngày vẫn giữ như cũ.",
   "Start a program and Pick for me builds its days.": "Bắt đầu một chương trình và Chọn giúp tôi sẽ tạo các ngày của nó.",
   "Open the Vitruvian trainer": "Mở huấn luyện viên Vitruvian",
+  "I have a pull-up bar": "Tôi có xà đơn",
+  "Plan it": "Lên lịch",
 };

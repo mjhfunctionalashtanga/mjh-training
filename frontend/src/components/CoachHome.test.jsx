@@ -76,12 +76,13 @@ afterEach(async () => {
 })
 
 describe('the mode switch', () => {
-  it('a client sees no switch, only Home as it was, and Find a routine', async () => {
+  it('a client sees no switch, only Home as it was, and Choose a different workout', async () => {
     setS({}, { id: 'u2', name: 'Sam' })
     await mount()
     expect($('[data-mode-switch]')).toBeNull()
     expect($('[data-coach-home]')).toBeNull()
-    expect($('[data-find-routine]')).not.toBeNull()
+    expect($('[data-find-routine]')).toBeNull()
+    expect($('[data-choose-workout]')).not.toBeNull()
   })
   it('a coach starts in Coach mode; one tap to Training mode, kept on the device', async () => {
     setS()
@@ -263,11 +264,12 @@ describe('a member with no account: their sets, and their own app', () => {
 })
 
 describe('Training mode', () => {
-  it('Find a routine lists only your own: no member\'s routines, no classes', async () => {
+  it('Choose a workout\'s library lists only your own: no member\'s routines, no classes', async () => {
     localStorage.setItem('mjh_app_mode_v1', 'training')
     setS({ coachPeople: [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: {} }] })
     await mount()
-    await click($('[data-find-routine]'))
+    expect($('[data-find-routine]')).toBeNull()
+    await click($('[data-choose-workout]'))
     const all = $$('[data-finder-group]').map(g => g.dataset.finderGroup)
     expect(all).toEqual(['own'])
     expect($('[data-finder-collection-chips]')).toBeNull()

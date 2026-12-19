@@ -164,3 +164,6 @@
 .ways-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ways-acts:empty { display: none; }
 .ways-today { font-size: 12px; color: var(--label-2, var(--muted)); }
+.ways-bar { gap: 8px; font-size: 13px; color: var(--label-2, var(--muted)); cursor: pointer; }
+.ways-list { margin: 0; padding-inline-start: 20px; font-size: 13px; display: grid; gap: 2px; }
+.ways-list .more { list-style: none; color: var(--label-2, var(--muted)); }

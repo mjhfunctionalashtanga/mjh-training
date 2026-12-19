@@ -84,7 +84,7 @@ export function baseOf(step: Step, routines: Routine[]): Version | null {
  * A choice on the rows; `preset` names one of your presets when several fit; `minutes` is the
  * Duration chip (left out: any length, the day as written).
  */
-export interface Choice { how: How; circuit?: Circuit; with: With; preset?: string; minutes?: number }
+export interface Choice { how: How; circuit?: Circuit; with: With; preset?: string; minutes?: number; bar?: boolean }
 export type Resolved =
   | { kind: 'saved'; version: Version }
   | { kind: 'free'; minutes?: number }
@@ -160,7 +160,7 @@ export function defaultChoice(p: { how?: unknown }, current: Version | null, rou
 function openChoice(p: { how?: unknown }, current: Version | null, routines: Routine[], exInfo?: ExLookup): Choice {
   const h = p.how
   if (isMap(h) && (HOW as readonly unknown[]).includes(h.how) && (WITH as readonly unknown[]).includes(h.with)) {
-    const c: Choice = { how: h.how as How, with: h.with as With }
+    const c: Choice = { how: h.how as How, with: h.with as With, ...(h.bar === true ? { bar: true } : {}) }
     if (c.how === 'circuit') c.circuit = isCircuit(h.circuit) ? h.circuit : 'amrap'
     if (c.with === 'presets' && current) c.preset = current.routineId
     return c
@@ -172,7 +172,7 @@ function openChoice(p: { how?: unknown }, current: Version | null, routines: Rou
 export function rememberChoice(s: PState, programId: string, c: Choice): boolean {
   if (!isStepProgramme(programmeById(s, programId))) return false
   const own = progs(s)[programId]
-  const keep = { how: c.how, ...(c.how === 'circuit' ? { circuit: c.circuit ?? 'amrap' } : {}), with: c.with }
+  const keep = { how: c.how, ...(c.how === 'circuit' ? { circuit: c.circuit ?? 'amrap' } : {}), with: c.with, ...(c.bar ? { bar: true } : {}) }
   if (!own || JSON.stringify(own.how) === JSON.stringify(keep)) return false
   s.programmes = { ...progs(s), [programId]: { ...own, how: keep } }
   return true

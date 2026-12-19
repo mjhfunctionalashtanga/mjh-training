@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EXDB } from './exercises-data.js'
-import { GLUTE_DAY, UPPER_DAY } from './pick-for-me-samples.test-helper.js'
+import { CLASS_DAY, GLUTE_DAY, UPPER_DAY } from './pick-for-me-samples.test-helper.js'
 import { saveProgram, startProgram, runningProgram } from './step-programs.ts'
 import { queueOf } from './queue.js'
 import { kindOf, settleProgram, withOf } from './version-picker.ts'
@@ -34,6 +34,18 @@ describe('building a day', () => {
     const v = buildForStep(running(), ask({ how: 'sets', with: 'vitruvian', minutes: 45 }))
     expect(withOf(v.workout)).toBe('vitruvian')
     expect(v.workout.ex.some(e => e.vitruvian)).toBe(true)
+  })
+})
+
+describe('what the build is told', () => {
+  it('a class is built for a group; the pull-up bar goes in as kit', () => {
+    const S = { routines: [{ ...CLASS_DAY, id: 'k1' }], workouts: [], week: {}, dayPlan: {}, programmes: {}, programme: null, rotation: null, queue: null, scheduleMode: null }
+    saveProgram(S, { id: 'pk', name: 'Classes', steps: [{ id: 'a', name: 'Class 003', versions: [{ routineId: 'k1', label: 'Studio' }] }] })
+    startProgram(S, 'pk', { today: TODAY, now: NOW })
+    expect(buildForStep(S, { programId: 'pk', stepId: 'a', how: 'sets', with: 'presets', minutes: 45, exercises: EXDB, seed: 1 }).continuity.group).toBe(true)
+    const solo = running()
+    expect(buildForStep(solo, ask({ how: 'sets', with: 'none', kit: ['pullupBar'] })).continuity.kit).toEqual(['pullupBar'])
+    expect(buildForStep(solo, ask({ how: 'sets', with: 'none' })).continuity.group).toBe(false)
   })
 })
 

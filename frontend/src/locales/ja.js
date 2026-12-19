@@ -6606,4 +6606,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "それに合うものは作れませんでした。この日はそのままです。",
   "Start a program and Pick for me builds its days.": "プログラムを始めると、「おまかせ」がその日々を作ります。",
   "Open the Vitruvian trainer": "Vitruvianトレーナーを開く",
+  "I have a pull-up bar": "懸垂バーがある",
+  "Plan it": "予定に入れる",
 }

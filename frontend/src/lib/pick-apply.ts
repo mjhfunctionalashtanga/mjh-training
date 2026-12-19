@@ -6,7 +6,7 @@
 // trained; otherwise it goes once the day is over (dropUnusedBuilt). Pure.
 import { todayISO } from './format.js'
 import { programmeById, isStepProgramme } from './programmes.js'
-import { buildVariant, HOW_LABEL, type Variant, type With as EngineWith } from './pick-for-me.ts'
+import { buildVariant, isGroupWorkout, HOW_LABEL, type Kit, type Variant, type With as EngineWith } from './pick-for-me.ts'
 import type { ExLike } from './movement-model.ts'
 import { saveProgram, runningProgram, chooseVersion, stepStates, type PState, type Step, type StepProgram } from './step-programs.ts'
 import { baseOf, durationOf, versionForToday, keepVersion, resolve, defaultChoice, type Choice, type BuildHow, type With } from './version-picker.ts'
@@ -16,7 +16,8 @@ const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 const routinesOf = (S: PState) => (Array.isArray(S.routines) ? S.routines : []) as Routine[]
 const progs = (s: PState) => (isMap(s.programmes) ? s.programmes : {}) as Record<string, Record<string, unknown>>
 
-export interface BuildAsk { programId: string; stepId: string; how: Exclude<BuildHow, 'free'>; with: With; minutes: number; exercises: readonly ExLike[]; seed?: string | number }
+/** `kit`: kit at hand besides the choice (['pullupBar'] when "I have a pull-up bar" is on). */
+export interface BuildAsk { programId: string; stepId: string; how: Exclude<BuildHow, 'free'>; with: With; minutes: number; exercises: readonly ExLike[]; kit?: readonly Kit[]; seed?: string | number }
 
 /** The step of a program, or null. */
 export function stepIn(S: PState, programId: string, stepId: string): { program: StepProgram; step: Step } | null {
@@ -37,7 +38,10 @@ export function buildForStep(S: PState, ask: BuildAsk): Variant | null {
   const saved = at.step.versions.map(v => routines.find(r => r.id === v.routineId)).filter((r): r is Routine => !!r && !r.built)
   return buildVariant(rt as never, {
     how: ask.how, with: ask.with as EngineWith, minutes: ask.minutes, saved: saved as never, exercises: ask.exercises,
-    step: ask.stepId, programId: ask.programId, group: false, ...(ask.seed != null ? { seed: ask.seed } : {}),
+    step: ask.stepId, programId: ask.programId,
+    // A class (the step's own routine is one): at most one machine station a circuit.
+    group: isGroupWorkout(rt as never),
+    ...(ask.kit?.length ? { kit: ask.kit } : {}), ...(ask.seed != null ? { seed: ask.seed } : {}),
   })
 }
 

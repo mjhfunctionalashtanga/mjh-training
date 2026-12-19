@@ -71,7 +71,11 @@ own plan; a running program continues round after round on its `trainDays`.
 
 The day sheet (`PlanSheets.jsx`) changes only keys the app already reads (`lib/plan-day.ts`):
 `S.dayPlan[iso]` for a planned day or rest, a pin of a queue session for a moved loop session,
-`chooseVersion` for a swap to another version. The program keeps its order.
+`versionForToday` for another version of the day's step. The program keeps its order.
+
+A day trained outside the running program (`lib/program-status.ts` `offProgram`) gets a subtle
+striped cell and a key entry in the calendar. That is the only On/Off program mark: the pill on
+Home, Plan and Coaching was tried and taken out the same day (owner, 2026-12-18).
 
 `memberRange` builds a client's calendar from `S.coachLog` and their weekdays; Coaching shows it
 read-only on the person's page.
@@ -83,6 +87,52 @@ read-only on the person's page.
   a page of its own, remembered in `gym_plan_view`), Library (Sort my plan banner, search, Type /
   Equipment / Time / Focus filters, folders with short names, clients folded into Clients).
 - Home: your own loop or program shows the week strip and one "Next: … · Tue" line (a coach's
-  week keeps its progress row); today's versions as chips; with no program, recent workouts and
-  Pick for me.
-- Pick for me is a placeholder (`setPickForMe(fn)` wires a picker; `lib/pick-*` is another lane).
+  week keeps its progress row); the Today card is the day's workout, Start, and "Choose a
+  different workout" (no inline rows, no "Find a routine": search is in the sheet); with no
+  program, recent workouts and Pick for me.
+
+## Choose a workout (`components/PlanSheets.jsx` ChooseSheet, `components/WayPicker.jsx`)
+
+One sheet, opened by Home's "Choose a different workout" and the calendar day's button of the same
+name (`swapSheet(iso, item)`, `chooseWorkoutSheet(iso)`):
+
+1. **Quick change**, for a program's step: How? (Sets · Supersets · Circuits with AMRAP · EMOM ·
+   Timed · Free reign), With? (No equipment, with an "I have a pull-up bar" toggle · Vitruvian
+   only · My presets, the step's own versions by label, the plain one shown as Gym) and Duration
+   (15 to 60 min, the day's own length lit). The words are in one object, `WAY_WORDS`.
+2. **Something else entirely**: Pick for me, Start an open session (today), and the library
+   (search and filters, your own routines only).
+
+`lib/version-picker.ts` (pure) reads each saved version as a How (`kindOf`, from its blocks or a
+built one's `continuity`) and a With (`withOf`), and resolves a choice to a saved version or a
+build request. How and With (and the bar) are remembered on the program (`how`), so per person;
+Duration never is.
+
+- A saved version that fits runs **for that day only**: `versionForToday` records what to go back
+  to in the program's `restore`, and `settleProgram` (Home, on open) puts it back once the day is
+  over and the step was not trained. "Use this from now on" drops the restore (`keepVersion`).
+- No saved version fits (the chip wears a sparkle): a tap builds a **preview in memory**
+  (`components/pick-run.js` `buildPreview` → `lib/pick-apply.ts` `buildForStep` →
+  `lib/pick-for-me.ts` `buildVariant`), shown as its line and its exercises. Nothing is saved;
+  another chip replaces it. **Start** (or "Use this from now on") saves it (`saveBuilt` →
+  `runBuilt`): a routine marked `built: { on }` with the engine's `continuity`, added to the step
+  as a version labelled "Supersets · 30 min", and run for the day (kept: `built.kept`).
+  `dropUnusedBuilt` (Home, on open) removes a started day's build that was neither kept nor
+  trained, once the day is over. A build you only looked at never reaches the library.
+- The build starts from the step's base (its Studio version, else the plain one), reads your kit
+  from the step's saved versions (the engine's `defaultKit`), passes `group` when the day's routine
+  is a class (`isGroupWorkout`: one machine station a circuit, applied when the format is kept)
+  and `kit: ['pullupBar']` with the toggle on.
+- Free reign builds nothing: an open session, and on the Vitruvian build where the machine can run
+  "Open the Vitruvian trainer" (Quick is one tap there; the handoff carries only a routine).
+
+## Pick for me (`components/pick-run.js`)
+
+`setPickForMe(fn)` can replace it; by default `runPickForMe(opts)`:
+
+- with a choice (`{ iso, programId, step, how, with, minutes, bar }`): builds it and saves it for
+  the day;
+- with nothing said (`{ iso, close, stepId? }`: the day sheet, the sheet above, Home's recent
+  card): the running program's step on that day (else the next), its last choice and its own
+  length; a saved version that fits runs, else one is built and saved; its preview then opens with
+  Start. Without a running program, a line says to start one.

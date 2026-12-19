@@ -6677,4 +6677,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "Ehhez nem sikerült semmit összeállítani. A nap marad, ahogy volt.",
   "Start a program and Pick for me builds its days.": "Indíts egy programot, és a „Válassz helyettem” összeállítja a napjait.",
   "Open the Vitruvian trainer": "Vitruvian edző megnyitása",
+  "I have a pull-up bar": "Van húzódzkodó rudam",
+  "Plan it": "Betervezés",
 }

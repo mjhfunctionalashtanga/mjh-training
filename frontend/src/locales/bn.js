@@ -6753,4 +6753,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "এর জন্য কিছু তৈরি করা গেল না। দিনটি আগের মতোই থাকছে।",
   "Start a program and Pick for me builds its days.": "একটি প্রোগ্রাম শুরু করুন, «আমার জন্য বেছে দিন» তার দিনগুলো তৈরি করবে।",
   "Open the Vitruvian trainer": "Vitruvian ট্রেনার খুলুন",
+  "I have a pull-up bar": "আমার একটি পুল-আপ বার আছে",
+  "Plan it": "পরিকল্পনা করুন",
 }

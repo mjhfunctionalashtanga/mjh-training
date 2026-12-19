@@ -6729,4 +6729,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "تعذّر إعداد شيء لذلك. يبقى اليوم كما كان.",
   "Start a program and Pick for me builds its days.": "ابدأ برنامجًا وسيُعدّ «اختر لي» أيامه.",
   "Open the Vitruvian trainer": "افتح مدرب Vitruvian",
+  "I have a pull-up bar": "لديّ عقلة",
+  "Plan it": "خطّط له",
 }

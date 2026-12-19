@@ -8,7 +8,13 @@ the right workout for where they are in their program. When no saved version of 
 the owner's call: **build one**, swapping exercises and keeping continuity (same focus, same place
 in the program).
 
-This round is the engine only: pure helpers with tests, no UI, no storage.
+This round is the engine only: pure helpers with tests, no UI, no storage. The UI that drives it
+(the Choose a workout sheet's Quick change rows, Pick for me, previews saved only on Start) is in
+[plan-programs.md](plan-programs.md) ("Choose a workout");
+it calls `buildVariant` through `lib/pick-apply.ts` with `how`, `with`, `minutes`, `saved` (the
+step's own versions, built ones left out), `group` (`isGroupWorkout` of the step's base) and
+`kit` (['pullupBar'] from "I have a pull-up bar"), and keeps the link by saving a started build
+as a routine with its `continuity`.
 
 | Piece | File |
 |---|---|

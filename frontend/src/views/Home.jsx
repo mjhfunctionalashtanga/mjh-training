@@ -41,7 +41,7 @@ import { ChallengesCard } from '../components/Challenges.jsx'
 import { useKeptVitruvian } from '../lib/vitruvian-kept.js'
 import { isOn } from '../lib/modules.js'
 import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
-import { CoachHome, ModeSwitch, useAppMode, openBrowse, openSessionPreview } from '../components/CoachHome.jsx'
+import { CoachHome, ModeSwitch, useAppMode, openSessionPreview } from '../components/CoachHome.jsx'
 import { calendarRange, addDays } from '../lib/plan-calendar.ts'
 import { runningProgram, stepOf } from '../lib/step-programs.ts'
 import { usePlanLabel, pickForMe, planDaySheet, chooseWorkoutSheet } from '../components/PlanSheets.jsx'
@@ -294,12 +294,7 @@ export default function Home() {
           {t('Choose a different workout')}
         </Button>
       </div>}
-      {/* Your own routines, searchable and sorted (MJH Training fork): no client names, no class shelves. */}
-      {!S.active && S.routines.length > 0 && <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <Button size="sm" variant="ghost" className="dim" icon="magnifier" onClick={() => openBrowse('training', vitruvianHere())} data-find-routine>
-          {t('Find a routine')}
-        </Button>
-      </div>}
+      {/* Search lives in Choose a workout → Something else entirely (owner 2026-12-18). */}
       <SeasonDeco spot="home-hero" />
     </div>
 

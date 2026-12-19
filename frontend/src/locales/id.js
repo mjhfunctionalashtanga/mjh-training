@@ -6639,4 +6639,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "Tidak ada yang bisa dibuat untuk itu. Harinya tetap seperti semula.",
   "Start a program and Pick for me builds its days.": "Mulai program dan Pilihkan untukku akan menyusun harinya.",
   "Open the Vitruvian trainer": "Buka pelatih Vitruvian",
+  "I have a pull-up bar": "Saya punya palang pull-up",
+  "Plan it": "Rencanakan",
 };

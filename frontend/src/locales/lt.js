@@ -6670,4 +6670,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "Tam nepavyko nieko sukurti. Diena lieka tokia, kokia buvo.",
   "Start a program and Pick for me builds its days.": "Pradėkite programą, ir „Parinkti už mane“ sukurs jos dienas.",
   "Open the Vitruvian trainer": "Atidaryti Vitruvian trenerį",
+  "I have a pull-up bar": "Turiu prisitraukimų skersinį",
+  "Plan it": "Suplanuoti",
 }

@@ -6678,4 +6678,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "Для этого ничего не удалось собрать. День остаётся как был.",
   "Start a program and Pick for me builds its days.": "Начните программу, и «Выбрать за меня» соберёт её дни.",
   "Open the Vitruvian trainer": "Открыть тренажёр Vitruvian",
+  "I have a pull-up bar": "У меня есть турник",
+  "Plan it": "Запланировать",
 }

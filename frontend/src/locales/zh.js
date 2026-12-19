@@ -6674,4 +6674,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "没能为此定制。这一天保持不变。",
   "Start a program and Pick for me builds its days.": "开始一个计划，帮我选就会生成它的每一天。",
   "Open the Vitruvian trainer": "打开 Vitruvian 训练器",
+  "I have a pull-up bar": "我有引体向上杆",
+  "Plan it": "安排上",
 }

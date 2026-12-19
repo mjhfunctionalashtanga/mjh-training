@@ -17,6 +17,7 @@ vi.mock('../sheets.jsx', () => ({
   dayAssignSheet: vi.fn(), starterPlanSheet: vi.fn(), confirmSheet: vi.fn(), menuSheet: vi.fn(), workoutDetailSheet: vi.fn(), dayOverrideSheet: vi.fn(),
   planHasRoutines: () => true, exportPlanFile: vi.fn(), printWholePlan: vi.fn(), importPlanFile: vi.fn(), startFlow: vi.fn(),
 }))
+vi.mock('./StartSheets.jsx', () => ({ startOrPreview: vi.fn(), previewSheet: vi.fn(), startPickerSheet: vi.fn() }))
 
 const today = todayISO()
 const slot = id => ({ id, sets: 3, reps: 8 })
@@ -69,33 +70,55 @@ describe('the way picker', () => {
     expect(runningProgram(useStore.getState().S).program.restore).toBeUndefined()
   })
 
-  it('Circuits opens AMRAP, EMOM and Timed; one with none saved is marked, and built for the day', () => {
+  it('Circuits opens AMRAP, EMOM and Timed; one with none saved is built as a preview, saved only on Start', async () => {
+    const { startOrPreview } = await import('./StartSheets.jsx')
     render()
     act(() => way('circuit').click())
     expect(way('amrap').getAttribute('aria-pressed')).toBe('true')
     expect(queueOf(useStore.getState().S).ids[0]).toBe('c1')
     expect(way('emom').classList.contains('built')).toBe(true)
+    const before = useStore.getState().S.routines.length
     act(() => way('emom').click())
-    const S = useStore.getState().S
+    act(() => way('timed').click())
+    act(() => way('emom').click())
+    // Looked at three times, saved never: the library and the step are as they were.
+    let S = useStore.getState().S
+    expect(S.routines.length).toBe(before)
+    expect(queueOf(S).ids[0]).toBe('c1')
+    expect(host.querySelectorAll('[data-way-preview] li').length).toBeGreaterThan(0)
+    act(() => host.querySelector('[data-way-start]').click())
+    S = useStore.getState().S
+    expect(S.routines.length).toBe(before + 1)
     const id = queueOf(S).ids[0]
     expect(id).toMatch(/^pick-/)
     const rt = S.routines.find(r => r.id === id)
     expect(rt.built).toEqual({ on: today })
     expect(rt.continuity).toMatchObject({ how: 'emom', with: 'presets', step: 'a', programId: 'pg' })
-    expect(host.querySelector('[data-way-built]')).toBeNull()
-    // Kept from now on, it stays.
-    act(() => root.render(<WayPicker programId="pg" step={runningProgram(S).program.steps[0]} current={id} />))
-    act(() => host.querySelector('[data-way-keep]').click())
-    expect(useStore.getState().S.routines.find(r => r.id === id).built.kept).toBe(true)
+    expect(startOrPreview).toHaveBeenCalledWith([id], { preview: false })
   })
 
-  it('Supersets with No equipment builds a body-weight superset day', () => {
+  it('Use this from now on saves a preview kept', () => {
     render()
-    act(() => way('none').click())
     act(() => way('superset').click())
+    act(() => way('min-60').click())
+    act(() => host.querySelector('[data-way-keep]').click())
     const S = useStore.getState().S
     const rt = S.routines.find(r => r.id === queueOf(S).ids[0])
-    expect(rt.continuity).toMatchObject({ how: 'superset', with: 'none', equipment: ['bodyweight'] })
+    expect(rt.built.kept).toBe(true)
+    expect(runningProgram(S).program.restore).toBeUndefined()
+  })
+
+  it('Supersets with No equipment previews a body-weight superset day; the bar is a remembered toggle', () => {
+    render()
+    act(() => way('none').click())
+    expect(host.querySelector('[data-way-bar]')).not.toBeNull()
+    act(() => host.querySelector('[data-way-bar] input').click())
+    expect(runningProgram(useStore.getState().S).program.how).toMatchObject({ with: 'none', bar: true })
+    act(() => way('superset').click())
+    act(() => host.querySelector('[data-way-start]').click())
+    const S = useStore.getState().S
+    const rt = S.routines.find(r => r.id === queueOf(S).ids[0])
+    expect(rt.continuity).toMatchObject({ how: 'superset', with: 'none', kit: ['pullupBar'] })
   })
 
   it('Free reign greys With and offers an open session', () => {
@@ -132,15 +155,14 @@ describe('Pick for me, wired', () => {
     const { pickForMe, pickerWired } = await import('./PlanSheets.jsx')
     expect(pickerWired()).toBe(true)
     useStore.getState().update(s => { rememberChoice(s, 'pg', { how: 'circuit', circuit: 'emom', with: 'none' }) })
-    const open = vi.spyOn(useUI.getState(), 'openSheet')
+    const { previewSheet } = await import('./StartSheets.jsx')
     let id
     act(() => { id = pickForMe({ iso: today }) })
     const S = useStore.getState().S
     expect(id).toMatch(/^pick-/)
     expect(queueOf(S).ids[0]).toBe(id)
     expect(S.routines.find(r => r.id === id).continuity).toMatchObject({ how: 'emom', with: 'none' })
-    expect(open).toHaveBeenCalled()
-    open.mockRestore()
+    expect(previewSheet).toHaveBeenCalledWith([id])
   })
   it('with a saved version that fits, runs that one', async () => {
     const { pickForMe } = await import('./PlanSheets.jsx')

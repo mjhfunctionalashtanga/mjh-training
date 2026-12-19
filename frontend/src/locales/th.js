@@ -6685,4 +6685,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "สร้างอะไรให้ไม่ได้ วันนี้คงเดิม",
   "Start a program and Pick for me builds its days.": "เริ่มโปรแกรมแล้ว เลือกให้ฉัน จะสร้างวันของโปรแกรมให้",
   "Open the Vitruvian trainer": "เปิดเทรนเนอร์ Vitruvian",
+  "I have a pull-up bar": "ฉันมีบาร์โหน",
+  "Plan it": "วางแผน",
 }

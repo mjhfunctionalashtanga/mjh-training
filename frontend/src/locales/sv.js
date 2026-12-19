@@ -6721,4 +6721,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "Inget kunde byggas för det. Dagen blir som den var.",
   "Start a program and Pick for me builds its days.": "Starta ett program så bygger Välj åt mig dess dagar.",
   "Open the Vitruvian trainer": "Öppna Vitruvian-tränaren",
+  "I have a pull-up bar": "Jag har en chinsstång",
+  "Plan it": "Planera in",
 }

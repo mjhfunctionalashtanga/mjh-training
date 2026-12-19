@@ -5083,6 +5083,8 @@ export const PT_BR_OVERRIDES = {
   "Nothing could be built for that. The day stays as it was.": "Não deu para montar nada assim. O dia continua como estava.",
   "Start a program and Pick for me builds its days.": "Comece um programa e \"Escolha por mim\" monta os dias dele.",
   "Open the Vitruvian trainer": "Abrir o treinador Vitruvian",
+  "I have a pull-up bar": "Tenho uma barra fixa",
+  "Plan it": "Planejar",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

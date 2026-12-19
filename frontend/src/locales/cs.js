@@ -6640,4 +6640,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "Pro to se nic nepodařilo sestavit. Den zůstává, jak byl.",
   "Start a program and Pick for me builds its days.": "Spusťte program a Vyber za mě sestaví jeho dny.",
   "Open the Vitruvian trainer": "Otevřít trenažér Vitruvian",
+  "I have a pull-up bar": "Mám hrazdu",
+  "Plan it": "Naplánovat",
 }

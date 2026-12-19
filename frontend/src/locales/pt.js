@@ -6674,4 +6674,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "Não foi possível criar nada para isso. O dia fica como estava.",
   "Start a program and Pick for me builds its days.": "Comece um programa e «Escolhe por mim» cria os dias dele.",
   "Open the Vitruvian trainer": "Abrir o treinador Vitruvian",
+  "I have a pull-up bar": "Tenho uma barra de elevações",
+  "Plan it": "Planear",
 }

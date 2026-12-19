@@ -6640,4 +6640,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "چیزی برای آن ساخته نشد. روز همان‌طور که بود می‌ماند.",
   "Start a program and Pick for me builds its days.": "یک برنامه شروع کنید تا «برایم انتخاب کن» روزهایش را بسازد.",
   "Open the Vitruvian trainer": "باز کردن مربی Vitruvian",
+  "I have a pull-up bar": "بارفیکس دارم",
+  "Plan it": "برنامه‌ریزی کن",
 }

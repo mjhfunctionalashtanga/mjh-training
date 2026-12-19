@@ -6674,4 +6674,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "Bunun için bir şey hazırlanamadı. Gün olduğu gibi kalıyor.",
   "Start a program and Pick for me builds its days.": "Bir program başlat, Benim için seç günlerini hazırlasın.",
   "Open the Vitruvian trainer": "Vitruvian antrenörünü aç",
+  "I have a pull-up bar": "Barfiks barım var",
+  "Plan it": "Planla",
 }

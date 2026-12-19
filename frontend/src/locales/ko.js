@@ -6674,4 +6674,6 @@ export default {
   "Nothing could be built for that. The day stays as it was.": "그에 맞는 운동을 만들 수 없었어요. 이날은 그대로예요.",
   "Start a program and Pick for me builds its days.": "프로그램을 시작하면 알아서 고르기가 그날들을 만들어요.",
   "Open the Vitruvian trainer": "Vitruvian 트레이너 열기",
+  "I have a pull-up bar": "턱걸이 바가 있어요",
+  "Plan it": "계획하기",
 }
