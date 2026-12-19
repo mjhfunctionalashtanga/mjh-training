@@ -6641,6 +6641,12 @@ export default {
   "Plan it": "Lên lịch",
   // --- MJH Training: build a plan ---
   "Build a plan": "Lập kế hoạch",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Chương trình",
+  "Routines run over a few weeks": "Các lịch tập kéo dài vài tuần",
+  "One day’s session, made of one or more routines": "Buổi tập của một ngày, gồm một hoặc nhiều lịch tập",
+  "A set of exercises you can reuse and mix": "Một nhóm bài tập bạn có thể dùng lại và kết hợp",
+  "What the words mean": "Ý nghĩa của các từ",
   "Days": "Ngày",
   "Days a week": "Số ngày mỗi tuần",
   "Days from your library, a spread of focus": "Các ngày từ thư viện của bạn, trọng tâm đa dạng",

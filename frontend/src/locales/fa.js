@@ -6641,6 +6641,12 @@ export default {
   "Plan it": "برنامه‌ریزی کن",
   // --- MJH Training: build a plan ---
   "Build a plan": "ساختن برنامه",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "دوره تمرینی",
+  "Routines run over a few weeks": "روتین‌هایی که چند هفته اجرا می‌شوند",
+  "One day’s session, made of one or more routines": "جلسه یک روز، از یک یا چند روتین",
+  "A set of exercises you can reuse and mix": "مجموعه‌ای از حرکات که می‌توانید دوباره استفاده و ترکیب کنید",
+  "What the words mean": "معنی واژه‌ها",
   "Days": "روزها",
   "Days a week": "روز در هفته",
   "Days from your library, a spread of focus": "روزهایی از کتابخانهٔ شما، با تمرکزهای گوناگون",

@@ -6641,6 +6641,12 @@ export default {
   "Plan it": "Naplánovat",
   // --- MJH Training: build a plan ---
   "Build a plan": "Sestavit plán",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Program",
+  "Routines run over a few weeks": "Sestavy na několik týdnů",
+  "One day’s session, made of one or more routines": "Trénink na jeden den z jedné nebo více sestav",
+  "A set of exercises you can reuse and mix": "Sada cviků, kterou můžete znovu použít a kombinovat",
+  "What the words mean": "Co slova znamenají",
   "Days": "Dny",
   "Days a week": "Dní v týdnu",
   "Days from your library, a spread of focus": "Dny z vaší knihovny, s různým zaměřením",

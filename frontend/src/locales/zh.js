@@ -6675,6 +6675,12 @@ export default {
   "Plan it": "安排上",
   // --- MJH Training: build a plan ---
   "Build a plan": "制定计划",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "训练周期",
+  "Routines run over a few weeks": "持续数周的训练计划",
+  "One day’s session, made of one or more routines": "一天的训练，由一个或多个训练计划组成",
+  "A set of exercises you can reuse and mix": "可重复使用、自由搭配的一组动作",
+  "What the words mean": "名词说明",
   "Days": "天数",
   "Days a week": "每周天数",
   "Days from your library, a spread of focus": "从你的资料库挑选，重点各不相同",

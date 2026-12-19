@@ -6675,6 +6675,12 @@ export default {
   "Plan it": "계획하기",
   // --- MJH Training: build a plan ---
   "Build a plan": "플랜 만들기",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "프로그램",
+  "Routines run over a few weeks": "몇 주 동안 이어지는 루틴",
+  "One day’s session, made of one or more routines": "하루 운동, 루틴 하나 이상으로 구성",
+  "A set of exercises you can reuse and mix": "다시 쓰고 조합할 수 있는 운동 세트",
+  "What the words mean": "용어 설명",
   "Days": "요일",
   "Days a week": "주당 일수",
   "Days from your library, a spread of focus": "라이브러리에서 고른 날들, 다양한 포커스",

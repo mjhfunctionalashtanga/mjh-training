@@ -6722,6 +6722,12 @@ export default {
   "Plan it": "Planera in",
   // --- MJH Training: build a plan ---
   "Build a plan": "Bygg en plan",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Program",
+  "Routines run over a few weeks": "Rutiner under några veckor",
+  "One day’s session, made of one or more routines": "En dags pass, av en eller flera rutiner",
+  "A set of exercises you can reuse and mix": "En uppsättning övningar du kan återanvända och kombinera",
+  "What the words mean": "Vad orden betyder",
   "Days": "Dagar",
   "Days a week": "Dagar i veckan",
   "Days from your library, a spread of focus": "Dagar från ditt bibliotek, med varierat fokus",

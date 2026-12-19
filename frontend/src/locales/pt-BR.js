@@ -5084,6 +5084,12 @@ export const PT_BR_OVERRIDES = {
   "Plan it": "Planejar",
   // --- MJH Training: build a plan ---
   "Build a plan": "Montar um plano",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Programa",
+  "Routines run over a few weeks": "Rotinas ao longo de algumas semanas",
+  "One day’s session, made of one or more routines": "A sessão de um dia, feita de uma ou mais rotinas",
+  "A set of exercises you can reuse and mix": "Um conjunto de exercícios para reutilizar e combinar",
+  "What the words mean": "O que as palavras significam",
   "Days": "Dias",
   "Days a week": "Dias por semana",
   "Days from your library, a spread of focus": "Dias da sua biblioteca, com focos variados",

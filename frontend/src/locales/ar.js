@@ -6730,6 +6730,12 @@ export default {
   "Plan it": "خطّط له",
   // --- MJH Training: build a plan ---
   "Build a plan": "أنشئ خطة",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "برنامج",
+  "Routines run over a few weeks": "روتينات تمتد على بضعة أسابيع",
+  "One day’s session, made of one or more routines": "جلسة يوم واحد، من روتين واحد أو أكثر",
+  "A set of exercises you can reuse and mix": "مجموعة تمارين يمكنك إعادة استخدامها والمزج بينها",
+  "What the words mean": "معنى الكلمات",
   "Days": "الأيام",
   "Days a week": "أيام في الأسبوع",
   "Days from your library, a spread of focus": "أيام من مكتبتك، بتركيز متنوع",

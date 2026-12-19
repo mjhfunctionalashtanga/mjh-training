@@ -6640,6 +6640,12 @@ export default {
   "Plan it": "Rencanakan",
   // --- MJH Training: build a plan ---
   "Build a plan": "Buat rencana",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Program",
+  "Routines run over a few weeks": "Rutinitas yang dijalankan selama beberapa minggu",
+  "One day’s session, made of one or more routines": "Latihan satu hari, terdiri dari satu rutinitas atau lebih",
+  "A set of exercises you can reuse and mix": "Kumpulan gerakan yang bisa kamu pakai ulang dan padukan",
+  "What the words mean": "Arti kata-katanya",
   "Days": "Hari",
   "Days a week": "Hari per minggu",
   "Days from your library, a spread of focus": "Hari dari pustakamu, dengan fokus beragam",

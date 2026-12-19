@@ -37,9 +37,9 @@ import { isFavRoutine } from '../lib/routine-favs.js'
 import { routineFromWorkoutSheet } from '../components/RoutineFromWorkout.jsx'
 import { routineSources } from '../lib/session-routines.js'
 import TrainingCalendar from '../components/TrainingCalendar.jsx'
-import { BuildPlanCard } from '../components/BuildPlanSheet.jsx'
+import { buildPlanSheet } from '../components/BuildPlanSheet.jsx'
 import { runningProgram } from '../lib/step-programs.ts'
-import { MyProgram, planDaySheet, reviewSheet, usePlanLabel, versionName } from '../components/PlanSheets.jsx'
+import { MyProgram, planDaySheet, reviewSheet, usePlanLabel, versionName, chooseWorkoutSheet } from '../components/PlanSheets.jsx'
 import { calendarRange, addDays } from '../lib/plan-calendar.ts'
 import { proposePrograms, isEmptyProposal } from '../lib/program-proposal.ts'
 import { typeOf, equipmentOf, peopleOf, shortName, TYPES, EQUIPMENT } from '../lib/routine-meta.ts'
@@ -160,6 +160,7 @@ export default function Plan() {
   const coachMode = useStore(s => s.coachLocal?.mode)
   const user = useStore(s => s.user)
   const fileRef = useRef(null)
+  const libRef = useRef(null)
   const [view, setViewState] = useState(readView)
   const setView = v => {
     setViewState(v)
@@ -228,7 +229,7 @@ export default function Plan() {
     {progChip && <button type="button" className="prog-strip" onClick={() => nav('/plan/programmes')}>
       <Icon name="calendar" /><span className="grow">{S.programmes?.[S.programme?.id]?.name || t('Programme')}</span><span className="tag acc">{progChip}</span>
     </button>}
-    {!run && <BuildPlanCard />}
+    <PlanWords run={run} nav={nav} toLibrary={() => libRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })} />
     <TrainingCalendar rangeOf={(from, to) => calendarRange(S, from, to, today)} label={label} ws={weekStartOf(S)} today={today} onOpenDay={planDaySheet} />
     {coming.length > 0 && <>
       <h4 className="sec">{t('Coming up')}</h4>
@@ -245,8 +246,29 @@ export default function Plan() {
       <Row icon="repeat" iconTint="var(--orange)" title={t('How you train')} subtitle={mode === 'rotation' ? t('A loop of {0}', sequenceOf(S).length || rotationIds(S).length) : t('Fixed week')}
         accessory="chevron" onClick={() => setView('schedule')} />
     </Section>
-    <div className="plan-sec2"><h2>{t('Library')}</h2><span className="small dim">{S.routines.length}</span></div>
+    <div className="plan-sec2" ref={libRef} data-plan-library><h2>{t('Library')}</h2><span className="small dim">{S.routines.length}</span></div>
     <Library S={S} update={update} nav={nav} />
+  </div>
+}
+
+/* ============================== The three words ============================== */
+
+// Plan's top (owner 2026-12-19, "explain it right at the top"): the app's three words, biggest to
+// smallest, each with what it means and a tap to where it lives. Program: Build a plan, or the
+// program running. Workout: the Choose a workout sheet for today. Routine: the library below.
+// It stands in for the old "No plan yet / Build a plan" card, so Build a plan opens from Program.
+function PlanWords({ run, nav, toLibrary }) {
+  const tile = (key, icon, title, meaning, onClick, extra, attrs) => <button type="button" className="tile tappable plan-word" data-plan-word={key} onClick={onClick} {...attrs}>
+    <span className="plan-word-t"><Icon name={icon} />{title}</span>
+    <span className="plan-word-s">{meaning}</span>
+    {extra && <span className="plan-word-x">{extra}</span>}
+  </button>
+  return <div className="plan-words" role="group" aria-label={t('What the words mean')} data-plan-words>
+    {tile('program', 'calendar', t('Program'), t('Routines run over a few weeks'),
+      run ? () => nav('/plan/programmes') : buildPlanSheet, run ? run.program.name : t('Build a plan'),
+      run ? { 'data-plan-running': '' } : { 'data-build-plan-open': '' })}
+    {tile('workout', 'play', t('Workout'), t('One day’s session, made of one or more routines'), () => chooseWorkoutSheet())}
+    {tile('routine', 'dumbbell', t('Routine'), t('A set of exercises you can reuse and mix'), toLibrary)}
   </div>
 }
 

@@ -6671,6 +6671,12 @@ export default {
   "Plan it": "Suplanuoti",
   // --- MJH Training: build a plan ---
   "Build a plan": "Sudaryti planą",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Treniruočių planas",
+  "Routines run over a few weeks": "Programos kelioms savaitėms",
+  "One day’s session, made of one or more routines": "Vienos dienos treniruotė iš vienos ar kelių programų",
+  "A set of exercises you can reuse and mix": "Pratimų rinkinys, kurį gali naudoti vėl ir derinti",
+  "What the words mean": "Ką reiškia žodžiai",
   "Days": "Dienos",
   "Days a week": "Dienų per savaitę",
   "Days from your library, a spread of focus": "Dienos iš jūsų bibliotekos, su įvairiu fokusu",

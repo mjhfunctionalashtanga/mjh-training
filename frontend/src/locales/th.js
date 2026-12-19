@@ -6686,6 +6686,12 @@ export default {
   "Plan it": "วางแผน",
   // --- MJH Training: build a plan ---
   "Build a plan": "สร้างแผน",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "โปรแกรม",
+  "Routines run over a few weeks": "รูทีนที่ทำต่อเนื่องหลายสัปดาห์",
+  "One day’s session, made of one or more routines": "การฝึกของหนึ่งวัน ประกอบด้วยรูทีนอย่างน้อยหนึ่งชุด",
+  "A set of exercises you can reuse and mix": "ชุดท่าฝึกที่ใช้ซ้ำและผสมกันได้",
+  "What the words mean": "ความหมายของคำ",
   "Days": "วัน",
   "Days a week": "วันต่อสัปดาห์",
   "Days from your library, a spread of focus": "วันจากคลังของคุณ เน้นหลากหลาย",

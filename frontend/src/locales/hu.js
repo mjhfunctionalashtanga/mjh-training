@@ -6678,6 +6678,12 @@ export default {
   "Plan it": "Betervezés",
   // --- MJH Training: build a plan ---
   "Build a plan": "Terv összeállítása",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Program",
+  "Routines run over a few weeks": "Rutinok néhány hétre",
+  "One day’s session, made of one or more routines": "Egy nap edzése, egy vagy több rutinból",
+  "A set of exercises you can reuse and mix": "Gyakorlatok sora, amit újra használhatsz és kombinálhatsz",
+  "What the words mean": "Mit jelentenek a szavak",
   "Days": "Napok",
   "Days a week": "Nap hetente",
   "Days from your library, a spread of focus": "Napok a könyvtáradból, változó fókusszal",

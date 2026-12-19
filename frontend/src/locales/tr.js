@@ -6675,6 +6675,12 @@ export default {
   "Plan it": "Planla",
   // --- MJH Training: build a plan ---
   "Build a plan": "Plan oluştur",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Program",
+  "Routines run over a few weeks": "Birkaç haftaya yayılan rutinler",
+  "One day’s session, made of one or more routines": "Bir günün antrenmanı, bir ya da daha fazla rutinden oluşur",
+  "A set of exercises you can reuse and mix": "Yeniden kullanıp karıştırabileceğin bir egzersiz seti",
+  "What the words mean": "Kelimelerin anlamı",
   "Days": "Günler",
   "Days a week": "Haftada kaç gün",
   "Days from your library, a spread of focus": "Kütüphanenden günler, farklı odaklarla",

@@ -6672,6 +6672,12 @@ export default {
   "Plan it": "Запланувати",
   // --- MJH Training: build a plan ---
   "Build a plan": "Скласти план",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Цикл",
+  "Routines run over a few weeks": "Програми на кілька тижнів",
+  "One day’s session, made of one or more routines": "Тренування на один день з однієї чи кількох програм",
+  "A set of exercises you can reuse and mix": "Набір вправ, який можна використовувати знову й поєднувати",
+  "What the words mean": "Що означають ці слова",
   "Days": "Дні",
   "Days a week": "Днів на тиждень",
   "Days from your library, a spread of focus": "Дні з вашої бібліотеки, з різним акцентом",

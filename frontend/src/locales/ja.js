@@ -6607,6 +6607,12 @@ export default {
   "Plan it": "予定に入れる",
   // --- MJH Training: build a plan ---
   "Build a plan": "プランを作る",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "プログラム",
+  "Routines run over a few weeks": "数週間かけて行うルーティン",
+  "One day’s session, made of one or more routines": "1日分のトレーニング。1つ以上のルーティンでできています",
+  "A set of exercises you can reuse and mix": "繰り返し使えて組み合わせられる種目のセット",
+  "What the words mean": "用語の意味",
   "Days": "日",
   "Days a week": "週の日数",
   "Days from your library, a spread of focus": "ライブラリから、フォーカスを散らして",

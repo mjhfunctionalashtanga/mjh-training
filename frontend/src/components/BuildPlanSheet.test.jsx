@@ -35,8 +35,9 @@ const $ = s => host.querySelector(s)
 describe('Build a plan', () => {
   it('sits at Plan\'s top with no program, and goes away once one runs', () => {
     act(() => root.render(<Host />))
-    expect($('[data-build-plan-card]')).not.toBeNull()
-    expect($('[data-build-plan-card]').compareDocumentPosition($('.tcal, [data-cal-day]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Plan's Program tile (owner 2026-12-19) is the way in now, above the calendar.
+    expect($('[data-plan-word="program"][data-build-plan-open]')).not.toBeNull()
+    expect($('[data-build-plan-open]').compareDocumentPosition($('.tcal, [data-cal-day]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('three steps: my routines, the days, how I train; Start plan starts it and Undo takes it back', () => {
@@ -61,7 +62,8 @@ describe('Build a plan', () => {
     expect(run.program.trainDays).toEqual([1, 4])
     expect(run.program.how).toEqual({ how: 'superset', with: 'presets' })
     expect(run.program.minutes).toBe(30)
-    expect($('[data-build-plan-card]')).toBeNull()
+    expect($('[data-build-plan-open]')).toBeNull()
+    expect($('[data-plan-word="program"][data-plan-running]')).not.toBeNull()
     const [, opts] = toast.mock.calls.at(-1)
     act(() => opts.onAction())
     expect(runningProgram(useStore.getState().S)).toBeNull()

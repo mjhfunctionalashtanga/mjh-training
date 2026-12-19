@@ -6695,6 +6695,12 @@ export default {
   "Plan it": "Einplanen",
   // --- MJH Training: build a plan ---
   "Build a plan": "Plan erstellen",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Programm",
+  "Routines run over a few weeks": "Routinen über ein paar Wochen",
+  "One day’s session, made of one or more routines": "Das Training eines Tages, aus einer oder mehreren Routinen",
+  "A set of exercises you can reuse and mix": "Eine Reihe Übungen, die du wiederverwenden und kombinieren kannst",
+  "What the words mean": "Was die Wörter bedeuten",
   "Days": "Tage",
   "Days a week": "Tage pro Woche",
   "Days from your library, a spread of focus": "Tage aus deiner Bibliothek, mit wechselndem Fokus",

@@ -6615,6 +6615,12 @@ export default {
   "Plan it": "Planlæg den",
   // --- MJH Training: build a plan ---
   "Build a plan": "Lav en plan",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "Program",
+  "Routines run over a few weeks": "Rutiner over et par uger",
+  "One day’s session, made of one or more routines": "En dags træning, lavet af en eller flere rutiner",
+  "A set of exercises you can reuse and mix": "Et sæt øvelser, du kan genbruge og kombinere",
+  "What the words mean": "Hvad ordene betyder",
   "Days": "Dage",
   "Days a week": "Dage om ugen",
   "Days from your library, a spread of focus": "Dage fra dit bibliotek, med varieret fokus",

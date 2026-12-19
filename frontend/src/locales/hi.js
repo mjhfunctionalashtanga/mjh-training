@@ -6675,6 +6675,12 @@ export default {
   "Plan it": "योजना बनाएँ",
   // --- MJH Training: build a plan ---
   "Build a plan": "प्लान बनाएँ",
+  // --- Plan: the three words at the top (Program, Workout, Routine) ---
+  "Program": "प्रोग्राम",
+  "Routines run over a few weeks": "कुछ हफ़्तों तक चलने वाले रूटीन",
+  "One day’s session, made of one or more routines": "एक दिन का सेशन, एक या ज़्यादा रूटीन से बना",
+  "A set of exercises you can reuse and mix": "एक्सरसाइज़ का सेट, जिसे आप दोबारा इस्तेमाल करके मिला सकते हैं",
+  "What the words mean": "शब्दों का मतलब",
   "Days": "दिन",
   "Days a week": "हफ़्ते में दिन",
   "Days from your library, a spread of focus": "आपकी लाइब्रेरी से दिन, अलग-अलग फ़ोकस के साथ",
