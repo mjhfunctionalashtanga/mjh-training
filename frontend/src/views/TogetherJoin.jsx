@@ -97,7 +97,7 @@ export default function TogetherJoin({ canTrain = false, defaultWhere = null }) 
       {/* In the studio they lift on the host's machine: this phone needs no trainer. */}
       {!studio && (canTrain
         ? <Button variant="primary" onClick={() => nav('/vitruvian')} data-open-trainer>{t('Open the trainer')}</Button>
-        : <p className="sub" data-no-trainer>{t('This phone cannot run the Vitruvian trainer. Ask {0} to switch on the Vitruvian for your account, and use the MJH Training app.', preview.host)}</p>)}
+        : <p className="sub" data-no-trainer>{t('This phone cannot run the Vitruvian trainer. Ask {0} to switch on the Vitruvian for your account, and use the InTrain app.', preview.host)}</p>)}
       <Button onClick={() => nav('/home')}>{t('Done')}</Button>
     </>}
   </div>

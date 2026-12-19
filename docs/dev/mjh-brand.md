@@ -1,28 +1,31 @@
-# MJH Training brand layer
+# InTrain brand layer (formerly MJH Training)
 
-The `mjh` branch is openGym with a light rebrand: clients see "MJH Training", Michael's elephant
-icon and his orange (#e47b02). Everything else stays upstream's, so the weekly upstream merge stays
+The `mjh` branch is openGym with a light rebrand: people see "InTrain" (renamed from "MJH Training"
+on 2026-12-19; website intrain.cc, web app app.intrain.cc, training.mjh.yoga keeps working), the
+elephant icon and the orange (#e47b02). InTrain is free and open source (AGPL v3), for anyone: on
+the device with no account, signed in to the owner's server, or connected to their own server. Everything else stays upstream's, so the weekly upstream merge stays
 small. This file lists every file the rebrand touches. If an upstream merge conflicts in one of
 them, keep upstream's change and put the MJH line back.
 
 ## The one place to change the brand
 
-`frontend/src/brand.js` (fork-only, never conflicts): `APP_NAME`, `APP_SHORT`, `UPSTREAM_NAME` and
-`BRAND_ACCENT` (key `mjh`, colour, button ink, swatch name). The code reads it from there.
+`frontend/src/brand.js` (fork-only, never conflicts): `APP_NAME`, `WORDMARK` (the two-part word
+mark on cards and printouts, "In" + "Train"), `WEBSITE`, `UPSTREAM_NAME`, `UPSTREAM_AUTHOR`,
+`SOURCE_URL` and `BRAND_ACCENT` (key `mjh`, kept because profiles store it; swatch name "InTrain orange"). The code reads it from there.
 
 ## Files touched
 
 | File | What changed | Conflict risk |
 |---|---|---|
 | `frontend/src/brand.js` | new: the brand constants | none (fork-only) |
-| `frontend/src/components/MjhLogo.jsx` | new: icon and "MJH Training" lockup for sign-in and welcome | none (fork-only) |
+| `frontend/src/components/MjhLogo.jsx` | new: icon and "InTrain" lockup for sign-in and welcome | none (fork-only) |
 | `frontend/src/components/BrandLogo.jsx` | default export renamed `OpenGymLogo`; the default now re-exports `MjhLogo` (last two lines) | low |
 | `frontend/src/lib/format.js` | imports `BRAND_ACCENT`; three lines after `ACCENT_INK` add the `mjh` preset (last swatch in the picker) | low, unless upstream edits the accent lists |
 | `frontend/src/lib/accent.js` | imports `BRAND_ACCENT`; `NEW_ACCENT = BRAND_ACCENT.key`. `DEFAULT_ACCENT` stays `'lime'`, so existing profiles are not recoloured | low |
 | `frontend/src/index.css` | one block after the light `--on-acc` rules: `[data-accent="mjh"]` and its light `--acc-ink` | low |
-| `frontend/src/locales/*.js` (all 26) | one line, `'MJH orange'`, right after each pack's `'Orange'` line. pt-BR has it as an override so the pt inheritance fingerprint holds | low, one line each |
+| `frontend/src/locales/*.js` (all 26) | one line, `'InTrain orange'`, right after each pack's `'Orange'` line. pt-BR has it as an override so the pt inheritance fingerprint holds | low, one line each |
 | `frontend/src/views/Home.jsx` | the heading with no one signed in shows `APP_NAME` | low |
-| `frontend/src/views/Settings.jsx` | imports `APP_NAME`/`UPSTREAM_NAME`; About adds "MJH Training is built on openGym." above the openGym version, licence and media credits (kept as they are) | low |
+| `frontend/src/views/Settings.jsx` | imports `APP_NAME`/`UPSTREAM_NAME`; About adds "InTrain is built on openGym by Duarte Santos." above the openGym version, licence and media credits (kept as they are) | low |
 | `frontend/index.html` | `<title>`, description, `apple-mobile-web-app-title` (head tags only) | low |
 | `frontend/public/manifest.json` | name, short name, description, `theme_color`/`background_color` `#1f2933` | low |
 | `frontend/public/sw.js` | the push notification's fallback title | low |

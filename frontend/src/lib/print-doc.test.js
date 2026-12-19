@@ -30,8 +30,8 @@ describe('print-doc', () => {
     const html = printShell({ title: 'Leg <day>', kicker: 'Routine', facts: ['3 exercises', '', 'x'], owner: 'Ana', date: '2026-10-15', body: '<p>b</p>' })
     // MJH Training: the app's word mark, not openGym's logo.
     expect(html).not.toContain(LOGO_SVG)
-    expect(html).toContain('<div class="brand"><span>MJH <span class="g">Training</span></span></div>')
-    expect(html).toContain('Made with MJH Training · training.mjh.yoga')
+    expect(html).toContain('<div class="brand"><span>In<span class="g">Train</span></span></div>')
+    expect(html).toContain('Made with InTrain · intrain.cc')
     expect(html).toContain('<title>Leg &lt;day&gt;</title>')
     expect(html).toContain('<div class="facts">3 exercises<span class="dot">·</span>x</div>')
     expect(html).toContain('<b>Ana</b>')

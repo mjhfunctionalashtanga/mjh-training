@@ -126,7 +126,7 @@ describe('the gate', () => {
     expect($('[data-vitruvian-trainer]')).toBeNull()
     expect($('[data-vitruvian-safety]')).not.toBeNull()
     expect($('[data-connect]')).toBeNull()
-    for (const line of ['Start light.', 'STOP is the red button, Space or Esc, or say “stop” if voice is on.', 'Leaving the screen releases the weight.', 'check the anchor', 'MJH Training isn’t made by or affiliated with Vitruvian. Use at your own risk.']) {
+    for (const line of ['Start light.', 'STOP is the red button, Space or Esc, or say “stop” if voice is on.', 'Leaving the screen releases the weight.', 'check the anchor', 'InTrain isn’t made by or affiliated with Vitruvian. Use at your own risk.']) {
       expect(host.textContent).toContain(line)
     }
     expect($('[data-exit]')).not.toBeNull()

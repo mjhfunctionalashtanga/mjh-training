@@ -43,7 +43,7 @@ describe('tap targets of small controls', () => {
     const jsx = readFileSync(fileURLToPath(new URL('./views/Settings.jsx', import.meta.url)), 'utf8')
     const block = jsx.slice(jsx.indexOf('sp-version'), jsx.indexOf('sp-version') + 1600)
     const links = block.match(/<a [^>]*>(.*?)<\/a>/g) || []
-    // Source code, MJH Training's privacy policy and support pages, Gym visual, NOTICE.md.
+    // Source code, InTrain's privacy policy and support pages, Gym visual, NOTICE.md.
     expect(links.length).toBe(5)
     for (const a of links) expect(a).toMatch(/><span>.*<\/span><\/a>$/)
   })

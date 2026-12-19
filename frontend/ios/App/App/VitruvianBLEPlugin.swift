@@ -179,7 +179,7 @@ public class VitruvianBLEPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func problem() -> String {
         switch central?.state {
-        case .unauthorized?: return "Bluetooth is not allowed for MJH Training (Settings, Privacy, Bluetooth)."
+        case .unauthorized?: return "Bluetooth is not allowed for InTrain (Settings, Privacy, Bluetooth)."
         case .poweredOff?: return "Bluetooth is off."
         case .unsupported?: return "This iPhone has no Bluetooth LE."
         default: return "Bluetooth is not ready."

@@ -129,7 +129,7 @@ import { offlineBuild } from '../lib/build-caps.js'
 import NetworkLogPage, { NetworkLogRow } from './NetworkLog.jsx'
 import ReminderSounds from '../components/ReminderSounds.jsx'
 import DisplayRows from '../components/DisplayRows.jsx'
-import { APP_NAME, UPSTREAM_NAME, HIDDEN, PRIVACY_URL, SUPPORT_URL } from '../brand.js'
+import { APP_NAME, UPSTREAM_NAME, UPSTREAM_AUTHOR, SOURCE_URL, HIDDEN, PRIVACY_URL, SUPPORT_URL } from '../brand.js'
 
 /* Settings (v1.3.11). The root is one screen: an account card, a row per page under four headings
    (/settings/<page>), and a search over every row. Rare things live one level further down
@@ -1412,11 +1412,11 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           build there is no address bar and no about box, so without this there is no way to tell
           which build you are running, or whether an update actually installed. */}
       <div className="dim small sp-version">
-        {/* MJH Training fork: the name it goes by, and the project it is built on (AGPL, NOTICE.md). */}
-        {APP_NAME} is built on {UPSTREAM_NAME}.<br />
+        {/* InTrain (was MJH Training): the name it goes by, and the project it is built on (AGPL, NOTICE.md). */}
+        {APP_NAME} is built on {UPSTREAM_NAME} by {UPSTREAM_AUTHOR}.<br />
         openGym v{__APP_VERSION__} · {t('free & open source (AGPL v3)')}<br />
-        <a href="https://github.com/DuarteSantos8/openGym" target="_blank" rel="noopener"><span>{t('Source code')}</span></a><br />
-        {/* MJH Training: the privacy policy and support pages (App Store guideline 5.1.1), brand.js. */}
+        <a href={SOURCE_URL} target="_blank" rel="noopener"><span>{t('Source code')}</span></a><br />
+        {/* InTrain: the privacy policy and support pages (App Store guideline 5.1.1), brand.js. */}
         <a href={PRIVACY_URL} target="_blank" rel="noopener"><span>{t('Privacy policy')}</span></a> · <a href={SUPPORT_URL} target="_blank" rel="noopener"><span>{t('Support')}</span></a><br />
         {/* Attribution the media licence asks for word for word (agreement §8c), so it is not translated.
             The spans keep each link's words above its neighbours' 44 px tap targets (index.css). */}

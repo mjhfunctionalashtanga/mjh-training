@@ -107,7 +107,7 @@ async function keepVideo(blob, name) {
   if (MOBILE) {
     const { saveVideoToPhotos } = await import('../lib/mobile.js')
     const r = await saveVideoToPhotos(blob, name)
-    return r === 'saved' ? t('Saved to Photos.') : r === 'denied' ? t('MJH Training may not add videos to Photos. Allow it in Settings, then record again.') : ''
+    return r === 'saved' ? t('Saved to Photos.') : r === 'denied' ? t('InTrain may not add videos to Photos. Allow it in Settings, then record again.') : ''
   }
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -157,7 +157,7 @@ export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCa
     if (r.native) {
       if (!tv) return
       void tv.stopRecording().then(res => {
-        if (res?.path) queueSave(() => tv.saveRecording({ path: res.path }).then(x => (x?.saved ? t('Saved to Photos.') : ''), e => (e?.code === 'denied' ? t('MJH Training may not add videos to Photos. Allow it in Settings, then record again.') : t('Could not save the video.'))))
+        if (res?.path) queueSave(() => tv.saveRecording({ path: res.path }).then(x => (x?.saved ? t('Saved to Photos.') : ''), e => (e?.code === 'denied' ? t('InTrain may not add videos to Photos. Allow it in Settings, then record again.') : t('Could not save the video.'))))
       }, () => setNote(t('Could not save the video.')))
       return
     }
@@ -266,7 +266,7 @@ export function LiftCamera({ facing, onFacing, onClose, overlay, inSet, nativeCa
   }
 
   const mirror = facing === 'user' && !nativeCamera
-  const problem = status === 'denied' ? t('The camera is not allowed. Allow it for MJH Training in Settings, then turn Camera on again.')
+  const problem = status === 'denied' ? t('The camera is not allowed. Allow it for InTrain in Settings, then turn Camera on again.')
     : status === 'unavailable' ? t('No camera here.')
       : status === 'stopped' ? t('The camera stopped. Turn it off and on again.') : ''
   return <div className="lc" data-lift-camera={nativeCamera ? 'tv' : status}>

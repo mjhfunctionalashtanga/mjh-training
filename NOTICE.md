@@ -3,6 +3,11 @@
 openGym — Copyright (C) 2026 Duarte Santos.
 openGym's own code is licensed under the **GNU AGPL v3.0** (see [LICENSE](LICENSE)).
 
+**InTrain** (formerly MJH Training) is a modified version of openGym by Michael Joel Hall, free and
+open source under the same **GNU AGPL v3.0**. Its source code is at
+https://github.com/mjhfunctionalashtanga/mjh-training. openGym's copyright and every notice below
+stay as they are.
+
 ## App store exception
 
 As an additional permission under section 7 of the AGPL v3.0, the copyright holder permits
@@ -187,7 +192,7 @@ system frameworks), without the Corresponding Source of those libraries. Everyth
 under the AGPL: openGym's own source, including the code that talks to these libraries, must
 remain available as the license requires.
 
-## Vitruvian cable-machine protocol (MJH Training fork)
+## Vitruvian cable-machine protocol (InTrain fork, formerly MJH Training)
 
 The Vitruvian frame builders and telemetry parsers (`frontend/src/lib/vitruvian/protocol.ts`), the
 stall rule in `frontend/src/lib/vitruvian/safety.ts`, and the golden bytes in

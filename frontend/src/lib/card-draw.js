@@ -5,14 +5,14 @@
 // on a card (the licence keeps those inside the app, NOTICE.md).
 
 import { inkIn } from './accent.js'
-import { APP_SHORT, BRAND_ACCENT } from '../brand.js'
+import { BRAND_ACCENT, WEBSITE, WORDMARK } from '../brand.js'
 
 // 9:16 for Stories and Reels, 1:1 for a feed or a chat.
 export const FORMATS = { story: { width: 1080, height: 1920 }, square: { width: 1080, height: 1080 } }
 export const FORMAT_IDS = Object.keys(FORMATS)
 export const STYLE_IDS = ['dark', 'light']
 // MJH Training: the cards carry the app's own name and site, not openGym's (docs/dev/mjh-ios.md).
-export const SITE = 'training.mjh.yoga'
+export const SITE = WEBSITE
 
 /**
  * The colours of a card, the app's own (index.css) in a fixed light or dark look, whatever the
@@ -123,8 +123,8 @@ export function drawBrand(ctx, { x, y, width, colors, family, size = 40, badge: 
   ctx.textAlign = 'left'
   ctx.font = `700 ${size}px ${family}`
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${(-size * 0.036).toFixed(2)}px`
-  // MJH Training: a word mark only ("MJH" plus "Training" in the brand orange), no openGym mark.
-  const textW = ctx.measureText(`${APP_SHORT} Training`).width
+  // InTrain: a word mark only ("In" plus "Train" in the brand orange), no openGym mark.
+  const textW = ctx.measureText(WORDMARK.join('')).width
   const lockW = textW
   let lx = x
   if (badge) {
@@ -136,10 +136,10 @@ export function drawBrand(ctx, { x, y, width, colors, family, size = 40, badge: 
   }
   let tx = lx
   ctx.fillStyle = onDark ? BRAND.light : BRAND.dark
-  ctx.fillText(APP_SHORT, tx, y)
-  tx += ctx.measureText(APP_SHORT + ' ').width
+  ctx.fillText(WORDMARK[0], tx, y)
+  tx += ctx.measureText(WORDMARK[0]).width
   ctx.fillStyle = BRAND_ACCENT.hex
-  ctx.fillText('Training', tx, y)
+  ctx.fillText(WORDMARK[1], tx, y)
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
   ctx.font = `600 ${Math.round(size * 0.72)}px ${family}`
   ctx.fillStyle = colors.label2

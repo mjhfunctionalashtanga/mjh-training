@@ -1,7 +1,7 @@
 {
-  "name": "MJH Training",
-  "short_name": "MJH Training",
-  "description": "Your training with Michael Joel Hall, built on openGym",
+  "name": "InTrain",
+  "short_name": "InTrain",
+  "description": "Free, open-source strength training for people and their coaches, built on openGym",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

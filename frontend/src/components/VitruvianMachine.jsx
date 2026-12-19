@@ -266,7 +266,7 @@ export function SafetyNotes({ onAccept, compact = false }) {
       <li>{t('Leaving the screen releases the weight.')}</li>
       <li>{t('Keep clear of the cables and check the anchor before each set.')}</li>
     </ul>
-    <p className="sub" style={{ margin: '0 0 14px' }}>{t('MJH Training isn’t made by or affiliated with Vitruvian. Use at your own risk.')}</p>
+    <p className="sub" style={{ margin: '0 0 14px' }}>{t('InTrain isn’t made by or affiliated with Vitruvian. Use at your own risk.')}</p>
     <Button variant="primary" style={{ width: '100%' }} onClick={onAccept} data-vitruvian-safety-ok>{t('I understand')}</Button>
   </div>
 }

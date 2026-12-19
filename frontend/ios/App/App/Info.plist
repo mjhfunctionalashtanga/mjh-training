@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>MJH Training</string>
+	<string>InTrain</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -100,11 +100,11 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Used to reach your own MJH Training server or AI model on your home network, when you connect one.</string>
+	<string>Used to reach your own InTrain server or AI model on your home network, when you connect one.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Used to scan your gym membership QR code, to take progress photos and photos or videos of exercises you add yourself, and to film a set so you can check your form, on your iPhone or on a TV it mirrors to.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Used to save the pictures you make in MJH Training, like your workout card or a progress comparison, and the videos you record of a set on the Vitruvian trainer, to Photos. MJH Training can only add to your library, never see it.</string>
+	<string>Used to save the pictures you make in InTrain, like your workout card or a progress comparison, and the videos you record of a set on the Vitruvian trainer, to Photos. InTrain can only add to your library, never see it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Used to record the sound of a video you take of an exercise you add yourself or of a set you film, the voice clips you record for the rest timer, and what you say to the Vitruvian trainer’s mic.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
@@ -147,15 +147,15 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Used to put a gym on the map where you are standing, for the gym reminder. Your location stays on this iPhone.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Lets the gym reminder notice when you arrive at a gym you added, even with MJH Training closed. iOS only watches those places, and your location never leaves this iPhone.</string>
+	<string>Lets the gym reminder notice when you arrive at a gym you added, even with InTrain closed. iOS only watches those places, and your location never leaves this iPhone.</string>
 	<!-- NFC stickers (NfcTagsPlugin.swift): Core NFC's own sheet, only when you write one. -->
 	<key>NFCReaderUsageDescription</key>
-	<string>Used to write MJH Training links onto your own NFC stickers, so a tap can start your workout or open an exercise.</string>
+	<string>Used to write InTrain links onto your own NFC stickers, so a tap can start your workout or open an exercise.</string>
 	<!-- The Garmin link (GarminLink.swift): asked only once a Garmin was picked in Settings → Garmin. -->
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Used to connect MJH Training to your Vitruvian trainer, and to the Garmin watch you picked, so your workout shows on your wrist and the sets you log there land on your iPhone.</string>
+	<string>Used to connect InTrain to your Vitruvian trainer, and to the Garmin watch you picked, so your workout shows on your wrist and the sets you log there land on your iPhone.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Used to connect MJH Training to your Vitruvian trainer, and to the Garmin watch you picked, so your workout shows on your wrist and the sets you log there land on your iPhone.</string>
+	<string>Used to connect InTrain to your Vitruvian trainer, and to the Garmin watch you picked, so your workout shows on your wrist and the sets you log there land on your iPhone.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Used to make sure it’s really you before your account is deleted.</string>
 </dict>
