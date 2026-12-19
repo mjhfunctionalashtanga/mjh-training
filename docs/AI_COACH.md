@@ -92,6 +92,27 @@ The entry appears only when all of these hold:
 The admin's own app shows the change as soon as the admin card saves it. Everyone else's app
 picks it up the next time it is opened or reloaded.
 
+### Who may use it (`COACH_AI_SCOPE`)
+
+By default every signed-in profile may use the server's Coach. A server whose owner pays for
+the provider and only wants it spent on their own clients sets `COACH_AI_SCOPE=clients` in
+`.env` (InTrain fork, `api/coach/scope.js`). Then the server Coach is there only for:
+
+- **the admins** (`ADMIN_UIDS`, or the admin flag), and
+- **an admin's clients**: someone with a trainer connection to an admin that is **active**
+  (the coach accepted it) and **not paused** (the gym is on, the coach is still a trainer there
+  or a free trainer, the Training Pass has not ended). A request the coach has not accepted, an
+  ended connection, or a client of a trainer who is not an admin does not count. It needs
+  `TRAINERS=on`; without it only the admins qualify.
+
+Everyone else gets `coach: null` and `coach_clients_only: true` from `GET /api/config`, and
+every user route of the Coach answers `403` with `code: clients-only`. Scheduled reviews skip
+them too. On the phone, **Settings → AI Coach** says the server Coach is for the coach's
+clients and offers **Bring my own API key**; in a browser, where there is no own-key Coach,
+Plan's **Coach** button says the same and opens nothing. The admin card's answer carries
+`scope`. A connection that starts or ends counts from the next request. Any other value of
+`COACH_AI_SCOPE` is the default, so a typo never locks anyone out.
+
 ### Sign in with OpenRouter (one login for Claude, GPT, Gemini and more)
 
 On the admin card pick **OpenRouter**, then **Sign in with OpenRouter**: openrouter.ai asks you to

@@ -6771,4 +6771,7 @@ export default {
   "Hardest": "Khó nhất",
   "Epic": "Cực hạn",
   "Who's training this week": "Ai tập trong tuần này",
+  // --- AI Coach for the coach's clients only (COACH_AI_SCOPE=clients, InTrain fork) ---
+  "The AI Coach on this server is for the coach’s clients. In the phone app you can use it with your own API key.": "HLV AI trên máy chủ này dành cho khách hàng của huấn luyện viên. Trong ứng dụng điện thoại, bạn có thể dùng nó với API key của mình.",
+  "On this server the AI Coach is for the coach’s clients. Bring your own key below.": "Trên máy chủ này, HLV AI dành cho khách hàng của huấn luyện viên. Hãy tự nhập API key bên dưới.",
 };

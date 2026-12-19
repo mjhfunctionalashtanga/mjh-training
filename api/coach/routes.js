@@ -25,14 +25,16 @@ const USER_ERROR = {
   // Verbatim, because it tells the user the one thing that resolves it and names who resolves
   // it. A vaguer message here turns into a support question for the person running the box.
   shared: cfgStore.SHARED_ACCOUNT_REFUSAL,
-  unprivileged: 'the Coach is switched off on this instance for safety reasons'
+  unprivileged: 'the Coach is switched off on this instance for safety reasons',
+  // COACH_AI_SCOPE=clients (coach/scope.js): the Coach here is for the coach's clients.
+  'clients-only': 'the Coach on this server is for the coach’s clients; you can use your own API key in the app'
 };
 const hostOf = url => { try { return url ? new URL(url).host : null; } catch { return null; } };
 const HTTP_FOR = { off: 503, busy: 409, cap: 429, consent: 403, shared: 409, unprivileged: 503 };
 
 // The one Sign in with ChatGPT in flight (admin only, ten-minute window: chatgpt-plan.js).
 let chatgptPending = null;
-export function coachRoutes({ json, readBody, readSession, requireAdmin }) {
+export function coachRoutes({ json, readBody, readSession, requireAdmin, mayUse = () => true, scope = 'all' }) {
   /** Every user route starts the same way: signed in, feature on, feature reachable. The class
    *  goes beside the words, as enqueue's refusal sends it: the app shows its own translated line
    *  for the class, and these English words only where it has none. */
@@ -40,6 +42,7 @@ export function coachRoutes({ json, readBody, readSession, requireAdmin }) {
     const user = readSession(req);
     if (!user) { json(res, 401, { error: 'not signed in' }); return null; }
     if (!cfgStore.isEnabled() || !cfgStore.isConnected()) { json(res, 503, { error: USER_ERROR.off, code: 'off' }); return null; }
+    if (!mayUse(user)) { json(res, 403, { error: USER_ERROR['clients-only'], code: 'clients-only' }); return null; }
     return user;
   };
   const failEnqueue = (res, e) => {
@@ -214,6 +217,8 @@ export function coachRoutes({ json, readBody, readSession, requireAdmin }) {
       const today = new Date().toISOString().slice(0, 10);
       json(res, 200, {
         disabledByEnv: cfgStore.COACH_DISABLED,
+        // Who may use it (COACH_AI_SCOPE): 'all' signed-in profiles, or 'clients' (admins and their clients).
+        scope,
         enabled: !!cfg.enabled,
         provider: cfg.provider,
         providers: Object.entries(cfgStore.PROVIDERS).map(([id, p]) => ({

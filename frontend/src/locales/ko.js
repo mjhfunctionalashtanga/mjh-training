@@ -6805,4 +6805,7 @@ export default {
   "Hardest": "가장 힘들게",
   "Epic": "에픽",
   "Who's training this week": "이번 주 운동하는 사람",
+  // --- AI Coach for the coach's clients only (COACH_AI_SCOPE=clients, InTrain fork) ---
+  "The AI Coach on this server is for the coach’s clients. In the phone app you can use it with your own API key.": "이 서버의 AI 코치는 코치의 고객 전용이에요. 휴대폰 앱에서는 내 API 키로 사용할 수 있어요.",
+  "On this server the AI Coach is for the coach’s clients. Bring your own key below.": "이 서버의 AI 코치는 코치의 고객 전용이에요. 아래에서 내 키를 사용하세요.",
 }

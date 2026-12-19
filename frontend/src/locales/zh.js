@@ -6805,4 +6805,7 @@ export default {
   "Hardest": "最难",
   "Epic": "史诗",
   "Who's training this week": "本周谁在训练",
+  // --- AI Coach for the coach's clients only (COACH_AI_SCOPE=clients, InTrain fork) ---
+  "The AI Coach on this server is for the coach’s clients. In the phone app you can use it with your own API key.": "这台服务器上的 AI 教练只提供给教练的客户。在手机 App 中，你可以用自己的 API 密钥使用它。",
+  "On this server the AI Coach is for the coach’s clients. Bring your own key below.": "这台服务器上的 AI 教练只提供给教练的客户。请在下方使用你自己的密钥。",
 }

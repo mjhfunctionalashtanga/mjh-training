@@ -148,6 +148,17 @@ describe('CoachSetup — "use my self-hosted openGym"', () => {
     expect(host.querySelector('.card').textContent).toContain('Ask its admin, or bring your own key below')
   })
 
+  it('a server whose Coach is for the coach’s clients says so, and points to an own key', async () => {
+    mocks.config = { coach: null, coach_clients_only: true }
+    await mount()
+    const row = rowTitled('Use my self-hosted openGym')
+    expect(row.textContent).toContain('On this server the AI Coach is for the coach’s clients. Bring your own key below.')
+    await click(row)
+    expect(mocks.setCoachLocal).not.toHaveBeenCalled()
+    expect(mocks.nav).not.toHaveBeenCalled()
+    expect(host.querySelector('.card').textContent).toContain('for the coach’s clients')
+  })
+
   it('says it is still asking while the server has not answered yet', async () => {
     mocks.config = null
     await mount()

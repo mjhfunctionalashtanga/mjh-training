@@ -172,6 +172,9 @@ export default function Plan() {
      Coach surface uses, so an instance without the feature sees exactly the header it would have
      without it. */
   const showCoach = isOn(S, 'coach') && coachAvailable(config, user, { demo: DEMO, mobile: MOBILE, coachMode })
+  // A server that keeps its Coach to the coach's clients (COACH_AI_SCOPE=clients) says so to
+  // everyone else. In a browser there is no own-key Coach, so the button only explains.
+  const coachForClients = !showCoach && !MOBILE && !DEMO && isOn(S, 'coach') && !!user && !!config?.coach_clients_only
 
   // Share, print, import and starter plans: one menu behind the header button, so the
   // two views below are only about the plan itself.
@@ -222,6 +225,8 @@ export default function Plan() {
       <div><h1>{t('Plan')}</h1><div className="sub">{sub}</div></div>
       <div className="hdr-actions">
         {showCoach && <Button size="sm" variant="tinted" icon="sparkles" onClick={() => nav('/coach')}>{t('Coach')}</Button>}
+        {coachForClients && <Button size="sm" variant="tinted" icon="sparkles" data-coach-clients-only
+          onClick={() => useUI.getState().toast(t('The AI Coach on this server is for the coach’s clients. In the phone app you can use it with your own API key.'))}>{t('Coach')}</Button>}
         <button className="iconbtn" data-tour="plan-menu" onClick={openMenu} aria-label={t('Plan options')} title={t('Plan options')}><Icon name="share" /></button>
       </div>
     </div>

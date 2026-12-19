@@ -17,6 +17,7 @@ import * as coachJobs from './coach/jobs.js';
 import { coachRoutes } from './coach/routes.js';
 import { startCadence } from './coach/cadence.js';
 import { startWarmup } from './coach/warmup.js';
+import { coachScopeOf, createCoachAccess } from './coach/scope.js';
 import { dayReminderPush, nudgePush, restTimerPush, testPush } from './push-messages.js';
 import { reminderOf as checkinReminderOf, dueKeys as checkinDueKeys, dueKind as checkinDueKind, checkinPush } from './checkin-reminder.js';
 import { verifyError, isMisconfigured, originHint } from './verify-error.js';
@@ -2513,6 +2514,18 @@ const trainerRolesOf = uid => {
   const r = org.rolesOf(uid);
   return { trainer: r.freeTrainer || r.staff.some(x => x.role === 'trainer' && org.activeGym(x.gymId)), lead: r.staff.some(x => x.role === 'lead' && org.activeGym(x.gymId)) };
 };
+// Who may use the Coach that runs on this server (COACH_AI_SCOPE, coach/scope.js): everyone signed
+// in (default), or only the admins and their clients. Read at request time: trainerApi is below.
+const COACH_AI_SCOPE = coachScopeOf(process.env);
+const mayUseServerCoach = createCoachAccess({
+  scope: COACH_AI_SCOPE, isAdmin, userById: id => db.users.find(u => u.id === id) || null,
+  grants: () => org.get().grants, pausedWhy: g => trainerApi.helpers.pausedWhy(g), trainersOn: () => TRAINERS
+});
+const coachBlockFor = user => {
+  const block = coachConfig.publicConfig();
+  if (!block || mayUseServerCoach(user)) return { coach: block };
+  return { coach: null, coach_clients_only: true };
+};
 const trainerApi = trainerRoutes({
   json, readBody, readSession, requireAdmin, isAdmin, audit, origin: ORIGIN,
   userById: id => db.users.find(u => u.id === id) || null,
@@ -2780,7 +2793,9 @@ const routes = {
       // Public like the two flags above: the caps are not a secret, and the absence of the
       // block is how the app knows this server does not take photos and videos at all.
       ...(MEDIA_ON ? { media: mediaConfig(MEDIA_LIMITS) } : {}),
-      ...(readSession(req) ? { coach: coachConfig.publicConfig() } : {}),
+      // COACH_AI_SCOPE=clients: a profile outside the scope gets no Coach block (null, as on an
+      // instance without one) and `coach_clients_only`, so the app can say why and offer its own key.
+      ...(readSession(req) ? coachBlockFor(readSession(req)) : {}),
       // The community library: only to a session and only with LIBRARY=on.
       ...(LIBRARY.on && readSession(req) ? { shared: publicLibraryConfig(LIBRARY, currentConsent('library')) } : {}),
       // Which integrations this server offers (only to a session, like the Coach block). Absent
@@ -3954,7 +3969,7 @@ const routes = {
   // Routes live in coach/routes.js and are handed the helpers above rather than importing
   // them: they are closures over db and SECRET, and passing them in keeps that module free of
   // a cycle. Every one of them is inert while the feature is unconfigured.
-  ...coachRoutes({ json, readBody, readSession, requireAdmin }),
+  ...coachRoutes({ json, readBody, readSession, requireAdmin, mayUse: mayUseServerCoach, scope: COACH_AI_SCOPE }),
 
   /* ---------- integrations ---------- */
   // integrations/routes.js, handed the same helpers. With INTEGRATIONS unset they answer an empty
@@ -4012,7 +4027,7 @@ coachJobs.setProposalHook((uid, pending) => {
   });
 });
 integrations.start();
-startCadence({ users: () => db.users.filter(u => !u.disabled), userNow, skip: uid => !stateSummary(uid)?.consent });
+startCadence({ users: () => db.users.filter(u => !u.disabled && mayUseServerCoach(u)), userNow, skip: uid => !stateSummary(uid)?.consent });
 startWarmup();
 
 // node's requestTimeout is one number for every route, and it is half an hour (below) for the

@@ -6801,4 +6801,7 @@ export default {
   "Hardest": "Sunkiausiai",
   "Epic": "Epiškai",
   "Who's training this week": "Kas treniruojasi šią savaitę",
+  // --- AI Coach for the coach's clients only (COACH_AI_SCOPE=clients, InTrain fork) ---
+  "The AI Coach on this server is for the coach’s clients. In the phone app you can use it with your own API key.": "Šio serverio AI treneris skirtas trenerio klientams. Telefono programėlėje galite jį naudoti su savo API raktu.",
+  "On this server the AI Coach is for the coach’s clients. Bring your own key below.": "Šiame serveryje AI treneris skirtas trenerio klientams. Žemiau įveskite savo raktą.",
 }

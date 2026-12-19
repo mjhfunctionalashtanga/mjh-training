@@ -344,6 +344,15 @@ paths:
                       community:
                         type: boolean
                         description: Whether "compare with others" is offered on this instance.
+                  coach_clients_only:
+                    type: boolean
+                    const: true
+                    description: >-
+                      Present (and true) only for a signed-in caller on a server that runs
+                      with COACH_AI_SCOPE=clients and has a Coach, when this profile is
+                      neither an admin nor an admin's active client. `coach` is then null;
+                      the app says the server Coach is for the coach's clients and offers
+                      its own-key Coach on the phone.
                   password_login:
                     type: boolean
                     const: true
@@ -7567,6 +7576,9 @@ components:
         - `cap` (429): this profile's or the instance's daily limit is spent.
         - `consent` (403): no consent recorded for this profile.
         - `unprivileged` (503): the privilege drop cannot be performed, so no job runs.
+        - `clients-only` (403): the server runs with COACH_AI_SCOPE=clients and this
+          profile is neither an admin nor an admin's active client. Every user route of
+          the Coach answers this way for them, not only the ones that start a job.
 
         The message is the one to show; the raw provider detail never reaches the user.
       content:
@@ -8737,6 +8749,7 @@ components:
       description: The whole admin card in one answer. Never a credential, only whether one is filed.
       properties:
         disabledByEnv: { type: boolean, description: "COACH_DISABLED is set, so nothing the admin toggles matters." }
+        scope: { type: string, enum: [all, clients], description: "COACH_AI_SCOPE: every signed-in profile (all), or only the admins and their active clients (clients)." }
         enabled: { type: boolean }
         provider: { type: string }
         providers:

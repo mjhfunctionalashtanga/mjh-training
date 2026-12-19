@@ -5214,6 +5214,9 @@ export const PT_BR_OVERRIDES = {
   "Hardest": "O mais difícil",
   "Epic": "Épico",
   "Who's training this week": "Quem treina esta semana",
+  // --- AI Coach for the coach's clients only (COACH_AI_SCOPE=clients, InTrain fork) ---
+  "The AI Coach on this server is for the coach’s clients. In the phone app you can use it with your own API key.": "O Treinador IA deste servidor é para os clientes do treinador. No app do celular você pode usá-lo com sua própria chave de API.",
+  "On this server the AI Coach is for the coach’s clients. Bring your own key below.": "Neste servidor, o Treinador IA é para os clientes do treinador. Use sua própria chave abaixo.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -6825,4 +6825,7 @@ export default {
   "Hardest": "Am härtesten",
   "Epic": "Episch",
   "Who's training this week": "Wer diese Woche trainiert",
+  // --- AI Coach for the coach's clients only (COACH_AI_SCOPE=clients, InTrain fork) ---
+  "The AI Coach on this server is for the coach’s clients. In the phone app you can use it with your own API key.": "Der KI-Coach auf diesem Server ist für die Klienten des Coaches da. In der Handy-App kannst du ihn mit deinem eigenen API-Schlüssel nutzen.",
+  "On this server the AI Coach is for the coach’s clients. Bring your own key below.": "Auf diesem Server ist der KI-Coach für die Klienten des Coaches da. Nutze unten deinen eigenen Schlüssel.",
 }
