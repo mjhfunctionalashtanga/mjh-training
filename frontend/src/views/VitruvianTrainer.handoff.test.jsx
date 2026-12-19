@@ -183,6 +183,11 @@ describe('a routine handed over from Coach mode', () => {
     expect($('[data-stations-only]')).not.toBeNull()
     expect($('[data-kg]')).toBeNull()
     expect($('[data-start]')).toBeNull()
+    // Up next (owner 2026-12-18): the station off the machine, its format and sets, never a mode.
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('0002')
+    expect($('[data-upnext-mode]')).toBeNull()
+    expect($('[data-upnext-plan]').textContent).toMatch(/^Straight sets · 10 reps/)
+    expect($('[data-upnext-format]').textContent).toBe('All sets of one exercise, resting between sets.')
     await click('[data-together-start]')
     expect($('[data-together-start]')).toBeNull()
     expect($('[data-stations-only-note]').textContent).toContain('Sam')
@@ -190,6 +195,11 @@ describe('a routine handed over from Coach mode', () => {
     expect($('[data-class-part]').textContent).toContain('Circuit 1 of 3')
     expect($('[data-class-part]').textContent).toContain('Warm up')
     expect($('[data-kg]').textContent).toBe('5')
+    // The machine's exercise of the circuit: the Vitruvian mode apart from the circuit's format.
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('0861')
+    expect($('[data-upnext-setup]').dataset.upnextSetup).toMatch(/^Vitruvian · /)
+    expect($('[data-upnext-plan]').textContent).toMatch(/^Circuit · 3 rounds/)
+    expect($('[data-upnext-format]').textContent).toBe('Move through every station once, rest, then repeat for 3 rounds.')
     const stationsOf = () => [...host.querySelectorAll('[data-station^="u1:"]')].length
     expect(stationsOf()).toBe(3)
     expect([...host.querySelectorAll('[data-board-row]')].map(r => r.textContent).join(' ')).toContain('0 of 3')
@@ -234,6 +244,9 @@ describe('a routine handed over from Coach mode', () => {
     // The plain slot with no machine between them: its stations, and Auto stops there (no Lift to start).
     expect($('[data-stations-only-row="0001"]').textContent).toContain('3 × 12')
     expect($('[data-on-now]')).toBeNull()
+    expect($('[data-upnext-card]').dataset.upnextCard).toBe('0001')
+    expect($('[data-upnext-mode]')).toBeNull()
+    expect($('[data-upnext-plan]').textContent).toMatch(/^Straight sets · 3 × 12/)
     const landed = fake.command.landed.length
     await tick(5000)
     expect($('[data-lift-to-start]')).toBeNull()

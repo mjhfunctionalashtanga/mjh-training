@@ -7,7 +7,7 @@
 // (#/partner/<code>) open this screen with "here in the studio" picked, which is what they meant.
 // Talks to the server only; nothing here touches a machine or imports lib/vitruvian (gate.test.js).
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
 import { useStore } from '../store/useStore.js'
@@ -25,7 +25,10 @@ export default function TogetherJoin({ canTrain = false, defaultWhere = null }) 
   const [preview, setPreview] = useState(null)
   const [state, setState] = useState('loading') // loading | ready | joining | waiting | joined | declined | ended | error
   const [error, setError] = useState('')
-  const [where, setWhere] = useState(defaultWhere === 'studio' || defaultWhere === 'home' ? defaultWhere : null)
+  // The trainer's join QR (owner 2026-12-18) asks for "here in the studio" with ?where=studio.
+  const [params] = useSearchParams()
+  const askedWhere = defaultWhere || params.get('where')
+  const [where, setWhere] = useState(askedWhere === 'studio' || askedWhere === 'home' ? askedWhere : null)
   const tg = useRef(null)
   if (!tg.current) tg.current = togetherApi(api)
 

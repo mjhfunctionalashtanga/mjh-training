@@ -240,6 +240,13 @@ was not seen (no range learned from the Form check) falls back to the old timing
 is said once. The last-rep tone moved the same way (`earlyToneFor`). `set-end.test.js` walks
 calibration 1..3 and working 1..10 for each source (the fallback path); `rep-cues.test.js` the
 early path; the workout panel test walks the screen's counter and cues rep by rep.
+**Since 2026-12-18** (owner: "It said the number at the bottom, and I think it should say the number
+at the top. Maybe we should have the option") the count has a choice, "Say the count" (`S.vitCountAt`,
+synced; the trainer settings under Rep sounds and Coach settings, Coaching defaults): **At the top**
+(the default) says every working rep's number at its top too (`earlyPhraseFor(counted, target,
+'top')`), "Two more" / "Last one" where they were, nothing for the last rep; **At the bottom** is the
+timing above. A rep with no top seen still says its number at the bottom, once. Tones follow it (the
+rep beep at the top). The Form check "3, 2, 1", "Go!" and "Done" do not move. UNVERIFIED at the machine.
 
 **STOP, field report 2026-12-11** ("the stop button doesn't really work", "did nothing as far as I
 could tell"). Found and fixed:
@@ -1512,6 +1519,63 @@ Michael's own test device. Never on a client.
 - [ ] Only once every box is ticked, and the disconnect behaviour is known and acceptable, raise the
       question of switching the flag on for supervised sessions. Clients sign a waiver naming the
       software as unofficial and coach-supervised.
+
+## Up next (owner, 2026-12-18)
+
+Between sets, in a plan (a Solo routine or shelf workout, a Group class or handed routine, people
+taking turns, a stations-only part), the trainer shows a card for what comes next
+(`components/UpNextCard.jsx`, built in `views/VitruvianTrainer.jsx`, pure parts in
+`lib/up-next.ts` and `lib/up-next-cues.ts`). It is gone as soon as a set or its countdown starts.
+It only shows: Start, Lift to start (Auto) and how sets start are unchanged.
+
+- **The exercise:** its name and the app's own picture (`<Media>`, so the animation quality
+  setting applies; nothing for a custom exercise without one).
+- **The machine's mode, Vitruvian exercises only:** a small "Vitruvian" tag, the mode and the
+  weight exactly as the trainer shows it for that mode, then the mode's line in the owner's words:
+  Old School "Like a barbell. The same weight up and down.", TUT (and TUT Beast) "The slower the
+  better.", Pump "The faster the better.", Eccentric "Control the descent. No weight on the way
+  up.", Echo "Matches your effort, so you can only go so fast." No "up to" or "max" wording.
+  A station off the machine never shows a mode.
+- **The format, any exercise:** the plan line (`planLine`: format, sets × reps or time, rest,
+  about how long; circuits through `lib/circuit-copy.js`), and what the format means with the
+  part's own numbers (`formatExplainer`: straight sets, superset or tri-set/giant set, circuit,
+  AMRAP, EMOM, intervals, run/walk). There is no "for time" format in the app, so none here.
+- **Cues:** the coach's own ("Your cues" in the exercise sheet, `slot.ownCues`, up to 4 lines of
+  80 characters, carried in plan files, dropped when the slot's exercise is replaced), else 3 or 4
+  shortened from the catalogue steps (`cuesFor`: English is trimmed by rules; other languages get
+  their first three sentences, cut at a word).
+- **The rest:** a big countdown in Quick's colours (green, amber "Rest's up" at 0:00 for 15 s,
+  then red "Too long"; `restClock`, checked against `quick-rest.ts`).
+
+**Each person's own rest when taking turns.** A person's rest starts when THEIR set ends (not on
+a Left half) and lasts the part's rest (or the profile's). The board shows each waiting person's
+own countdown; beside the card's big time it says "Sam · Left", then "Sam · Left · ready" (the
+TV's line keeps "ready in 0:20"). The rest is information, not a lock (owner, 2026-12-18: "It can
+interrupt their rest if it wants to"): with Auto, Lift to start arms for whoever is up as soon as
+the machine is free, after Auto's usual 2 s gap, mid-rest or not, and their rest stops when they
+grab. In a rotation without stations the "Arm for <Name>" tap is gone; a group circuit with
+stations still waits for it. The same person's other side keeps the 2 s gap. Solo and a Group
+class work the same way (one timer from the end of the set, shown on the card). Quick keeps its
+own rest timer. UNVERIFIED at the machine.
+
+**Said aloud** (`S.vitSpeakUpNext`, "Say what is next" in the trainer settings and in Coaching
+defaults; unset, it follows Voice rep sounds): once per exercise, queued behind what is being
+said, cut when a set starts, and brief: "Next: goblet squat. TUT, 3 sets of 8, 90 seconds rest."
+then the first cue only when the voice cues are on. A circuit or a machine superset is said as the
+part: "Next: circuit 2, 3 rounds. First: goblet squat." The format and mode lines are not said.
+The catalogue cues are said only in the language they are written in; the coach's own always.
+
+**On the TV** (`TvState.upNext`, `TrainerTVPlugin.swift` `applyUpNext`): between sets the card
+replaces the camera: name, who and side, the Vitruvian line, the mode's line, the rest big in its
+colour, the plan, the format line, the cues; the app's own 180 px still when the page names one
+(`exercise-media/still/<id>.webp` from the app bundle, nothing else). The moving demo stays on the
+phone. The set starting brings the camera and count back. `-MJHTrainerTVDemoUpNext YES` shows a
+sample.
+
+Not there yet: a running EMOM minute clock or AMRAP time left (the trainer runs no clock for
+those; the card shows their plan line and meaning), handle or cable positions (not in the
+catalogue), and catalogue steps that name a side ("right foot forward") even when the trainer
+starts on the left.
 
 ## Sources and licences
 
