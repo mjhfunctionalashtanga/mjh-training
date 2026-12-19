@@ -5067,6 +5067,23 @@ export const PT_BR_OVERRIDES = {
   "Off program": "Fora do programa",
   "Day {0} of {1}": "Dia {0} de {1}",
   "You train from your library day by day. A program plans your days and keeps its order.": "Você treina dia a dia pela sua biblioteca. Um programa planeja seus dias e mantém a ordem dele.",
+  // --- MJH Training: how to train a day ---
+  "How?": "Como?",
+  "With?": "Com o quê?",
+  "Supersets": "Superséries",
+  "Circuits": "Circuitos",
+  "Free reign": "Livre",
+  "Timed": "Por tempo",
+  "My presets": "Meus presets",
+  "Built for you": "Feito para você",
+  "Built for you soon.": "Em breve feito para você.",
+  "Built for you soon. For now: {0}.": "Em breve feito para você. Por enquanto: {0}.",
+  "An open session, nothing planned": "Uma sessão livre, nada planejado",
+  "Start an open session": "Começar uma sessão livre",
+  "Use this from now on": "Usar isto de agora em diante",
+  "For today only": "Só hoje",
+  "Something else from your library": "Outra coisa da sua biblioteca",
+  "about {0} min": "cerca de {0} min",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -27,6 +27,7 @@ import { RoutineFinder, useCatalogue, tagLine, exInfoOf } from './RoutineFinder.
 import { Button, Check } from './ui.jsx'
 import { useAppMode } from './app-mode.js'
 import Icon from './Icon.jsx'
+import WayPicker from './WayPicker.jsx'
 import './TrainingCalendar.css'
 
 const ui = () => useUI.getState()
@@ -38,8 +39,8 @@ const machineHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
 /* ------------------------------------ words ------------------------------------ */
 
 const VERSION_WORDS = ['Studio', 'Vitruvian', 'Circuit', 'Plain']
-/** A version's name on screen: the plain one has none of its own. */
-export const versionName = label => (label ? label : t('Plain'))
+/** A version's name on screen: the plain one has none of its own, and is the gym's ("Plain" too, from before). */
+export const versionName = label => (label && label !== 'Plain' ? label : t('Gym'))
 const firstName = n => String(n || '').trim().split(/\s+/)[0] || ''
 
 /** What a row or a day shows for a routine: its step's name in a program, else its name without you or the version. */
@@ -61,6 +62,8 @@ let picker = null
 /** Sets what Pick for me does: `fn({ iso, close })`. */
 export const setPickForMe = fn => { picker = fn }
 export const pickForMe = (opts = {}) => (picker ? picker(opts) : ui().toast(t('Pick for me is coming soon.')))
+/** Whether Pick for me does something yet (the picker rows ask it to build a version only then). */
+export const pickerWired = () => !!picker
 
 /* ---------------------------------- a routine ---------------------------------- */
 
@@ -136,7 +139,7 @@ function PlannedCard({ iso, p, close, today, label }) {
   return <div className="pday-plan" data-day-planned={p.routineId}>
     <div className="tt">{label(p.name, p)}</div>
     {sub && <div className="ss">{sub}</div>}
-    {step && <VersionChips programId={run.program.id} step={step} current={p.routineId} />}
+    {step && <WayPicker programId={run.program.id} step={step} current={p.routineId} iso={iso} />}
     <div className="pday-acts">
       {rt && <Button variant="primary" icon="play" data-day-start onClick={() => { ui().closeAll(); startOrPreview([rt.id], { preview: false }) }}>{t('Start')}</Button>}
       {rt && <Button variant="tinted" icon="list" data-day-preview onClick={() => openPreview(rt, { vitruvian: machineHere() })}>{t('Preview')}</Button>}
@@ -202,19 +205,12 @@ function SwapSheet({ iso, item, close }) {
   return <div data-swap-sheet={iso}>
     <h3 style={{ marginBottom: 4 }}>{t('Swap {0}', label(item?.name || '', item))}</h3>
     <div className="pday-sub">{iso === todayISO() ? t('Today') : fmtDate(iso, true)}</div>
-    {step && step.versions.length > 1 && <>
-      <h4 className="sec" style={{ marginTop: 0 }}>{t('Another version')}</h4>
-      <div className="list" style={{ marginBottom: 14 }}>{step.versions.filter(v => v.routineId !== item.routineId && S.routines.some(r => r.id === v.routineId)).map(v =>
-        <button key={v.routineId} type="button" className="item" onClick={() => swap(v.routineId)} data-swap-version={v.label || 'plain'}>
-          <span className="lrow-i"><Icon name="swap" /></span>
-          <div className="grow"><div className="tt">{versionName(v.label)}</div><div className="ss">{t('{0} from now on', step.name)}</div></div>
-        </button>)}</div>
-    </>}
+    {step && <div style={{ marginBottom: 14 }}><WayPicker programId={run.program.id} step={step} current={item.routineId} iso={iso} /></div>}
     <button type="button" className="item pday-pick" onClick={() => pickForMe({ iso, close })} data-pick-for-me>
       <span className="lrow-i"><Icon name="sparkles" /></span>
       <div className="grow"><div className="tt">{t('Pick for me')}</div><div className="ss">{t('A workout that fits today')}</div></div>
     </button>
-    <h4 className="sec">{t('Any workout')}</h4>
+    <h4 className="sec">{t('Something else from your library')}</h4>
     <SwapFinder onPick={swap} />
     {item?.step && <p className="sect-f">{t('Another workout here keeps the program in order: this step moves to the next day.')}</p>}
   </div>

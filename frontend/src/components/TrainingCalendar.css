@@ -164,3 +164,20 @@
 [dir="rtl"] .ppill .chev { transform: scaleX(-1); }
 .ppill-row { margin: 2px 0 10px; display: flex; }
 .hdr .ppill { margin-top: 6px; }
+
+/* The way to train a day (components/WayPicker.jsx). */
+.ways { margin-top: 10px; display: grid; gap: 6px; }
+.ways-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ways .vchip { display: inline-flex; align-items: center; white-space: nowrap; }
+.ways-row.is-off { opacity: .45; }
+.ways-sub { padding-inline-start: 12px; }
+.ways-sub .vchip { min-height: 28px; padding: 4px 10px; font-size: 12px; }
+.ways-l { flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--label-2, var(--muted)); margin-top: 2px; }
+.vchip.built:not(.on) { background: color-mix(in srgb, var(--acc) 8%, var(--surface-3, var(--surface-2))); }
+.vchip-spark { width: 13px; height: 13px; flex: none; margin-inline-start: 4px; opacity: .75; }
+.ways-detail { font-size: 13px; color: var(--label-2, var(--muted)); }
+.ways-note { font-size: 12px; color: var(--acc-ink, var(--acc)); display: flex; gap: 4px; align-items: center; }
+.ways-note svg { width: 14px; height: 14px; }
+.ways-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ways-acts:empty { display: none; }
+.ways-today { font-size: 12px; color: var(--label-2, var(--muted)); }

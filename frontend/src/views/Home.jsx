@@ -44,7 +44,9 @@ import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
 import { CoachHome, ModeSwitch, useAppMode, openBrowse, openSessionPreview } from '../components/CoachHome.jsx'
 import { calendarRange, addDays } from '../lib/plan-calendar.ts'
 import { runningProgram, stepOf } from '../lib/step-programs.ts'
-import { VersionChips, usePlanLabel, pickForMe, planDaySheet, MyProgramPill } from '../components/PlanSheets.jsx'
+import { usePlanLabel, pickForMe, planDaySheet, MyProgramPill } from '../components/PlanSheets.jsx'
+import WayPicker from '../components/WayPicker.jsx'
+import { dueRestores, settleProgram } from '../lib/version-picker.ts'
 
 // The same gate as App.jsx's /vitruvian route: the flag and Bluetooth here, for everyone (owner, 2026-12-12).
 const vitruvianHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
@@ -65,6 +67,8 @@ export default function Home() {
   // Once per app start: What's new after an update, or that a newer APK is out (components/WhatsNew.jsx).
   // Only once the profile is in: before that an upgrade looks like a fresh install and its notes are lost.
   const ready = useStore(s => s.ready)
+  // A version swapped for a day gone by goes back (lib/version-picker.ts settleProgram).
+  useEffect(() => { if (dueRestores(useStore.getState().S).length) useStore.getState().update(s => { settleProgram(s) }) }, [])
   useEffect(() => { if (ready) lookOnStart(useStore.getState().S, () => nav('/settings/about')) }, [ready])
 
   const today = new Date()
@@ -273,8 +277,8 @@ export default function Home() {
           : routine ? <span className="row" style={{ gap: 8 }}><MiniBodyMap routines={todayRoutines} body={S.body} /><span className="tag acc">{t('Start')}</span></span>
           : <Icon name="plus" className="chev" />}
       </div>}
-      {/* Today is a step of your program: its versions, one tap apart (lib/step-programs.ts). */}
-      {!S.active && !doneToday && routine && todayStep && <VersionChips programId={todayStep.program.id} step={todayStep.step} current={routine.id} />}
+      {/* Today is a step of your program: how, with what and how long, one tap apart (lib/version-picker.ts). */}
+      {!S.active && !doneToday && routine && todayStep && <WayPicker key={todayStep.step.id} programId={todayStep.program.id} step={todayStep.step} current={routine.id} />}
       {/* openNutrition's fasting window (lib/sister-nutrition.js), when this device is linked. */}
       <FastingLine />
       {/* The row above starts today's plan in one tap, and so does the Start button in the tab
