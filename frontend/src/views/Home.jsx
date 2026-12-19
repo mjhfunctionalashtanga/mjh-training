@@ -421,6 +421,13 @@ export default function Home() {
     </div>
       // Motivation off: no streak card, but the weekly sets line it carried keeps a card of its own.
       : S.homeMuscleSets === true && <div className="card wsets-solo"><WeeklySetsHomeLine S={S} onOpen={() => nav('/stats?section=lifts')} /></div> },
+      // Owner 2026-12-19: every workout one tap from Home, under the streak (the same list as Stats' history button).
+      { id: 'history', node: <div className="card tap-host" data-home-history>
+        <CardHead icon="history" tint="var(--surface-3)" title={t('History')}
+          sub={tn('{0} workout', '{0} workouts', S.workouts.length)}
+          open={{ onClick: () => nav('/history') }}
+          action={<Icon name="chevronRight" className="chev" />} />
+      </div> },
     ]} />
     <CustomizeLink page="home" />
     </>}

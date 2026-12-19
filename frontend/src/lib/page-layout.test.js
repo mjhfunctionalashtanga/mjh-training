@@ -30,7 +30,7 @@ describe('page layout (Home and Stats, #1119)', () => {
   it('moves a card among its neighbours and stops at the edge', () => {
     const s = {}
     expect(moveCard(s, 'home', 'streak', -1)).toBe(true)
-    expect(arrange(s, 'home', ids('home')).slice(-2)).toEqual(['streak', 'bodyweight'])
+    expect(arrange(s, 'home', ids('home')).slice(-3)).toEqual(['streak', 'bodyweight', 'history'])
     expect(moveCard(s, 'home', 'recap', -1)).toBe(false)
   })
 
@@ -49,7 +49,8 @@ describe('page layout (Home and Stats, #1119)', () => {
   it('a card that is new in a later version keeps its built-in place in a stored order', () => {
     const s = { layout: { home: { order: ['streak', 'recap', 'deload'] } } }
     const got = orderedCards(s, 'home').map(c => c.id)
-    expect(got.slice(0, 2)).toEqual(['streak', 'recap'])
+    // History (new under the streak) keeps its place right after it.
+    expect(got.slice(0, 3)).toEqual(['streak', 'history', 'recap'])
     expect(got).toHaveLength(ids('home').length)
     expect(got.indexOf('recovery')).toBe(got.indexOf('recap') + 1)
   })

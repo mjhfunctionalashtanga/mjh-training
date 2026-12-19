@@ -25,6 +25,7 @@ export const PAGES = {
     // Settings → Look & Home has had a switch for this card since v1.3: it stays the one truth.
     { id: 'bodyweight', label: 'Body weight', legacy: 'showWeightCard', needs: 'body' },
     { id: 'streak', label: 'Streak' },
+    { id: 'history', label: 'History' },
   ],
   stats: [
     { id: 'totals', label: 'Totals', group: 'overview' },
