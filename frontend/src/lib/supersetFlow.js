@@ -151,8 +151,12 @@ export function circuitRestAfter(entries, unit, defaultRestSec, profileNextSec) 
   if (cfg.after > 0) return cfg.after
   const into = transitionRestFor(entries, idxs, profileNextSec)
   if (into !== null) return into
-  const round = circuitRoundRest(entries, idxs) || 0
-  return Math.max(round, defaultRestSec > 0 ? defaultRestSec : 0)
+  // What the group rested into the next exercise before circuits had a rule of their own: its own
+  // rest, else the longest its members asked for, the profile's standing in for one without.
+  const { rest } = supersetMeta(entries, idxs, { onTarget: true })
+  if (rest > 0) return rest
+  const fallback = defaultRestSec > 0 ? defaultRestSec : 0
+  return idxs.reduce((longest, idx) => Math.max(longest, ownExerciseRest(entries?.[idx]?.target) ?? fallback), 0)
 }
 
 /**

@@ -73,8 +73,9 @@ export function exerciseTiming(entries, idx, defaultRestSec, { inGroup = false, 
  * its exercises, then restSecFor after the round (the group's own rest, else the longest of its
  * exercises', else the profile's; a circuit never takes the profile's, supersetFlow.js
  * circuitRoundRest, so "3 rounds, no rest" reads "no rest between rounds", as the player runs it).
- * A circuit's gap between stations and its break after the last round are the clock's only
- * (components/CircuitPlayer.jsx), so they are left to the circuit's own card. A circuit named
+ * A circuit's gap between stations is the clock's only (components/CircuitPlayer.jsx); its break
+ * after the last round (`after`) is timed by the ticks too (supersetFlow.js circuitRestAfter), but it
+ * is a break before the next block, not between rounds, so neither is said here. A circuit named
  * "every 2 min × 6" (lib/circuit.js circuitEvery) says its interval: a round every 2:00, the rest
  * is what is left of it. An EMOM rests what is left of each interval; AMRAP and timed intervals say
  * their clock in the heading, intervals add their round rest when the group has one. '' when there
