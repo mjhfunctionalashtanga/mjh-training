@@ -37,6 +37,7 @@ import { isFavRoutine } from '../lib/routine-favs.js'
 import { routineFromWorkoutSheet } from '../components/RoutineFromWorkout.jsx'
 import { routineSources } from '../lib/session-routines.js'
 import TrainingCalendar from '../components/TrainingCalendar.jsx'
+import { BuildPlanCard } from '../components/BuildPlanSheet.jsx'
 import { runningProgram } from '../lib/step-programs.ts'
 import { MyProgram, planDaySheet, reviewSheet, usePlanLabel, versionName } from '../components/PlanSheets.jsx'
 import { calendarRange, addDays } from '../lib/plan-calendar.ts'
@@ -227,6 +228,7 @@ export default function Plan() {
     {progChip && <button type="button" className="prog-strip" onClick={() => nav('/plan/programmes')}>
       <Icon name="calendar" /><span className="grow">{S.programmes?.[S.programme?.id]?.name || t('Programme')}</span><span className="tag acc">{progChip}</span>
     </button>}
+    {!run && <BuildPlanCard />}
     <TrainingCalendar rangeOf={(from, to) => calendarRange(S, from, to, today)} label={label} ws={weekStartOf(S)} today={today} onOpenDay={planDaySheet} />
     {coming.length > 0 && <>
       <h4 className="sec">{t('Coming up')}</h4>
@@ -237,7 +239,7 @@ export default function Plan() {
         <Icon name="chevronRight" className="chev" />
       </div>)}</div>
     </>}
-    <div className="plan-sec2"><h2>{t('My program')}</h2></div>
+    {run && <div className="plan-sec2"><h2>{t('My program')}</h2></div>}
     <MyProgram onSort={reviewSheet} />
     <Section className="plan-how">
       <Row icon="repeat" iconTint="var(--orange)" title={t('How you train')} subtitle={mode === 'rotation' ? t('A loop of {0}', sequenceOf(S).length || rotationIds(S).length) : t('Fixed week')}

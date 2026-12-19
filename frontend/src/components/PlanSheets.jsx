@@ -281,14 +281,10 @@ export function MyProgram({ onSort }) {
   if (!run) {
     const proposal = mine.length ? null : proposePrograms(S, { ownName: user?.name || '' })
     const canSort = proposal && proposal.programs.some(p => !p.person)
-    return <div className="card myprog myprog-none" data-my-program="none">
-      <div className="myprog-h"><Icon name="calendar" /><span>{t('No program right now')}</span></div>
-      <p className="myprog-p">{t('Train from your library day by day, or start a program and the calendar plans your days.')}</p>
-      <div className="myprog-acts">
-        {mine.length > 0 && <Button variant="primary" icon="play" data-start-program onClick={startProgramSheet}>{t('Start a program')}</Button>}
-        {!mine.length && canSort && <Button variant="primary" icon="folder" data-sort-plan onClick={onSort}>{t('Find programs in my plan')}</Button>}
-        <Button variant="tinted" icon="sparkles" data-pick-for-me onClick={() => pickForMe({ iso: today })}>{t('Pick for me')}</Button>
-      </div>
+    // Build a plan is the way in, at Plan's top (components/BuildPlanSheet.jsx); here only the sort.
+    if (!canSort) return null
+    return <div className="myprog-acts" data-my-program="none">
+      <Button variant="tinted" icon="folder" data-sort-plan onClick={onSort}>{t('Find programs in my plan')}</Button>
     </div>
   }
   const p = run.program

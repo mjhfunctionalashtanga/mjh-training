@@ -155,6 +155,9 @@ export function choiceOf(v: Version | null, routines: Routine[], exInfo?: ExLook
 export function defaultChoice(p: { how?: unknown }, current: Version | null, routines: Routine[], exInfo?: ExLookup): Choice {
   const rt = current ? routineOf(routines, current) : null
   const c = openChoice(p, current, routines, exInfo)
+  // A plan's own length (Build a plan, step 3) when it set one; else the day's own.
+  const own = (p as { minutes?: unknown }).minutes
+  if (typeof own === 'number' && (DURATIONS as readonly number[]).includes(own)) return { ...c, minutes: own }
   return rt ? { ...c, minutes: durationOf(rt) } : c
 }
 function openChoice(p: { how?: unknown }, current: Version | null, routines: Routine[], exInfo?: ExLookup): Choice {

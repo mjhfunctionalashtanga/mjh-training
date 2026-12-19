@@ -5001,7 +5001,6 @@ export const PT_BR_OVERRIDES = {
   "Quarter": "Trimestre",
   "Move": "Mover",
   "My program": "Meu programa",
-  "No program right now": "Nenhum programa no momento",
   "Notes and activities": "Notas e atividades",
   "Nothing logged": "Nada registrado",
   "Nothing logged with you that day.": "Nada registrado com você nesse dia.",
@@ -5037,7 +5036,6 @@ export const PT_BR_OVERRIDES = {
   "Their calendar": "Calendário da pessoa",
   "Their programs": "Programas da pessoa",
   "Their routines move to Coaching, under {0}. Your Plan library keeps them in Clients.": "As rotinas dessa pessoa vão para Coaching, em {0}. A biblioteca do seu Plano guarda elas em Clientes.",
-  "Train from your library day by day, or start a program and the calendar plans your days.": "Treine dia a dia pela sua biblioteca, ou comece um programa e o calendário planeja seus dias.",
   "Type": "Tipo",
   "Version for every step": "Versão para cada passo",
   "Versions of {0}": "Versões de {0}",
@@ -5085,6 +5083,20 @@ export const PT_BR_OVERRIDES = {
   "Open the Vitruvian trainer": "Abrir o treinador Vitruvian",
   "I have a pull-up bar": "Tenho uma barra fixa",
   "Plan it": "Planejar",
+  // --- MJH Training: build a plan ---
+  "Build a plan": "Montar um plano",
+  "Days": "Dias",
+  "Days a week": "Dias por semana",
+  "Days from your library, a spread of focus": "Dias da sua biblioteca, com focos variados",
+  "Every day opens on this. You can change any day in Choose a workout.": "Todo dia abre assim. Dá para mudar qualquer dia em Escolher um treino.",
+  "How you like to train": "Como você gosta de treinar",
+  "No plan yet": "Nenhum plano ainda",
+  "Pick your days and how you like to train. The calendar fills in.": "Escolha seus dias e como você gosta de treinar. O calendário se preenche.",
+  "Pick {0} to {1}, one a day": "Escolha de {0} a {1}, um por dia",
+  "Start plan": "Começar o plano",
+  "That plan needs at least two workouts.": "Um plano precisa de pelo menos dois treinos.",
+  "Which days": "Quais dias",
+  "Your plan started.": "Seu plano começou.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

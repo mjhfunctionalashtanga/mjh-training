@@ -167,3 +167,11 @@
 .ways-bar { gap: 8px; font-size: 13px; color: var(--label-2, var(--muted)); cursor: pointer; }
 .ways-list { margin: 0; padding-inline-start: 20px; font-size: 13px; display: grid; gap: 2px; }
 .ways-list .more { list-style: none; color: var(--label-2, var(--muted)); }
+
+/* Build a plan (components/BuildPlanSheet.jsx). */
+.bp-card { display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 12px; }
+.bp-t { font-size: 16px; font-weight: 650; }
+.bp-s { font-size: 13px; color: var(--label-2); margin-top: 2px; }
+.bp-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 14px 0 4px; background: var(--bg-el, var(--bg)); }
+.bp-routines .item { cursor: pointer; }
+.item.on .chev { color: var(--acc); opacity: 1; }

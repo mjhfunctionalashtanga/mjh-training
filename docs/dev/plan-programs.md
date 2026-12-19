@@ -91,6 +91,22 @@ read-only on the person's page.
   different workout" (no inline rows, no "Find a routine": search is in the sheet); with no
   program, recent workouts and Pick for me.
 
+## Build a plan (`lib/build-plan.ts`, `components/BuildPlanSheet.jsx`)
+
+With no program running, Plan's top is one card, "No plan yet" + **Build a plan** (the old "No
+program right now" card is gone; "Find programs in my plan" stays under My program when the sort
+has something). Three steps:
+
+1. Start from: a program you have (`programsFor`: yours and ones your coach tagged you on), My
+   routines (pick 2 to 6, one a day; `ownRoutines` leaves out classes, routines tagged for someone
+   else and days built for a day), or Pick for me (`pickDays`: one of each focus in turn).
+2. Days: 2 to 6 a week (a spread) and the weekdays (`trainDays`; the fixed week's days first).
+3. How you like to train: How / With (and the bar) / Duration, saved on the program as `how` and
+   `minutes`, which every day's Quick change opens on.
+
+Start plan saves a program of steps and starts it (`buildPlan`); the toast's Undo puts back the
+programs and what ran before (`undoBuild`).
+
 ## Choose a workout (`components/PlanSheets.jsx` ChooseSheet, `components/WayPicker.jsx`)
 
 One sheet, opened by Home's "Choose a different workout" and the calendar day's button of the same

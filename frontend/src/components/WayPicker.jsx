@@ -54,7 +54,7 @@ export const WAY_WORDS = {
   bar: () => t('I have a pull-up bar'),
 }
 
-function Chip({ on, saved = true, off, onClick, attr, children }) {
+export function Chip({ on, saved = true, off, onClick, attr, children }) {
   return <button type="button" className={'vchip' + (on ? ' on' : '') + (saved ? '' : ' built')} aria-pressed={!!on} aria-disabled={off || undefined}
     disabled={off} onClick={onClick} data-way={attr} title={saved ? undefined : t('Built for you')}>
     {children}{!saved && <Icon name="sparkles" className="vchip-spark" />}
