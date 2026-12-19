@@ -947,7 +947,7 @@ async function liftASet() {
   return target
 }
 // signed in, not an admin (an old `vitruvian` field from a server before 2026-12-12 counts for nothing)
-const MEMBER = { user: { id: 'u2', name: 'Andrea Person', vitruvian: true } }
+const MEMBER = { user: { id: 'u2', name: 'Robin Person', vitruvian: true } }
 
 describe('who may use the trainer (the screen side of gate.test.js)', () => {
   it('a signed-in member trains and may host: no coach mode, no cap (none for anyone now)', async () => {
@@ -974,8 +974,8 @@ describe('who may use the trainer (the screen side of gate.test.js)', () => {
   it('no switch (2026-12-12), no answer, or no account at all: the trainer for your own sets, no coach mode', async () => {
     localStorage.setItem('mjh_vitruvian_way_v1', 'group')
     // a stale cached admin is not trusted for coach mode: the fresh answer decides
-    useStore.setState({ user: { id: 'u2', name: 'Andrea', admin: true } })
-    api.mockResolvedValue({ user: { id: 'u2', name: 'Andrea' } })
+    useStore.setState({ user: { id: 'u2', name: 'Robin', admin: true } })
+    api.mockResolvedValue({ user: { id: 'u2', name: 'Robin' } })
     await mount()
     expect($('[data-vitruvian-trainer]')).not.toBeNull()
     expect($('[data-load-members]')).toBeNull()
@@ -1051,7 +1051,7 @@ describe('coach mode (admins)', () => {
     const posted = []
     api.mockImplementation(async (path, opts) => {
       if (path === '/api/me') return ADMIN
-      if (String(path).startsWith('/api/trainer/tv/members')) return { members: [{ id: 'm1', firstName: 'Andrea', unit: 'kg', canLog: false, routines: [], workouts: [], exNames: {} }] }
+      if (String(path).startsWith('/api/trainer/tv/members')) return { members: [{ id: 'm1', firstName: 'Robin', unit: 'kg', canLog: false, routines: [], workouts: [], exNames: {} }] }
       if (path === '/api/trainer/member/workouts') { posted.push(JSON.parse(opts.body)); throw Object.assign(new Error('no'), { status: 403, data: { code: 'level' } }) }
       return {}
     })
@@ -1059,7 +1059,7 @@ describe('coach mode (admins)', () => {
     await click('[data-load-members]')
     await click('[data-person="m1"]')
     await click('[data-together-start]')
-    expect($('[data-on-now]').textContent).toContain('Andrea')
+    expect($('[data-on-now]').textContent).toContain('Robin')
     expect($('[data-kg]').textContent).toBe('5')
     const target = await liftASet()
     await tick(50)
@@ -1067,7 +1067,7 @@ describe('coach mode (admins)', () => {
     expect(posted[0].memberId).toBe('m1')
     expect(posted[0].workout.entries[0]).toMatchObject({ id: '0861' })
     expect(posted[0].workout.entries[0].sets[0]).toMatchObject({ w: 10, r: target, src: 'vitruvian' })
-    expect($('[data-line="warn"]').textContent).toContain('Logging for Andrea is off')
+    expect($('[data-line="warn"]').textContent).toContain('Logging for Robin is off')
     expect(own()).toHaveLength(1)
     // Her set, kept for the coach, is a workout of its own: never in the coach's session workout.
     expect(useStore.getState().S.active).toBeNull()
@@ -1240,7 +1240,7 @@ describe('a group circuit', () => {
     const posted = []
     api.mockImplementation(async (path, opts) => {
       if (path === '/api/me') return ADMIN
-      if (String(path).startsWith('/api/trainer/tv/members')) return { members: [{ id: 'm1', firstName: 'Andrea', unit: 'kg', canLog: true, routines: [{ id: 'ra', name: 'Hers', ex: [{ id: '0001', reps: 8, w: 22.5 }] }], workouts: [], exNames: {} }] }
+      if (String(path).startsWith('/api/trainer/tv/members')) return { members: [{ id: 'm1', firstName: 'Robin', unit: 'kg', canLog: true, routines: [{ id: 'ra', name: 'Hers', ex: [{ id: '0001', reps: 8, w: 22.5 }] }], workouts: [], exNames: {} }] }
       if (path === '/api/trainer/member/workouts') { posted.push(JSON.parse(opts.body)); return { ok: true } }
       return {}
     })
@@ -1264,7 +1264,7 @@ describe('a group circuit', () => {
     expect(posted).toHaveLength(1)
     expect(posted[0].memberId).toBe('m1')
     expect(posted[0].workout.entries[0]).toMatchObject({ id: '0001', sets: [{ w: 22.5, r: 12, done: true }] })
-    expect($('[data-line="ok"]').textContent).toBe('Saved for Andrea')
+    expect($('[data-line="ok"]').textContent).toBe('Saved for Robin')
     // 0002 has neither reps nor seconds: nothing silently dropped
     await click('[data-station="u1:1"]')
     expect($('[data-line="bad"]').textContent).toBe('Not saved for Me.')
@@ -2681,7 +2681,7 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
     let down = true
     api.mockImplementation(async (path, opts) => {
       if (path === '/api/me') { if (down) throw Object.assign(new Error('Bad Gateway'), { status: 502, data: {} }); return ADMIN }
-      if (String(path).startsWith('/api/trainer/tv/members')) return { members: [{ id: 'm1', firstName: 'Andrea', unit: 'kg', canLog: true, routines: [], workouts: [], exNames: {} }] }
+      if (String(path).startsWith('/api/trainer/tv/members')) return { members: [{ id: 'm1', firstName: 'Robin', unit: 'kg', canLog: true, routines: [], workouts: [], exNames: {} }] }
       if (path === '/api/trainer/member/workouts') {
         posted.push(JSON.parse(opts.body))
         if (down) throw Object.assign(new Error('Bad Gateway'), { status: 502, data: {} })
@@ -2699,7 +2699,7 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
     await tick(50)
     expect(posted).toHaveLength(1)
     expect($('[data-waiting-count]').getAttribute('data-waiting-count')).toBe('1')
-    expect(host.textContent).not.toContain('Not saved for Andrea')
+    expect(host.textContent).not.toContain('Not saved for Robin')
     expect(JSON.parse(localStorage.getItem('mjh_vitruvian_outbox_v1:u1'))).toHaveLength(1)
     down = false
     await tick(35_000)
@@ -2707,7 +2707,7 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
     expect(posted[1].workout.id).toBe(posted[0].workout.id)
     expect($('[data-waiting-count]')).toBeNull()
     expect(localStorage.getItem('mjh_vitruvian_outbox_v1:u1')).toBeNull()
-    expect($('[data-line="ok"]').textContent).toBe('Saved for Andrea')
+    expect($('[data-line="ok"]').textContent).toBe('Saved for Robin')
   }, 60_000)
 
   it('a set kept from an earlier visit is sent when the trainer opens again', async () => {
@@ -2717,7 +2717,7 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
       if (path === '/api/trainer/member/workouts') { posted.push(JSON.parse(opts.body)); return { ok: true } }
       return {}
     })
-    localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'member', personId: 'm1', name: 'Andrea', workout: { id: 'vt_kept', entries: [] } }]))
+    localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'member', personId: 'm1', name: 'Robin', workout: { id: 'vt_kept', entries: [] } }]))
     await mount()
     await tick(5100)
     expect(posted).toHaveLength(1)
@@ -2734,7 +2734,7 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
       if (path === '/api/trainer/member/workouts') { posted.push(JSON.parse(opts.body)); return { ok: true } }
       return {}
     })
-    localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'member', personId: 'm1', name: 'Andrea', workout: { id: 'vt_kept', entries: [] } }]))
+    localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'member', personId: 'm1', name: 'Robin', workout: { id: 'vt_kept', entries: [] } }]))
     await mount()
     expect($('[data-vitruvian-trainer]')).not.toBeNull()
     await tick(5100)
@@ -2759,7 +2759,7 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
       if (path === '/api/trainer/member/workouts') { posted.push(JSON.parse(opts.body)); return { ok: true } }
       return {}
     })
-    localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'member', personId: 'm1', name: 'Andrea', workout: { id: 'vt_kept', entries: [] } }]))
+    localStorage.setItem('mjh_vitruvian_outbox_v1:u1', JSON.stringify([{ kind: 'member', personId: 'm1', name: 'Robin', workout: { id: 'vt_kept', entries: [] } }]))
     await mount()
     await tick(5100)
     mode = '401'
@@ -2767,7 +2767,7 @@ describe('the server away mid-set (a redeploy, no signal)', () => {
     await tick(35_000)
     expect(posted).toHaveLength(0)
     expect(JSON.parse(localStorage.getItem('mjh_vitruvian_outbox_v1:u1'))).toHaveLength(1)
-    expect(host.textContent).not.toContain('Not saved for Andrea')
+    expect(host.textContent).not.toContain('Not saved for Robin')
     mode = 'up'
     await tick(30_100)
     await tick(35_000)

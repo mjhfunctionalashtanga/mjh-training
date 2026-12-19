@@ -6,7 +6,7 @@ import {
 
 const choice = (kg = 5, over = {}) => ({ exId: '0861', mode: 'oldSchool', reps: 8, kgPerCable: kg, echoLevel: 'hard', eccentricPct: 75, ...over })
 const person = (id, name, kg = 5, kind = 'member') => ({ id, name, kind, unit: 'kg', choice: choice(kg) })
-const two = (over = {}) => newRotation({ pattern: 'partner', people: [person('a', 'Andrea', 12), person('m', 'Me', 20, 'me')], setsEach: 2, ...over })
+const two = (over = {}) => newRotation({ pattern: 'partner', people: [person('a', 'Robin', 12), person('m', 'Me', 20, 'me')], setsEach: 2, ...over })
 
 describe('who may be in a session', () => {
   it('single is one person; partner is 2 to 6, group 1 to 6; no one twice', () => {
@@ -35,11 +35,11 @@ describe('who may be in a session', () => {
 describe('partner: A, B, A, B', () => {
   it('rotates, counts each person\'s sets and last reps, and ends after setsEach each', () => {
     let r = two()
-    expect(onMachine(r).name).toBe('Andrea')
+    expect(onMachine(r).name).toBe('Robin')
     expect(upNext(r).name).toBe('Me')
     r = setFinished(setStarted(r), { reps: 8, kgPerCable: 12 })
     expect(onMachine(r).name).toBe('Me')
-    expect(upNext(r).name).toBe('Andrea')
+    expect(upNext(r).name).toBe('Robin')
     r = setFinished(setStarted(r), { reps: 7, kgPerCable: 20 })
     r = setFinished(setStarted(r), { reps: 8, kgPerCable: 12 })
     expect(onMachine(r).name).toBe('Me')
@@ -48,16 +48,16 @@ describe('partner: A, B, A, B', () => {
     r = setFinished(setStarted(r), { reps: 6, kgPerCable: 20 })
     expect(finished(r)).toBe(true)
     expect(onMachine(r)).toBeNull()
-    expect(board(r).map(b => [b.name, b.sets, b.lastReps, b.status])).toEqual([['Andrea', 2, 8, 'done'], ['Me', 2, 6, 'done']])
+    expect(board(r).map(b => [b.name, b.sets, b.lastReps, b.status])).toEqual([['Robin', 2, 8, 'done'], ['Me', 2, 6, 'done']])
   })
 
   it('a set with no working rep does not count, and the same person stays on', () => {
     let r = setFinished(setStarted(two()), { reps: 0, kgPerCable: 12 })
-    expect(onMachine(r).name).toBe('Andrea')
+    expect(onMachine(r).name).toBe('Robin')
     expect(r.people[0].sets).toBe(0)
     expect(r.running).toBe(false)
     r = setCancelled(setStarted(r))
-    expect(onMachine(r).name).toBe('Andrea')
+    expect(onMachine(r).name).toBe('Robin')
   })
 
   it('the coach adjusts anyone before Start, but not the person on while their set runs', () => {
@@ -106,7 +106,7 @@ describe('someone added mid-session', () => {
     const run = setStarted(two())
     const after = addPerson(run, person('g', 'Guest'))
     expect(after.running).toBe(true)
-    expect(onMachine(after).name).toBe('Andrea')
+    expect(onMachine(after).name).toBe('Robin')
     let g = newRotation({ pattern: 'group', people: [person('s', 'Sam')], setsEach: 2, stations })
     g = setFinished(setStarted(g), { reps: 8, kgPerCable: 5 })
     expect(onMachine(g)).toBeNull()
@@ -216,18 +216,18 @@ describe('starting weights', () => {
 describe('saving settings onto ONE routine slot', () => {
   // Two clients' routines on one account, sharing the cable RDL.
   const routines = [
-    { id: 'r_andrea', name: 'Andrea A', ex: [{ id: 'squat' }, { id: 'rdl' }] },
+    { id: 'r_robin', name: 'Robin A', ex: [{ id: 'squat' }, { id: 'rdl' }] },
     { id: 'r_james', name: 'James B', ex: [{ id: 'rdl' }] },
   ]
   it('only the slot the set was started from matches', () => {
-    expect(slotMatches(routines, 'r_andrea', 1, 'rdl')).toBe(true)
-    expect(slotMatches(routines, 'r_andrea', 0, 'rdl')).toBe(false)
+    expect(slotMatches(routines, 'r_robin', 1, 'rdl')).toBe(true)
+    expect(slotMatches(routines, 'r_robin', 0, 'rdl')).toBe(false)
     expect(slotMatches(routines, 'r_james', 1, 'rdl')).toBe(false)
     expect(slotMatches(routines, null, 0, 'rdl')).toBe(false)
-    expect(slotMatches(routines, 'r_andrea', null, 'rdl')).toBe(false)
+    expect(slotMatches(routines, 'r_robin', null, 'rdl')).toBe(false)
   })
   it('without a slot, it offers the routines that hold the exercise, one at a time', () => {
-    expect(routinesWith(routines, 'rdl')).toEqual([{ routineId: 'r_andrea', name: 'Andrea A', slot: 1 }, { routineId: 'r_james', name: 'James B', slot: 0 }])
+    expect(routinesWith(routines, 'rdl')).toEqual([{ routineId: 'r_robin', name: 'Robin A', slot: 1 }, { routineId: 'r_james', name: 'James B', slot: 0 }])
     expect(routinesWith(routines, 'bench')).toEqual([])
   })
 })

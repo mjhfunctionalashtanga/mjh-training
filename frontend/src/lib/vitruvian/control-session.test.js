@@ -215,11 +215,11 @@ describe('the one ceiling: the protocol maximum, 100 kg per cable (no per-person
   it('a first set on a new machine, by a new person, may be any weight up to 100; Echo may be it', async () => {
     const t = await trainer({ known: false })
     expect(deviceHasRun(loadTrainerSettings(t.storage), 'Vee_TEST1')).toBe(false)
-    const andrea = { lifterId: 'u_andrea', lifterName: 'Andrea' }
-    expect(trainerPlan(choice({ ...andrea, kgPerCable: 40 })).plan.kgPerCable).toBe(40)
-    expect(trainerPlan(choice({ ...andrea, mode: 'echo' })).plan.mode).toBe('echo')
+    const robin = { lifterId: 'u_robin', lifterName: 'Robin' }
+    expect(trainerPlan(choice({ ...robin, kgPerCable: 40 })).plan.kgPerCable).toBe(40)
+    expect(trainerPlan(choice({ ...robin, mode: 'echo' })).plan.mode).toBe('echo')
     const n = t.landed().length
-    await go(t, { ...andrea, kgPerCable: 40 })
+    await go(t, { ...robin, kgPerCable: 40 })
     expect(t.landed().slice(n)).toEqual([toHex(programFrame({ mode: 'oldSchool', reps: 3, warmupReps: 3, kgPerCable: 40 }))])
     // guests are still never recorded as known
     recordLoadedSet('Vee_TEST1', 'guest:1', 4, t.storage)

@@ -162,7 +162,7 @@ describe('when the panel shows', () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ capKg: 40, devices: { Vee_TEST1: { sets: 3, lastAt: 1 } }, lifters: { 'Vee_TEST1\nu2': { sets: 3, lastAt: 1 } } }))
     api.mockImplementation(async path => (path === '/api/me' ? { user: { id: 'u2', vitruvian: true } } : {}))
     session(plain())
-    useStore.setState({ user: { id: 'u2', name: 'Andrea' } })
+    useStore.setState({ user: { id: 'u2', name: 'Robin' } })
     await mount()
     await connect()
     expect($('[data-vit-kg]')).not.toBeNull()

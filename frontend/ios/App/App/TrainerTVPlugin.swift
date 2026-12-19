@@ -244,7 +244,7 @@ final class TrainerTV: NSObject {
                       "work": "Most work", "improved": "Most improved", "pct": "vs your best", "sets": "Sets"],
             "board": [
                 ["rank": "1", "name": "Lea", "points": "41", "reps": "28", "moved": "1 240 kg", "echo": "42 kg", "heart": "12", "home": true],
-                ["rank": "2", "name": "Andrea", "points": "35", "reps": "30", "moved": "900 kg", "echo": "", "heart": "8", "home": false],
+                ["rank": "2", "name": "Robin", "points": "35", "reps": "30", "moved": "900 kg", "echo": "", "heart": "8", "home": false],
                 ["rank": "3", "name": "Tim", "points": "22", "reps": "20", "moved": "600 kg", "echo": "", "heart": "", "home": true],
             ],
             "clock": ["line": "Station 2 · Bench", "next": "next: Station 3 · Row", "phase": "work", "big": "0:42",
