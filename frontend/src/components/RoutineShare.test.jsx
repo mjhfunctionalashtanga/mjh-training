@@ -139,6 +139,15 @@ describe('Share to the InTrain Community', () => {
     delete navigator.clipboard
   })
 
+  it('opened from its own row, the community post comes first', async () => {
+    shareRoutineSheet(push, { community: true })
+    await openSheet()
+    expect(host.querySelector('h3').textContent).toBe('Share to the InTrain Community')
+    const labels = [...host.querySelectorAll('button')].map(b => b.textContent)
+    expect(labels.indexOf('Share to the InTrain Community')).toBeLessThan(labels.indexOf('Share link'))
+    expect(button('Share to the InTrain Community').className).toContain('primary')
+  })
+
   it('the post has the line on how the routine runs', () => {
     const ss = { id: 'r3', name: 'Arms', ex: [{ id: BENCH, sets: 3, reps: 8, sg: 'a' }, { id: '0463', sets: 3, reps: 12, sg: 'a' }] }
     const text = routinePost(m.S, ss, 'https://intrain.cc/r#1.j.e30')

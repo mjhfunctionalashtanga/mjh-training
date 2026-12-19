@@ -348,7 +348,9 @@ upload on, or `--build 83.1`.
 
 - `appIcons`: Settings → App icon (openGym's mark in other colours); the build drops the sets too.
 - `nfc`: "Set up an NFC sticker" and "Write NFC sticker for this exercise" (stickers hold opengym.ch links).
-- `routineLinks`: "Share with a friend" on a routine and a finished workout (opengym.ch/r links).
+- `routineLinks`: shown again since 2026-12-19 (`false`). "Share with a friend" and "Share to the
+  InTrain Community" make `https://intrain.cc/r#<routine>` links (`lib/routine-link.js`), whose page
+  is `website-intrain/r/index.html`; Plan > Paste a routine link reads them back.
 - `garmin`: Settings → Watches → Garmin. `add-garmin.rb` is off by default in `mjh-ios.yml`.
   `bluetooth-central` stays in `App/Info.plist` (build 16 dropped it, build 17 restored it): the
   Vitruvian keeps an idle link for up to 10 minutes in the background (`VitruvianBLEPlugin.swift`).
@@ -385,9 +387,10 @@ openGym, AGPL, Gym visual) stay.
   entitlement). But a sticker holds `https://opengym.ch/nfc?...`, and on iPhone a tap reads it in
   the background and goes through opengym.ch to `opengym://nfc?...` (`NfcTagsPlugin.swift`,
   `lib/nfc.js`). **So stickers do not open MJH Training**: they open openGym if it is installed,
-  or the opengym.ch page. A shared routine link (`opengym.ch/r#...`) goes the same way. Fixing
-  this needs pages on `training.mjh.yoga`, the applinks TODO above, and `TAG_HOST` /
-  `routine-link.js` `LINK_BASE` pointed there.
+  or the opengym.ch page. Fixing this needs a page of our own, the applinks TODO above, and
+  `TAG_HOST` pointed there. Shared routine links are fixed: `https://intrain.cc/r#...`, whose page
+  opens `mjhtraining://r#...` (a Universal Link later needs `applinks:intrain.cc` and an
+  apple-app-site-association file on intrain.cc for `/r` and `/r/`).
 - **Animation packs.** `mjh-ios.yml` leaves the downloader extension out by default
   (`asset_downloader` off). In that run it also deletes `BAHasManagedAssetPacks` and
   `BAUsesAppleHosting` from the build's `App/Info.plist` (the committed file keeps them).

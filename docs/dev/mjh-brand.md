@@ -27,6 +27,10 @@ mark on cards and printouts, "In" + "Train"), `WEBSITE`, `UPSTREAM_NAME`, `UPSTR
 | `frontend/src/views/Home.jsx` | the heading with no one signed in shows `APP_NAME` | low |
 | `frontend/src/views/Settings.jsx` | imports `APP_NAME`/`UPSTREAM_NAME`; About adds "InTrain is built on openGym by Duarte Santos." above the openGym version, licence and media credits (kept as they are) | low |
 | `frontend/index.html` | `<title>`, description, `apple-mobile-web-app-title` (head tags only) | low |
+| `frontend/src/lib/routine-link.js` (+ test) | `LINK_BASE` is `https://${WEBSITE}/r`; reads `intrain.cc/r` and `APP_SCHEME://r` besides upstream's forms; `withScheme`, `routinePayloadFromText` | medium, upstream owns the file |
+| `frontend/src/components/RoutineShare.jsx` (+ test) | `SHARED_WORKOUTS_URL`: "Share to the InTrain Community" in the share sheet; links always intrain.cc/r; `pasteRoutineLinkSheet` | medium |
+| `frontend/src/views/Plan.jsx` | `HIDDEN.routineLinks`: Plan > Paste a routine link | low, one menu row |
+| `website-intrain/r/index.html` | new: the intrain.cc/r page (`landing-decoder.test.js` checks its decoder) | none (fork-only) |
 | `frontend/public/manifest.json` | name, short name, description, `theme_color`/`background_color` `#1f2933` | low |
 | `frontend/public/sw.js` | the push notification's fallback title | low |
 | `frontend/public/icon-180.png`, `icon-512.png`, `badge-96.png` | the elephant mark (binary: on conflict always keep ours) | binary |

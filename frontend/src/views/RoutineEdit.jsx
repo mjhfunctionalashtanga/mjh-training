@@ -670,6 +670,7 @@ export default function RoutineEdit() {
       }}><Icon name="copy" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Copy routine')}</span></span></button>
       {/* A link a friend taps to add this routine to their own InTrain (components/RoutineShare.jsx). */}
       {!HIDDEN.routineLinks && <button type="button" className="lrow tap" disabled={!r.ex.length} onClick={() => shareRoutineSheet(r)}><Icon name="share" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Share with a friend')}</span></span></button>}
+      {!HIDDEN.routineLinks && <button type="button" className="lrow tap" disabled={!r.ex.length} onClick={() => shareRoutineSheet(r, { community: true })}><Icon name="chat" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Share to the InTrain Community')}</span></span></button>}
       <button type="button" className="lrow tap" disabled={!r.ex.length} onClick={printRoutine}><Icon name="download" className="re-act-i" /><span className="lrow-m"><span className="lrow-t">{t('Print / Save as PDF')}</span></span></button>
     </div>
     <div className="sect-b re-acts re-danger">

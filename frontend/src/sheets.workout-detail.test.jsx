@@ -251,7 +251,7 @@ describe('workout detail: one options row instead of a column of buttons', () =>
     expect(groups).toEqual([
       ['Change date & time', 'Change duration', 'Save as routine'],
       // InTrain shows "Share with a friend" again: its links are intrain.cc/r (brand.js HIDDEN.routineLinks).
-      ['Share with a friend', 'Share as image', 'Copy as text', 'Save as PDF', 'Export as .fit file'],
+      ['Share with a friend', 'Share to the InTrain Community', 'Share as image', 'Copy as text', 'Save as PDF', 'Export as .fit file'],
       ['Delete workout'],
     ])
     expect(menu.querySelector('.menu-item.danger .tt').textContent).toBe('Delete workout')

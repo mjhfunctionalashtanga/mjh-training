@@ -3843,10 +3843,10 @@ function WorkoutDetail({ w, close, again }) {
   })
   // "Do the workout I just did": the session as a routine (the one Save as routine makes, never
   // saved here) behind a link (components/RoutineShare.jsx).
-  const shareWithFriend = () => {
+  const shareWithFriend = (opts = {}) => {
     let routine
     try { routine = routineFromSession(w, w.name, st.routines) } catch { toast(t('Nothing to share in this one.')); return }
-    shareRoutineSheet(routine)
+    shareRoutineSheet(routine, opts)
   }
   // Matched the way the edits above are, not by id: a workout from before ids has none, and
   // filtering on `x.id !== undefined` took every other one of them with it.
@@ -3865,7 +3865,8 @@ function WorkoutDetail({ w, close, again }) {
           { icon: 'plus', label: t('Save as routine'), onClick: saveAsRoutine },
         ] },
         { title: t('Share'), items: [
-          !HIDDEN.routineLinks && { icon: 'person', label: t('Share with a friend'), sub: t('As a routine they can do too'), onClick: shareWithFriend },
+          !HIDDEN.routineLinks && { icon: 'person', label: t('Share with a friend'), sub: t('As a routine they can do too'), onClick: () => shareWithFriend() },
+          !HIDDEN.routineLinks && { icon: 'chat', label: t('Share to the InTrain Community'), sub: t('As a routine they can do too'), onClick: () => shareWithFriend({ community: true }) },
           // The share card is part of Motivation (Settings → Modules).
           isOn(st, 'motivation') && { icon: 'share', label: t('Share as image'), onClick: shareAsImage },
           { icon: 'copy', label: t('Copy as text'), onClick: copyAsText },

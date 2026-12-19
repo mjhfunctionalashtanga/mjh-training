@@ -60,7 +60,7 @@ async function shareAsPlanFile(st, routine) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href)
 }
 
-function ShareRoutine({ routine, close }) {
+function ShareRoutine({ routine, close, community = false }) {
   const st = useStore(s => s.S)
   const user = useStore(s => s.user)
   const [weights, setWeights] = useState(false)
@@ -109,8 +109,13 @@ function ShareRoutine({ routine, close }) {
     close()
     toast(await copied ? t('Post copied. Paste it in Shared workouts.') : link.url)
   }
+  // Opened from a "Share to the InTrain Community" row: the same sheet with the community post first.
+  const post = <>
+    <Button variant={community ? 'primary' : 'tinted'} icon="chat" disabled={busy || !ready} onClick={toCommunity}>{t('Share to the InTrain Community')}</Button>
+    <div className="dim small" style={{ margin: '6px 2px 0', lineHeight: 1.4 }}>{t('Copies a post with the link and opens Shared workouts. You paste it and post it.')}</div>
+  </>
   return <>
-    <h3>{t('Share with a friend')}</h3>
+    <h3>{community ? t('Share to the InTrain Community') : t('Share with a friend')}</h3>
     <div className="dim small" style={{ marginBottom: 14, lineHeight: 1.4 }}>
       {t('A link to “{0}”. Your friend taps it and adds it to their own InTrain. The routine rides inside the link, no server in between.', name)}
     </div>
@@ -125,10 +130,9 @@ function ShareRoutine({ routine, close }) {
     {named && <input className="input" style={{ margin: '4px 0 12px' }} maxLength={FROM_MAX} value={from}
       placeholder={t('Your name')} aria-label={t('Your name')} onChange={e => setFrom(e.target.value)} />}
     <div style={{ height: 14 }} />
-    <Button variant="primary" icon="share" disabled={busy} onClick={go}>{t('Share link')}</Button>
-    <div style={{ height: 8 }} />
-    <Button variant="tinted" icon="chat" disabled={busy || !ready} onClick={toCommunity}>{t('Share to the InTrain Community')}</Button>
-    <div className="dim small" style={{ margin: '6px 2px 0', lineHeight: 1.4 }}>{t('Copies a post with the link and opens Shared workouts. You paste it and post it.')}</div>
+    {community && <>{post}<div style={{ height: 10 }} /></>}
+    <Button variant={community ? 'tinted' : 'primary'} icon="share" disabled={busy} onClick={go}>{t('Share link')}</Button>
+    {!community && <><div style={{ height: 8 }} />{post}</>}
     <div style={{ height: 8 }} />
     <Button variant="ghost" className="dim" onClick={close}>{t('Cancel')}</Button>
   </>
@@ -144,8 +148,9 @@ export function routinePost(st, routine, url) {
   return communityPost({ name: routine.name || t('Routine'), summary, names: (routine.ex || []).map(e => nameOf(e.id)), url })
 }
 
-/** The share sheet for a routine ({ name, ex: [...] }, saved or built from a workout). */
-export const shareRoutineSheet = routine => ui().openSheet(close => <ShareRoutine routine={routine} close={close} />)
+/** The share sheet for a routine ({ name, ex: [...] }, saved or built from a workout); `community`
+ *  puts "Share to the InTrain Community" first (its own row in the routine and workout menus). */
+export const shareRoutineSheet = (routine, { community = false } = {}) => ui().openSheet(close => <ShareRoutine routine={routine} close={close} community={community} />)
 
 /* ------------------------------- receiving ------------------------------- */
 

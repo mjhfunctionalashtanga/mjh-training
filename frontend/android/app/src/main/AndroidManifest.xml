@@ -54,12 +54,14 @@
                 <data android:scheme="https" android:host="opengym.ch" android:pathPattern="/routines/.*/" />
             </intent-filter>
             <!-- opengym://nfc?... from opengym.ch/nfc, the page a sticker opens in a browser, and
-                 opengym://r#<routine> from opengym.ch/r. -->
+                 opengym://r#<routine> from opengym.ch/r. InTrain: mjhtraining://r#<routine> from
+                 intrain.cc/r (src/brand.js APP_SCHEME). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="opengym" />
+                <data android:scheme="mjhtraining" />
             </intent-filter>
         </activity>
 
