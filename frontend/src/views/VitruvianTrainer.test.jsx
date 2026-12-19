@@ -1155,7 +1155,7 @@ describe('the lift view: no plans list, the Exercise row opens the cable picker'
       ] }]
     })
     await mount()
-    expect([...host.querySelectorAll('[data-way]')].map(b => b.textContent)).toEqual(['Quick', 'Solo', 'Group'])
+    expect([...host.querySelectorAll('[data-way]')].map(b => b.textContent)).toEqual(['Just Lift', 'Solo', 'Group'])
     expect($('[data-way="solo"]').getAttribute('aria-pressed')).toBe('true')
     expect($('[data-way="group"]').disabled).toBe(false)
     await act(async () => exerciseRow().click())

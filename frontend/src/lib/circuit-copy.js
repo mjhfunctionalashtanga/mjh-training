@@ -30,6 +30,22 @@ export function circuitLine(cfg) {
   return `${name} · ${t('{0} on, {1} off', fmtClock(cfg.work), fmtClock(cfg.rest))} × ${cfg.rounds}`
 }
 
+/**
+ * A group's name without the rounds its heading says anyway: a coach's "Warm Up · 3 rounds" beside
+ * "Circuit · 3 rounds" read the rounds twice (owner, 2026-12-19). Only a part of the name that is
+ * exactly that count of rounds goes ("3 rounds", "3 round", "3x rounds", in English or the app's
+ * language); a name that is nothing else stays as it is.
+ */
+export function nameWithoutRounds(name, cfg) {
+  const n = Number(cfg?.rounds)
+  if (!name || !(n > 0) || (cfg.mode !== 'circuit' && cfg.mode !== 'intervals')) return name || ''
+  const said = tn('{0} round', '{0} rounds', n).trim().toLowerCase()
+  const en = new RegExp(`^${n}\\s*(x\\s*)?rounds?$`, 'i')
+  const parts = String(name).split('·').map(p => p.trim()).filter(Boolean)
+  const kept = parts.filter(p => p.toLowerCase() !== said && !en.test(p))
+  return kept.length && kept.length < parts.length ? kept.join(' · ') : name
+}
+
 /** What a mode is for, under its name in the picker. */
 export const MODE_HINT = {
   superset: 'Back-to-back, at your own pace. The classic.',

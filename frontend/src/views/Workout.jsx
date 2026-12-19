@@ -28,7 +28,7 @@ import { t, tn, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { nameIn, said } from '../lib/a11y-name.js'
 import { api, beacon } from '../lib/api.js'
 import { pyramidRestFor, maxRecordAt, isPyramid, pyramidLabel } from '../lib/pyramid.js'
-import { insertionIndexAfterCurrentUnit, nextUnfinishedUnit, setProgressHighWater, supersetFlowStep, restAfterSet, restOnRecheck, restSecFor, warmupRestSecFor, sideRestFor, ownSetRest, ownExerciseRest, stepUnitIndex, advanceAfterTimedRest, transitionRestFor, restKindAfter } from '../lib/supersetFlow.js'
+import { insertionIndexAfterCurrentUnit, nextUnfinishedUnit, setProgressHighWater, supersetFlowStep, restAfterSet, restOnRecheck, restSecFor, warmupRestSecFor, sideRestFor, ownSetRest, ownExerciseRest, stepUnitIndex, advanceAfterTimedRest, transitionRestFor, restKindAfter, SWITCH_SIDES_SEC } from '../lib/supersetFlow.js'
 import Media from '../components/Media.jsx'
 import WorkoutScrollAnchor from '../components/WorkoutScrollAnchor.jsx'
 import WorkoutChips from '../components/WorkoutChips.jsx'
@@ -37,7 +37,8 @@ import { setVideoOf, filmTarget } from '../lib/set-videos.js'
 import { fmtClip } from '../lib/media-refs.js'
 import { supersetMeta } from '../lib/superset-meta.js'
 import { circuitOf } from '../lib/circuit.js'
-import { circuitLine } from '../lib/circuit-copy.js'
+import { circuitLine, nameWithoutRounds } from '../lib/circuit-copy.js'
+import { exerciseTiming, groupTiming, isGroup } from '../lib/session-timing.js'
 import CircuitCard from '../components/CircuitCard.jsx'
 import { useCircuit } from '../store/useCircuit.js'
 import WorkoutThumb, { hasWorkoutMedia } from '../components/WorkoutThumb.jsx'
@@ -194,9 +195,6 @@ const valueOf = (col, s) => (col.get ? col.get(s) : s?.[col.f])
 // "last time" recap and the progression line — leaving the name, the ⋯ menu, the one-line plan
 // the rows are measured against, and the sets.
 // Nothing dropped is lost: it is all still on the ⋯ menu, or one ⋮ switch back to list/cards.
-// The pause between the left and the right side of one timed per-side set (owner's call): long
-// enough to turn over, far shorter than the rest the set earns once both sides are held.
-const SWITCH_SIDES_SEC = 10
 
 // The next rung of a skill ladder, offered under the progression line: what it is, and Swap in
 // routine, which puts it in this exercise's slot from the next session on (today stays as it is).
@@ -414,6 +412,15 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // climb, a deload, an added set), or they carry last session's reps ("Your last session").
   // An entry built before plans were stamped, and a freestyle one, has no plan to show.
   const planned = entry.planned && mode !== 'cardio' ? entry.planned : null
+  const timingLine = (() => {
+    const all = S.active?.entries || []
+    if (editing || S.active?.backfill || !all[entryIdx]) return ''
+    const here = supersetUnits(all).find(u => u.includes(entryIdx)) || [entryIdx]
+    if (!isGroup(all, here)) return exerciseTiming(all, entryIdx, S.restSec)
+    // A circuit of one exercise has no group heading over it: its line is here.
+    if (here.length === 1) return groupTiming(all, here, S.restSec)
+    return exerciseTiming(all, entryIdx, S.restSec, { inGroup: true, groupRest: restSecFor(all, here, S.restSec) })
+  })()
   const planLine = (() => {
     if (!planned) return null
     const today = entry.target || {}
@@ -1028,6 +1035,10 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       {best > 0 && <span className="tag nocap">{t('Best:')} {fmtWeight(best, S.unit)}</span>}
       {splitTag && <span className="tag nocap"><Icon name="mapPin" />{splitTag}</span>}
     </div>
+    {/* How long between sets and sides, as the set ticks time them (lib/session-timing.js; owner,
+        2026-12-19): "Rest 1:30 between sets", "Each side · switch sides, then rest 1:30". In a
+        superset or circuit only the sides; the group's line under its heading says the rest. */}
+    {timingLine && <div className="small dim ex-timing" data-ex-timing>{timingLine}</div>}
     {/* Three notes can apply to one exercise and they are not interchangeable, so each keeps its
         own line and its own icon: the plan's instruction (cfg.note, from the routine), the
         standing fact about the movement (exNotes), and the message you pinned to yourself last
@@ -1367,9 +1378,20 @@ function ActiveWorkout() {
     const m = supersetMeta(A.entries, u, { onTarget: true })
     // A circuit says what it is: "Finisher · AMRAP · 12:00 on the clock" (lib/circuit.js).
     const circ = circuitOf(A.entries, u, { onTarget: true })
-    if (circ) return m.name ? `${m.name} · ${circuitLine(circ)}` : circuitLine(circ)
+    // The name's own "3 rounds" goes when the circuit's line says it anyway (owner, 2026-12-19).
+    const name = circ ? nameWithoutRounds(m.name, circ) : m.name
+    if (circ) return name ? `${name} · ${circuitLine(circ)}` : circuitLine(circ)
     if (m.rest > 0) return t('{0} · back-to-back, {1} rest after each round', m.name || t('Superset'), fmtRest(m.rest))
     return m.name ? t('{0} · do these back-to-back, rest when done', m.name) : t('Superset · do these back-to-back, rest when done')
+  }
+  // Under a superset's or circuit's heading, how long between its exercises and its rounds, as the
+  // set ticks time them (lib/session-timing.js; owner, 2026-12-19). A superset with a rest of its
+  // own already says it in the heading. None while a past workout is edited or logged: no timers.
+  const ssTiming = u => {
+    if (editing || A.backfill) return null
+    if (!circuitOf(A.entries, u, { onTarget: true }) && supersetMeta(A.entries, u, { onTarget: true }).rest > 0) return null
+    const line = groupTiming(A.entries, u, S.restSec)
+    return line ? <div className="small dim ss-timing" data-group-timing>{line}</div> : null
   }
   // Collapse finished exercises in the list (#241). The current unit stays open, superset
   // members included, until you move on (ticking its last set does that, see toggle); an empty
@@ -2940,6 +2962,7 @@ function ActiveWorkout() {
                   <span className="row" style={{ gap: 5 }}><Icon name="link" />{ssTitle(u)}</span>
                   <Button size="xs" variant="ghost" icon="link" title={t('Unpair')} aria-label={nameIn(t('Superset {0} / {1}', ui + 1, units.length), t('Unpair'))} onClick={() => unpairAt(u[0])}>{t('Unpair')}</Button>
                 </div>
+                {ssTiming(u)}
                 {u.map((idx, k) => {
                   const entry = A.entries[idx]
                   return <div key={idx} ref={el => bindExRef(entry, el)} className="ss-ex" data-exidx={idx}>
@@ -2982,6 +3005,7 @@ function ActiveWorkout() {
                 <span className="row" style={{ gap: 5 }}><Icon name="link" />{ssTitle(adjacent)}</span>
                 <Button size="xs" variant="ghost" icon="link" title={t('Unpair')} onClick={() => unpairAt(adjacent[0])}>{t('Unpair')}</Button>
               </div>
+              {ssTiming(adjacent)}
               {adjacent.map((idx, k) => <div key={idx} className="ss-ex" data-exidx={idx}>
                 {k > 0 && <div className="ss-amp">+</div>}
                 <ExerciseBlock entryIdx={idx} compact {...blockProps(idx)} />
@@ -3003,6 +3027,7 @@ function ActiveWorkout() {
             <span className="row" style={{ gap: 5 }}><Icon name="link" />{ssTitle(unit)}</span>
             <Button size="xs" variant="ghost" icon="link" title={t('Unpair')} onClick={() => unpairAt(cur)}>{t('Unpair')}</Button>
           </div>
+          {ssTiming(unit)}
           {unit.map((idx, k) => {
             const entry = A.entries[idx]
             return <div key={idx} ref={el => bindExRef(entry, el)} className="ss-ex" data-exidx={idx}>

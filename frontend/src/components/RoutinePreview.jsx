@@ -10,6 +10,9 @@ import { t } from '../lib/i18n.js'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameText } from '../lib/format.js'
 import { cleanCircuit } from '../lib/circuit.js'
+import { nameWithoutRounds } from '../lib/circuit-copy.js'
+import { routineEntries, exerciseTiming, groupTiming, sessionSummary, isGroup } from '../lib/session-timing.js'
+import { supersetUnits } from '../lib/history.js'
 import { fmtDuration } from '../lib/duration.js'
 import { blocksOf, routineTags, isMachineSlot } from '../lib/routine-tags.js'
 import { Button } from './ui.jsx'
@@ -49,7 +52,7 @@ function blockHead(b) {
         : c.mode === 'amrap' ? `AMRAP · ${fmtDuration(c.cap)}`
           : c.mode === 'emom' ? `EMOM · ${c.count} × ${fmtDuration(c.every)}` : ''
   const after = c && c.after > 0 ? `${t('Rest')} ${fmtDuration(c.after)}` : ''
-  return { name: b.name, how, after }
+  return { name: c ? nameWithoutRounds(b.name, c) : b.name, how, after }
 }
 
 /**
@@ -60,8 +63,14 @@ export function RoutinePreview({ rt, actions = [], canTag = true }) {
   const customEx = useStore(s => s.S.customEx)
   const live = useStore(s => (s.S.routines || []).find(r => r && String(r.id) === String(rt?.id))) || rt
   if (!live) return null
+  const restSec = useStore(s => s.S.restSec)
   const tags = routineTags(live, exInfoOf(customEx))
   const blocks = blocksOf(live)
+  // How long between sets, sides and rounds (owner, 2026-12-19), as the workout screen will time
+  // them (lib/session-timing.js). The minutes are already in the tag line above.
+  const entries = routineEntries(live.ex)
+  const units = supersetUnits(entries)
+  const summary = entries.length ? sessionSummary(entries, units, restSec) : ''
   return <div className="rp" data-routine-preview={live.id}>
     <style>{PREVIEW_CSS}</style>
     <h3 className="rp-name">{live.name}</h3>
@@ -69,29 +78,39 @@ export function RoutinePreview({ rt, actions = [], canTag = true }) {
       <span>{tagLine(tags)}</span>
       {canTag && <Button size="sm" variant="ghost" onClick={() => openTagsSheet(live)} data-edit-tags>{t('Change tags')}</Button>}
     </div>
+    {summary && <div className="rp-sum" data-preview-summary>{summary}</div>}
     {!blocks.length && <p className="sub">{t('No exercises in it yet. You can add them once it runs.')}</p>}
     <ol className="rp-blocks" aria-label={t('In this workout')}>
       {blocks.map((b, bi) => {
         const h = blockHead(b)
         const grouped = b.slots.length > 1 || !!b.sg
+        // blocksOf and supersetUnits walk the same slots, so a block's first index finds its unit.
+        const unit = units.find(u => u[0] === entryIndex(live.ex, b.idx[0])) || []
+        const inGroup = unit.length > 0 && isGroup(entries, unit)
+        const gLine = inGroup ? groupTiming(entries, unit, restSec) : ''
         return <li key={bi} className={'rp-block' + (grouped ? ' grouped' : '')} data-preview-block={bi}>
           {grouped && (h.name || h.how) && <div className="rp-bhead">
             {h.name && <b>{h.name}</b>}{h.how && <span className="rp-how" data-block-how>{h.how}</span>}
           </div>}
+          {gLine && <div className="rp-timing" data-block-timing>{gLine}</div>}
           <ol className="rp-slots">
             {b.slots.map((e, i) => {
               const machine = machineOf(e)
-              const rest = !b.sg && Number(e.restSec) > 0 ? `${t('Rest')} ${fmtDuration(e.restSec)}` : ''
+              const k = entryIndex(live.ex, b.idx[i])
+              const timing = k < 0 ? '' : inGroup
+                ? exerciseTiming(entries, k, restSec, { inGroup: true, groupRest: 0 })
+                : exerciseTiming(entries, k, restSec)
               const tempo = e.tempo ? t('Tempo {0}', String(e.tempo)) : ''
               return <li key={b.idx[i]} className="rp-slot" data-preview-slot={b.idx[i]}>
                 <div className="rp-ex">{exerciseNameText(exOr(String(e.id)))}</div>
-                <div className="rp-amount" data-amount>{[amountOf(e), tempo, rest].filter(Boolean).join(' · ')}</div>
+                <div className="rp-amount" data-amount>{[amountOf(e), tempo].filter(Boolean).join(' · ')}</div>
+                {timing && <div className="rp-timing" data-slot-timing>{timing}</div>}
                 {machine && <div className="rp-machine" data-machine>{machine}</div>}
                 {e.note && <div className="rp-note">{e.note}</div>}
               </li>
             })}
           </ol>
-          {h.after && <div className="rp-after sub">{h.after}</div>}
+          {h.after && !gLine && <div className="rp-after sub">{h.after}</div>}
         </li>
       })}
     </ol>
@@ -99,6 +118,15 @@ export function RoutinePreview({ rt, actions = [], canTag = true }) {
       {actions.map((a, i) => <Button key={i} variant={a.variant || (i ? 'tinted' : 'primary')} icon={a.icon} onClick={a.onClick} {...(a.attr ? { [`data-${a.attr}`]: '' } : {})}>{a.label}</Button>)}
     </div>
   </div>
+}
+
+/** Where slot `i` of `ex` (holes included, as blocksOf counts) sits among the slots that are there. */
+function entryIndex(ex, i) {
+  const list = Array.isArray(ex) ? ex : []
+  if (!list[i]) return -1
+  let n = 0
+  for (let j = 0; j < i; j++) if (list[j]) n++
+  return n
 }
 
 /** The preview in a sheet. `actions(close)` builds the buttons with the sheet's close. */
@@ -121,5 +149,7 @@ const PREVIEW_CSS = `
 .rp-machine { font-size: 16px; color: var(--acc); line-height: 1.35; overflow-wrap: anywhere; }
 .rp-note { font-size: 15px; color: var(--label-2); line-height: 1.4; margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rp-after { margin-top: 4px; }
+.rp-sum { font-size: 16px; color: var(--label-2); line-height: 1.4; margin-bottom: 10px; overflow-wrap: anywhere; }
+.rp-timing { font-size: 15px; color: var(--label-2); line-height: 1.4; overflow-wrap: anywhere; }
 .rp-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 `

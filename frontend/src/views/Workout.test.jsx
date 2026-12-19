@@ -4140,3 +4140,39 @@ describe('Start workout: other routines by folder', () => {
     expect([...container.querySelectorAll('.list .tt')].map(x => x.textContent)).toEqual(['Push', 'Pull'])
   })
 })
+
+// The timing on the workout screen itself (owner, 2026-12-19: "it just needs to tell the user how
+// long between sets/sides/rest"): under a lone exercise's plan, and under a group's heading.
+describe('how long between sets, sides and rounds', () => {
+  const circuit = { sg: 'g', target: { mode: 'reps', reps: 10, weight: 0, bodyweight: true, sg: 'g', sgName: '1 · Warm Up/Movement Prep · 3 rounds', sgCircuit: { mode: 'circuit', rounds: 3, gap: 0 }, sgRest: 90 } }
+  it('a lone exercise: its rest between sets', async () => {
+    await mount([exercise('timing-bench', [false, false, false])])
+    expect(container.querySelector('[data-ex-timing]')?.textContent).toBe('Rest 1:30 between sets')
+  })
+  it('its own rest wins over the default', async () => {
+    await mount([exercise('timing-bench', [false, false], { target: { mode: 'reps', reps: 5, weight: 60, restSec: 150 } })])
+    expect(container.querySelector('[data-ex-timing]')?.textContent).toBe('Rest 2:30 between sets')
+  })
+  it('a timed per-side hold: each side, the switch, then the rest', async () => {
+    const rows = [{ sec: 30, w: 0, done: false, side: 'L' }, { sec: 30, w: 0, done: false, side: 'R' }, { sec: 30, w: 0, done: false, side: 'L' }, { sec: 30, w: 0, done: false, side: 'R' }]
+    await mount([{ id: 'timing-plank', target: { mode: 'time', sec: 30, side: true }, sets: rows }])
+    expect(container.querySelector('[data-ex-timing]')?.textContent).toBe('Each side · 0:10 to switch sides, then rest 1:30')
+  })
+  it('a circuit: its rounds said once in the heading, and the timing under it', async () => {
+    await mount([
+      exercise('timing-bench', [false, false]),
+      { id: 'timing-squat', sets: [{ w: 0, r: 10, done: false }, { w: 0, r: 10, done: false }, { w: 0, r: 10, done: false }], ...circuit },
+      { id: 'timing-lunge', sets: [{ w: 0, r: 10, done: false }, { w: 0, r: 10, done: false }, { w: 0, r: 10, done: false }], ...circuit, target: { ...circuit.target } },
+    ], 1)
+    const head = container.querySelector('.ss-hd')
+    expect(head.textContent).toContain('1 · Warm Up/Movement Prep · Circuit · 3 rounds')
+    expect(head.textContent.match(/3 rounds/g)).toHaveLength(1)
+    expect(container.querySelector('[data-group-timing]')?.textContent).toBe('Go straight to the next exercise · rest 1:30 after each round')
+    // Inside the group no exercise repeats the rest.
+    expect(container.querySelector('.ss-card [data-ex-timing]')).toBeNull()
+  })
+  it('none while a past workout is edited: no timers there', async () => {
+    await mount([exercise('timing-bench', [true, true])], 0, { active: { editingWorkoutId: 'w0' } })
+    expect(container.querySelector('[data-ex-timing]')).toBeNull()
+  })
+})

@@ -5,7 +5,10 @@ import { useUI } from '../store/useUI.js'
 import { startFlow, menuSheet } from '../sheets.jsx'
 import { t, tn, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { exCount, todayISO, DAYN, fmtDaysAgo } from '../lib/format.js'
-import { setLabel } from '../lib/history.js'
+import { setLabel, supersetUnits } from '../lib/history.js'
+import { exerciseTiming, groupTiming, sessionSummary, isGroup } from '../lib/session-timing.js'
+import { estimateMinutes } from '../lib/routine-tags.js'
+import { restSecFor } from '../lib/supersetFlow.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { buildCombinedEntries, deriveSessionName } from '../lib/session-merge.js'
 import { daySessionsStatus } from '../lib/day-sessions.js'
@@ -23,7 +26,7 @@ import MiniBodyMap from './MiniBodyMap.jsx'
 
 const ui = () => useUI.getState()
 // The same gate as App.jsx's /vitruvian route and Home's entry (views/Home.jsx): the flag and Bluetooth.
-const vitruvianHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
+export const vitruvianHere = () => import.meta.env.VITE_VITRUVIAN === '1' &&
   ((typeof navigator !== 'undefined' && !!navigator.bluetooth) || (import.meta.env.VITE_MOBILE === '1' && globalThis.Capacitor?.getPlatform?.() === 'ios'))
 const S = () => useStore.getState().S
 
@@ -138,11 +141,23 @@ function Preview({ ids, close }) {
   const speedUnit = speedUnitOf(st)
   const start = () => { close(); startFlow(built.routineIds) }
   const other = () => { close(); startPickerSheet() }
+  // How long between sets, sides and rounds (owner, 2026-12-19), as the workout screen will time
+  // them (lib/session-timing.js), and the routines' own length estimate (lib/routine-tags.js).
+  const units = useMemo(() => supersetUnits(built.entries), [built])
+  const minutes = built.routines.reduce((n, r) => n + estimateMinutes(r).minutes, 0)
+  const summary = built.entries.length ? sessionSummary(built.entries, units, st.restSec, minutes) : exCount(0)
+  const timingAt = i => {
+    const u = units.find(x => x.includes(i)) || [i]
+    if (!isGroup(built.entries, u)) return exerciseTiming(built.entries, i, st.restSec)
+    const sides = u.length > 1 ? exerciseTiming(built.entries, i, st.restSec, { inGroup: true, groupRest: restSecFor(built.entries, u, st.restSec) }) : ''
+    // The group's line once, on its first exercise.
+    return [u[0] === i ? groupTiming(built.entries, u, st.restSec) : '', sides].filter(Boolean).join(' · ')
+  }
   return <>
     <div className="row between" style={{ gap: 12, marginBottom: 4 }}>
       <div style={{ minWidth: 0 }}>
         <h3 style={{ marginBottom: 2 }}>{name}</h3>
-        <div className="muted small">{exCount(built.entries.length)}</div>
+        <div className="muted small" data-preview-summary>{summary}</div>
       </div>
       <MiniBodyMap routines={built.routines} body={st.body} />
     </div>
@@ -150,10 +165,12 @@ function Preview({ ids, close }) {
       ? <ol className="list preview-list" style={{ margin: '12px 0 16px' }} aria-label={t('In this workout')}>
         {built.entries.map((e, i) => {
           const ex = exOr(e.id)
+          const timing = timingAt(i)
           return <li key={e.id + ':' + i} className="lrow">
             <span className="lrow-m">
               <span className={'lrow-t ' + exerciseNameClass(ex)}>{exerciseNameFor(ex)}</span>
               <span className="lrow-s">{setsLine(e, speedUnit) || t('Pick sets as you go')}</span>
+              {timing && <span className="lrow-s" data-preview-timing>{timing}</span>}
             </span>
           </li>
         })}

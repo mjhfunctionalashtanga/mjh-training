@@ -182,6 +182,10 @@ export function ownSetRest(row) {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null
 }
 
+// The pause between the left and the right side of one timed per-side set (owner's call): long
+// enough to turn over, far shorter than the rest the set earns once both sides are held.
+export const SWITCH_SIDES_SEC = 10
+
 /**
  * The break between the two sides of one per-side set, or null for none. An exercise may set its
  * own `sideRestSec` (optional, Discord "set-specific rest timers"). Without it nothing changes:

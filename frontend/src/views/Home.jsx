@@ -12,6 +12,7 @@ import { fmtNum, fmtDate, todayISO, isoOf, weekStartOf, weekDayOffset, DAYS, DAY
 import { t, tn, dateLocale } from '../lib/i18n.js'
 import { bwSheet, goalSheet, dayOverrideSheet, calendarSheet, starterPlanSheet, bwDeltaColor, weighInsSheet, workoutDetailSheet } from '../sheets.jsx'
 import { startOrPreview } from '../components/StartSheets.jsx'
+import { justLift } from '../components/StartChoice.jsx'
 import { daySessionsStatus } from '../lib/day-sessions.js'
 import { deriveSessionName } from '../lib/session-merge.js'
 import LineChart from '../components/LineChart.jsx'
@@ -284,9 +285,27 @@ export default function Home() {
           {t('Choose a different workout')}
         </Button>
       </div>}
+      {/* Just Lift (owner, 2026-12-19): lifting with no plan, under "Choose a different workout".
+          The Vitruvian trainer's quick way where it runs, else an empty session (components/StartChoice.jsx). */}
+      {!S.active && <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <Button size="sm" variant="ghost" className="dim" icon="bolt" onClick={() => justLift()} data-just-lift>
+          {t('Just Lift')}
+        </Button>
+      </div>}
       {/* Search lives in Choose a workout → Something else entirely (owner 2026-12-18). */}
       <SeasonDeco spot="home-hero" />
     </div>
+
+    {/* MJH Training fork: one tap to the Vitruvian trainer (docs/dev/vitruvian.md), shown exactly
+        when App.jsx mounts its route: the flag and Bluetooth, signed in or not. Right under Today (owner,
+        2026-12-19). */}
+    {vitruvianHere() && (
+      <div className="card tap-host">
+        <CardHead icon="dumbbell" tint="var(--acc)" title={t('Vitruvian trainer')} open={{ onClick: () => nav('/vitruvian') }}
+          sub={vitKept ? <span data-vitruvian-kept><span className="vt-kept-dot" aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--green, #30d158)', marginInlineEnd: 6 }} />{t('Connected')}{vitKept.device ? ` · ${vitKept.device}` : ''}</span> : undefined}
+          action={<Icon name="chevronRight" className="chev" />} />
+      </div>
+    )}
 
     {/* No program running (MJH Training fork): what you did lately, and Pick for me, in place of a loop's card. */}
     {!program && !S.active && S.workouts.length > 0 && <div className="card home-recent" data-home-recent>
@@ -300,16 +319,6 @@ export default function Home() {
 
     {/* Christmas (lib/seasonal.js): the advent calendar's card, 1 to 24 December, from the theme's chunk. */}
     <SeasonDeco spot="home-advent" />
-
-    {/* MJH Training fork: one tap to the Vitruvian trainer (docs/dev/vitruvian.md), shown exactly
-        when App.jsx mounts its route: the flag and Bluetooth, signed in or not. */}
-    {vitruvianHere() && (
-      <div className="card tap-host">
-        <CardHead icon="dumbbell" tint="var(--acc)" title={t('Vitruvian trainer')} open={{ onClick: () => nav('/vitruvian') }}
-          sub={vitKept ? <span data-vitruvian-kept><span className="vt-kept-dot" aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--green, #30d158)', marginInlineEnd: 6 }} />{t('Connected')}{vitKept.device ? ` · ${vitKept.device}` : ''}</span> : undefined}
-          action={<Icon name="chevronRight" className="chev" />} />
-      </div>
-    )}
 
     {/* Set your baseline (owner, 2026-12-18): a first Strength check on the Vitruvian, for someone new. */}
     {vitruvianHere() && !baselineGone && suggestBaseline(S) && (

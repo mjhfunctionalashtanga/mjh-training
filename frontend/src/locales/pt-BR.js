@@ -5217,6 +5217,28 @@ export const PT_BR_OVERRIDES = {
   // --- AI Coach for the coach's clients only (COACH_AI_SCOPE=clients, InTrain fork) ---
   "The AI Coach on this server is for the coach’s clients. In the phone app you can use it with your own API key.": "O Treinador IA deste servidor é para os clientes do treinador. No app do celular você pode usá-lo com sua própria chave de API.",
   "On this server the AI Coach is for the coach’s clients. Bring your own key below.": "Neste servidor, o Treinador IA é para os clientes do treinador. Use sua própria chave abaixo.",
+  // --- Start sheet (Just Lift / Continue Program) and rest timing lines (InTrain, 2026-12-19) ---
+  "Straight to the Vitruvian, no plan": "Direto para o Vitruvian, sem plano",
+  "No plan. Log whatever you lift.": "Sem plano. Registre o que você levantar.",
+  "Continue Program": "Continuar programa",
+  "{0} · today": "{0} · hoje",
+  "Nothing planned today": "Nada planejado para hoje",
+  "Each side · {0} to switch sides": "Cada lado · {0} para trocar de lado",
+  "Each side · rest as planned for each set": "Cada lado · descanso planejado para cada série",
+  "Rest as planned for each set": "Descanso planejado para cada série",
+  "Each side · {0} to switch sides, then rest {1}": "Cada lado · {0} para trocar de lado, depois {1} de descanso",
+  "Each side · switch sides, then rest {0}": "Cada lado · troque de lado, depois {0} de descanso",
+  "Rest {0} between sets": "{0} de descanso entre séries",
+  "No rest timer between sets": "Sem timer de descanso entre séries",
+  "then {0} before what comes next": "depois {0} antes do que vem a seguir",
+  "Rest for what’s left of each interval": "Descanse o que sobrar de cada intervalo",
+  "Rest {0} after each round": "{0} de descanso após cada rodada",
+  "No rest between rounds": "Sem descanso entre rodadas",
+  "Rest {0} between exercises · rest {1} after each round": "{0} de descanso entre exercícios · {1} de descanso após cada rodada",
+  "Rest {0} between exercises · no rest between rounds": "{0} de descanso entre exercícios · sem descanso entre rodadas",
+  "Go straight to the next exercise · rest {0} after each round": "Vá direto para o próximo exercício · {0} de descanso após cada rodada",
+  "Go straight to the next exercise · no rest between rounds": "Vá direto para o próximo exercício · sem descanso entre rodadas",
+  "rest {0} between sets": "{0} de descanso entre séries",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

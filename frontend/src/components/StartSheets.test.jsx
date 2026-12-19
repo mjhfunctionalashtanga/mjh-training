@@ -153,3 +153,28 @@ describe('the exercises you didn’t get to (#985)', () => {
     expect(started).toEqual([{ ids: ['push'], lead: ['0029', '0031'] }])
   })
 })
+
+// The timing in the previews (owner, 2026-12-19): the session in a line, then each exercise's rest.
+describe('the previews say how long between sets', () => {
+  it('the session preview: a summary line and each exercise’s rest', () => {
+    previewSheet(['push']); renderTop()
+    expect(host.querySelector('[data-preview-summary]').textContent).toMatch(/^1 exercise · rest 1:30 between sets · about \d+ min$/)
+    expect(host.querySelector('[data-preview-timing]').textContent).toBe('Rest 1:30 between sets')
+  })
+  it('a routine’s preview: the summary, the rest per exercise, a superset’s round rest once', () => {
+    useStore.getState().update(s => {
+      s.routines.push({ id: 'ss', name: 'Arms', emoji: null, ex: [
+        { id: '0025', sets: 3, reps: 8, restSec: 120 },
+        { id: '0027', sets: 3, reps: 10, sg: 'a' }, { id: '1162', sets: 3, reps: 12, sg: 'a', side: true },
+      ] })
+    })
+    startPickerSheet(); renderTop()
+    act(() => host.querySelector('[data-start-routine="ss"]').click())
+    renderTop()
+    const p = host.querySelector('[data-routine-preview="ss"]')
+    // The straight-set exercises' rest (one here); the superset says its own.
+    expect(p.querySelector('[data-preview-summary]').textContent).toBe('3 exercises · rest 2:00 between sets')
+    expect([...p.querySelectorAll('[data-slot-timing]')].map(e => e.textContent)).toEqual(['Rest 2:00 between sets', 'Each side'])
+    expect([...p.querySelectorAll('[data-block-timing]')].map(e => e.textContent)).toEqual(['Go straight to the next exercise · rest 1:30 after each round'])
+  })
+})

@@ -72,6 +72,8 @@ import { withSet, cleanCoachLog } from '../lib/coach-log.js'
 import { planWeight, setsFromWorkouts, setsFromCoachLog, setsFromLines, lastEcho, slotSavedAtOf, modeFamily } from '../lib/vit-weights.ts'
 import { collectionOf } from '../lib/routine-tags.js'
 import { takeHandoff } from '../lib/trainer-handoff.js'
+// The three ways in (owner, 2026-12-11): Just Lift (internally 'quick') · Solo · Group; the last one chosen is kept.
+import { WAYS, readWay, writeWay } from '../lib/vitruvian-way.js'
 import { effectiveRoutines } from '../lib/history.js'
 import { todayISO } from '../lib/format.js'
 import { markDiscarded } from '../lib/watch-sync.js'
@@ -126,11 +128,6 @@ const CLASS_LIST_MAX = 12
 const VOICE_NOTE_KEY = 'mjh_vitruvian_voice_note_v1'
 const voiceNoteSeen = () => { try { return localStorage.getItem(VOICE_NOTE_KEY) === '1' } catch { return false } }
 const markVoiceNoteSeen = () => { try { localStorage.setItem(VOICE_NOTE_KEY, '1') } catch { /* shown again next time */ } }
-/** The three ways in (owner, 2026-12-11): Quick · Solo · Group; the last one chosen is kept. */
-const WAYS = ['quick', 'solo', 'group']
-const WAY_KEY = 'mjh_vitruvian_way_v1'
-const readWay = () => { try { const v = localStorage.getItem(WAY_KEY); return WAYS.includes(v) ? v : 'solo' } catch { return 'solo' } }
-const writeWay = v => { try { localStorage.setItem(WAY_KEY, v) } catch { /* for this visit */ } }
 const readLastClass = () => { try { return localStorage.getItem(LAST_CLASS_KEY) } catch { return null } }
 const writeLastClass = id => { try { localStorage.setItem(LAST_CLASS_KEY, id) } catch { /* the pointer just does not move */ } }
 
@@ -2416,7 +2413,7 @@ function Trainer({ pass }) {
         clear where you are; the last one is kept. A set, its countdown or a session keeps its view. */}
     <div className="vt-views" role="group">
       {WAYS.map(w => <Button key={w} variant={shownWay === w ? 'primary' : 'tinted'} icon={w === 'quick' ? 'bolt' : w === 'solo' ? 'person' : 'personCircle'} aria-pressed={shownWay === w}
-        onClick={manual(() => pickWay(w))} disabled={shownWay !== w && (!!rot || !!held || running || countdown !== null)} data-way={w}>{w === 'quick' ? t('Quick') : w === 'solo' ? t('Solo') : t('Group')}</Button>)}
+        onClick={manual(() => pickWay(w))} disabled={shownWay !== w && (!!rot || !!held || running || countdown !== null)} data-way={w}>{w === 'quick' ? t('Just Lift') : w === 'solo' ? t('Solo') : t('Group')}</Button>)}
     </div>
 
     <div className="vt-status">

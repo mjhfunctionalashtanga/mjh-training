@@ -25,7 +25,10 @@ function Tab({ active, icon, label, onClick, dot, tour }) {
 // How long a press on Start is held before it opens the picker instead (#930).
 export const START_HOLD_MS = 450
 
-export default function TabBar({ onStart, onPick }) {
+// `onChoose(ids)` (MJH Training fork, owner 2026-12-19): a tap with nothing running opens the Start
+// sheet, Just Lift or Continue Program (components/StartChoice.jsx), `ids` being today's planned
+// session or null. Without it a tap starts today's plan straight away, as it always did.
+export default function TabBar({ onStart, onPick, onChoose }) {
   const nav = useNavigate()
   const hold = useRef(null)
   const loc = useLocation()
@@ -56,13 +59,13 @@ export default function TabBar({ onStart, onPick }) {
     if (!S.active) {
       // Settings → Workout → Start button (#930): every tap asks which workout.
       if (S.startPick === 'ask' && onPick) { onPick(); return }
-      // A day trained separately (#908) starts its next session not done yet.
-      if (dayApart(S, todayISO())) {
-        const ids = nextSessionIds(S, todayISO())
-        if (ids) { onStart(ids); return }
-      // A weekday can hold several routines; start the combined session if any of them has
-      // exercises, otherwise fall through to the picker.
-      } else if (effectiveRoutines(S, todayISO()).some(r => r.ex.length)) { onStart(effectiveRoutineIds(S, todayISO())); return }
+      // A day trained separately (#908) starts its next session not done yet. A weekday can hold
+      // several routines; the combined session if any of them has exercises, else nothing planned.
+      const ids = dayApart(S, todayISO()) ? nextSessionIds(S, todayISO())
+        : effectiveRoutines(S, todayISO()).some(r => r.ex.length) ? effectiveRoutineIds(S, todayISO()) : null
+      // Just Lift or Continue Program (components/StartChoice.jsx).
+      if (onChoose) { onChoose(ids, onStart); return }
+      if (ids) { onStart(ids); return }
     }
     nav('/workout')
   }

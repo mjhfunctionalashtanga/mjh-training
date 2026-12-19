@@ -127,7 +127,9 @@ describe('Coach mode', () => {
     expect(slots[0].querySelector('[data-machine]').textContent).toBe('TUT · 2.5 kg per cable · Logged as 5 kg · 10 reps')
     expect(slots[0].textContent).toContain('Slow, right leg first.')
     expect(slots[1].querySelector('[data-amount]').textContent).toBe('2 × 40 s')
-    expect(slots[2].querySelector('[data-amount]').textContent).toBe('3 × 8 · Tempo 3-1-1-0 · Rest 1:30')
+    // The rest has a line of its own now, with what it is between (owner, 2026-12-19).
+    expect(slots[2].querySelector('[data-amount]').textContent).toBe('3 × 8 · Tempo 3-1-1-0')
+    expect(slots[2].querySelector('[data-slot-timing]').textContent).toBe('Rest 1:30 between sets')
     expect(p.querySelector('[data-block-how]').textContent).toBe('Intervals · 40 s on, 20 s off · 2 rounds')
     expect(p.querySelector('[data-preview-tags]').textContent).toContain('Studio')
     // A client's machine routine (owner 2026-12-18): Coach Sam (first, the big one), Join Sam; no
