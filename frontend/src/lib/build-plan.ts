@@ -20,7 +20,8 @@ const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 const routinesOf = (S: PState) => (Array.isArray(S.routines) ? S.routines : []) as Routine[]
 
 export type Source = { from: 'program'; programId: string } | { from: 'routines'; routineIds: string[] } | { from: 'pick'; count: number }
-export interface BuildInput { source: Source; days: number[]; way: Choice; name?: string }
+/** `person`: your first name, left out of the steps' names ("Jordan · Day 1" → "Day 1"). */
+export interface BuildInput { source: Source; days: number[]; way: Choice; name?: string; person?: string }
 
 export const MIN_DAYS = 2
 export const MAX_DAYS = 6
@@ -44,7 +45,12 @@ export function ownRoutines(S: PState): Routine[] {
 export function pickDays(S: PState, count: number, exInfo?: unknown): string[] {
   const n = Math.max(MIN_DAYS, Math.min(MAX_DAYS, Math.round(count) || MIN_DAYS))
   const groups = new Map<string, Routine[]>()
+  // One version of a day: "Studio · Day 1" and "Day 1" are the same day.
+  const seen = new Set<string>()
   for (const r of ownRoutines(S)) {
+    const day = shortName(String(r.name ?? ''), { drop: ['Studio', 'Vitruvian', 'Circuit', 'Plain', 'Home', 'Gym'] }).toLowerCase()
+    if (seen.has(day)) continue
+    seen.add(day)
     const focus = String((routineTags(r, exInfo as never) as { focus?: unknown }).focus || 'other')
     groups.set(focus, [...(groups.get(focus) ?? []), r])
   }
@@ -61,14 +67,14 @@ const cleanWay = (c: Choice) => ({
   ...(c.bar ? { bar: true } : {}),
 })
 
-export interface BuildSnapshot { programmes: unknown; programme: unknown; rotation: unknown; queue: unknown; scheduleMode: unknown; routines: unknown }
+export interface BuildSnapshot { programmes: unknown; programme: unknown; rotation: unknown; queue: unknown; scheduleMode: unknown; week: unknown }
 
 /**
  * Saves and starts the plan (inside store.update). Returns `{ id, snap }`, or null when the
  * source gives fewer than two days. The days a week are `days` (one step a training day).
  */
 export function buildPlan(s: PState, input: BuildInput, { today = todayISO(), now = Date.now(), id = uid(), exInfo }: { today?: string; now?: number; id?: string; exInfo?: unknown } = {}): { id: string; snap: BuildSnapshot } | null {
-  const snap: BuildSnapshot = JSON.parse(JSON.stringify({ programmes: s.programmes ?? null, programme: s.programme ?? null, rotation: s.rotation ?? null, queue: s.queue ?? null, scheduleMode: s.scheduleMode ?? null, routines: null }))
+  const snap: BuildSnapshot = JSON.parse(JSON.stringify({ programmes: s.programmes ?? null, programme: s.programme ?? null, rotation: s.rotation ?? null, queue: s.queue ?? null, scheduleMode: s.scheduleMode ?? null, week: s.week ?? {} }))
   const days = [...new Set(input.days.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort()
   const way = cleanWay(input.way)
   const minutes = DURATIONS.includes(input.way.minutes as typeof DURATIONS[number]) ? input.way.minutes : undefined
@@ -86,13 +92,16 @@ export function buildPlan(s: PState, input: BuildInput, { today = todayISO(), no
     if (ids.length < MIN_DAYS) return null
     const steps = ids.map(rid => {
       const r = routinesOf(s).find(x => x.id === rid)!
-      return { id: uid(), name: shortName(String(r.name ?? ''), {}) || String(r.name ?? ''), versions: [{ routineId: rid, label: '' }] }
+      return { id: uid(), name: shortName(String(r.name ?? ''), { person: input.person || '' }) || String(r.name ?? ''), versions: [{ routineId: rid, label: '' }] }
     })
     const saved = saveProgram(s, { id, name: input.name || 'My plan', version: '', steps, ...extra })
     if (!saved) return null
     pid = saved.id
   }
   if (!startProgram(s, pid, { today, now })) return null
+  // The plan is the week now: the fixed week's routines would stack on its days. The program keeps
+  // the week it replaced (its run's `saved`), so stopping it brings that back.
+  s.week = {}
   return { id: pid, snap }
 }
 
@@ -103,6 +112,7 @@ export function undoBuild(s: PState, snap: BuildSnapshot) {
   s.rotation = snap.rotation as never
   s.queue = snap.queue as never
   s.scheduleMode = snap.scheduleMode as never
+  s.week = snap.week as never
 }
 
 /** The programs to start from: yours and the ones your coach tagged you on. */

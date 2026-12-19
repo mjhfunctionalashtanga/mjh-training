@@ -23,6 +23,7 @@ const SPREAD = { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6
 
 function BuildPlan({ close }) {
   const S = useStore(s => s.S)
+  const me = String(useStore(s => s.user)?.name || '').trim().split(/\s+/)[0] || ''
   const programs = startablePrograms(S)
   const mine = useMemo(() => ownRoutines(S), [S.routines]) // eslint-disable-line react-hooks/exhaustive-deps
   const [step, setStep] = useState(1)
@@ -40,7 +41,7 @@ function BuildPlan({ close }) {
   const start = () => {
     const src = source.from === 'pick' ? { from: 'pick', count: Math.max(MIN_DAYS, days.length) } : source
     let made = null
-    update(s => { made = buildPlan(s, { source: src, days, way, name: t('My plan') }, { exInfo: exInfoOf(S.customEx) }) })
+    update(s => { made = buildPlan(s, { source: src, days, way, name: t('My plan'), person: me }, { exInfo: exInfoOf(S.customEx) }) })
     if (!made) { ui().toast(t('That plan needs at least two workouts.')); return }
     close()
     const snap = made.snap
@@ -67,7 +68,7 @@ function BuildPlan({ close }) {
       {source.from === 'routines' && <div className="list bp-routines" data-plan-routines>
         {mine.map(r => <label key={r.id} className="item">
           <input type="checkbox" checked={picked.includes(r.id)} onChange={() => toggleRoutine(r.id)} />
-          <div className="grow"><div className="tt">{shortName(r.name) || r.name}</div></div>
+          <div className="grow"><div className="tt">{shortName(r.name, { person: me }) || r.name}</div></div>
           {picked.includes(r.id) && <span className="tag acc">{picked.indexOf(r.id) + 1}</span>}
         </label>)}
       </div>}

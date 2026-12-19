@@ -48,11 +48,21 @@ describe('build a plan', () => {
     expect(runningProgram(S).program.steps).toHaveLength(3)
     expect(buildPlan(base(), { source: { from: 'routines', routineIds: ['a'] }, days: [1], way }, { today: TODAY, now: NOW })).toBeNull()
   })
+  it('replaces the fixed week (stopping the program brings it back); one version of a day', async () => {
+    const { stopProgram } = await import('./step-programs.ts')
+    const S = { ...base(), week: { 1: ['a'], 3: ['b'] }, routines: [...base().routines, R('s', 'Studio · Upper A')] }
+    expect(pickDays(S, 6).filter(id => id === 'a' || id === 's')).toEqual(['a'])
+    buildPlan(S, { source: { from: 'routines', routineIds: ['a', 'b'] }, days: [1, 4], way }, { today: TODAY, now: NOW })
+    expect(S.week).toEqual({})
+    stopProgram(S, TODAY, NOW)
+    expect(S.week).toEqual({ 1: ['a'], 3: ['b'] })
+  })
   it('Undo puts back what was there', () => {
-    const S = base()
+    const S = { ...base(), week: { 2: ['c'] } }
     const { snap } = buildPlan(S, { source: { from: 'routines', routineIds: ['a', 'b'] }, days: [1, 4], way }, { today: TODAY, now: NOW })
     undoBuild(S, snap)
     expect(runningProgram(S)).toBeNull()
     expect(S.programmes).toEqual({})
+    expect(S.week).toEqual({ 2: ['c'] })
   })
 })
