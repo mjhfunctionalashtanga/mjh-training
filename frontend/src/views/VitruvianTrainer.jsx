@@ -1277,7 +1277,10 @@ function Trainer({ pass }) {
     if (!people.length) return
     // One person: set after set, unless it is someone you coach through a circuit (owner 2026-12-18,
     // "Coach Sam on the Vitruvian"): then Group, so their stations are ticked and kept for them.
-    const pat = people.length === 1 ? (pattern === 'group' && people[0].kind !== 'me' ? 'group' : 'single') : pattern
+    // Only on a loaded circuit with stations (a class's or a handed routine's part): Group's switch
+    // hides below two people, so `pattern` alone may be left over from before.
+    const coachedCircuit = !!(selClass && selClass.id === circuitId && selPart?.stations?.length) && pattern === 'group'
+    const pat = people.length === 1 ? (coachedCircuit && people[0].kind !== 'me' ? 'group' : 'single') : pattern
     // A handed routine's stations-only part first (its warm-up): the people are set, nothing is on
     // the machine; Next takes them to the first machine part. Started by this tap, as below.
     if (onStationsPart && selClass && circuitId === selClass.id) {

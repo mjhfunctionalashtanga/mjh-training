@@ -158,7 +158,8 @@ where }` (additive; "Change tags" in the preview). Each tag set by hand wins.
   **Coach <name> on the Vitruvian** hands no `withMe`: only they are picked. Their weights come from
   their history (`vit-weights.ts`), their sets and ticked stations are kept for them (a roster
   client: `S.coachLog`; a linked member: their own account, as Train together), nothing goes into
-  your own history. One person you coach on a circuit runs as Group with one person
+  your own history. The one exception is Train together's too: a linked member whose "My coach may
+  log my workouts" is off gets the machine set filed in your history, with a warning line. One person you coach on a circuit runs as Group with one person
   (`machine-rotation.ts`: group is 1 to 6), so the circuit's stations are on their row; yourself
   alone stays set after set. Neither hand-off connects or starts a set; the safety flow is untouched.
   **+ Add someone** under the rotation board (and on a stations-only part) pops another person into

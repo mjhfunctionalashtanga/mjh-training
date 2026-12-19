@@ -63,7 +63,7 @@ beforeEach(() => {
   localStorage.clear()
   localStorage.setItem('mjh_vitruvian_safety_v1', '1')
   useStore.setState({ user: COACH })
-  useStore.getState().update(s => { s.workouts = []; s.routines = [studio, plain]; s.active = null; s.unit = 'kg'; s.coachPeople = [] })
+  useStore.getState().update(s => { s.workouts = []; s.routines = [studio, plain]; s.active = null; s.unit = 'kg'; s.coachPeople = []; s.coachLog = {} })
   useUI.setState({ sheets: [] })
   document.body.innerHTML = ''
 })
@@ -405,10 +405,13 @@ describe('a routine handed over from Coach mode', () => {
     const kept = useStore.getState().S.coachLog?.p1 || []
     expect(kept).toHaveLength(1)
     expect(kept[0].entries.map(e => e.id).sort()).toEqual(['0001', '0861'])
+    // Nothing of yours: no workout, no trainer session of your own (where your sets go, S.active).
     expect(useStore.getState().S.workouts).toEqual([])
+    expect(useStore.getState().S.active).toBeFalsy()
   }, 40_000)
 
   it('Add someone mid-workout: you, a guest by name, a client from your roster; each goes last in the turns', async () => {
+    localStorage.setItem('mjh_vitruvian_auto_v1', '0')
     useStore.getState().update(s => {
       s.routines = [studio, plain, { id: 'sam-3', name: 'Sam · Rows', ex: [{ id: '0861', sets: 3, reps: 8, vitruvian: vit(6) }] }]
       s.coachPeople = [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: {} }, { id: 'p2', name: 'Alex', kind: 'member', place: null, days: {} }]
@@ -463,13 +466,17 @@ describe('a routine handed over from Coach mode', () => {
     expect($('[data-on-now]').textContent).toBe('On now: Alex')
     await liftASet()
     await tick(50)
-    // Each counted on the board; Sam's sets and Alex's kept for them on your account.
+    // Each counted on the board. Sam's and Alex's sets kept for them on your account, as many as
+    // their rows count; yours in your own
+    // trainer session (S.active); the guest's nowhere.
     expect($('[data-board-row="u1"]').textContent).toContain('1 of 3')
-    const log = useStore.getState().S.coachLog || {}
-    const samSets = (log.p1 || [])[0].entries[0].sets.length
-    const alexSets = (log.p2 || [])[0].entries[0].sets.length
-    expect(alexSets).toBeGreaterThan(0)
-    expect(samSets).toBeGreaterThan(alexSets)
+    const S = useStore.getState().S
+    const counted = id => Number(/(\d+) of 3/.exec($(`[data-board-row="${id}"]`).textContent)[1])
+    const keptFor = pid => (S.coachLog?.[pid] || [])[0].entries[0].sets.length
+    expect(counted([...host.querySelectorAll('[data-board-row]')][0].dataset.boardRow)).toBe(2)
+    expect(keptFor('p1')).toBe(2)
+    expect(keptFor('p2')).toBe(1)
+    expect(S.active.entries.flatMap(e => e.sets)).toHaveLength(1)
   }, 60_000)
 
   it('Add someone on a warm-up with no machine: they come along to the circuit', async () => {
@@ -492,6 +499,22 @@ describe('a routine handed over from Coach mode', () => {
     expect([...host.querySelectorAll('[data-board-row]')].map(r => r.dataset.boardRow)).toHaveLength(2)
     expect(host.querySelectorAll('[data-station^="u1:"]')).toHaveLength(1)
     expect(fake.command.landed).toEqual([])
+  })
+
+  it('one guest with Group circuit left over from two people, nothing loaded: set after set, as before', async () => {
+    localStorage.setItem('mjh_vitruvian_way_v1', 'group')
+    await mount()
+    await tick(20)
+    await click('[data-add-guest]')
+    await click('[data-person="u1"]')
+    const group = [...host.querySelectorAll('.seg button')].find(b => b.textContent === 'Group circuit')
+    await act(async () => group.click())
+    await tick(10)
+    await click('[data-person="u1"]')
+    await click('[data-together-start]')
+    expect($('.vt-problem')).toBeNull()
+    expect(host.querySelectorAll('[data-board-row]')).toHaveLength(1)
+    expect(host.querySelectorAll('[data-station]')).toHaveLength(0)
   })
 
   it('is taken once: opening the trainer again loads nothing', async () => {
