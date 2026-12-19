@@ -6692,4 +6692,11 @@ export default {
   "That plan needs at least two workouts.": "Для плана нужно хотя бы две тренировки.",
   "Which days": "Какие дни",
   "Your plan started.": "Ваш план начался.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "Все программы",
+  "Your programs and your own routines": "Ваши циклы и ваши программы",
+  "Everything in the library, pick {0} to {1}": "Всё из библиотеки, выберите от {0} до {1}",
+  "Or pick {0} to {1} routines, one a day": "Или выберите от {0} до {1} программ, по одной в день",
+  "Picked: {0}": "Выбрано: {0}",
+  "Built into the app": "Встроены в приложение",
 }

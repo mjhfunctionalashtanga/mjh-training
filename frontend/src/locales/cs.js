@@ -6654,4 +6654,11 @@ export default {
   "That plan needs at least two workouts.": "Plán potřebuje aspoň dva tréninky.",
   "Which days": "Které dny",
   "Your plan started.": "Váš plán začal.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "Všechny rutiny",
+  "Your programs and your own routines": "Vaše programy a vlastní rutiny",
+  "Everything in the library, pick {0} to {1}": "Vše v knihovně, vyberte {0} až {1}",
+  "Or pick {0} to {1} routines, one a day": "Nebo vyberte {0} až {1} rutin, jednu na den",
+  "Picked: {0}": "Vybráno: {0}",
+  "Built into the app": "Součást aplikace",
 }

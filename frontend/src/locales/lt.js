@@ -6684,4 +6684,11 @@ export default {
   "That plan needs at least two workouts.": "Planui reikia bent dviejų treniruočių.",
   "Which days": "Kurios dienos",
   "Your plan started.": "Jūsų planas prasidėjo.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "Visos programos",
+  "Your programs and your own routines": "Jūsų treniruočių planai ir jūsų pačių programos",
+  "Everything in the library, pick {0} to {1}": "Viskas bibliotekoje, pasirinkite nuo {0} iki {1}",
+  "Or pick {0} to {1} routines, one a day": "Arba pasirinkite nuo {0} iki {1} programų, po vieną per dieną",
+  "Picked: {0}": "Pasirinkta: {0}",
+  "Built into the app": "Įdiegta programėlėje",
 }

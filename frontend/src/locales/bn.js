@@ -6767,4 +6767,11 @@ export default {
   "That plan needs at least two workouts.": "একটি প্ল্যানে অন্তত দুটি ওয়ার্কআউট লাগে।",
   "Which days": "কোন দিন",
   "Your plan started.": "আপনার প্ল্যান শুরু হয়েছে।",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "সব রুটিন",
+  "Your programs and your own routines": "আপনার প্রোগ্রাম আর নিজের রুটিন",
+  "Everything in the library, pick {0} to {1}": "লাইব্রেরির সবকিছু, {0} থেকে {1}টি বেছে নিন",
+  "Or pick {0} to {1} routines, one a day": "অথবা {0} থেকে {1}টি রুটিন বেছে নিন, দিনে একটি",
+  "Picked: {0}": "বেছে নেওয়া: {0}",
+  "Built into the app": "অ্যাপে আগে থেকেই আছে",
 }

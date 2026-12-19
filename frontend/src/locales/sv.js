@@ -6735,4 +6735,11 @@ export default {
   "That plan needs at least two workouts.": "En plan behöver minst två pass.",
   "Which days": "Vilka dagar",
   "Your plan started.": "Din plan har startat.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "Alla rutiner",
+  "Your programs and your own routines": "Dina program och dina egna rutiner",
+  "Everything in the library, pick {0} to {1}": "Allt i biblioteket, välj {0} till {1}",
+  "Or pick {0} to {1} routines, one a day": "Eller välj {0} till {1} rutiner, en per dag",
+  "Picked: {0}": "Valda: {0}",
+  "Built into the app": "Inbyggda i appen",
 }

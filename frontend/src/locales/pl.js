@@ -6688,4 +6688,11 @@ export default {
   "That plan needs at least two workouts.": "Plan potrzebuje co najmniej dwóch treningów.",
   "Which days": "Które dni",
   "Your plan started.": "Twój plan się zaczął.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "Wszystkie plany",
+  "Your programs and your own routines": "Twoje programy i własne plany",
+  "Everything in the library, pick {0} to {1}": "Wszystko w bibliotece, wybierz od {0} do {1}",
+  "Or pick {0} to {1} routines, one a day": "Albo wybierz od {0} do {1} planów, jeden na dzień",
+  "Picked: {0}": "Wybrane: {0}",
+  "Built into the app": "Wbudowane w aplikację",
 }

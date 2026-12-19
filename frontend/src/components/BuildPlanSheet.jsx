@@ -1,6 +1,6 @@
 // Build a plan (MJH Training fork, owner 2026-12-18): Plan's way in when no program runs. Three
-// steps: start from (a program you have, your own routines, or Pick for me), the days, and how you
-// like to train (the Quick change chips, used for every day). Start plan saves a program of steps
+// steps: start from (My routines: your programs and your own routines; All routines: the whole
+// library you can see, the app's own included; or Pick for me), the days, and how you like to train (the Quick change chips, used for every day). Start plan saves a program of steps
 // and starts it (lib/build-plan.ts); the toast offers Undo.
 import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
@@ -10,7 +10,10 @@ import { DAYS } from '../lib/format.js'
 import { shortName } from '../lib/routine-meta.ts'
 import { HOW, CIRCUITS, WITH, DURATIONS } from '../lib/version-picker.ts'
 import { buildPlan, undoBuild, defaultDays, ownRoutines, startablePrograms, MIN_DAYS, MAX_DAYS } from '../lib/build-plan.ts'
-import { exInfoOf } from './RoutineFinder.jsx'
+import { libraryRoutines } from '../lib/starter.js'
+import { cleanRoster, memberNames } from '../lib/coach-roster.js'
+import { exInfoOf, useCatalogue, RoutineFinder } from './RoutineFinder.jsx'
+import { useAppMode } from './app-mode.js'
 import { WAY_WORDS, Chip } from './WayPicker.jsx'
 import { Button } from './ui.jsx'
 import Icon from './Icon.jsx'
@@ -27,21 +30,28 @@ function BuildPlan({ close }) {
   const programs = startablePrograms(S)
   const mine = useMemo(() => ownRoutines(S), [S.routines]) // eslint-disable-line react-hooks/exhaustive-deps
   const [step, setStep] = useState(1)
-  const [source, setSource] = useState(programs[0] ? { from: 'program', programId: programs[0].id } : { from: 'routines', routineIds: [] })
+  // Step 1: which of the three choices is open, and what is picked under each.
+  const [mode, setMode] = useState(programs.length || mine.length ? 'mine' : 'all')
+  const [programId, setProgramId] = useState(programs[0]?.id || null)
+  const [pickedMine, setPickedMine] = useState([])
+  const [pickedAll, setPickedAll] = useState([])
   const [days, setDays] = useState(() => defaultDays(S))
   const [way, setWay] = useState({ how: 'sets', with: 'presets', minutes: 45 })
-  const picked = source.from === 'routines' ? source.routineIds : []
-  const ready1 = source.from !== 'routines' || picked.length >= MIN_DAYS
+  const library = useMemo(() => libraryRoutines(), [])
+  const source = mode === 'pick' ? { from: 'pick' }
+    : mode === 'mine' ? (programId ? { from: 'program', programId } : { from: 'routines', routineIds: pickedMine })
+      : { from: 'routines', routineIds: pickedAll }
+  const ready1 = source.from !== 'routines' || source.routineIds.length >= MIN_DAYS
   const ready2 = days.length >= 1
 
-  const toggleRoutine = id => setSource(s => {
-    const ids = s.routineIds.includes(id) ? s.routineIds.filter(x => x !== id) : s.routineIds.length < MAX_DAYS ? [...s.routineIds, id] : s.routineIds
-    return { from: 'routines', routineIds: ids }
-  })
+  const toggle = (list, id) => (list.includes(id) ? list.filter(x => x !== id) : list.length < MAX_DAYS ? [...list, id] : list)
+  const toggleMine = id => { setProgramId(null); setPickedMine(l => toggle(l, id)) }
+  const toggleAll = id => setPickedAll(l => toggle(l, id))
   const start = () => {
     const src = source.from === 'pick' ? { from: 'pick', count: Math.max(MIN_DAYS, days.length) } : source
     let made = null
-    update(s => { made = buildPlan(s, { source: src, days, way, name: t('My plan'), person: me }, { exInfo: exInfoOf(S.customEx) }) })
+    const lib = mode === 'all' ? library : undefined
+    update(s => { made = buildPlan(s, { source: src, days, way, name: t('My plan'), person: me, library: lib }, { exInfo: exInfoOf(S.customEx) }) })
     if (!made) { ui().toast(t('That plan needs at least two workouts.')); return }
     close()
     const snap = made.snap
@@ -58,20 +68,33 @@ function BuildPlan({ close }) {
     {step === 1 && <>
       <h3 style={{ marginBottom: 10 }}>{t('Start from')}</h3>
       <div className="list" style={{ marginBottom: 12 }}>
-        {programs.map(p => row(source.from === 'program' && source.programId === p.id, () => setSource({ from: 'program', programId: p.id }), 'calendar', p.name,
-          tn('{0} step', '{0} steps', p.steps.length), 'program-' + p.id))}
-        {mine.length >= MIN_DAYS && row(source.from === 'routines', () => setSource({ from: 'routines', routineIds: picked }), 'list', t('My routines'),
-          t('Pick {0} to {1}, one a day', MIN_DAYS, MAX_DAYS), 'routines')}
-        {mine.length >= MIN_DAYS && row(source.from === 'pick', () => setSource({ from: 'pick' }), 'sparkles', t('Pick for me'),
+        {row(mode === 'mine', () => setMode('mine'), 'list', t('My routines'),
+          programs.length ? t('Your programs and your own routines') : t('Pick {0} to {1}, one a day', MIN_DAYS, MAX_DAYS), 'mine')}
+        {row(mode === 'all', () => setMode('all'), 'magnifier', t('All routines'),
+          t('Everything in the library, pick {0} to {1}', MIN_DAYS, MAX_DAYS), 'all')}
+        {mine.length >= MIN_DAYS && row(mode === 'pick', () => setMode('pick'), 'sparkles', t('Pick for me'),
           t('Days from your library, a spread of focus'), 'pick')}
       </div>
-      {source.from === 'routines' && <div className="list bp-routines" data-plan-routines>
-        {mine.map(r => <label key={r.id} className="item">
-          <input type="checkbox" checked={picked.includes(r.id)} onChange={() => toggleRoutine(r.id)} />
-          <div className="grow"><div className="tt">{shortName(r.name, { person: me }) || r.name}</div></div>
-          {picked.includes(r.id) && <span className="tag acc">{picked.indexOf(r.id) + 1}</span>}
-        </label>)}
-      </div>}
+      {mode === 'mine' && <>
+        {programs.length > 0 && <>
+          <div className="sect-t">{t('Programs')}</div>
+          <div className="list" data-plan-programs style={{ marginBottom: 12 }}>
+            {programs.map(p => row(programId === p.id, () => setProgramId(programId === p.id ? null : p.id), 'calendar', p.name,
+              tn('{0} step', '{0} steps', p.steps.length), 'program-' + p.id))}
+          </div>
+        </>}
+        {mine.length > 0 && <>
+          {programs.length > 0 && <div className="sect-t">{t('Or pick {0} to {1} routines, one a day', MIN_DAYS, MAX_DAYS)}</div>}
+          <div className="list bp-routines" data-plan-routines>
+            {mine.map(r => <label key={r.id} className="item">
+              <input type="checkbox" checked={!programId && pickedMine.includes(r.id)} onChange={() => toggleMine(r.id)} />
+              <div className="grow"><div className="tt">{shortName(r.name, { person: me }) || r.name}</div></div>
+              {!programId && pickedMine.includes(r.id) && <span className="tag acc">{pickedMine.indexOf(r.id) + 1}</span>}
+            </label>)}
+          </div>
+        </>}
+      </>}
+      {mode === 'all' && <AllRoutines library={library} picked={pickedAll} onToggle={toggleAll} />}
     </>}
     {step === 2 && <>
       <h3 style={{ marginBottom: 10 }}>{t('Days')}</h3>
@@ -117,6 +140,24 @@ function BuildPlan({ close }) {
       {step < 3 && <Button variant="primary" data-plan-next disabled={step === 1 ? !ready1 : !ready2} onClick={() => setStep(step + 1)}>{t('Next')}</Button>}
       {step === 3 && <Button variant="primary" icon="play" data-plan-start onClick={start}>{t('Start plan')}</Button>}
     </div>
+  </div>
+}
+
+/** "All routines": the library you can see plus the app's own, searchable, as checkboxes. */
+function AllRoutines({ library, picked, onToggle }) {
+  const S = useStore(s => s.S)
+  const [, , coaches] = useAppMode()
+  const routines = useMemo(() => [...(Array.isArray(S.routines) ? S.routines : []).filter(r => r && !(r.built && !r.built.kept)), ...library],
+    [S.routines, library])
+  const all = useCatalogue(routines, { coach: coaches, people: memberNames(cleanRoster(S.coachPeople)) })
+  const items = useMemo(() => all.map(it => (it.rt?.builtin ? { ...it, collection: 'app', group: 'app' } : it)), [all])
+  return <div data-plan-all>
+    <div className="pday-sub" data-plan-picked>{t('Picked: {0}', picked.length)}</div>
+    <RoutineFinder items={items} collections={coaches} row={(it, title, sub) => <label key={it.id} className="item">
+      <input type="checkbox" checked={picked.includes(it.id)} onChange={() => onToggle(it.id)} data-plan-all-routine={it.id} />
+      <div className="grow"><div className="tt">{title}</div>{sub && <div className="ss">{sub}</div>}</div>
+      {picked.includes(it.id) && <span className="tag acc">{picked.indexOf(it.id) + 1}</span>}
+    </label>} />
   </div>
 }
 

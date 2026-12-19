@@ -23,7 +23,7 @@ export const WHERE_LABEL = { studio: () => t('Studio'), home: () => t('At home')
 export const COLLECTION_LABEL = { members: () => t('Members'), classes: () => t('Classes'), fa: () => t('Functional Ashtanga'), own: () => t('Your own') }
 export const TYPE_LABEL = { fa: () => t('Functional Ashtanga'), vitruvian: () => t('Vitruvian'), circuit: () => t('Circuit'), strength: () => t('Strength'), group: () => t('Small group'), other: () => t('Other') }
 export const EQUIPMENT_LABEL = { vitruvian: () => t('Vitruvian only'), row: () => t('Rower only'), kbdb: () => t('Kettlebells or dumbbells'), bodyweight: () => t('Body weight only'), mix: () => t('Mix and match') }
-const GROUP_LABEL = { own: () => t('Your own'), vitruvian: () => t('Vitruvian workouts'), classes: () => t('Classes'), fa: () => t('Functional Ashtanga') }
+const GROUP_LABEL = { own: () => t('Your own'), vitruvian: () => t('Vitruvian workouts'), classes: () => t('Classes'), fa: () => t('Functional Ashtanga'), app: () => t('Built into the app') }
 
 /** The exercise lookup the tags read: the library's entry, else your own exercise from `customEx`. */
 export function exInfoOf(customEx) {

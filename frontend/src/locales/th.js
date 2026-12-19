@@ -6699,4 +6699,11 @@ export default {
   "That plan needs at least two workouts.": "แผนต้องมีอย่างน้อยสองการออกกำลังกาย",
   "Which days": "วันไหนบ้าง",
   "Your plan started.": "เริ่มแผนของคุณแล้ว",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "รูทีนทั้งหมด",
+  "Your programs and your own routines": "โปรแกรมของคุณและรูทีนของคุณเอง",
+  "Everything in the library, pick {0} to {1}": "ทุกอย่างในคลัง เลือก {0} ถึง {1}",
+  "Or pick {0} to {1} routines, one a day": "หรือเลือกรูทีน {0} ถึง {1} วันละหนึ่ง",
+  "Picked: {0}": "เลือกแล้ว: {0}",
+  "Built into the app": "มีมาในแอป",
 }

@@ -6620,4 +6620,11 @@ export default {
   "That plan needs at least two workouts.": "プランには少なくとも2つのワークアウトが必要です。",
   "Which days": "曜日",
   "Your plan started.": "プランを始めました。",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "すべてのルーティン",
+  "Your programs and your own routines": "あなたのプログラムと自分のルーティン",
+  "Everything in the library, pick {0} to {1}": "ライブラリのすべてから{0}〜{1}個を選択",
+  "Or pick {0} to {1} routines, one a day": "または{0}〜{1}個のルーティンを選択（1日1つ）",
+  "Picked: {0}": "選択済み：{0}",
+  "Built into the app": "アプリに収録",
 }

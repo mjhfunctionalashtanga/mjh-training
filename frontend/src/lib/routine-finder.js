@@ -75,7 +75,7 @@ export function chipRows(items, query, pick = NO_PICK, { collections = true } = 
   }
 }
 
-const GROUP_ORDER = ['own', 'vitruvian', 'classes', 'fa']
+const GROUP_ORDER = ['own', 'vitruvian', 'classes', 'fa', 'app']
 
 /**
  * The items in groups: { key, person, items }. The people in `first` (picked for a session) in that

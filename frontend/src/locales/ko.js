@@ -6688,4 +6688,11 @@ export default {
   "That plan needs at least two workouts.": "플랜에는 운동이 두 개 이상 필요해요.",
   "Which days": "어떤 요일",
   "Your plan started.": "플랜을 시작했어요.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "모든 루틴",
+  "Your programs and your own routines": "내 프로그램과 내 루틴",
+  "Everything in the library, pick {0} to {1}": "라이브러리 전체에서 {0}~{1}개 고르기",
+  "Or pick {0} to {1} routines, one a day": "또는 루틴 {0}~{1}개 고르기, 하루에 하나",
+  "Picked: {0}": "선택함: {0}",
+  "Built into the app": "앱에 기본 포함",
 }

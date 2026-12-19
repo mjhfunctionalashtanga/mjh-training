@@ -6688,4 +6688,11 @@ export default {
   "That plan needs at least two workouts.": "计划至少需要两个训练。",
   "Which days": "哪几天",
   "Your plan started.": "你的计划已开始。",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "所有训练计划",
+  "Your programs and your own routines": "你的方案和自己的训练计划",
+  "Everything in the library, pick {0} to {1}": "训练库里的全部，选 {0} 到 {1} 个",
+  "Or pick {0} to {1} routines, one a day": "或选 {0} 到 {1} 个训练计划，每天一个",
+  "Picked: {0}": "已选：{0}",
+  "Built into the app": "应用内置",
 }

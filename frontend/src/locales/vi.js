@@ -6654,4 +6654,11 @@ export default {
   "That plan needs at least two workouts.": "Kế hoạch cần ít nhất hai bài tập.",
   "Which days": "Những ngày nào",
   "Your plan started.": "Kế hoạch của bạn đã bắt đầu.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "Tất cả bài tập",
+  "Your programs and your own routines": "Chương trình và bài tập của bạn",
+  "Everything in the library, pick {0} to {1}": "Mọi thứ trong thư viện, chọn từ {0} đến {1}",
+  "Or pick {0} to {1} routines, one a day": "Hoặc chọn từ {0} đến {1} bài tập, mỗi ngày một bài",
+  "Picked: {0}": "Đã chọn: {0}",
+  "Built into the app": "Có sẵn trong ứng dụng",
 };

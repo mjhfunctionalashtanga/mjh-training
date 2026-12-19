@@ -6653,4 +6653,11 @@ export default {
   "That plan needs at least two workouts.": "Rencana butuh setidaknya dua latihan.",
   "Which days": "Hari apa saja",
   "Your plan started.": "Rencanamu sudah dimulai.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "Semua rutinitas",
+  "Your programs and your own routines": "Program dan rutinitasmu sendiri",
+  "Everything in the library, pick {0} to {1}": "Semua di pustaka, pilih {0} sampai {1}",
+  "Or pick {0} to {1} routines, one a day": "Atau pilih {0} sampai {1} rutinitas, satu per hari",
+  "Picked: {0}": "Dipilih: {0}",
+  "Built into the app": "Bawaan aplikasi",
 };

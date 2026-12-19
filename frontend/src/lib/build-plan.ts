@@ -21,7 +21,8 @@ const routinesOf = (S: PState) => (Array.isArray(S.routines) ? S.routines : []) 
 
 export type Source = { from: 'program'; programId: string } | { from: 'routines'; routineIds: string[] } | { from: 'pick'; count: number }
 /** `person`: your first name, left out of the steps' names ("Jordan · Day 1" → "Day 1"). */
-export interface BuildInput { source: Source; days: number[]; way: Choice; name?: string; person?: string }
+/** `library`: routines picked from outside your list (the app's own, under "All routines"), copied in when used. */
+export interface BuildInput { source: Source; days: number[]; way: Choice; name?: string; person?: string; library?: Routine[] }
 
 export const MIN_DAYS = 2
 export const MAX_DAYS = 6
@@ -67,7 +68,28 @@ const cleanWay = (c: Choice) => ({
   ...(c.bar ? { bar: true } : {}),
 })
 
-export interface BuildSnapshot { programmes: unknown; programme: unknown; rotation: unknown; queue: unknown; scheduleMode: unknown; week: unknown }
+export interface BuildSnapshot { programmes: unknown; programme: unknown; rotation: unknown; queue: unknown; scheduleMode: unknown; week: unknown; added?: string[] }
+
+/**
+ * Picked ids that are not in your list yet come in from `library` as copies with fresh ids (inside
+ * store.update). Returns the ids to use, in the same order, and the ids it added.
+ */
+export function bringIn(s: PState, ids: string[], library: Routine[] = []): { ids: string[]; added: string[] } {
+  const added: string[] = []
+  const out = ids.map(x => {
+    if (routinesOf(s).some(r => r.id === x)) return x
+    const src = library.find(r => r && r.id === x)
+    if (!src) return x
+    const { builtin: _b, ...rest } = JSON.parse(JSON.stringify(src)) as Routine
+    const copy = { ...rest, id: uid() }
+    if (!Array.isArray(s.routines)) s.routines = [] as never
+    ;(s.routines as Routine[]).push(copy)
+    added.push(copy.id)
+    return copy.id
+  })
+  return { ids: out, added }
+}
+
 
 /**
  * Saves and starts the plan (inside store.update). Returns `{ id, snap }`, or null when the
@@ -80,6 +102,7 @@ export function buildPlan(s: PState, input: BuildInput, { today = todayISO(), no
   const minutes = DURATIONS.includes(input.way.minutes as typeof DURATIONS[number]) ? input.way.minutes : undefined
   const extra = { ...(days.length ? { trainDays: days } : {}), how: way, ...(minutes ? { minutes } : {}) }
   let pid: string
+  const drop = () => { if (snap.added?.length) s.routines = routinesOf(s).filter(r => !snap.added!.includes(r.id)) as never; return null }
   if (input.source.from === 'program') {
     const p = programmeById(s, input.source.programId) as StepProgram | null
     if (!p || !isStepProgramme(p)) return null
@@ -87,18 +110,24 @@ export function buildPlan(s: PState, input: BuildInput, { today = todayISO(), no
     if (!saved) return null
     pid = saved.id
   } else {
-    const ids = (input.source.from === 'routines' ? input.source.routineIds : pickDays(s, input.source.count, exInfo))
+    let wanted = input.source.from === 'routines' ? input.source.routineIds : pickDays(s, input.source.count, exInfo)
+    if (input.source.from === 'routines' && input.library?.length) {
+      const got = bringIn(s, wanted, input.library)
+      wanted = got.ids
+      snap.added = got.added
+    }
+    const ids = wanted
       .filter(x => routinesOf(s).some(r => r.id === x)).slice(0, MAX_DAYS)
-    if (ids.length < MIN_DAYS) return null
+    if (ids.length < MIN_DAYS) return drop()
     const steps = ids.map(rid => {
       const r = routinesOf(s).find(x => x.id === rid)!
       return { id: uid(), name: shortName(String(r.name ?? ''), { person: input.person || '' }) || String(r.name ?? ''), versions: [{ routineId: rid, label: '' }] }
     })
     const saved = saveProgram(s, { id, name: input.name || 'My plan', version: '', steps, ...extra })
-    if (!saved) return null
+    if (!saved) return drop()
     pid = saved.id
   }
-  if (!startProgram(s, pid, { today, now })) return null
+  if (!startProgram(s, pid, { today, now })) return drop()
   // The plan is the week now: the fixed week's routines would stack on its days. The program keeps
   // the week it replaced (its run's `saved`), so stopping it brings that back.
   s.week = {}
@@ -113,6 +142,7 @@ export function undoBuild(s: PState, snap: BuildSnapshot) {
   s.queue = snap.queue as never
   s.scheduleMode = snap.scheduleMode as never
   s.week = snap.week as never
+  if (snap.added?.length && Array.isArray(s.routines)) s.routines = (s.routines as Routine[]).filter(r => !snap.added!.includes(r.id)) as never
 }
 
 /** The programs to start from: yours and the ones your coach tagged you on. */

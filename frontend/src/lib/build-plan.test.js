@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlan, undoBuild, defaultDays, pickDays, ownRoutines } from './build-plan.ts'
+import { buildPlan, undoBuild, defaultDays, pickDays, ownRoutines, bringIn } from './build-plan.ts'
+import { libraryRoutines } from './starter.js'
 import { saveProgram, runningProgram } from './step-programs.ts'
 import { queueOf } from './queue.js'
 import { defaultChoice } from './version-picker.ts'
@@ -64,5 +65,37 @@ describe('build a plan', () => {
     expect(runningProgram(S)).toBeNull()
     expect(S.programmes).toEqual({})
     expect(S.week).toEqual({ 2: ['c'] })
+  })
+
+  it('bringIn copies picks from outside your list with fresh ids, in order, and leaves yours alone', () => {
+    const S = base()
+    const lib = [{ id: 'builtin-x-push', name: 'Push', ex: [{ id: '0025', sets: 3, reps: 8 }], builtin: true }]
+    const { ids, added } = bringIn(S, ['a', 'builtin-x-push', 'gone'], lib)
+    expect(ids[0]).toBe('a')
+    expect(ids[1]).not.toBe('builtin-x-push')
+    expect(ids[2]).toBe('gone')
+    expect(added).toEqual([ids[1]])
+    const copy = S.routines.find(r => r.id === ids[1])
+    expect(copy).toMatchObject({ name: 'Push' })
+    expect(copy.builtin).toBeUndefined()
+    lib[0].ex[0].sets = 9
+    expect(copy.ex[0].sets).toBe(3)
+  })
+
+  it('a plan from the library: copies come in, Undo takes them out, and a failed plan leaves none behind', () => {
+    const S = base()
+    const lib = libraryRoutines()
+    expect(lib.length).toBeGreaterThan(2)
+    expect(new Set(lib.map(r => r.id)).size).toBe(lib.length)
+    expect(new Set(lib.map(r => r.name)).size).toBe(lib.length)
+    const n = S.routines.length
+    const made = buildPlan(S, { source: { from: 'routines', routineIds: ['a', lib[0].id] }, days: [1, 4], way: { how: 'sets', with: 'presets' }, library: lib }, { today: TODAY, now: NOW })
+    expect(S.routines.length).toBe(n + 1)
+    expect(runningProgram(S).program.steps[1].versions[0].routineId).toBe(made.snap.added[0])
+    undoBuild(S, made.snap)
+    expect(S.routines.length).toBe(n)
+    const none = buildPlan(S, { source: { from: 'routines', routineIds: [lib[1].id] }, days: [1], way: { how: 'sets', with: 'presets' }, library: lib }, { today: TODAY, now: NOW })
+    expect(none).toBeNull()
+    expect(S.routines.length).toBe(n)
   })
 })

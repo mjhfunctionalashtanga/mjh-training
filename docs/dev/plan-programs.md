@@ -97,9 +97,17 @@ With no program running, Plan's top is one card, "No plan yet" + **Build a plan*
 program right now" card is gone; "Find programs in my plan" stays under My program when the sort
 has something). Three steps:
 
-1. Start from: a program you have (`programsFor`: yours and ones your coach tagged you on), My
-   routines (pick 2 to 6, one a day; `ownRoutines` leaves out classes, routines tagged for someone
-   else and days built for a day), or Pick for me (`pickDays`: one of each focus in turn).
+1. Start from, three choices in this order:
+   - **My routines**: your programs first (`programsFor`: yours and ones your coach tagged you on;
+     picking one uses its days), then your own routines to tick, 2 to 6, one a day (`ownRoutines`
+     leaves out classes, routines tagged for someone else and days built for a day). Ticking a
+     routine lets go of the program.
+   - **All routines**: the whole library you can see (your routines, your coach's and your
+     members', the Vitruvian shelf on that build, Functional Ashtanga) plus the app's own starter
+     routines (`libraryRoutines` in `lib/starter.js`, under "Built into the app"), in the usual
+     finder with its search and chips; tick 2 to 6. An app routine is copied into your list with a
+     new id only when the plan starts (`bringIn`), and Undo takes the copy out again.
+   - **Pick for me**: `pickDays`, one of each focus in turn.
 2. Days: 2 to 6 a week (a spread) and the weekdays (`trainDays`; the fixed week's days first).
 3. How you like to train: How / With (and the bar) / Duration, saved on the program as `how` and
    `minutes`, which every day's Quick change opens on.

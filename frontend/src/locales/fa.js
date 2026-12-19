@@ -6654,4 +6654,11 @@ export default {
   "That plan needs at least two workouts.": "برنامه دست‌کم دو تمرین لازم دارد.",
   "Which days": "کدام روزها",
   "Your plan started.": "برنامهٔ شما شروع شد.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "همه روتین‌ها",
+  "Your programs and your own routines": "برنامه‌های شما و روتین‌های خودتان",
+  "Everything in the library, pick {0} to {1}": "همه چیز در کتابخانه، {0} تا {1} انتخاب کنید",
+  "Or pick {0} to {1} routines, one a day": "یا {0} تا {1} روتین انتخاب کنید، روزی یکی",
+  "Picked: {0}": "انتخاب‌شده: {0}",
+  "Built into the app": "همراه برنامه",
 }

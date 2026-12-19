@@ -6691,4 +6691,11 @@ export default {
   "That plan needs at least two workouts.": "Egy tervhez legalább két edzés kell.",
   "Which days": "Mely napok",
   "Your plan started.": "Elindult a terved.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "Minden rutin",
+  "Your programs and your own routines": "A programjaid és a saját rutinjaid",
+  "Everything in the library, pick {0} to {1}": "Minden a könyvtárból, válassz {0}–{1} edzést",
+  "Or pick {0} to {1} routines, one a day": "Vagy válassz {0}–{1} rutint, naponta egyet",
+  "Picked: {0}": "Kiválasztva: {0}",
+  "Built into the app": "Az appba építve",
 }

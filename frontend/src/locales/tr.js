@@ -6688,4 +6688,11 @@ export default {
   "That plan needs at least two workouts.": "Bir plan için en az iki antrenman gerekir.",
   "Which days": "Hangi günler",
   "Your plan started.": "Planın başladı.",
+  // --- Build a plan, step 1 (MJH Training fork) ---
+  "All routines": "Tüm rutinler",
+  "Your programs and your own routines": "Programların ve kendi rutinlerin",
+  "Everything in the library, pick {0} to {1}": "Kitaplıktaki her şey, {0} ile {1} arası seç",
+  "Or pick {0} to {1} routines, one a day": "Ya da {0} ile {1} arası rutin seç, günde bir",
+  "Picked: {0}": "Seçilen: {0}",
+  "Built into the app": "Uygulamada hazır",
 }
