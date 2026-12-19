@@ -55,7 +55,11 @@ describe('what each mode does where', () => {
     expect(effectiveSilentMode('quiet')).toBe('quiet')
   })
   it('the voice follows the mode while the timer sounds are on, and rings through with them off', () => {
-    expect(voiceRingsOnSilent({ sound: true })).toBe(false)
+    // Never picked: the voice still rings through, as it always did (owner 2026-12-19).
+    expect(voiceRingsOnSilent({ sound: true })).toBe(true)
+    expect(voiceRingsOnSilent({ sound: true, soundOnSilent: false })).toBe(true)
+    // Picked Stay quiet: fully quiet.
+    expect(voiceRingsOnSilent({ sound: true, soundSilentMode: 'quiet', soundOnSilent: false })).toBe(false)
     expect(voiceRingsOnSilent({ sound: true, soundSilentMode: 'buzz', soundOnSilent: false })).toBe(false)
     expect(voiceRingsOnSilent({ sound: true, soundOnSilent: true })).toBe(true)
     expect(voiceRingsOnSilent({ sound: true, soundSilentMode: 'all', soundOnSilent: true })).toBe(true)

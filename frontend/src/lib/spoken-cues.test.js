@@ -115,8 +115,8 @@ describe('styles, the last set, records and clips (v1.4.5 Voice)', () => {
     for (const c of speak.mock.calls) expect(c[1].onSilent).toBe(true)
   })
   // Owner 2026-12-19: with the timer sounds on, Settings → When the phone is on silent decides.
-  test('with the sounds on the voice rings through only for Rest end and voice and Every sound', () => {
-    for (const [over, through] of [[{ soundOnSilent: false }, false], [{ soundSilentMode: 'buzz', soundOnSilent: false }, false], [{ soundOnSilent: true }, true], [{ soundSilentMode: 'all', soundOnSilent: true }, true]]) {
+  test('with the sounds on the voice rings through only for Rest end and voice and Every sound (or no choice made yet)', () => {
+    for (const [over, through] of [[{ soundOnSilent: false }, true], [{ soundSilentMode: 'quiet', soundOnSilent: false }, false], [{ soundSilentMode: 'buzz', soundOnSilent: false }, false], [{ soundOnSilent: true }, true], [{ soundSilentMode: 'all', soundOnSilent: true }, true]]) {
       speak.mockClear()
       bindCueState(() => ({ ...two(), sound: true, ...over }))
       cues.restOver()

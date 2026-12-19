@@ -57,10 +57,14 @@ export function effectiveSilentMode(mode: SilentMode, { canBuzz = false, nativeB
 /**
  * Whether a spoken cue (or a voice clip) rings through the switch. With the timer sounds off the
  * choice is not offered, and the voice, its own opt-in, is heard on silent as before (TestFlight
- * 11-08: "the voice was only heard with the end-of-rest sound on").
+ * 11-08: "the voice was only heard with the end-of-rest sound on"). Nor does a profile that has never
+ * picked a mode lose it: only a choice made in the row quiets the voice.
  */
 export function voiceRingsOnSilent(S: Prefs | null | undefined): boolean {
   if (!S || S.sound === false || !S.sound) return true
+  // Owner 2026-12-19: a profile that never picked a mode keeps the voice it always had on silent;
+  // once someone picks one (Stay quiet included), the voice follows it.
+  if (!isMode(S.soundSilentMode)) return true
   return ringsOnSilent(silentModeOf(S))
 }
 
