@@ -6829,5 +6829,8 @@ export default {
   "No rest between rounds": "라운드 사이 휴식 없음",
   "Go straight to the next exercise · rest {0} after each round": "바로 다음 운동으로 · 라운드마다 {0} 휴식",
   "Go straight to the next exercise · no rest between rounds": "바로 다음 운동으로 · 라운드 사이 휴식 없음",
+  "Every {0} · {1}": "{0}마다 · {1}",
+  "A round every {0} · rest for what’s left": "{0}마다 한 라운드 · 남은 시간 휴식",
+  "Run it on the clock": "타이머로 진행",
   "rest {0} between sets": "세트 사이 {0} 휴식",
 }

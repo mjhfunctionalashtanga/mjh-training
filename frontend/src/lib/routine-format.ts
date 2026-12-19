@@ -9,7 +9,7 @@
 //              over 2 or more stations: rounds through the stations. A class of three circuits of
 //              four stations is stored as intervals 45/15 over four stations (lib/circuit.js), and
 //              it is a circuit to the person who runs it.
-//   intervals  the other clock groups: EMOM, AMRAP, and work / rest on a single station (Tabata,
+//   intervals  the other clock groups: EMOM, AMRAP, a circuit named "every 2 min × 6", and work / rest on a single station (Tabata,
 //              the run/walk ladder)
 //
 // A mixed routine has every format it holds, in the order of FORMATS. A warm-up at the start does
@@ -19,6 +19,7 @@
 // Not the same as lib/workout-format.ts formatOf: that one names the single format a Pick for me
 // variant was built in (its `continuity.how`, else the name); this one only reads the structure.
 import { blocksOf } from './routine-tags.js'
+import { circuitEvery } from './circuit.js'
 
 export const FORMATS = ['straight', 'superset', 'circuit', 'intervals'] as const
 export type Format = typeof FORMATS[number]
@@ -30,7 +31,8 @@ const WARM = /\b(warm[- ]?up|warmup|prep|primer|mobility|activation)\b/i
 /** The one format of a block. */
 function blockFormat(b: Block): Format {
   const mode = b.clock?.mode
-  if (mode === 'circuit') return 'circuit'
+  // A circuit named "every 2 min × 6" is an interval block written as rounds (lib/circuit.js everyOf).
+  if (mode === 'circuit') return circuitEvery(b.name, b.clock) ? 'intervals' : 'circuit'
   if (mode === 'intervals') return b.slots.length >= 2 ? 'circuit' : 'intervals'
   if (mode === 'emom' || mode === 'amrap') return 'intervals'
   return b.sg && b.slots.length >= 2 ? 'superset' : 'straight'

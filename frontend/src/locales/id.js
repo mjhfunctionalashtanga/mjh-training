@@ -6794,5 +6794,8 @@ export default {
   "No rest between rounds": "Tanpa istirahat antar putaran",
   "Go straight to the next exercise · rest {0} after each round": "Langsung ke latihan berikutnya · istirahat {0} setelah tiap putaran",
   "Go straight to the next exercise · no rest between rounds": "Langsung ke latihan berikutnya · tanpa istirahat antar putaran",
+  "Every {0} · {1}": "Setiap {0} · {1}",
+  "A round every {0} · rest for what’s left": "Satu putaran setiap {0} · istirahat sisanya",
+  "Run it on the clock": "Jalankan dengan pengatur waktu",
   "rest {0} between sets": "istirahat {0} antar set",
 };

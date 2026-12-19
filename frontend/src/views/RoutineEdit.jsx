@@ -13,7 +13,7 @@ import { Thumb } from '../components/Media.jsx'
 import { glyphPicker, exercisePicker, exConfigSheet, confirmSheet, supersetSheet, printPlanSheet } from '../sheets.jsx'
 import { supersetMeta, setSupersetMeta } from '../lib/superset-meta.js'
 import { circuitOf, setCircuit, roundsPerStation, defaultCircuit, rememberRegular, restoreRegular } from '../lib/circuit.js'
-import { circuitLine, modeName, MODE_HINT } from '../lib/circuit-copy.js'
+import { modeName, MODE_HINT, groupHead } from '../lib/circuit-copy.js'
 import { fmtRest } from '../lib/duration.js'
 import Icon from '../components/Icon.jsx'
 import { glyphOf } from '../lib/glyphs.js'
@@ -626,7 +626,8 @@ export default function RoutineEdit() {
           return <button type="button" className="ss-label ss-label-btn" onClick={() => editSuperset(i)} title={t('Name and rest of this superset')}>
             {(() => {
               const circ = circuitOf(r.ex, unitOf.get(i))
-              return circ ? <><Icon name="stopwatch" /><span className="ss-label-name">{meta.name ? `${meta.name} · ${circuitLine(circ)}` : circuitLine(circ)}</span></>
+              const h = circ ? groupHead(meta.name, circ) : null
+              return circ ? <><Icon name="stopwatch" /><span className="ss-label-name">{h.name ? `${h.name} · ${h.meta}` : h.meta}</span></>
                 : <><Icon name="link" /><span className="ss-label-name">{meta.name || t('Superset')}</span>
                   {meta.rest > 0 && <span className="dim">· {t('{0} rest after each round', fmtRest(meta.rest))}</span>}</>
             })()}

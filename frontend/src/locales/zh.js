@@ -6829,5 +6829,8 @@ export default {
   "No rest between rounds": "轮间不休息",
   "Go straight to the next exercise · rest {0} after each round": "直接做下一个动作 · 每轮后休息 {0}",
   "Go straight to the next exercise · no rest between rounds": "直接做下一个动作 · 轮间不休息",
+  "Every {0} · {1}": "每 {0} · {1}",
+  "A round every {0} · rest for what’s left": "每 {0} 一轮 · 剩下的时间休息",
+  "Run it on the clock": "用计时器进行",
   "rest {0} between sets": "组间休息 {0}",
 }

@@ -6832,5 +6832,8 @@ export default {
   "No rest between rounds": "Nincs pihenő a körök között",
   "Go straight to the next exercise · rest {0} after each round": "Rögtön a következő gyakorlatra · {0} pihenő minden kör után",
   "Go straight to the next exercise · no rest between rounds": "Rögtön a következő gyakorlatra · nincs pihenő a körök között",
+  "Every {0} · {1}": "{0} időközönként · {1}",
+  "A round every {0} · rest for what’s left": "Egy kör {0} időközönként · pihenj a hátralévő ideig",
+  "Run it on the clock": "Futtasd órára",
   "rest {0} between sets": "{0} pihenő a sorozatok között",
 }

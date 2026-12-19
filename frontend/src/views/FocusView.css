@@ -4,6 +4,7 @@
 .focus-superset-inline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:12px;border-bottom:var(--hair) solid var(--sep);color:var(--acc-ink);font-size:var(--fs-footnote)}
 .focus-superset-inline strong{min-width:0;font-weight:600;overflow-wrap:anywhere}
 .focus-superset-inline span{color:var(--label-2)}
+.focus-superset-inline .focus-group-timing{flex-basis:100%;color:var(--label-2);overflow-wrap:anywhere}
 .focus-superset-inline .icn{font-size:.875rem}
 .focus-superset-inline .btn{min-height:32px;padding-inline:8px;color:var(--acc-ink)}
 .focus-superset-nav{display:flex;margin-left:auto}

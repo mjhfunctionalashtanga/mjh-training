@@ -6839,5 +6839,8 @@ export default {
   "No rest between rounds": "Nessun recupero tra i giri",
   "Go straight to the next exercise · rest {0} after each round": "Passa subito all’esercizio successivo · {0} di recupero dopo ogni giro",
   "Go straight to the next exercise · no rest between rounds": "Passa subito all’esercizio successivo · nessun recupero tra i giri",
+  "Every {0} · {1}": "Ogni {0} · {1}",
+  "A round every {0} · rest for what’s left": "Un giro ogni {0} · recupera il tempo che resta",
+  "Run it on the clock": "Fallo col cronometro",
   "rest {0} between sets": "{0} di recupero tra le serie",
 }

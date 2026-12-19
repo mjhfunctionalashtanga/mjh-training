@@ -3385,6 +3385,9 @@ button.cal-wk:active{background:var(--press-fill)}
   font-size:var(--fs-caption);font-weight:600;color:var(--acc-ink);margin-bottom:12px;
   text-align:center;display:flex;align-items:center;justify-content:center;gap:5px;
 }
+/* How long between a group's exercises and rounds (lib/session-timing.js), under its heading: the
+   same quiet line as an exercise's "Plan: 3 × 10", with room before the first exercise's picture. */
+.ss-timing{margin:-4px 0 14px;min-width:0;overflow-wrap:anywhere}
 .ss-ex{position:relative}
 .ss-amp{text-align:center;font-size:var(--fs-subhead);font-weight:600;color:var(--acc-ink);margin:14px 0 8px}
 

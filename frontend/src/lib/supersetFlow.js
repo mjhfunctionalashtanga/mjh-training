@@ -1,4 +1,5 @@
 import { supersetMeta } from './superset-meta.js'
+import { circuitOf } from './circuit.js'
 // Pure decisions for the active-workout superset flow. Keeping these independent of React and
 // the stores makes the uneven-round and re-check rules explicit and directly testable.
 import { isWarmupRow } from './workout-model.js'
@@ -100,6 +101,9 @@ export function restSecFor(entries, unit, defaultRestSec, setRest = null) {
   const fallback = defaultRestSec > 0 ? defaultRestSec : 0
   const idxs = Array.isArray(unit) && unit.length ? unit : []
   if (!idxs.length) return fallback
+  // A circuit on its own clock rests what its plan says between rounds, never the profile's.
+  const circ = circuitRoundRest(entries, idxs, setRest)
+  if (circ != null) return circ
   // A superset with a rest of its own (#292) rests exactly that after each round.
   if (idxs.length > 1) {
     const { rest } = supersetMeta(entries, idxs, { onTarget: true })
@@ -111,6 +115,44 @@ export function restSecFor(entries, unit, defaultRestSec, setRest = null) {
     const own = setRest && setRest.idx === idx && setRest.sec > 0 ? setRest.sec : ownExerciseRest(entries?.[idx]?.target)
     return Math.max(longest, own ?? fallback)
   }, 0)
+}
+
+/**
+ * The rest between the rounds of a circuit (a group whose clock, `sgCircuit`, is in 'circuit'
+ * mode), when its sets are ticked by hand, or null for any other group. The circuit player
+ * (lib/circuit.js) rests the group's own `sgRest` after each round and nothing else, so ticking
+ * does the same: `sgRest`, else the longest rest a member asked for itself (its `restSec`, or a
+ * pyramid set's own, `setRest`), else none. The profile's default (S.restSec) is a straight-set
+ * rest: a coach's "3 rounds, gap 0" used to get 1:30 after every round from it (owner, 2026-12-19:
+ * "the circuits got weird").
+ */
+export function circuitRoundRest(entries, unit, setRest = null) {
+  const idxs = Array.isArray(unit) ? unit : []
+  if (circuitOf(entries, idxs, { onTarget: true })?.mode !== 'circuit') return null
+  const { rest } = supersetMeta(entries, idxs, { onTarget: true })
+  if (rest > 0) return rest
+  return idxs.reduce((longest, idx) => {
+    const own = setRest && setRest.idx === idx && setRest.sec > 0 ? setRest.sec : ownExerciseRest(entries?.[idx]?.target)
+    return Math.max(longest, own || 0)
+  }, 0)
+}
+
+/**
+ * The rest after a circuit's last round, into the next exercise, or null for anything that is not a
+ * circuit (the caller's usual rule). The circuit's own rest after its last round (`after`) when it
+ * has one, else the transition the exercise or the profile asks for (transitionRestFor), else the
+ * profile's rest: a circuit without rounds rests still gets a break before the next block, as it
+ * always did.
+ */
+export function circuitRestAfter(entries, unit, defaultRestSec, profileNextSec) {
+  const idxs = Array.isArray(unit) ? unit : []
+  const cfg = circuitOf(entries, idxs, { onTarget: true })
+  if (cfg?.mode !== 'circuit') return null
+  if (cfg.after > 0) return cfg.after
+  const into = transitionRestFor(entries, idxs, profileNextSec)
+  if (into !== null) return into
+  const round = circuitRoundRest(entries, idxs) || 0
+  return Math.max(round, defaultRestSec > 0 ? defaultRestSec : 0)
 }
 
 /**

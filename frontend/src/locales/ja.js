@@ -6761,5 +6761,8 @@ export default {
   "No rest between rounds": "ラウンド間の休憩なし",
   "Go straight to the next exercise · rest {0} after each round": "すぐ次の種目へ · 各ラウンドの後に{0}休憩",
   "Go straight to the next exercise · no rest between rounds": "すぐ次の種目へ · ラウンド間の休憩なし",
+  "Every {0} · {1}": "{0}ごと · {1}",
+  "A round every {0} · rest for what’s left": "{0}ごとに1ラウンド · 残り時間は休憩",
+  "Run it on the clock": "タイマーで行う",
   "rest {0} between sets": "セット間の休憩{0}",
 }

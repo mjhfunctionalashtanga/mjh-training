@@ -6840,5 +6840,8 @@ export default {
   "No rest between rounds": "ไม่พักระหว่างรอบ",
   "Go straight to the next exercise · rest {0} after each round": "ไปท่าถัดไปทันที · พัก {0} หลังแต่ละรอบ",
   "Go straight to the next exercise · no rest between rounds": "ไปท่าถัดไปทันที · ไม่พักระหว่างรอบ",
+  "Every {0} · {1}": "ทุก {0} · {1}",
+  "A round every {0} · rest for what’s left": "หนึ่งรอบทุก {0} · พักเวลาที่เหลือ",
+  "Run it on the clock": "ทำตามนาฬิกา",
   "rest {0} between sets": "พัก {0} ระหว่างเซต",
 }

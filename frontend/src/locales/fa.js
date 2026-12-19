@@ -6795,5 +6795,8 @@ export default {
   "No rest between rounds": "بدون استراحت بین دورها",
   "Go straight to the next exercise · rest {0} after each round": "مستقیم برو سراغ حرکت بعدی · {0} استراحت بعد از هر دور",
   "Go straight to the next exercise · no rest between rounds": "مستقیم برو سراغ حرکت بعدی · بدون استراحت بین دورها",
+  "Every {0} · {1}": "هر {0} · {1}",
+  "A round every {0} · rest for what’s left": "هر {0} یک دور · باقی‌مانده را استراحت کن",
+  "Run it on the clock": "با زمان‌سنج اجرا کن",
   "rest {0} between sets": "{0} استراحت بین ست‌ها",
 }

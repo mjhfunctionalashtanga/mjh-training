@@ -6826,5 +6826,8 @@ export default {
   "No rest between rounds": "Без відпочинку між колами",
   "Go straight to the next exercise · rest {0} after each round": "Одразу до наступної вправи · відпочинок {0} після кожного кола",
   "Go straight to the next exercise · no rest between rounds": "Одразу до наступної вправи · без відпочинку між колами",
+  "Every {0} · {1}": "Кожні {0} · {1}",
+  "A round every {0} · rest for what’s left": "Раунд кожні {0} · відпочивай решту",
+  "Run it on the clock": "Запусти за таймером",
   "rest {0} between sets": "відпочинок {0} між підходами",
 }

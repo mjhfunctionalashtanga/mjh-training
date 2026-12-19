@@ -28,7 +28,7 @@ import { t, tn, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { nameIn, said } from '../lib/a11y-name.js'
 import { api, beacon } from '../lib/api.js'
 import { pyramidRestFor, maxRecordAt, isPyramid, pyramidLabel } from '../lib/pyramid.js'
-import { insertionIndexAfterCurrentUnit, nextUnfinishedUnit, setProgressHighWater, supersetFlowStep, restAfterSet, restOnRecheck, restSecFor, warmupRestSecFor, sideRestFor, ownSetRest, ownExerciseRest, stepUnitIndex, advanceAfterTimedRest, transitionRestFor, restKindAfter, SWITCH_SIDES_SEC } from '../lib/supersetFlow.js'
+import { insertionIndexAfterCurrentUnit, nextUnfinishedUnit, setProgressHighWater, supersetFlowStep, restAfterSet, restOnRecheck, restSecFor, warmupRestSecFor, sideRestFor, ownSetRest, ownExerciseRest, stepUnitIndex, advanceAfterTimedRest, transitionRestFor, circuitRestAfter, restKindAfter, SWITCH_SIDES_SEC } from '../lib/supersetFlow.js'
 import Media from '../components/Media.jsx'
 import WorkoutScrollAnchor from '../components/WorkoutScrollAnchor.jsx'
 import WorkoutChips from '../components/WorkoutChips.jsx'
@@ -37,7 +37,7 @@ import { setVideoOf, filmTarget } from '../lib/set-videos.js'
 import { fmtClip } from '../lib/media-refs.js'
 import { supersetMeta } from '../lib/superset-meta.js'
 import { circuitOf } from '../lib/circuit.js'
-import { circuitLine, nameWithoutRounds } from '../lib/circuit-copy.js'
+import { groupHead } from '../lib/circuit-copy.js'
 import { exerciseTiming, groupTiming, isGroup } from '../lib/session-timing.js'
 import CircuitCard from '../components/CircuitCard.jsx'
 import { useCircuit } from '../store/useCircuit.js'
@@ -1378,9 +1378,9 @@ function ActiveWorkout() {
     const m = supersetMeta(A.entries, u, { onTarget: true })
     // A circuit says what it is: "Finisher · AMRAP · 12:00 on the clock" (lib/circuit.js).
     const circ = circuitOf(A.entries, u, { onTarget: true })
-    // The name's own "3 rounds" goes when the circuit's line says it anyway (owner, 2026-12-19).
-    const name = circ ? nameWithoutRounds(m.name, circ) : m.name
-    if (circ) return name ? `${name} · ${circuitLine(circ)}` : circuitLine(circ)
+    // The name's own "3 rounds" (or "every 2 min × 6") goes when the circuit's line says it anyway
+    // (owner, 2026-12-19): one name, then one line of how it runs (lib/circuit-copy.js groupHead).
+    if (circ) { const h = groupHead(m.name, circ); return h.name ? `${h.name} · ${h.meta}` : h.meta }
     if (m.rest > 0) return t('{0} · back-to-back, {1} rest after each round', m.name || t('Superset'), fmtRest(m.rest))
     return m.name ? t('{0} · do these back-to-back, rest when done', m.name) : t('Superset · do these back-to-back, rest when done')
   }
@@ -2430,7 +2430,9 @@ function ActiveWorkout() {
       // The exercise is done and another follows: the rest into it may be a transition of its
       // own (D#487), the exercise's or the profile's. A set given its own rest still keeps that.
       if (ownRest == null && freshUnitDone && nextUnit) {
-        const into = transitionRestFor(fresh.entries, freshUnit || [idx], useStore.getState().S.nextRestSec)
+        // A circuit's last round: its own rest after it, else as any exercise (circuitRestAfter).
+        const circAfter = circuitRestAfter(fresh.entries, freshUnit || [idx], S.restSec, useStore.getState().S.nextRestSec)
+        const into = circAfter ?? transitionRestFor(fresh.entries, freshUnit || [idx], useStore.getState().S.nextRestSec)
         if (into !== null) restAfter = into
       }
 

@@ -95,6 +95,42 @@ export function circuitOf(list, unit, { onTarget = false } = {}) {
   return null
 }
 
+/**
+ * An "every N minutes" block in a group's name: "every 2 min × 6", "every 2:00", "every 90 s",
+ * "EMOM", "E2MOM". A coach writes these as a circuit (one round over the stations, then rest what
+ * is left of the interval), and the stored clock is then a plain `circuit` of that many rounds: the
+ * name is the only place that says the interval. `{ every, count, part }` (seconds, the "× 6" or
+ * null, the part of the name that says it) or null. Only one part of a "·" name is read.
+ */
+const EVERY_RE = /^(?:every\s+(?:(\d+(?:[.,]\d+)?)\s*(?:min(?:ute)?s?|m)\b|(\d{1,2}):(\d{2})\b|(\d+)\s*(?:s|sec(?:ond)?s?)\b|(minute)\b)|e(\d*)mom\b)(?:\s*(?:[×x*]\s*(\d+)|,?\s*(\d+)\s*(?:times|rounds?|sets?)))?\s*$/i
+export function everyOf(name) {
+  for (const raw of String(name || '').split('·')) {
+    const part = raw.trim()
+    const m = EVERY_RE.exec(part)
+    if (!m) continue
+    const sec = m[1] != null ? Math.round(Number(m[1].replace(',', '.')) * 60)
+      : m[2] != null ? Number(m[2]) * 60 + Number(m[3])
+        : m[4] != null ? Number(m[4])
+          : m[5] != null ? 60
+            : 60 * (Number(m[6]) || 1)
+    if (!(sec >= 10 && sec <= 3600)) continue
+    const count = Number(m[7] ?? m[8]) || null
+    return { every: sec, count, part }
+  }
+  return null
+}
+
+/**
+ * The interval of a `circuit` group whose name says "every N" (everyOf) and whose rounds agree with
+ * it, in seconds, else 0. Anything else (EMOM, intervals, a name with a different count) is 0.
+ */
+export function circuitEvery(name, cfg) {
+  if (cfg?.mode !== 'circuit') return 0
+  const ev = everyOf(name)
+  if (!ev || (ev.count != null && ev.count !== Number(cfg.rounds))) return 0
+  return ev.every
+}
+
 /** Writes `cfg` onto every member of group `sg` in a routine's `ex` (null clears it). */
 export function setCircuit(ex, sg, cfg) {
   const clean = cleanCircuit(cfg)

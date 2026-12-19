@@ -6795,5 +6795,8 @@ export default {
   "No rest between rounds": "Không nghỉ giữa các vòng",
   "Go straight to the next exercise · rest {0} after each round": "Chuyển ngay sang bài tiếp theo · nghỉ {0} sau mỗi vòng",
   "Go straight to the next exercise · no rest between rounds": "Chuyển ngay sang bài tiếp theo · không nghỉ giữa các vòng",
+  "Every {0} · {1}": "Mỗi {0} · {1}",
+  "A round every {0} · rest for what’s left": "Một vòng mỗi {0} · nghỉ phần còn lại",
+  "Run it on the clock": "Chạy theo đồng hồ",
   "rest {0} between sets": "nghỉ {0} giữa các hiệp",
 };

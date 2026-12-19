@@ -6829,5 +6829,8 @@ export default {
   "No rest between rounds": "Turlar arasında dinlenme yok",
   "Go straight to the next exercise · rest {0} after each round": "Doğrudan sonraki egzersize geç · her turdan sonra {0} dinlenme",
   "Go straight to the next exercise · no rest between rounds": "Doğrudan sonraki egzersize geç · turlar arasında dinlenme yok",
+  "Every {0} · {1}": "Her {0} · {1}",
+  "A round every {0} · rest for what’s left": "Her {0} bir tur · kalan sürede dinlen",
+  "Run it on the clock": "Saatle yap",
   "rest {0} between sets": "setler arasında {0} dinlenme",
 }

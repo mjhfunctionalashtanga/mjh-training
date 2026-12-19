@@ -10,7 +10,7 @@ import { t } from '../lib/i18n.js'
 import { exOr } from '../lib/exercises.js'
 import { exerciseNameText } from '../lib/format.js'
 import { cleanCircuit } from '../lib/circuit.js'
-import { nameWithoutRounds } from '../lib/circuit-copy.js'
+import { nameWithoutRounds, groupHead } from '../lib/circuit-copy.js'
 import { routineEntries, exerciseTiming, groupTiming, sessionSummary, isGroup } from '../lib/session-timing.js'
 import { supersetUnits } from '../lib/history.js'
 import { restSecFor } from '../lib/supersetFlow.js'
@@ -50,7 +50,7 @@ function blockHead(b) {
   const c = b.sg ? cleanCircuit(b.slots[0]?.sgCircuit) : null
   const how = !c ? (b.slots.length > 1 ? t('Superset') : '')
     : c.mode === 'intervals' ? [t('Intervals'), t('{0} s on, {1} s off', c.work, c.rest), t('{0} rounds', c.rounds)].join(' · ')
-      : c.mode === 'circuit' ? [t('Circuit'), t('{0} rounds', c.rounds)].join(' · ')
+      : c.mode === 'circuit' ? groupHead(b.name, c).meta
         : c.mode === 'amrap' ? `AMRAP · ${fmtDuration(c.cap)}`
           : c.mode === 'emom' ? `EMOM · ${c.count} × ${fmtDuration(c.every)}` : ''
   const after = c && c.after > 0 ? `${t('Rest')} ${fmtDuration(c.after)}` : ''

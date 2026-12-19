@@ -4171,6 +4171,47 @@ describe('how long between sets, sides and rounds', () => {
     // Inside the group no exercise repeats the rest.
     expect(container.querySelector('.ss-card [data-ex-timing]')).toBeNull()
   })
+  // A coach's plan as it comes in (anonymised): three circuits with no rest of their own, the second
+  // one an every-2-minutes block written as 6 rounds.
+  const coachPlan = () => {
+    const member = (id, sg, sgName, rounds, extra = {}) => ({
+      id, sg, sets: Array.from({ length: rounds }, () => ({ w: 0, r: 8, done: false })),
+      target: { mode: 'reps', reps: 8, weight: 0, bodyweight: true, sg, sgName, sgCircuit: { mode: 'circuit', rounds, gap: 0 }, ...extra },
+    })
+    return [
+      member('plan-squat', 'g1', '1 · Warm Up/Movement Prep · 3 rounds', 3),
+      member('plan-pullup', 'g1', '1 · Warm Up/Movement Prep · 3 rounds', 3),
+      member('plan-bbsquat', 'g2', '2 · Strength/Output · every 2 min × 6', 6),
+      member('plan-boxjump', 'g2', '2 · Strength/Output · every 2 min × 6', 6),
+      member('plan-lunge', 'g3', '3 · Accessory · 5 rounds', 5, { side: true }),
+      member('plan-goodmorning', 'g3', '3 · Accessory · 5 rounds', 5),
+    ]
+  }
+  const headOf = () => ({
+    head: container.querySelector('.ss-hd > span')?.textContent,
+    line: container.querySelector('.ss-hd + [data-group-timing]')?.textContent,
+    card: container.querySelector('[data-circuit-card] .cc-t')?.textContent,
+  })
+  it('a coach’s circuits: one heading, the real rest, and a card that does not repeat it', async () => {
+    await mount(coachPlan(), 0)
+    expect(headOf()).toEqual({ head: '1 · Warm Up/Movement Prep · Circuit · 3 rounds', line: 'Go straight to the next exercise · no rest between rounds', card: 'Run it on the clock' })
+    expect(container.querySelector('[data-group-timing]').classList.contains('ss-timing')).toBe(true)
+    await unmount()
+    await mount(coachPlan(), 2)
+    expect(headOf()).toEqual({ head: '2 · Strength/Output · Every 2:00 · 6 rounds', line: 'A round every 2:00 · rest for what’s left', card: 'Run it on the clock' })
+    await unmount()
+    await mount(coachPlan(), 4)
+    expect(headOf()).toEqual({ head: '3 · Accessory · Circuit · 5 rounds', line: 'Go straight to the next exercise · no rest between rounds', card: 'Run it on the clock' })
+  })
+  it('ticking a round of a circuit with no rest of its own starts no rest (it used to borrow the 1:30 default)', async () => {
+    await mount(coachPlan(), 0)
+    await toggleSet(0)   // the squat, round 1
+    await toggleSet(3)   // the pull-up, round 1: the round is done
+    expect(mocks.S.active.entries[1].sets[0].done).toBe(true)
+    expect(mocks.startRest.mock.calls.filter(([sec]) => sec > 0)).toEqual([])
+    // The round's rest is asked for, and it is the circuit's: none.
+    expect(mocks.startRest).toHaveBeenCalledWith(0, 1, expect.objectContaining({ rest: 'superset' }))
+  })
   it('none while a past workout is edited: no timers there', async () => {
     await mount([exercise('timing-bench', [true, true])], 0, { active: { editingWorkoutId: 'w0' } })
     expect(container.querySelector('[data-ex-timing]')).toBeNull()

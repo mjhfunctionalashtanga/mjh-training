@@ -6829,5 +6829,8 @@ export default {
   "No rest between rounds": "Sin descanso entre rondas",
   "Go straight to the next exercise · rest {0} after each round": "Pasa directo al siguiente ejercicio · {0} de descanso tras cada ronda",
   "Go straight to the next exercise · no rest between rounds": "Pasa directo al siguiente ejercicio · sin descanso entre rondas",
+  "Every {0} · {1}": "Cada {0} · {1}",
+  "A round every {0} · rest for what’s left": "Una ronda cada {0} · descansa lo que quede",
+  "Run it on the clock": "Hazlo con el reloj",
   "rest {0} between sets": "{0} de descanso entre series",
 }

@@ -1,7 +1,7 @@
 // How long between sets, sides and rounds (owner, 2026-12-19): only what the workout screen times.
 import { describe, expect, it } from 'vitest'
 import { exerciseTiming, groupTiming, sessionSummary, routineEntries, isGroup } from './session-timing.js'
-import { nameWithoutRounds } from './circuit-copy.js'
+import { nameWithoutRounds, groupHead } from './circuit-copy.js'
 import { supersetUnits } from './history.js'
 
 const one = (target, sets) => [{ id: '0025', target: { sets: 3, reps: 10, ...target }, ...(sets ? { sets } : {}) }]
@@ -52,11 +52,21 @@ describe('a superset or circuit', () => {
   it('a circuit: what ticking its sets times, never the clock’s gap', () => {
     const c = { sgCircuit: { mode: 'circuit', rounds: 3, gap: 15 }, sgRest: 60 }
     expect(groupTiming(pair(c, c), [0, 1], 90)).toBe('Go straight to the next exercise · rest 1:00 after each round')
-    // No rest of its own: the default after each round, as the ticks time it; no gap, no break after.
+    // No rest of its own: none between rounds, as the player runs it and the ticks time it (never
+    // the profile's straight-set default); no gap, no break after.
     const bare = { sgCircuit: { mode: 'circuit', rounds: 3, gap: 15, after: 120 } }
-    expect(groupTiming(pair(bare, bare), [0, 1], 90)).toBe('Go straight to the next exercise · rest 1:30 after each round')
-    expect(groupTiming(pair(bare, bare).slice(0, 1), [0], 90)).toBe('Rest 1:30 after each round')
+    expect(groupTiming(pair(bare, bare), [0, 1], 90)).toBe('Go straight to the next exercise · no rest between rounds')
+    expect(groupTiming(pair(bare, bare).slice(0, 1), [0], 90)).toBe('No rest between rounds')
+    // A member's own rest is still a rest it asked for.
+    expect(groupTiming(pair({ ...bare, restSec: 45 }, bare), [0, 1], 90)).toBe('Go straight to the next exercise · rest 0:45 after each round')
     expect(isGroup(pair(c, c).slice(0, 1), [0])).toBe(true)
+  })
+  it('a circuit named "every 2 min × 6": a round every 2:00, rest what is left', () => {
+    const c = { sgCircuit: { mode: 'circuit', rounds: 6, gap: 0 }, sgName: '2 · Strength/Output · every 2 min × 6' }
+    expect(groupTiming(pair(c, c), [0, 1], 90)).toBe('A round every 2:00 · rest for what’s left')
+    // A name whose count is not the circuit's rounds is not read as its interval.
+    const off = { ...c, sgName: 'Strength · every 2 min × 5' }
+    expect(groupTiming(pair(off, off), [0, 1], 90)).toBe('Go straight to the next exercise · no rest between rounds')
   })
   it('intervals: only a round rest of its own', () => {
     const i = { sgCircuit: { mode: 'intervals', work: 40, rest: 20, rounds: 4 } }
@@ -90,5 +100,22 @@ describe('a group’s name next to its circuit line', () => {
     expect(nameWithoutRounds('3 rounds', { mode: 'circuit', rounds: 3 })).toBe('3 rounds')
     expect(nameWithoutRounds('Finisher · 3 rounds', { mode: 'amrap', cap: 600 })).toBe('Finisher · 3 rounds')
     expect(nameWithoutRounds('', { mode: 'circuit', rounds: 3 })).toBe('')
+  })
+})
+
+describe('an every-N circuit’s name and heading', () => {
+  const cfg = rounds => ({ mode: 'circuit', rounds, gap: 0 })
+  it('drops the "every 2 min × 6" the heading says, and says it once as Every 2:00', () => {
+    expect(nameWithoutRounds('2 · Strength/Output · every 2 min × 6', cfg(6))).toBe('2 · Strength/Output')
+    expect(groupHead('2 · Strength/Output · every 2 min × 6', cfg(6))).toEqual({ name: '2 · Strength/Output', meta: 'Every 2:00 · 6 rounds' })
+    expect(groupHead('Finisher · E2MOM', cfg(5))).toEqual({ name: 'Finisher', meta: 'Every 2:00 · 5 rounds' })
+  })
+  it('a plain circuit: its name without the rounds, then Circuit · 3 rounds', () => {
+    expect(groupHead('1 · Warm Up/Movement Prep · 3 rounds', cfg(3))).toEqual({ name: '1 · Warm Up/Movement Prep', meta: 'Circuit · 3 rounds' })
+    expect(groupHead('3 · Accessory · 5 rounds', cfg(5))).toEqual({ name: '3 · Accessory', meta: 'Circuit · 5 rounds' })
+    expect(groupHead('', cfg(3))).toEqual({ name: '', meta: 'Circuit · 3 rounds' })
+  })
+  it('a count that disagrees keeps the name and the plain circuit line', () => {
+    expect(groupHead('Strength · every 2 min × 5', cfg(6))).toEqual({ name: 'Strength · every 2 min × 5', meta: 'Circuit · 6 rounds' })
   })
 })

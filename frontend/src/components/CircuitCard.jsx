@@ -26,10 +26,13 @@ export default function CircuitCard({ unit }) {
   const step = live ? runStep(mine) : null
   const sub = live ? (mine.paused != null ? t('Paused') : roundLabel(mine.cfg, step, mine.stations.length))
     : done ? resultLine(done) : t('Tap start, put the phone down, follow the beeps.')
+  // A group's heading right below already says "Circuit · 3 rounds" (views/Workout.jsx ssTitle), so
+  // the card says what it is for; a circuit of one exercise has no heading, and keeps the plan here.
+  const title = unit.length > 1 ? t('Run it on the clock') : circuitLine(cfg)
   return <div className="cc" data-circuit-card>
     <Icon name="stopwatch" style={{ fontSize: 22, color: 'var(--acc-ink)', flex: 'none' }} />
     <div className="cc-m">
-      <span className="cc-t">{circuitLine(cfg)}</span>
+      <span className="cc-t">{title}</span>
       <span className="cc-s">{sub}</span>
     </div>
     <Button size="sm" variant={live ? 'tinted' : 'primary'} icon={live ? 'expand' : done ? 'repeat' : 'play'}

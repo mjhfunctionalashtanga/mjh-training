@@ -5238,6 +5238,9 @@ export const PT_BR_OVERRIDES = {
   "No rest between rounds": "Sem descanso entre rodadas",
   "Go straight to the next exercise · rest {0} after each round": "Vá direto para o próximo exercício · {0} de descanso após cada rodada",
   "Go straight to the next exercise · no rest between rounds": "Vá direto para o próximo exercício · sem descanso entre rodadas",
+  "Every {0} · {1}": "A cada {0} · {1}",
+  "A round every {0} · rest for what’s left": "Uma rodada a cada {0} · descanse o que sobrar",
+  "Run it on the clock": "Faça com o relógio",
   "rest {0} between sets": "{0} de descanso entre séries",
 }
 

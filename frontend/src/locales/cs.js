@@ -6795,5 +6795,8 @@ export default {
   "No rest between rounds": "Mezi koly bez pauzy",
   "Go straight to the next exercise · rest {0} after each round": "Rovnou na další cvik · pauza {0} po každém kole",
   "Go straight to the next exercise · no rest between rounds": "Rovnou na další cvik · mezi koly bez pauzy",
+  "Every {0} · {1}": "Každých {0} · {1}",
+  "A round every {0} · rest for what’s left": "Kolo každých {0} · zbytek odpočívej",
+  "Run it on the clock": "Spusť to na hodinách",
   "rest {0} between sets": "pauza {0} mezi sériemi",
 }

@@ -10,7 +10,7 @@
 import { t } from './i18n-core.js'
 import { restSecFor, sideRestFor, SWITCH_SIDES_SEC } from './supersetFlow.js'
 import { supersetMeta } from './superset-meta.js'
-import { circuitOf } from './circuit.js'
+import { circuitOf, circuitEvery } from './circuit.js'
 import { fmtClock } from './circuit-copy.js'
 import { modeOf, isPerSide } from './history.js'
 import { isWarmupRow } from './workout-model.js'
@@ -71,10 +71,14 @@ export function exerciseTiming(entries, idx, defaultRestSec, { inGroup = false, 
  * A superset's or circuit's line: "Go straight to the next exercise · rest 1:30 after each round".
  * What ticking its sets times (the workout screen has no other rule for a group): no rest between
  * its exercises, then restSecFor after the round (the group's own rest, else the longest of its
- * exercises', else the profile's). A circuit's gap between stations and its break after the last
- * round are the clock's only (components/CircuitPlayer.jsx), so they are left to the circuit's own
- * card. An EMOM rests what is left of each interval; AMRAP and timed intervals say their clock in
- * the heading, intervals add their round rest when the group has one. '' when there is nothing more.
+ * exercises', else the profile's; a circuit never takes the profile's, supersetFlow.js
+ * circuitRoundRest, so "3 rounds, no rest" reads "no rest between rounds", as the player runs it).
+ * A circuit's gap between stations and its break after the last round are the clock's only
+ * (components/CircuitPlayer.jsx), so they are left to the circuit's own card. A circuit named
+ * "every 2 min × 6" (lib/circuit.js circuitEvery) says its interval: a round every 2:00, the rest
+ * is what is left of it. An EMOM rests what is left of each interval; AMRAP and timed intervals say
+ * their clock in the heading, intervals add their round rest when the group has one. '' when there
+ * is nothing more.
  */
 export function groupTiming(entries, unit, defaultRestSec) {
   if (!unit?.length) return ''
@@ -86,6 +90,8 @@ export function groupTiming(entries, unit, defaultRestSec) {
     return roundRest > 0 ? t('Rest {0} after each round', fmtClock(roundRest)) : ''
   }
   if (unit.length < 2 && !circ) return ''
+  const every = circuitEvery(supersetMeta(entries, unit, { onTarget: true }).name, circ)
+  if (every) return t('A round every {0} · rest for what’s left', fmtClock(every))
   const rest = restSecFor(entries, unit, defaultRestSec)
   // A circuit of one exercise: just its rounds.
   if (unit.length < 2) return rest > 0 ? t('Rest {0} after each round', fmtClock(rest)) : t('No rest between rounds')

@@ -57,6 +57,19 @@ afterEach(() => {
 })
 
 describe('Focus workout view', () => {
+  // A coach's every-2-minutes block, stored as a 6-round circuit (owner, 2026-12-19): the group says
+  // its name and how it runs once, the real timing, and no 1:30 rest borrowed from the default.
+  it('a circuit says its heading and timing, not "Superset:" and the default rest', () => {
+    const member = id => ({ id, sg: 'g2', sets: [{ w: 0, r: 5, done: false }, { w: 0, r: 5, done: false }],
+      target: { sets: 2, reps: 5, sg: 'g2', sgName: '2 · Strength/Output · every 2 min × 2', sgCircuit: { mode: 'circuit', rounds: 2, gap: 0 } } })
+    mount(member(SQUAT), { restSec: 90 })
+    act(() => useStore.setState(st => ({ S: { ...st.S, active: { ...st.S.active, entries: [member(SQUAT), member('0027')] } } })))
+    const head = container.querySelector('.focus-superset-inline')
+    expect(head.querySelector('strong').textContent).toBe('2 · Strength/Output · Every 2:00 · 2 rounds')
+    expect(head.querySelector('[data-group-timing]').textContent).toBe('A round every 2:00 · rest for what’s left')
+    expect([...container.querySelectorAll('.focus-badge')].map(b => b.textContent)).not.toContain('Rest 90s')
+  })
+
   // TestFlight 11-08: the band chips were on the set list only.
   it('picks the bands of the set on screen, as the list does', () => {
     mount({ id: SQUAT, target: { sets: 1, reps: 10 }, sets: [{ w: 0, r: 10, done: false }] }, {

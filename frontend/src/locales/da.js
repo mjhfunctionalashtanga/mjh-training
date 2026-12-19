@@ -6769,5 +6769,8 @@ export default {
   "No rest between rounds": "Ingen pause mellem runder",
   "Go straight to the next exercise · rest {0} after each round": "Gå direkte videre til næste øvelse · {0} pause efter hver runde",
   "Go straight to the next exercise · no rest between rounds": "Gå direkte videre til næste øvelse · ingen pause mellem runder",
+  "Every {0} · {1}": "Hvert {0} · {1}",
+  "A round every {0} · rest for what’s left": "En runde hvert {0} · hvil resten",
+  "Run it on the clock": "Kør det på uret",
   "rest {0} between sets": "{0} pause mellem sæt",
 }

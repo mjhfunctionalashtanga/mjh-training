@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { insertionIndexAfterCurrentUnit, nextUnfinishedUnit, setProgressHighWater, supersetFlowStep, restAfterSet, restOnRecheck, restSecFor, warmupRestSecFor, sideRestFor, ownSetRest, ownExerciseRest, stepUnitIndex, advanceAfterTimedRest, transitionRestFor } from './supersetFlow.js'
+import { insertionIndexAfterCurrentUnit, nextUnfinishedUnit, setProgressHighWater, supersetFlowStep, restAfterSet, restOnRecheck, restSecFor, warmupRestSecFor, sideRestFor, ownSetRest, ownExerciseRest, stepUnitIndex, advanceAfterTimedRest, transitionRestFor, circuitRoundRest, circuitRestAfter } from './supersetFlow.js'
 
 const entry = done => ({ sets: done.map(value => ({ done: value })) })
 
@@ -357,5 +357,39 @@ describe('restKindAfter (#165)', () => {
     expect(restKindAfter({ row: { w: 20, r: 8, phase: 'warmup' } })).toBe('warmup')
     expect(restKindAfter({ row: { w: 60, r: 8 } })).toBe('work')
     expect(restKindAfter({})).toBe('work')
+  })
+})
+
+describe('a circuit ticked by hand (owner, 2026-12-19: "the circuits got weird")', () => {
+  const circ = { mode: 'circuit', rounds: 3, gap: 0 }
+  const group = (a = {}, b = {}) => [
+    { id: '0025', sg: 'g', target: { sets: 3, reps: 10, sg: 'g', sgCircuit: circ, ...a }, sets: [] },
+    { id: '0027', sg: 'g', target: { sets: 3, reps: 10, sg: 'g', sgCircuit: circ, ...b }, sets: [] },
+  ]
+  it('rests nothing between rounds without a rest of its own: the profile default is not a circuit’s', () => {
+    expect(circuitRoundRest(group(), [0, 1])).toBe(0)
+    expect(restSecFor(group(), [0, 1], 90)).toBe(0)
+    // A circuit of one exercise the same.
+    expect(restSecFor(group().slice(0, 1), [0], 90)).toBe(0)
+  })
+  it('rests the group’s own rest, else the longest a member asked for', () => {
+    expect(restSecFor(group({ sgRest: 60 }, { sgRest: 60 }), [0, 1], 90)).toBe(60)
+    expect(restSecFor(group({ restSec: 45 }), [0, 1], 90)).toBe(45)
+    expect(restSecFor(group(), [0, 1], 90, { idx: 1, sec: 30 })).toBe(30)
+  })
+  it('leaves supersets and other clocks to the usual rule', () => {
+    const plain = group().map(e => ({ ...e, target: { ...e.target, sgCircuit: undefined } }))
+    expect(circuitRoundRest(plain, [0, 1])).toBeNull()
+    expect(restSecFor(plain, [0, 1], 90)).toBe(90)
+    const emom = group({ sgCircuit: { mode: 'emom', every: 60, count: 6 } }, { sgCircuit: { mode: 'emom', every: 60, count: 6 } })
+    expect(circuitRoundRest(emom, [0, 1])).toBeNull()
+  })
+  it('after the last round: its own rest after, else the transition, else the profile’s', () => {
+    expect(circuitRestAfter(group({ sgCircuit: { ...circ, after: 120 } }, { sgCircuit: { ...circ, after: 120 } }), [0, 1], 90, null)).toBe(120)
+    expect(circuitRestAfter(group(), [0, 1], 90, 30)).toBe(30)
+    expect(circuitRestAfter(group(), [0, 1], 90, null)).toBe(90)
+    expect(circuitRestAfter(group(), [0, 1], 0, null)).toBe(0)
+    const plain = group().map(e => ({ ...e, target: { ...e.target, sgCircuit: undefined } }))
+    expect(circuitRestAfter(plain, [0, 1], 90, null)).toBeNull()
   })
 })

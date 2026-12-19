@@ -5,6 +5,7 @@ import {
   trimUnlogged, runResult, nextProgram, programAdvance, applyProgramAdvances, withoutAdvances, previousResult, compareResult, stationSuggestions, lockCues,
   plannedLength, nextWorkAfter, PREP_SEC, RUNWALK, RUNWALK_WARM, rememberRegular, restoreRegular, chainedUnit,
 } from './circuit.js'
+import { everyOf, circuitEvery } from './circuit.js'
 import { setSupersetMeta } from './superset-meta.js'
 import { cleanupSg } from './history.js'
 
@@ -379,5 +380,30 @@ describe('a rest after the last round (a class of several circuits)', () => {
     // the next group is a plain exercise: the run ends as always
     expect(chainedUnit(done([2, 3], cls(15)), units, cfgOf)).toBe(null)
     expect(chainedUnit(done([5, 6], cls(15)), units, cfgOf)).toBe(null)
+  })
+})
+
+describe('everyOf: an "every N minutes" block in a group name', () => {
+  it('reads the interval and the count', () => {
+    expect(everyOf('2 · Strength/Output · every 2 min × 6')).toEqual({ every: 120, count: 6, part: 'every 2 min × 6' })
+    expect(everyOf('every 2 minutes x 6')).toMatchObject({ every: 120, count: 6 })
+    expect(everyOf('Every 2:00')).toMatchObject({ every: 120, count: null })
+    expect(everyOf('Finisher · every 90 s')).toMatchObject({ every: 90 })
+    expect(everyOf('every 1.5 min, 8 rounds')).toMatchObject({ every: 90, count: 8 })
+    expect(everyOf('every minute')).toMatchObject({ every: 60 })
+    expect(everyOf('EMOM')).toMatchObject({ every: 60 })
+    expect(everyOf('E2MOM × 6')).toMatchObject({ every: 120, count: 6 })
+    expect(everyOf('Pull · E3MOM')).toMatchObject({ every: 180 })
+  })
+  it('leaves everything else alone', () => {
+    for (const n of ['', null, '3 rounds', 'Everyday strength', 'Every other day', 'Warm Up/Movement Prep', 'every 2 min of rest', 'every 5 s']) expect(everyOf(n)).toBeNull()
+  })
+  it('circuitEvery: only a circuit whose rounds agree with the name', () => {
+    const name = 'Strength · every 2 min × 6'
+    expect(circuitEvery(name, { mode: 'circuit', rounds: 6 })).toBe(120)
+    expect(circuitEvery(name, { mode: 'circuit', rounds: 5 })).toBe(0)
+    expect(circuitEvery('Strength · E2MOM', { mode: 'circuit', rounds: 5 })).toBe(120)
+    expect(circuitEvery(name, { mode: 'emom', every: 60, count: 6 })).toBe(0)
+    expect(circuitEvery('Warm Up · 3 rounds', { mode: 'circuit', rounds: 3 })).toBe(0)
   })
 })

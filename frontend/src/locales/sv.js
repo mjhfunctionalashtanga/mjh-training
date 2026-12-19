@@ -6876,5 +6876,8 @@ export default {
   "No rest between rounds": "Ingen vila mellan varven",
   "Go straight to the next exercise · rest {0} after each round": "Gå direkt till nästa övning · {0} vila efter varje varv",
   "Go straight to the next exercise · no rest between rounds": "Gå direkt till nästa övning · ingen vila mellan varven",
+  "Every {0} · {1}": "Var {0} · {1}",
+  "A round every {0} · rest for what’s left": "En runda var {0} · vila resten",
+  "Run it on the clock": "Kör det på klockan",
   "rest {0} between sets": "{0} vila mellan seten",
 }

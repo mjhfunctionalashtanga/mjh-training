@@ -6908,5 +6908,8 @@ export default {
   "No rest between rounds": "রাউন্ডের মাঝে বিশ্রাম নেই",
   "Go straight to the next exercise · rest {0} after each round": "সরাসরি পরের ব্যায়ামে যান · প্রতি রাউন্ডের পরে {0} বিশ্রাম",
   "Go straight to the next exercise · no rest between rounds": "সরাসরি পরের ব্যায়ামে যান · রাউন্ডের মাঝে বিশ্রাম নেই",
+  "Every {0} · {1}": "প্রতি {0} · {1}",
+  "A round every {0} · rest for what’s left": "প্রতি {0} একটি রাউন্ড · বাকি সময় বিশ্রাম",
+  "Run it on the clock": "টাইমারে চালান",
   "rest {0} between sets": "সেটের মাঝে {0} বিশ্রাম",
 }

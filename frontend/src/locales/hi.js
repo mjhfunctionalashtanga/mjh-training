@@ -6829,5 +6829,8 @@ export default {
   "No rest between rounds": "राउंड के बीच आराम नहीं",
   "Go straight to the next exercise · rest {0} after each round": "सीधे अगली एक्सरसाइज़ पर जाएँ · हर राउंड के बाद {0} आराम",
   "Go straight to the next exercise · no rest between rounds": "सीधे अगली एक्सरसाइज़ पर जाएँ · राउंड के बीच आराम नहीं",
+  "Every {0} · {1}": "हर {0} · {1}",
+  "A round every {0} · rest for what’s left": "हर {0} एक राउंड · बचा समय आराम करें",
+  "Run it on the clock": "टाइमर पर चलाएँ",
   "rest {0} between sets": "सेटों के बीच {0} आराम",
 }

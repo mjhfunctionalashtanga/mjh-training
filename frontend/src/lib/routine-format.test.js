@@ -44,6 +44,17 @@ describe('formatsOf', () => {
     expect(formatsOf({ ex })).toEqual(['circuit'])
   })
 
+  it('a circuit named "every 2 min × 6" is an interval block, the rest of the circuits stay circuits', () => {
+    const every = { mode: 'circuit', rounds: 6, gap: 0 }
+    const named = (g, name, c) => ({ sg: g, sgName: name, sgCircuit: c })
+    expect(formatsOf({ ex: [slot(1, named('e', '2 · Strength · every 2 min × 6', every)), slot(2, named('e', '2 · Strength · every 2 min × 6', every))] })).toEqual(['intervals'])
+    const three = { mode: 'circuit', rounds: 3, gap: 0 }
+    expect(formatsOf({ ex: [
+      slot(1, named('a', '1 · Main · 3 rounds', three)), slot(2, named('a', '1 · Main · 3 rounds', three)),
+      slot(3, named('e', '2 · Strength · every 2 min × 6', every)), slot(4, named('e', '2 · Strength · every 2 min × 6', every)),
+    ] })).toEqual(['circuit', 'intervals'])
+  })
+
   it('EMOM, AMRAP and work / rest on one station are intervals', () => {
     expect(formatsOf({ ex: [slot(1, clock('e', { mode: 'emom', every: 60, count: 10 })), slot(2, clock('e', { mode: 'emom', every: 60, count: 10 }))] })).toEqual(['intervals'])
     expect(formatsOf({ ex: [slot(1, clock('a', { mode: 'amrap', cap: 600 })), slot(2, clock('a', { mode: 'amrap', cap: 600 }))] })).toEqual(['intervals'])

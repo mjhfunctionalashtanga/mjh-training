@@ -1,7 +1,7 @@
 // The words of a circuit (lib/circuit.js): what each mode is called, its one-line plan, what the
 // player says out loud and what the history shows. Kept apart so the engine stays free of i18n.
 import { t, tn } from './i18n-core.js'
-import { RUNWALK } from './circuit.js'
+import { RUNWALK, circuitEvery, everyOf } from './circuit.js'
 
 /** A clock face: 0:20, 1:00, 12:30, 1:05:00. Digits stay Western, as everywhere in the app. */
 export function fmtClock(sec) {
@@ -34,16 +34,30 @@ export function circuitLine(cfg) {
  * A group's name without the rounds its heading says anyway: a coach's "Warm Up · 3 rounds" beside
  * "Circuit · 3 rounds" read the rounds twice (owner, 2026-12-19). Only a part of the name that is
  * exactly that count of rounds goes ("3 rounds", "3 round", "3x rounds", in English or the app's
- * language); a name that is nothing else stays as it is.
+ * language), or the "every 2 min × 6" of a circuit run every N minutes (circuitEvery), which the
+ * heading says as "Every 2:00 · 6 rounds"; a name that is nothing else stays as it is.
  */
 export function nameWithoutRounds(name, cfg) {
   const n = Number(cfg?.rounds)
   if (!name || !(n > 0) || (cfg.mode !== 'circuit' && cfg.mode !== 'intervals')) return name || ''
   const said = tn('{0} round', '{0} rounds', n).trim().toLowerCase()
   const en = new RegExp(`^${n}\\s*(x\\s*)?rounds?$`, 'i')
+  const every = circuitEvery(name, cfg) ? everyOf(name)?.part : null
   const parts = String(name).split('·').map(p => p.trim()).filter(Boolean)
-  const kept = parts.filter(p => p.toLowerCase() !== said && !en.test(p))
+  const kept = parts.filter(p => p.toLowerCase() !== said && !en.test(p) && p !== every)
   return kept.length && kept.length < parts.length ? kept.join(' · ') : name
+}
+
+/**
+ * A clock group's heading as two pieces: its name (nameWithoutRounds) and one line of how it runs,
+ * "Circuit · 3 rounds", or "Every 2:00 · 6 rounds" for a circuit whose name says it runs every N
+ * minutes. The workout screen, the routine preview and the editor all show these two, once each.
+ */
+export function groupHead(name, cfg) {
+  if (!cfg) return { name: name || '', meta: '' }
+  const every = circuitEvery(name, cfg)
+  const meta = every ? t('Every {0} · {1}', fmtClock(every), tn('{0} round', '{0} rounds', cfg.rounds)) : circuitLine(cfg)
+  return { name: nameWithoutRounds(name, cfg), meta }
 }
 
 /** What a mode is for, under its name in the picker. */

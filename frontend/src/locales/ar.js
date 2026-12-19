@@ -6884,5 +6884,8 @@ export default {
   "No rest between rounds": "لا راحة بين الجولات",
   "Go straight to the next exercise · rest {0} after each round": "انتقل مباشرة إلى التمرين التالي · راحة {0} بعد كل جولة",
   "Go straight to the next exercise · no rest between rounds": "انتقل مباشرة إلى التمرين التالي · لا راحة بين الجولات",
+  "Every {0} · {1}": "كل {0} · {1}",
+  "A round every {0} · rest for what’s left": "جولة كل {0} · استرح ما تبقى",
+  "Run it on the clock": "شغّلها على المؤقت",
   "rest {0} between sets": "راحة {0} بين المجموعات",
 }

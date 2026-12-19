@@ -6833,5 +6833,8 @@ export default {
   "No rest between rounds": "Без отдыха между кругами",
   "Go straight to the next exercise · rest {0} after each round": "Сразу к следующему упражнению · отдых {0} после каждого круга",
   "Go straight to the next exercise · no rest between rounds": "Сразу к следующему упражнению · без отдыха между кругами",
+  "Every {0} · {1}": "Каждые {0} · {1}",
+  "A round every {0} · rest for what’s left": "Раунд каждые {0} · отдыхай остаток",
+  "Run it on the clock": "Запусти по таймеру",
   "rest {0} between sets": "отдых {0} между подходами",
 }

@@ -6825,5 +6825,8 @@ export default {
   "No rest between rounds": "Be poilsio tarp ratų",
   "Go straight to the next exercise · rest {0} after each round": "Iškart prie kito pratimo · {0} poilsio po kiekvieno rato",
   "Go straight to the next exercise · no rest between rounds": "Iškart prie kito pratimo · be poilsio tarp ratų",
+  "Every {0} · {1}": "Kas {0} · {1}",
+  "A round every {0} · rest for what’s left": "Ratas kas {0} · likusį laiką ilsėkis",
+  "Run it on the clock": "Daryk pagal laikmatį",
   "rest {0} between sets": "{0} poilsio tarp serijų",
 }

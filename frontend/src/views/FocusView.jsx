@@ -17,6 +17,11 @@ import {
   setDropAt, setSideClusterAt, setSideDropAt, setSideField,
 } from '../lib/workout-model.js'
 import { weightIncrement, stepWeight } from '../lib/progression.js'
+import { circuitOf } from '../lib/circuit.js'
+import { groupHead } from '../lib/circuit-copy.js'
+import { supersetMeta } from '../lib/superset-meta.js'
+import { circuitRoundRest } from '../lib/supersetFlow.js'
+import { groupTiming } from '../lib/session-timing.js'
 import { speedUnitOf, toSpeed, fromSpeed } from '../lib/speed.js'
 import { effortPickerSheet, exerciseDetailSheet, exerciseHistorySheet, exerciseNoteSheet, menuSheet, barWeightSheet } from '../sheets.jsx'
 import { baseWeightFor, inventoryFor, loadKindFor, rowLoad } from '../lib/plates.js'
@@ -78,7 +83,7 @@ const addBurstTo = (row, restSec) => {
   return { ...addCluster(row, { r: reps, restSec }), r: (row.r || 0) + reps }
 }
 
-function Prescription({ entry, setIdx, unit, fallbackRest, children }) {
+function Prescription({ entry, setIdx, unit, fallbackRest, groupRest = null, children }) {
   const target = entry.target || {}
   // Double progression's range is the plan's (`planned`, as the Cards layout reads it). Today's
   // `target.reps` is only where the session aims, and sits on the floor after a weight increase,
@@ -92,7 +97,8 @@ function Prescription({ entry, setIdx, unit, fallbackRest, children }) {
     ? `RPE ${fmtNum(target.rpeMin)}${target.rpeMax > target.rpeMin ? `–${fmtNum(target.rpeMax)}` : ''}`
     : ''
   // An exercise on 'No timer' (restOff) shows no rest, whatever the default is.
-  const rest = target.restOff === true ? '' : target.restSec > 0 ? `Rest ${target.restSec}s` : fallbackRest > 0 ? `Rest ${fallbackRest}s` : ''
+  // In a circuit the rest is the group's, after the round (lib/supersetFlow.js circuitRoundRest).
+  const rest = groupRest != null ? (groupRest > 0 ? `Rest ${groupRest}s` : '') : target.restOff === true ? '' : target.restSec > 0 ? `Rest ${target.restSec}s` : fallbackRest > 0 ? `Rest ${fallbackRest}s` : ''
   const badges = [reps && `${reps} Reps`, load, rpe, rest, target.tempo].filter(Boolean)
 
   return <div className="focus-prescription">
@@ -307,17 +313,22 @@ export default function FocusView({
     ],
   })
 
+  // A circuit's heading and timing, as the Cards layout shows them over the group.
+  const circ = unit.length > 1 ? circuitOf(S.active.entries, unit, { onTarget: true }) : null
+  const circHead = circ ? groupHead(supersetMeta(S.active.entries, unit, { onTarget: true }).name, circ) : null
+  const circTiming = circ ? groupTiming(S.active.entries, unit, S.restSec) : ''
   return <div className="focus-view" data-testid="focus-view">
     <div className="focus-card">
       {unit.length > 1 && <div className="focus-superset-inline">
         <Icon name="reset" />
-        <strong>{t('Superset:')} {unit.map(index => exerciseNameFor(exOr(S.active.entries[index].id))).join(' + ')}</strong>
+        <strong>{circ ? [circHead.name, circHead.meta].filter(Boolean).join(' · ') : <>{t('Superset:')} {unit.map(index => exerciseNameFor(exOr(S.active.entries[index].id))).join(' + ')}</>}</strong>
         <span>{t('Round {0}', setIdx + 1)} · {t('Exercise {0} of {1}', unit.indexOf(entryIdx) + 1, unit.length)}</span>
         <Button size="xs" variant="ghost" icon="link" aria-label={t('Unpair')} onClick={onUnpair}>{t('Unpair')}</Button>
         <div className="focus-superset-nav">
           <button aria-label={t('Previous superset set')} disabled={sequenceIdx <= 0} onClick={() => selectSequence(sequenceIdx - 1)}><Icon name="chevronLeft" /></button>
           <button aria-label={t('Next superset set')} disabled={sequenceIdx < 0 || sequenceIdx >= sequence.length - 1} onClick={() => selectSequence(sequenceIdx + 1)}><Icon name="chevronRight" /></button>
         </div>
+        {circTiming && <div className="focus-group-timing" data-group-timing>{circTiming}</div>}
       </div>}
       <header className="focus-card-header">
         <h2 className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</h2>
@@ -341,7 +352,7 @@ export default function FocusView({
         {last && <div className="focus-last">{t('Last time')} · {fmtDate(last.d)}</div>}
         {guidance && <button className="focus-guidance" onClick={onProgressionSettings}><Icon name="lightbulb" />{t(guidance.policyLabel)}</button>}
       </div>
-      <Prescription entry={entry} setIdx={setIdx} unit={S.unit} fallbackRest={S.restSec}>
+      <Prescription entry={entry} setIdx={setIdx} unit={S.unit} fallbackRest={S.restSec} groupRest={circ && unit.length > 1 ? circuitRoundRest(S.active.entries, unit) : null}>
         <PlanBadge entry={entry} mode={mode} />
         <PlateBadge S={S} entry={entry} set={set} />
         {entry.noProg === true && <span className="focus-badge warning"><Icon name="pause" />{t('Not counted for progression')}{onNoProg && <button type="button" className="focus-badge-action" onClick={() => onNoProg(false)}>{t('Undo')}</button>}</span>}
