@@ -6520,6 +6520,8 @@ export default {
   "Sides on one-sided exercises": "Сторони в односторонніх вправах",
   "Both sides, then switch": "Обидві сторони, потім зміна",
   "Alternate by side": "Чергувати за сторонами",
+  "As programmed": "Як у програмі",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Як у програмі: у тренуванні кожна сторона записана окремо, тому нічого не ділиться.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Тренування разом в односторонній вправі: кожен робить обидві сторони перед наступним, або всі роблять одну сторону, потім усі іншу.",
   "Their routines": "Програми клієнта",
   "Left side": "Ліва сторона",

@@ -6519,6 +6519,8 @@ export default {
   "Sides on one-sided exercises": "Pusės vienpusiuose pratimuose",
   "Both sides, then switch": "Abi pusės, tada keistis",
   "Alternate by side": "Kaitalioti pagal pusę",
+  "As programmed": "Kaip suprogramuota",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Kaip suprogramuota: rutinoje kiekviena pusė įrašyta atskirai, todėl niekas neskaidoma.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Treniruojantis kartu vienpusiame pratime: kiekvienas atlieka abi puses prieš kitą žmogų, arba visi atlieka vieną pusę, tada visi kitą.",
   "Their routines": "Kliento rutinos",
   "Left side": "Kairė pusė",

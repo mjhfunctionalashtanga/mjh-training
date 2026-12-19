@@ -3,15 +3,17 @@
 // Training together (lib/machine-rotation.ts), two people A and B:
 // "both": "Both sides, then switch": A left, A right, then B left, B right. The default.
 // "alternate": "Alternate by side": A left, B left, A right, B right.
+// "programmed": "As programmed" (owner 2026-12-19): the routine lists each side on its own.
 // Stored as `S.vitSidesMode`, one plain synced setting (lib/sync-merge.js treats a top-level key it
 // does not know as a setting; the server keeps unknown keys, api/sync-stamps.js keepUnknown). The
 // trainer board reads it with sidesModeOf; a copy without it means "both".
-export const SIDES_MODES = ['both', 'alternate'] as const
+export const SIDES_MODES = ['both', 'alternate', 'programmed'] as const
 export type SidesMode = typeof SIDES_MODES[number]
 
-/** The setting as stored: 'alternate' only on an exact match, else 'both'. */
+/** The setting as stored: 'alternate' or 'programmed' only on an exact match, else 'both'. */
 export function sidesModeOf(S: { vitSidesMode?: unknown } | null | undefined): SidesMode {
-  return S?.vitSidesMode === 'alternate' ? 'alternate' : 'both'
+  const v = S?.vitSidesMode
+  return v === 'alternate' || v === 'programmed' ? v : 'both'
 }
 
 // The Coaching cues default, read for Coach settings outside the Vitruvian folder (the gate,

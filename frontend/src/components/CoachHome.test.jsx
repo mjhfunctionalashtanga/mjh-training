@@ -325,20 +325,27 @@ describe('Training mode', () => {
   })
 })
 
-describe('Coach settings: the gear on Coach mode', () => {
+describe('Coach mode: Add a client, Members and the dashboard on the page; Coach settings is the coaching voice', () => {
   const roster = [{ id: 'p1', name: 'Sam', kind: 'member', place: null, days: { [todayDay]: 'sa' } }]
-  it('an admin: Add a client opens Admin\'s New client sheet; Members; coaching defaults', async () => {
+  it('an admin: Add a client opens Admin\'s New client sheet; Members; all on the page, not in Coach settings', async () => {
     setS({ coachPeople: roster })
     await mount()
+    expect(host.querySelector('[data-coach-add-client]')).not.toBeNull()
+    expect(host.querySelector('[data-coach-members]')).not.toBeNull()
+    expect($('[data-coach-dashboard]')).toBeNull()
     await click($('[data-coach-settings]'))
     expect($('[data-coach-settings-sheet]')).not.toBeNull()
-    expect($('[data-coach-dashboard]')).toBeNull()
-    // The New client sheet is a lazy import: wait for it (up to 2 s), not a fixed 50 ms that a busy run misses.
-    await act(async () => { $('[data-coach-add-client] button').click(); for (let i = 0; i < 40 && useUI.getState().sheets.length < 2; i++) await new Promise(r => setTimeout(r, 50)) })
+    expect($('[data-coach-settings-sheet] [data-coach-add-client]')).toBeNull()
+    expect($('[data-coach-settings-sheet] [data-coach-members]')).toBeNull()
+    expect($('[data-coach-settings-sheet] [data-coach-defaults]')).not.toBeNull()
+    await act(async () => useUI.getState().closeAll())
     await drawSheets()
-    expect(useUI.getState().sheets).toHaveLength(2)
+    // The New client sheet is a lazy import: wait for it (up to 2 s), not a fixed 50 ms that a busy run misses.
+    await act(async () => { $('[data-coach-add-client] button').click(); for (let i = 0; i < 40 && useUI.getState().sheets.length < 1; i++) await new Promise(r => setTimeout(r, 50)) })
+    await drawSheets()
+    expect(useUI.getState().sheets).toHaveLength(1)
     expect(sheetHost.textContent).toContain('New client')
-    await act(async () => useUI.getState().closeSheet(useUI.getState().sheets[1].id))
+    await act(async () => useUI.getState().closeSheet(useUI.getState().sheets[0].id))
     await drawSheets()
     await click($('[data-coach-members] button'))
     expect($('[data-members-sheet]')).not.toBeNull()
@@ -352,6 +359,10 @@ describe('Coach settings: the gear on Coach mode', () => {
     await click($('[data-sides="alternate"]'))
     expect(useStore.getState().S.vitSidesMode).toBe('alternate')
     expect($('[data-sides="alternate"]').getAttribute('aria-pressed')).toBe('true')
+    expect($('[data-sides-programmed]')).toBeNull()
+    await click($('[data-sides="programmed"]'))
+    expect(useStore.getState().S.vitSidesMode).toBe('programmed')
+    expect($('[data-sides-programmed]')).not.toBeNull()
     const up = [...$('[data-coach-defaults]').querySelectorAll('.seg button')].find(b => b.textContent === 'Up! only')
     await click(up)
     expect(useStore.getState().S.vitCoachCues).toBe('up')
@@ -360,17 +371,15 @@ describe('Coach settings: the gear on Coach mode', () => {
   it('a trainer who is not an admin: no Add a client; the trainer dashboard', async () => {
     useStore.setState(s => ({ S: { ...s.S, routines, coachPeople: roster, workouts: [], week: {}, dayPlan: {} }, user: { id: 'u3', name: 'Tia' }, config: { trainers: { on: true, roles: { trainer: true } } } }))
     await mount()
-    await click($('[data-coach-settings]'))
     expect($('[data-coach-add-client]')).toBeNull()
-    await click($('[data-coach-dashboard] button'))
+    await click(host.querySelector('[data-coach-dashboard] button'))
     expect(navTo).toHaveBeenCalledWith('/trainer')
   })
 
   it('a member\'s own sheet lists their routines; one opens its preview with Join (take turns), you and they picked', async () => {
     setS({ coachPeople: roster })
     await mount()
-    await click($('[data-coach-settings]'))
-    await click($('[data-coach-members] button'))
+    await click(host.querySelector('[data-coach-members] button'))
     const sam = [...$$('[data-members-sheet] button')].find(b => b.textContent.includes('Sam'))
     await click(sam)
     const rows = [...$('[data-their-routines]').querySelectorAll('button')]
@@ -491,8 +500,7 @@ describe('searching people and routines from Coaching', () => {
   it('the Members sheet filters as you type, accents and case aside', async () => {
     setS({ coachPeople: [...roster, { id: 'p3', name: 'José Núñez', kind: 'member', place: null, days: {} }] })
     await mount()
-    await click($('[data-coach-settings]'))
-    await click($('[data-coach-members] button'))
+    await click(host.querySelector('[data-coach-members] button'))
     await type($('[data-members-search]'), 'jose')
     expect($('[data-members-sheet]').textContent).toContain('José Núñez')
     expect($('[data-members-sheet]').textContent).not.toContain('Sam Rivera')

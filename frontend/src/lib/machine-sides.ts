@@ -7,6 +7,9 @@
 // changeable on the board for the session, and per routine slot as `vitruvian.sides`):
 //   both       "Both sides, then switch": A left, A right, then B left, B right. The default.
 //   alternate  "Alternate by side": A left, B left, A right, B right.
+//   programmed "As programmed" (owner 2026-12-19): the routine lists each side as its own exercise,
+//              so the app splits nothing by name; only a slot marked per side (`side: true`) splits,
+//              and then as "both".
 // A side is half of a set: `sets` (and a group round) counts only once the Right is done, so
 // "3 of 3", the rounds and who is done mean what they always meant. Each person keeps their own
 // weight for both sides. Two-sided exercises take the rotation's own turns, untouched.
@@ -17,12 +20,12 @@ import { isOneLimb } from './exercises.js'
 import { onMachine, setFinished, skip, board, type Rotation, type Person, type BoardRow } from './machine-rotation.ts'
 
 export type Side = 'L' | 'R'
-export type SidesMode = 'both' | 'alternate'
-export const SIDES_MODES: readonly SidesMode[] = Object.freeze(['both', 'alternate'])
+export type SidesMode = 'both' | 'alternate' | 'programmed'
+export const SIDES_MODES: readonly SidesMode[] = Object.freeze(['both', 'alternate', 'programmed'])
 export type SidedRotation = Rotation & { sideNext?: Record<string, Side> }
 
 /** A known order, else the default "Both sides, then switch". */
-export const cleanSidesMode = (v: unknown): SidesMode => (v === 'alternate' ? 'alternate' : 'both')
+export const cleanSidesMode = (v: unknown): SidesMode => (v === 'alternate' || v === 'programmed' ? v : 'both')
 const isMode = (v: unknown): v is SidesMode => v === 'both' || v === 'alternate'
 
 // ---------------------------------------------------------------------------------------------
@@ -66,6 +69,14 @@ export function sidesModeFor(opts: { session?: unknown, slot?: SlotLike | null, 
   const own = opts.slot?.vitruvian?.sides
   if (isMode(own)) return own
   return cleanSidesMode(opts.setting)
+}
+
+/**
+ * Whether this slot's exercise is split into a Left and a Right under `mode`: always, except "As
+ * programmed", where only a slot the routine itself marks per side (`side: true`) is split.
+ */
+export function splitsSides(mode: SidesMode, slot: SlotLike | null | undefined): boolean {
+  return mode !== 'programmed' || slot?.side === true
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -6523,6 +6523,8 @@ export default {
   "Sides on one-sided exercises": "एक तरफ़ा एक्सरसाइज़ में दोनों तरफ़",
   "Both sides, then switch": "दोनों तरफ़, फिर बदलें",
   "Alternate by side": "तरफ़ के हिसाब से बारी-बारी",
+  "As programmed": "प्रोग्राम के अनुसार",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "प्रोग्राम के अनुसार: रूटीन में हर साइड अलग से लिखी है, इसलिए कुछ बाँटा नहीं जाता।",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "एक तरफ़ा एक्सरसाइज़ में साथ ट्रेनिंग: हर व्यक्ति अगले से पहले दोनों तरफ़ करता है, या सब एक तरफ़ करते हैं, फिर सब दूसरी तरफ़।",
   "Their routines": "उनके रूटीन",
   "Left side": "बाईं ओर",

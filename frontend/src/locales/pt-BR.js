@@ -4932,6 +4932,8 @@ export const PT_BR_OVERRIDES = {
   "Sides on one-sided exercises": "Lados nos exercícios unilaterais",
   "Both sides, then switch": "Os dois lados, depois troca",
   "Alternate by side": "Alternar por lado",
+  "As programmed": "Como no programa",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Como no programa: a rotina lista cada lado separadamente, então nada é dividido.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Treinando junto em um exercício unilateral: cada pessoa faz os dois lados antes da próxima, ou todos fazem um lado e depois todos o outro.",
   "Their routines": "Rotinas do cliente",
   "Left side": "Lado esquerdo",

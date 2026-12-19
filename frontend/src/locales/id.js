@@ -6488,6 +6488,8 @@ export default {
   "Sides on one-sided exercises": "Sisi pada latihan satu sisi",
   "Both sides, then switch": "Kedua sisi, lalu ganti",
   "Alternate by side": "Bergantian per sisi",
+  "As programmed": "Sesuai program",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Sesuai program: rutinitas mencantumkan setiap sisi sendiri, jadi tidak ada yang dibagi.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Latihan bersama pada gerakan satu sisi: tiap orang mengerjakan kedua sisi sebelum orang berikutnya, atau semua mengerjakan satu sisi, lalu semua sisi lainnya.",
   "Their routines": "Rutinitasnya",
   "Left side": "Sisi kiri",

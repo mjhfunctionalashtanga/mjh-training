@@ -46,7 +46,8 @@ import TrainingCalendar from './TrainingCalendar.jsx'
 import { routinesFor } from '../lib/routine-meta.ts'
 import { memberRange } from '../lib/plan-calendar.ts'
 import { programsFor, versionLabels } from '../lib/step-programs.ts'
-import { openCoachSettings } from './CoachSettings.jsx'
+import { openCoachSettings, openNewClient, hasCoachSettings } from './CoachSettings.jsx'
+import { showsDashboard } from '../lib/trainer-api.js'
 
 const ui = () => useUI.getState()
 const DAY_SHORT = DAYS
@@ -139,6 +140,7 @@ function SessionRow({ label, routine, place, onOpen, attr }) {
 export function CoachHome({ vitruvian = false }) {
   const S = useStore(s => s.S)
   const user = useStore(s => s.user)
+  const config = useStore(s => s.config)
   const roster = useMemo(() => cleanRoster(S.coachPeople), [S.coachPeople])
   const today = todayISO()
   const rows = weekRows(roster, S.routines, weekStartIso(today, weekStartOf(S)))
@@ -148,7 +150,7 @@ export function CoachHome({ vitruvian = false }) {
   const members = roster.filter(p => p.kind === 'member')
   const suggested = members.length ? [] : suggestedPeople(S.routines, roster, { ownName: user?.name || '' })
   const anyone = rows.some(r => r.entries.length)
-  const settings = () => openCoachSettings({ onMembers: () => openMembers(vitruvian) })
+  const settings = () => openCoachSettings()
   const [q, setQ] = useState('')
   return <div data-coach-home>
     <style>{COACH_CSS}</style>
@@ -158,7 +160,7 @@ export function CoachHome({ vitruvian = false }) {
     <div className="cm-top">
       <SearchField value={q} onChange={e => setQ(e.target.value)} onClear={() => setQ('')} placeholder={t('Search people and routines')} aria-label={t('Search people and routines')}
         enterKeyHint="search" autoCorrect="off" autoCapitalize="words" spellCheck={false} data-home-search-field />
-      <button type="button" className="iconbtn" onClick={settings} aria-label={t('Coach settings')} data-coach-settings><Icon name="gear" /></button>
+      {hasCoachSettings() && <button type="button" className="iconbtn" onClick={settings} aria-label={t('Coach settings')} data-coach-settings><Icon name="gear" /></button>}
     </div>
     {q.trim() ? <SearchResults q={q} roster={roster} routines={S.routines} vitruvian={vitruvian} today={today} /> : <>
     <div className="card" data-week-strip>
@@ -187,10 +189,16 @@ export function CoachHome({ vitruvian = false }) {
         : <p className="sub">{t('No class today')}</p>}
     </div>
 
+    {/* The coach's people, on the page (owner 2026-12-19): Add a client, Members, the trainer
+        dashboard; Coach settings keeps only the coaching voice. */}
     <Section>
-      <Row icon="person" title={t('Members')} subtitle={members.length ? String(members.length) : undefined} accessory="chevron" onClick={() => openMembers(vitruvian)} />
+      {user?.admin === true && <div data-coach-add-client><Row icon="plus" title={t('Add a client')} subtitle={t('A sign-up link with their plan, a QR code and a card to print.')} accessory="chevron"
+        onClick={() => { openNewClient().catch(e => ui().toast(e?.message || String(e))) }} /></div>}
+      <div data-coach-members><Row icon="person" title={t('Members')} subtitle={members.length ? String(members.length) : undefined} accessory="chevron" onClick={() => openMembers(vitruvian)} /></div>
+      {showsDashboard(config) && <div data-coach-dashboard><Row icon="clipboard" title={t('Trainer dashboard')} subtitle={t('The people you train, and how they are doing')} accessory="chevron"
+        onClick={() => nav('/trainer')} /></div>}
       <Row icon="magnifier" title={t('Find a routine')} accessory="chevron" onClick={() => openBrowse('coach', vitruvian)} />
-      <Row icon="gear" title={t('Coach settings')} accessory="chevron" onClick={settings} />
+      {hasCoachSettings() && <Row icon="gear" title={t('Coach settings')} accessory="chevron" onClick={settings} />}
     </Section>
     </>}
   </div>

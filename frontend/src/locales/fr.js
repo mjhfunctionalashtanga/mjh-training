@@ -6523,6 +6523,8 @@ export default {
   "Sides on one-sided exercises": "Côtés des exercices unilatéraux",
   "Both sides, then switch": "Les deux côtés, puis changer",
   "Alternate by side": "Alterner par côté",
+  "As programmed": "Comme programmé",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Comme programmé : la routine liste chaque côté à part, donc rien n’est divisé.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "À plusieurs sur un exercice unilatéral : chaque personne fait les deux côtés avant la suivante, ou tout le monde fait un côté, puis tout le monde l’autre.",
   "Their routines": "Ses routines",
   "Left side": "Côté gauche",

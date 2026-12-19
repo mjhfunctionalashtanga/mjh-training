@@ -6602,6 +6602,8 @@ export default {
   "Sides on one-sided exercises": "এক-পাশের ব্যায়ামে দুই পাশ",
   "Both sides, then switch": "দুই পাশ, তারপর বদল",
   "Alternate by side": "পাশ ধরে পালা করে",
+  "As programmed": "প্রোগ্রাম অনুযায়ী",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "প্রোগ্রাম অনুযায়ী: রুটিনে প্রতিটি দিক আলাদা লেখা থাকে, তাই কিছু ভাগ করা হয় না।",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "এক-পাশের ব্যায়ামে একসাথে ট্রেনিং: প্রত্যেকে পরের জনের আগে দুই পাশই করেন, অথবা সবাই এক পাশ করেন, তারপর সবাই অন্য পাশ।",
   "Their routines": "তাদের রুটিন",
   "Left side": "বাম দিক",

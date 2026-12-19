@@ -4,7 +4,8 @@ import { mergeStates, stampChange } from './sync-merge.js'
 
 describe('sides on one-sided exercises (S.vitSidesMode)', () => {
   it('both sides, then switch, unless it says alternate', () => {
-    expect(SIDES_MODES).toEqual(['both', 'alternate'])
+    expect(SIDES_MODES).toEqual(['both', 'alternate', 'programmed'])
+    expect(sidesModeOf({ vitSidesMode: 'programmed' })).toBe('programmed')
     expect(sidesModeOf(undefined)).toBe('both')
     expect(sidesModeOf({})).toBe('both')
     expect(sidesModeOf({ vitSidesMode: 'both' })).toBe('both')

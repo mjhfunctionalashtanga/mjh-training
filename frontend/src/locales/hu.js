@@ -6526,6 +6526,8 @@ export default {
   "Sides on one-sided exercises": "Oldalak az egyoldalas gyakorlatoknál",
   "Both sides, then switch": "Mindkét oldal, aztán csere",
   "Alternate by side": "Oldalanként váltva",
+  "As programmed": "Ahogy a program szól",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Ahogy a program szól: a rutin minden oldalt külön sorol fel, így semmi sem oszlik ketté.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Közös edzés egyoldalas gyakorlatnál: mindenki megcsinálja mindkét oldalt a következő előtt, vagy mindenki az egyik oldalt, aztán mindenki a másikat.",
   "Their routines": "Az ő rutinjai",
   "Left side": "Bal oldal",

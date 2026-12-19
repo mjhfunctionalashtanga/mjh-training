@@ -6527,6 +6527,8 @@ export default {
   "Sides on one-sided exercises": "Стороны в односторонних упражнениях",
   "Both sides, then switch": "Обе стороны, потом смена",
   "Alternate by side": "Чередовать по сторонам",
+  "As programmed": "Как в программе",
+  "As programmed: the routine lists each side on its own, so nothing is split.": "Как в программе: в тренировке каждая сторона записана отдельно, поэтому ничего не делится.",
   "Training together on a one-sided exercise: each person does both sides before the next person, or everyone does one side, then everyone the other.": "Тренировка вместе в одностороннем упражнении: каждый делает обе стороны перед следующим, или все делают одну сторону, потом все другую.",
   "Their routines": "Программы клиента",
   "Left side": "Левая сторона",

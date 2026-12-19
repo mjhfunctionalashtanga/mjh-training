@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newRotation, onMachine, setStarted, skip, finished, markStation } from './machine-rotation.ts'
 import {
-  isOneSided, sidesModeFor, cleanSidesMode, sideOf, sideNow, sidedFinish, sidedUpNext, sidedBoard, resetSide,
+  isOneSided, splitsSides, sidesModeFor, cleanSidesMode, sideOf, sideNow, sidedFinish, sidedUpNext, sidedBoard, resetSide,
   ownSideAfter, classSide, repsPerSide, markSide, sidePhrase,
 } from './machine-sides.ts'
 
@@ -49,6 +49,16 @@ describe('the order', () => {
     expect(sidesModeFor({ setting: 'both', slot: { vitruvian: { sides: 'alternate' } }, session: 'both' })).toBe('both')
     expect(sidesModeFor({ setting: 'weird', session: 'nope' })).toBe('both')
     expect(cleanSidesMode(undefined)).toBe('both')
+    expect(sidesModeFor({ setting: 'programmed' })).toBe('programmed')
+    expect(sidesModeFor({ setting: 'programmed', session: 'alternate' })).toBe('alternate')
+  })
+
+  it('"As programmed": the routine lists each side, so only a slot marked per side splits', () => {
+    expect(splitsSides('both', null)).toBe(true)
+    expect(splitsSides('alternate', { side: false })).toBe(true)
+    expect(splitsSides('programmed', null)).toBe(false)
+    expect(splitsSides('programmed', {})).toBe(false)
+    expect(splitsSides('programmed', { side: true })).toBe(true)
   })
 })
 
