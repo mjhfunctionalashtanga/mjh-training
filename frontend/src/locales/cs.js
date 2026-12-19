@@ -6129,6 +6129,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Stop nedorazil ke stroji. Stiskni znovu STOP a zkontroluj stroj ručně.",
   "The weight is set for this set.": "Váha pro tuto sérii je nastavena.",
   "Vitruvian trainer": "Trenažér Vitruvian",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "Kontrola techniky · {0} z {1}",
   "Save to a routine…": "Uložit do rutiny…",
   "Save to a routine": "Uložit do rutiny",

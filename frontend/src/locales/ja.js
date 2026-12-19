@@ -6096,6 +6096,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "停止がマシンに届きませんでした。もう一度「停止」を押し、マシンを手で確認してください。",
   "The weight is set for this set.": "このセットの重量が設定されました。",
   "Vitruvian trainer": "Vitruvianトレーナー",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "フォームチェック · {0}/{1}",
   "Save to a routine…": "ルーティンに保存…",
   "Save to a routine": "ルーティンに保存",

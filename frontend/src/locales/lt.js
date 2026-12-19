@@ -6160,6 +6160,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Sustabdymas nepasiekė treniruoklio. Dar kartą paspausk STOP ir patikrink treniruoklį rankomis.",
   "The weight is set for this set.": "Šios serijos svoris nustatytas.",
   "Vitruvian trainer": "Vitruvian treniruoklis",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "Technikos patikra · {0} iš {1}",
   "Save to a routine…": "Išsaugoti rutinoje…",
   "Save to a routine": "Išsaugoti rutinoje",

@@ -24,6 +24,11 @@ import { isFav, sortFavouritesFirst, sortYoursFirst, usageOf } from '../lib/favo
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import { libraryOn } from '../lib/shared-api.js'
 import { isOn } from '../lib/modules.js'
+import { cableExercises } from '../lib/cable-exercises.ts'
+
+// MJH Training fork: a Vitruvian chip first in the filter row, in the Vitruvian build only. It keeps
+// the exercises the trainer can run on the machine (lib/cable-exercises.ts, the trainer's own picker).
+const vitruvianBuild = () => import.meta.env.VITE_VITRUVIAN === '1'
 
 export default function Library() {
   const nav = useNavigate()
@@ -35,6 +40,7 @@ export default function Library() {
   // Several picks each (Discord): cables or dumbbells, strength or stretching.
   const [eq, setEq] = useState([])
   const [cat, setCat] = useState([])
+  const [vit, setVit] = useState(false)
   const [showAll, setShowAll] = useState(false)   // ignore the active equipment profile for this session
   const [shown, setShown] = useState(40)
   const bpStrip = useRef(null)
@@ -46,7 +52,8 @@ export default function Library() {
   // The search words of every exercise, built while the phone is idle before the first letter.
   useEffect(() => { warmSearch(allExercises(useStore.getState().S)) }, [])
   // By name, and by the machine brand you gave it at a gym (#1082, lib/brand-search.js).
-  const inPart = searchWithBrands(allExercises(S).filter(e => !bp || e.bp === bp), S, q)
+  const vitIds = useMemo(() => (vit ? new Set(cableExercises(allExercises(S)).map(c => String(c.ex.id))) : null), [vit, S.customEx, S.exMerged])
+  const inPart = searchWithBrands(allExercises(S).filter(e => (!bp || e.bp === bp) && (!vitIds || vitIds.has(String(e.id)))), S, q)
   // Kind of exercise (strength, stretching, cardio...), the same fallback as equipment below: a
   // choice the search or body part has narrowed away is ignored for now, never a dead end.
   const { on: catOn, list: base } = byCategories(inPart, cat)
@@ -133,6 +140,8 @@ export default function Library() {
       <button type="button" className={'chip nocap ichip lib-fbtn' + (sheetOn ? ' on' : '')} aria-haspopup="dialog" onClick={openFilters}>
         <Icon name="slider" />{t('Filters')}{sheetOn ? <span className="lib-fn">{sheetOn}</span> : null}
       </button>
+      {vitruvianBuild() && <button type="button" className={'chip nocap' + (vit ? ' on ichip' : '')} aria-pressed={vit} data-lib-vitruvian
+        onClick={() => { setVit(v => !v); setShown(40) }}>{t('Vitruvian')}{vit && <Icon name="xmark" />}</button>}
       {catOn.map(x => <button key={'c' + x} type="button" className="chip on ichip" aria-label={t('Clear') + ': ' + t(x)} onClick={() => { setCat(c => c.filter(y => y !== x)); setShown(40) }}>{t(x)}<Icon name="xmark" /></button>)}
       {eqOn.map(x => <button key={'e' + x} type="button" className="chip on ichip" aria-label={t('Clear') + ': ' + t(x)} onClick={() => { setEq(e => e.filter(y => y !== x)); setShown(40) }}>{t(x)}<Icon name="xmark" /></button>)}
       {BODYPARTS.map(b => <button key={b} className={'chip' + (bp === b ? ' on ichip' : '')} aria-pressed={bp === b}

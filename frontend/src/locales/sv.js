@@ -6210,6 +6210,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Stoppet nådde inte maskinen. Tryck på STOPP igen och kontrollera maskinen för hand.",
   "The weight is set for this set.": "Vikten är inställd för det här setet.",
   "Vitruvian trainer": "Vitruvian-tränare",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "Teknikkoll · {0} av {1}",
   "Save to a routine…": "Spara i en rutin…",
   "Save to a routine": "Spara i en rutin",

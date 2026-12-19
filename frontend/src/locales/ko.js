@@ -6163,6 +6163,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "정지 신호가 머신에 닿지 않았어요. 정지를 다시 누르고 머신을 손으로 확인하세요.",
   "The weight is set for this set.": "이 세트의 무게가 설정되었어요.",
   "Vitruvian trainer": "Vitruvian 트레이너",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "자세 체크 · {0}/{1}",
   "Save to a routine…": "루틴에 저장…",
   "Save to a routine": "루틴에 저장",

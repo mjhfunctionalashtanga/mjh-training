@@ -4581,6 +4581,7 @@ export const PT_BR_OVERRIDES = {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "A parada não chegou à máquina. Aperte PARAR de novo e confira a máquina com as mãos.",
   "The weight is set for this set.": "O peso está definido para esta série.",
   "Vitruvian trainer": "Treinador Vitruvian",
+  "Vitruvian": "Vitruvian",
   "Working reps": "Repetições de trabalho",
   "counted by the machine": "contadas pela máquina",
   "counted from the handles": "contadas pelas pegadas",

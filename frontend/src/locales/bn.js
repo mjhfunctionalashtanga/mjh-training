@@ -6242,6 +6242,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "থামার নির্দেশ মেশিনে পৌঁছায়নি। আবার থামুন চাপুন এবং মেশিনটি হাতে পরীক্ষা করুন।",
   "The weight is set for this set.": "এই সেটের জন্য ওজন ঠিক করা হয়েছে।",
   "Vitruvian trainer": "Vitruvian ট্রেনার",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "ফর্ম চেক · {1}-এর মধ্যে {0}",
   "Save to a routine…": "রুটিনে সেভ করুন…",
   "Save to a routine": "রুটিনে সেভ করুন",

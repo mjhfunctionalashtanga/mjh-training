@@ -6129,6 +6129,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Lệnh dừng không đến được máy. Nhấn DỪNG lần nữa và kiểm tra máy bằng tay.",
   "The weight is set for this set.": "Mức tạ cho hiệp này đã được đặt.",
   "Vitruvian trainer": "Máy tập Vitruvian",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "Kiểm tra kỹ thuật · {0}/{1}",
   "Save to a routine…": "Lưu vào lịch tập…",
   "Save to a routine": "Lưu vào lịch tập",

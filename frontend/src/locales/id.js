@@ -6129,6 +6129,7 @@ export default {
   "The stop did not reach the machine. Press STOP again and check the machine by hand.": "Perintah berhenti tidak sampai ke mesin. Tekan STOP lagi dan periksa mesin secara manual.",
   "The weight is set for this set.": "Beban untuk set ini sudah diatur.",
   "Vitruvian trainer": "Pelatih Vitruvian",
+  "Vitruvian": "Vitruvian",
   "Form check · {0} of {1}": "Cek teknik · {0} dari {1}",
   "Save to a routine…": "Simpan ke rutinitas…",
   "Save to a routine": "Simpan ke rutinitas",
