@@ -61,7 +61,7 @@ function LinkSetup({ close }) {
   }
   return <>
     <Head status="off" />
-    <p className="intg-lead">{t('What you ate next to what you lifted: calories, protein and protein meals in your report and month story, and your fasting window on Home. openGym only reads, it never changes a thing there.')}</p>
+    <p className="intg-lead">{t('What you ate next to what you lifted: calories, protein and protein meals in your report and month story, and your fasting window on Home. InTrain only reads, it never changes a thing there.')}</p>
     <label className="intg-label" htmlFor="on-url">{t('openNutrition address')}</label>
     <TextField id="on-url" type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false}
       placeholder="https://nutrition.example.com" value={url} onChange={e => setUrl(e.target.value)} />

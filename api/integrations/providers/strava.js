@@ -86,7 +86,7 @@ export function activityFor(w, { strength = false } = {}) {
   if (asStrength && w.totals?.volume) lines.push('', `Volume ${fmt(w.totals.volume)}${unit}, ${w.totals.sets} sets`);
   if (Array.isArray(w.records) && w.records.length) lines.push(`PRs: ${w.records.map(r => r.name).join(', ')}`);
   if (w.note) lines.push('', w.note);
-  lines.push('', 'Logged with openGym');
+  lines.push('', 'Logged with InTrain');
   const name = (w.name || (asStrength ? 'Strength training' : main?.name) || 'Workout').slice(0, 120);
   return {
     name,

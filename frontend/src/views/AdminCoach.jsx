@@ -193,7 +193,7 @@ export default function AdminCoach() {
       <p>{adminT('An optional coach that designs training plans and reviews what people actually log. Off right now, so nobody sees it anywhere in the app.')}</p>
       <div className="adm-hero-feats">
         <div><Icon name="key" /><span><b>{adminT("Bring any AI.")}</b>{' '}{adminT("An API key from Anthropic, OpenAI or Gemini, or a free local model via Ollama.")}</span></div>
-        <div><Icon name="chat" /><span><b>{adminT("Or skip the key.")}</b>{' '}{adminT("With")}{' '}<code>{'MCP=on'}</code>{' '}{adminT("everyone can add openGym to the Claude, ChatGPT or Gemini they already pay for: Settings, Use your subscription.")}</span></div>
+        <div><Icon name="chat" /><span><b>{adminT("Or skip the key.")}</b>{' '}{adminT("With")}{' '}<code>{'MCP=on'}</code>{' '}{adminT("everyone can add InTrain to the Claude, ChatGPT or Gemini they already pay for: Settings, Use your subscription.")}</span></div>
         <div><Icon name="shield" /><span><b>{adminT("Private by design.")}</b>{' '}{adminT("A strict allowlist decides what leaves; every change needs the user's yes and can be undone.")}</span></div>
         <div><Icon name="person" /><span><b>{adminT("Each user decides.")}</b>{' '}{adminT("Turning it on only makes the Coach available; every person consents for themselves.")}</span></div>
       </div>
@@ -302,7 +302,7 @@ export default function AdminCoach() {
               {meta.keyOptional ? adminT("Add API key (optional)") : adminT("Add API key")}</Button>}
             {meta.keyUrl && <Button size="sm" variant="tinted" icon="link" onClick={() => window.open(meta.keyUrl, '_blank', 'noopener')}>{adminT("Get a key")}</Button>}
           </div>
-          {meta.signIn === 'pkce' && <div className="adm-hint" style={{ margin: '6px 0 0' }}>{adminT("OpenRouter's own sign-in (OAuth PKCE): you approve openGym on openrouter.ai and it hands back a key of your own, billed to your OpenRouter credits. One key for Claude, GPT, Gemini and the rest.")}</div>}
+          {meta.signIn === 'pkce' && <div className="adm-hint" style={{ margin: '6px 0 0' }}>{adminT("OpenRouter's own sign-in (OAuth PKCE): you approve InTrain on openrouter.ai and it hands back a key of your own, billed to your OpenRouter credits. One key for Claude, GPT, Gemini and the rest.")}</div>}
         </>}
       </Step>}
 

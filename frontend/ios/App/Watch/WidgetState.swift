@@ -27,7 +27,7 @@ struct WidgetState: Codable, Equatable {
     /// Sets logged on the watch that have not reached the iPhone yet (nil: none).
     var unsent: Int?
 
-    static let idle = WidgetState(mode: "idle", title: "openGym", detail: "", restEndsAt: nil)
+    static let idle = WidgetState(mode: "idle", title: "InTrain", detail: "", restEndsAt: nil)
     // MJH: from the bundle's Info.plist (MJHAppGroup = MJH_APP_GROUP in MJH.xcconfig); upstream's literal as the fallback.
     static let groupId = Bundle.main.object(forInfoDictionaryKey: "MJHAppGroup") as? String ?? "group.ch.opengym.app"
     private static let key = "widgetState"

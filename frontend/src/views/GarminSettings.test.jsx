@@ -47,7 +47,7 @@ describe('Settings → Garmin', () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
     const api = vi.fn(async name => (name === 'garminStatus' ? { supported: true, state: 'ready', installed: false, store: true, devices: [{ id: '7', name: 'fenix 8', connected: true, installed: false }] } : { ok: true }))
     await mount(api)
-    expect(host.textContent).toContain('openGym isn’t on it yet')
+    expect(host.textContent).toContain('InTrain isn’t on it yet')
     await act(async () => { rowTitled('Get openGym for Garmin').click() })
     expect(api).toHaveBeenCalledWith('garminStore')
     expect(open).not.toHaveBeenCalled()

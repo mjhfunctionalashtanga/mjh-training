@@ -25,7 +25,7 @@ export async function handleScannedText(text, { indexAddress: at } = {}) {
   else if (route.kind === 'library') await openLibraryLink(route.link)
   else if (route.kind === 'tag') handleTagLink(route.url)
   else if (route.kind === 'class') await openClassLink(route.slug)
-  else ui().toast(t('That’s not an openGym code: {0}', shownText(route.text) || '?'))
+  else ui().toast(t('That’s not an InTrain code: {0}', shownText(route.text) || '?'))
   return route
 }
 

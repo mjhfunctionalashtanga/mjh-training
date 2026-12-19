@@ -26,7 +26,7 @@ const lineOf = key => ({
 const deviceLine = d => ({
   connected: t('Connected'),
   away: t('Not in reach'),
-  'not-installed': t('openGym isn’t on it yet'),
+  'not-installed': t('InTrain isn’t on it yet'),
 }[garminDeviceLine(d)])
 
 /** `api`: the native calls (a test hands in its own). */

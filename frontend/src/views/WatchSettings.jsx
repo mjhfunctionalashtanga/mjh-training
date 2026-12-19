@@ -87,13 +87,13 @@ export default function WatchSettingsPage() {
   const sent = readRoutinesSent()
   const rs = routinesSync({ link, phone: sent, status, enabled: prefs.enabled })
   const todo = state === 'live'
-    ? { sending: t('Keep openGym open on the watch for a moment.'), unknown: t('Update openGym on the watch.') }[rs]
+    ? { sending: t('Keep InTrain open on the watch for a moment.'), unknown: t('Update InTrain on the watch.') }[rs]
     : {
         starting: t('Still connecting. Try again in a moment.'),
         unpaired: t('Pair a watch in the Watch app.'),
-        missing: t('Install openGym from the Watch app.'),
-        silent: t('Open openGym on the watch once.'),
-        away: t('Open openGym on the watch, or bring it closer.'),
+        missing: t('Install InTrain from the Watch app.'),
+        silent: t('Open InTrain on the watch once.'),
+        away: t('Open InTrain on the watch, or bring it closer.'),
       }[state]
   const denied = healthOn && status?.health === 'denied'
   const healthValue = healthOn == null ? '' : denied ? t('Not allowed') : healthOn ? t('On') : t('Off')
@@ -115,7 +115,7 @@ export default function WatchSettingsPage() {
       </Row>
     </Section>
     {prefs.enabled && <>
-      <Section footer={t('Start a workout on the phone and openGym pops up on your wrist.')}>
+      <Section footer={t('Start a workout on the phone and InTrain pops up on your wrist.')}>
         <Row icon="bolt" iconTint="var(--green)" title={t('Open on the watch')}>
           <Switch checked={prefs.autoShow} onChange={v => set({ autoShow: v })} aria-label={t('Open on the watch')} />
         </Row>

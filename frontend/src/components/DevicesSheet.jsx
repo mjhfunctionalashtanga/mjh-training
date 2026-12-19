@@ -27,8 +27,8 @@ const SYNCS = { apple: WATCH_SYNCS, wear: WATCH_SYNCS, zepp: WATCH_SYNCS, server
 
 function detail(r) {
   if (r.state === 'offline') return r.lastHeard ? t('Last heard {0}', fmtAgo(r.lastHeard)) : null
-  if (r.state === 'notAnswering') return t('Open openGym on your watch')
-  if (r.state === 'notFound') return r.reason === 'unpaired' ? t('Pair your watch') : t('Install openGym on your watch')
+  if (r.state === 'notAnswering') return t('Open InTrain on your watch')
+  if (r.state === 'notFound') return r.reason === 'unpaired' ? t('Pair your watch') : t('Install InTrain on your watch')
   return SYNCS[r.kind]?.() || null
 }
 

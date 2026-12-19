@@ -20,13 +20,13 @@ const lineOf = key => ({
   'no-watch': t('Pair your watch in its own app, like Galaxy Wearable.'),
   'get-app-play': t('On the watch, install openGym from the Play Store.'),
   'get-app-apk': t('Install the Wear OS APK of this release. The Play Store one won’t pair.'),
-  'on-watch-away': t('Open openGym on the watch, or bring it closer.'),
+  'on-watch-away': t('Open InTrain on the watch, or bring it closer.'),
 }[key] || '')
 
 const watchLine = w => ({
   connected: t('Connected'),
   away: t('Not in reach'),
-  'not-installed': t('openGym isn’t on it yet'),
+  'not-installed': t('InTrain isn’t on it yet'),
 }[wearWatchLine(w)])
 
 /** `api`: the phone's answer and where the app came from (a test hands in its own). */
@@ -62,8 +62,8 @@ export default function WearSettingsPage ({ api = { status: wearStatus, channel:
   const sent = readRoutinesSent()
   const rs = routinesSync({ link: there ? { paired: true, installed: true } : null, phone: sent, status: heard, enabled: prefs.enabled })
   const todo = link === 'live'
-    ? { sending: t('Keep openGym open on the watch for a moment.'), unknown: t('Update openGym on the watch.') }[rs]
-    : link === 'silent' ? t('Open openGym on the watch once.') : lineOf(view.key)
+    ? { sending: t('Keep InTrain open on the watch for a moment.'), unknown: t('Update InTrain on the watch.') }[rs]
+    : link === 'silent' ? t('Open InTrain on the watch once.') : lineOf(view.key)
 
   return <>
     {prefs.enabled && <WatchPill link={link} routines={rs} count={sent?.count} heardAt={heardAt} todo={todo} round />}

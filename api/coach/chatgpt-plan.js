@@ -28,7 +28,7 @@ export const RESOURCE = 'https://api.openai.com/v1';
 export const REDIRECT_URI = 'http://127.0.0.1:1455/auth/callback';
 export const SCOPE = 'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct';
 export const PLAN_SCOPE = 'chatgpt.tokens.use.direct';
-export const AGENT_NAME = 'openGym';
+export const AGENT_NAME = 'InTrain';
 export const USAGE_URL = 'https://chatgpt.com/settings/usage';
 export const PENDING_TTL_MS = 15 * 60000;
 /** Refresh this long before the access token runs out. */

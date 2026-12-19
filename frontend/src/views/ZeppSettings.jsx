@@ -80,7 +80,7 @@ export default function ZeppSettingsPage ({ api = { relayLinks, relayPairCode, r
 
   if (!online) return <>
     <Section footer={t('A Zepp OS watch reaches openGym through your own openGym server, since its side of the app runs inside the Zepp app and not here. Connect this phone to your server and the pairing code shows up right here.')}>
-      <Row icon="cloud" iconTint="var(--indigo)" title={t('Connect to my server')} subtitle={t('Sync this device to your own self-hosted openGym instead.')} accessory="chevron"
+      <Row icon="cloud" iconTint="var(--indigo)" title={t('Connect to my server')} subtitle={t('Sync this device to your own self-hosted InTrain instead.')} accessory="chevron"
         onClick={connectServer} />
     </Section>
     <StoreNote />

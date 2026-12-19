@@ -17,6 +17,7 @@
  * A backup file is someone else's data as much as a plan file is: the imported state's media refs
  * and links go through the same gates as everywhere else (sanitizeCustomMedia).
  */
+import { APP_NAME } from '../brand.js'
 import { dropBrokenRows } from './backup-sane.js'
 import { zipStore, readZip, looksLikeZip } from './zip.js'
 import { referencedFiles, normalizeMediaRef, workoutMediaOf, cleanUrl, MEDIA_MIMES } from './media-refs.js'
@@ -35,7 +36,7 @@ export const BACKUP_JSON = 'opengym-backup.json'
 // .wav: a sound of one's own (lib/user-sounds.js), exported since v1.4.5 but read back only now.
 const MEDIA_ENTRY = /^media\/([0-9a-f]{64})\.(jpg|png|webp|gif|mp4|mov|webm|wav)$/
 
-const README = `openGym backup with photos and videos
+const README = `${APP_NAME} backup with photos and videos
 =====================================
 
 opengym-backup.json  your data - the same file "Export backup (JSON)" writes.
@@ -43,7 +44,7 @@ media/               the photos, GIFs and videos of your own exercises and of yo
                      workouts, each named by its SHA-256, plus the small previews
                      shown in lists.
 
-To bring it back: openGym -> Settings -> Data & backup -> Import backup, and pick this .zip as it is.
+To bring it back: ${APP_NAME} -> Settings -> Data & backup -> Import backup, and pick this .zip as it is.
 Do not unpack and re-zip it: the app reads zips that are stored, not compressed.
 `
 
@@ -109,7 +110,7 @@ const notBackup = () => Object.assign(new Error('not an openGym backup'), { code
  */
 export function backupImportError(e) {
   if (e?.code === 'compressed') return t('That zip was repacked. Import the original backup file.')
-  if (e?.code === 'not-backup' || e?.code === 'not-zip' || e?.code === 'encrypted' || e instanceof SyntaxError) return t('That file isn’t an openGym backup.')
+  if (e?.code === 'not-backup' || e?.code === 'not-zip' || e?.code === 'encrypted' || e instanceof SyntaxError) return t('That file isn’t an InTrain backup.')
   return t('Couldn’t read that file.')
 }
 

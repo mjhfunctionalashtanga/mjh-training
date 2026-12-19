@@ -215,7 +215,7 @@ struct OpenGymWidget: Widget {
                 // A tap on "Start" opens the watch app and starts today's workout.
                 .widgetURL(entry.state.mode == "today" ? URL(string: "opengym-watch://start") : URL(string: "opengym-watch://open"))
         }
-        .configurationDisplayName("openGym")
+        .configurationDisplayName("InTrain")
         .description("Your rest, your next set, or today's workout.")
         .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryInline, .accessoryCorner])
     }
@@ -248,9 +248,9 @@ struct LauncherView: View {
             OpenGymLogo()
                 .fill(OpenGymLogo.green)
                 .padding(4)
-                .widgetLabel { Text(verbatim: "openGym") }
+                .widgetLabel { Text(verbatim: "InTrain") }
         case .accessoryInline:
-            Text(verbatim: "openGym")
+            Text(verbatim: "InTrain")
         default:
             HStack(spacing: 8) {
                 OpenGymLogo().fill(OpenGymLogo.green).frame(width: 30, height: 15)
@@ -274,8 +274,8 @@ struct OpenGymLauncher: Widget {
                 .containerBackground(.black, for: .widget)
                 .widgetURL(URL(string: "opengym-watch://open"))
         }
-        .configurationDisplayName("openGym")
-        .description("Opens openGym.")
+        .configurationDisplayName("InTrain")
+        .description("Opens InTrain.")
         .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryInline, .accessoryRectangular])
     }
 }

@@ -46,4 +46,4 @@ export const failureTitle = cls => ({
 // The setup token stays on offer (owner decision, sub-connect-146), with the risk said plainly
 // where it is pasted: Anthropic's terms allow it in Claude Code only
 // (code.claude.com/docs/en/agent-sdk/overview, "Authentication").
-export const SETUP_TOKEN_RISK = 'Anthropic\'s terms only allow this token in Claude Code; using it here can get your Claude account limited. An API key, or openGym as a connector inside Claude (Use your subscription), is the safe way.'
+export const SETUP_TOKEN_RISK = 'Anthropic\'s terms only allow this token in Claude Code; using it here can get your Claude account limited. An API key, or InTrain as a connector inside Claude (Use your subscription), is the safe way.'

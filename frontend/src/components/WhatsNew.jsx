@@ -51,7 +51,7 @@ export async function lookOnStart(S, goAbout) {
     const { checkForUpdate } = await import('../lib/update.js')
     const info = await checkForUpdate()
     if (!info?.hasUpdate || !takeUpdateNudge(info.latestVersion, __APP_VERSION__)) return
-    useUI.getState().toast(t('openGym {0} is out', info.latestVersion), { action: t('Update'), onAction: goAbout, ms: 8000 })
+    useUI.getState().toast(t('InTrain {0} is out', info.latestVersion), { action: t('Update'), onAction: goAbout, ms: 8000 })
   } catch { /* offline: next start */ }
 }
 export const _resetLookForTests = () => { looked = false }

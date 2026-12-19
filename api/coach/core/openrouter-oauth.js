@@ -28,7 +28,7 @@ export async function makePkce(c = globalThis.crypto) {
 
 /** The address to send the person to. Without a callback it is OpenRouter's headless mode: the
  *  code is shown on screen for the person to paste back, and the challenge is required. */
-export function authUrl({ callbackUrl, challenge, state, keyLabel = 'openGym Coach' }) {
+export function authUrl({ callbackUrl, challenge, state, keyLabel = 'InTrain Coach' }) {
   const q = new URLSearchParams();
   if (callbackUrl) q.set('callback_url', callbackUrl);
   q.set('code_challenge', challenge);

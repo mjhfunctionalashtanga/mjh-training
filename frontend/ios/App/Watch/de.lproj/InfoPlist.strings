@@ -1,4 +1,4 @@
-/* openGym on the Apple Watch, de: Info.plist. Written by ios/ci/watch-strings.mjs. */
+/* InTrain on the Apple Watch, de: Info.plist. Written by ios/ci/watch-strings.mjs. */
 
 "NSHealthShareUsageDescription" = "InTrain zeigt deinen Puls während des Trainings und neben jedem Satz und nutzt dein Geburtsdatum für die Pulszonen.";
 "NSHealthUpdateUsageDescription" = "InTrain speichert deine Trainings in Apple Health, wenn du das einschaltest.";
