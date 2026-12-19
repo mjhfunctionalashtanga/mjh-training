@@ -13,6 +13,7 @@ import Icon from './Icon.jsx'
 import TrainerPhotos from './TrainerPhotos.jsx'
 import { isoRun } from '../lib/bidi.js'
 import Progress from './Progress.jsx'
+import { checksOf } from '../lib/strength-check.ts'
 import { fromProjection, plannedDays } from '../lib/progress.js'
 
 const TAB_CATS = { overview: ['metrics', 'bodyweight'], progress: ['metrics', 'workouts', 'plans', 'bodyweight'], workouts: ['workouts'], plan: ['plans'], body: ['bodyweight', 'measurements'], notes: ['notes'] }
@@ -264,8 +265,10 @@ function ProgressPane({ d, onRange, loading }) {
   const planned = (shared.has('plans') && plannedDays(d.plans?.week)) || (shared.has('metrics') && d.metrics?.week?.planned) || null
   const streak = shared.has('metrics') ? (d.metrics?.streak ?? 0) : false
   const bw = shared.has('bodyweight') ? (d.bodyweight?.entries || []).map(e => ({ d: e.d, w: e.w })) : null
+  // Their Strength checks, from the test sets in what they share (lib/strength-check.ts).
+  const checks = useMemo(() => (shared.has('workouts') ? checksOf(d.workouts?.list) : []), [d.workouts])
   return <Progress name={d.member?.name || ''} sessions={sessions} unit={d.unit} planned={planned} streak={streak} bodyweight={bw}
-    nameOf={id => exName(id, d.customEx)} noWorkouts={!shared.has('workouts')} onRange={onRange} loading={loading}
+    nameOf={id => exName(id, d.customEx)} noWorkouts={!shared.has('workouts')} onRange={onRange} loading={loading} checks={checks}
     partial={!!(shared.has('workouts') && d.workouts?.next)} today={d.today || todayISO()} />
 }
 

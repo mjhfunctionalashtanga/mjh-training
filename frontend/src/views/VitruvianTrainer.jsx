@@ -57,7 +57,10 @@ import { countParts, liftPhase, PHASE_COLORS, fmtElapsed, TV_ROTATIONS, readTvRo
 import { liveHeartRate, onLiveHeartRate } from '../lib/phone-workout.js'
 import { isTrainerSession, canJoin, newTrainerSession, doneRows, sessionIdle, sessionEntryOf, appendToSession } from '../lib/trainer-session.ts'
 import { honestEnd } from '../lib/forgotten-workout.js'
-import { soloRoutines, startRun, afterSet, nextStep, runFinished, shelfChips, filterShelf, shelfPicked, SHELF_ALL } from '../lib/solo-plan.ts'
+import { soloRoutines, soloSteps, startRun, afterSet, nextStep, runFinished, shelfChips, filterShelf, shelfPicked, SHELF_ALL } from '../lib/solo-plan.ts'
+import { checkRoutine, checkRowOf, markCheck, checksOf, nextSetup, CHECK_ROUTINE_ID, newCheckId, TEST_REPS } from '../lib/strength-check.ts'
+import StrengthCheckSetup from '../components/StrengthCheckSetup.jsx'
+import StrengthCheckCard from '../components/StrengthCheckCard.jsx'
 import FilterChips from '../components/FilterChips.jsx'
 import SoloRoutineSheet from '../components/SoloRoutineSheet.jsx'
 import { useCatalogue } from '../components/RoutineFinder.jsx'
@@ -316,6 +319,21 @@ function Trainer({ pass }) {
   const [view, setView] = useState('lift')
   /** Solo: the routine being run and where in it (lib/solo-plan.ts), or null. */
   const [solo, setSolo] = useState(null)
+  /**
+   * The Strength check being run (owner, 2026-12-18; lib/strength-check.ts), or null: { id, routine,
+   * moves, level, ecc, notes, person }. Its routine runs in Solo like any other, never saved to the
+   * routines; `person` ({ id, name }, a roster client): their sets are kept for them on your account.
+   */
+  const [check, setCheck] = useState(null)
+  const checkRef = useRef(null)
+  checkRef.current = check
+  /** The check's slot for where a Solo run is (null: not the check's run). */
+  const checkStepOf = run => {
+    const c = checkRef.current
+    if (!c || !run || run.shelf || run.routineId !== CHECK_ROUTINE_ID) return null
+    const st = soloSteps(c.routine, () => true)[run.step]
+    return st ? c.routine.ex[st.slot] || null : null
+  }
   /** The search on each shelf of the class list: { [shelf]: text }. */
   const [classQuery, setClassQuery] = useState({})
   /** The Vitruvian only shelf's chips (focus and length), kept while the screen is open. */
@@ -356,7 +374,7 @@ function Trainer({ pass }) {
   const manual = fn => (...args) => { cancelAuto(); return fn?.(...args) }
   const machine = useVitruvianMachine({
     pass,
-    onFinished: r => onFinished(r),
+    onFinished: (r, extra) => onFinished(r, extra),
     // A set that was armed or starting and did not run: the rotation does not count it.
     onCancelled: () => { cancelAuto(); if (rotRef.current) setRot(x => setCancelled(x)) },
     // STOP (the button, space, Escape, voice) ends Auto's chain, whatever it was doing.
@@ -442,10 +460,14 @@ function Trainer({ pass }) {
     setLast(null)
     // The Up next intro still being said is cut (the set's own words come next).
     cutIntro()
-    const lifter = who ? { id: who.id, name: who.name } : { id: meId, name: user?.name || t('Me') }
+    // A Strength check step runs exactly as the protocol says: Echo, its reps, its level (lib/strength-check.ts).
+    const cstep = !r0 && !justLift && wayRef.current === 'solo' ? checkStepOf(soloRef.current) : null
+    const cnow = cstep ? checkRef.current : null
+    const lifter = who ? { id: who.id, name: who.name } : cnow?.person ? { id: `sc:${cnow.person.id}`, name: cnow.person.name } : { id: meId, name: user?.name || t('Me') }
     machine.start({
       lifter,
-      choice: { mode: val.mode, reps: val.reps, open: justLift && justLiftOpen, kgPerCable: val.kgPerCable, echoLevel: val.echoLevel, eccentricPct: val.eccentricPct },
+      choice: cstep ? { mode: 'echo', reps: cstep.vitruvian.reps, open: false, kgPerCable: val.kgPerCable, echoLevel: cstep.vitruvian.echoLevel, eccentricPct: cstep.vitruvian.eccentricPct }
+        : { mode: val.mode, reps: val.reps, open: justLift && justLiftOpen, kgPerCable: val.kgPerCable, echoLevel: val.echoLevel, eccentricPct: val.eccentricPct },
       unit,
       // A voice "start set" and Auto's grab: no 3-2-1 (the "Go" cue instead); every check still runs.
       countdown: opts?.voice !== true && opts?.auto !== true,
@@ -455,7 +477,7 @@ function Trainer({ pass }) {
       onArmed: () => {
         // Your own set (alone, or your turn in a rotation) runs inside the session workout, so the
         // phone's workout session (live heart rate) is already on while you lift.
-        const mine = !who || who.kind === 'me'
+        const mine = (!who || who.kind === 'me') && !cnow?.person
         // "Don't log this": no session workout is opened or joined for it either.
         const noLog = mine && noLogRef.current
         const sessionId = !mine || noLog ? null : ensureSession()
@@ -463,7 +485,10 @@ function Trainer({ pass }) {
         pendingRef.current = {
           sessionId,
           ...(noLog ? { noLog: true } : {}),
-          who: who ? { id: who.id, name: who.name, kind: who.kind, unit: who.unit } : { id: meId, name: lifter.name, kind: 'me', unit: myUnit },
+          who: who ? { id: who.id, name: who.name, kind: who.kind, unit: who.unit }
+            : cnow?.person ? { id: lifter.id, name: lifter.name, kind: 'guest', unit: myUnit } : { id: meId, name: lifter.name, kind: 'me', unit: myUnit },
+          // The Strength check's tag: which check, which move, warm-up or test, its level and setup.
+          ...(cstep ? { check: { id: cnow.id, i: cstep.sc.i, role: cstep.sc.role, lvl: cstep.vitruvian.echoLevel, ecc: cstep.vitruvian.eccentricPct, setup: cnow.notes?.[cstep.id] || '', personId: cnow.person?.id ?? null } } : {}),
           exId: justLift ? JUST_LIFT_ID : val.exId,
           routineId: justLift ? null : who ? who.choice.routineId ?? null : fromSlot?.routineId ?? null, workoutId: newId(),
           // The side this set is (a one-sided exercise): logged with it. `sided`: Left and Right are
@@ -560,7 +585,7 @@ function Trainer({ pass }) {
     if (p?.sessionId) {
       if (isJustLift(r.exId)) update(st => { st.customEx = withJustLift(st.customEx) })
       const at = Number.isFinite(r.endedAt) && r.endedAt > 0 ? Math.min(now, r.endedAt) : now
-      const joined = joinSession(p.sessionId, input, at, w => { markLoggedWorkout(w, settingsOfResult(r)); markEchoLoad(w, echoLoadOf(r, input.unit)); markSide(w, side) })
+      const joined = joinSession(p.sessionId, input, at, w => { markLoggedWorkout(w, settingsOfResult(r)); markEchoLoad(w, echoLoadOf(r, input.unit)); markSide(w, side); markCheck(w, p.sc) })
       if (joined === true) { ownLogRef.current = { workoutId: p.sessionId, at }; toast(t('Set logged')); return true }
       if (joined === false) { setProblem(t('Could not log this set.')); return false }
     }
@@ -574,6 +599,7 @@ function Trainer({ pass }) {
     markLoggedWorkout(built.workout, settingsOfResult(r))
     markEchoLoad(built.workout, echoLoadOf(r, input.unit))
     markSide(built.workout, side)
+    markCheck(built.workout, p?.sc)
     update(st => { appendLoggedWorkout(st, built, { now, allowDuplicate: true }) })
     ownLogRef.current = built.workout?.id ? { workoutId: built.workout.id, at: null } : null
     toast(t('Set logged'))
@@ -680,13 +706,23 @@ function Trainer({ pass }) {
     const who = p?.who || { id: meId, name: user?.name || t('Me'), kind: 'me', unit: myUnit }
     // "Don't log this" (owner, 2026-12-11): your own sets go nowhere, not even the session workout.
     if (who.kind === 'me' && p?.noLog) return false
+    // A Strength check set: its tag, and for a test set the numbers from what the machine read (the
+    // set's trace), on each row it is filed with (lib/strength-check.ts).
+    if (p?.check) p.sc = checkRowOf({ ...p.check, sd: p.side ?? null }, res.trace || null, p.side === 'L' || p.side === 'R')
+    if (p?.check?.personId) {
+      // A roster client's check: kept for them on your account (S.coachLog), like their other sets.
+      const cp = cleanRoster(useStore.getState().S.coachPeople).find(x => x.id === p.check.personId)
+      if (!cp) { say(t('Not saved for {0}.', who.name), 'bad'); return false }
+      const workout = markCheck(markSide(remoteWorkoutOf(res, { id: p.workoutId || newId(), exerciseId: res.exId, unit: who.unit, routineId: null }), p.side), p.sc)
+      return keepForMember(cp, workout, who.unit)
+    }
     if (who.kind === 'me') return logOwn(res, p)
     if (who.kind === 'guest') {
       // A guest who is a member on your roster (Coach mode: a client with no account): kept for them
       // on your account (lib/coach-log.js), never in your own workouts. Anyone else: not saved.
       const cp = rosterGuest(who)
       if (!cp) { say(t('Guest sets are not saved. Make an account to keep these.'), 'info'); return false }
-      const workout = markSide(remoteWorkoutOf(res, { id: p.workoutId || newId(), exerciseId: res.exId, unit: who.unit, routineId: p.routineId }), p.side)
+      const workout = markCheck(markSide(remoteWorkoutOf(res, { id: p.workoutId || newId(), exerciseId: res.exId, unit: who.unit, routineId: p.routineId }), p.side), p?.sc)
       return keepForMember(cp, workout, who.unit)
     }
     const workout = markSide(remoteWorkoutOf(res, { id: p.workoutId, exerciseId: res.exId, unit: who.unit, routineId: p.routineId }), p.side)
@@ -705,11 +741,14 @@ function Trainer({ pass }) {
   exRef.current = val.exId
   /** The shared heart readings of the studio joiner on the machine during the set running (or last run). */
   const hrAcc = useRef({ id: null, list: [] })
-  const onFinished = r => {
+  const onFinished = (r, extra) => {
     const p = pendingRef.current
     pendingRef.current = null
     const res = { ...r, exId: p?.exId ?? exRef.current, logged: false, pending: p }
+    // What the machine read during the set (components/VitruvianMachine.jsx), for a Strength check's numbers.
+    if (p?.check && Array.isArray(extra?.trace)) res.trace = extra.trace
     if (AUTO_LOG.has(r.reason) && r.working >= 1) res.logged = fileSet(res, p)
+    delete res.trace
     // Training together, a weight mode: the weight this person really lifted, for "Save … weights".
     if (res.logged && p?.who && rotRef.current && typeof r.kgPerCable === 'number' && r.kgPerCable > 0 && !isJustLift(res.exId)) {
       const wp = weightPlans.current.get(`${p.who.id}|${res.exId}`)
@@ -752,7 +791,7 @@ function Trainer({ pass }) {
       } catch { /* the session is an extra */ }
     }
     if (!rotRef.current && p?.sided) setOwnSide(ownSideAfter(p.side, r.working))
-    if (res.logged && !halfway && !rotRef.current && wayRef.current === 'solo' && (!p || p.who.kind === 'me')) soloAfterSet()
+    if (res.logged && !halfway && !rotRef.current && wayRef.current === 'solo' && (!p || p.who.kind === 'me' || !!p.check)) soloAfterSet()
     const sideOpts = { mode: sidesModeRef.current, oneSided: !!p?.sided }
     const rotAfter = rotRef.current ? sidedFinish(rotRef.current, { reps: r.working, kgPerCable: r.kgPerCable }, sideOpts) : null
     if (rotRef.current) setRot(x => sidedFinish(x, { reps: r.working, kgPerCable: r.kgPerCable }, sideOpts))
@@ -1027,6 +1066,7 @@ function Trainer({ pass }) {
   /** A class's one-sided move is already two slots (Side 1, Side 2): the side is the class's, not expanded again. */
   const partSide = classOn && String(selPart.exId) === String(val.exId) ? classSide(selPart) : null
   const slotAt = (routineId, i) => {
+    if (String(routineId) === CHECK_ROUTINE_ID && checkRef.current) return checkRef.current.routine.ex[i] ?? null
     const rt = (useStore.getState().S.routines || []).find(x => x && String(x.id) === String(routineId))
     return rt?.ex?.[i] ?? null
   }
@@ -1073,8 +1113,10 @@ function Trainer({ pass }) {
   const soloList = useMemo(() => {
     let today = []
     try { today = effectiveRoutines(useStore.getState().S, todayISO()).map(r => String(r.id)) } catch { today = [] }
-    return soloRoutines(routines, e => isMachineSlot(e) || cableIds.has(String(e.id)), today).map(r => ({ ...r, today: today.includes(r.id) }))
-  }, [routines, cableIds])
+    const list = soloRoutines(routines, e => isMachineSlot(e) || cableIds.has(String(e.id)), today).map(r => ({ ...r, today: today.includes(r.id) }))
+    // The Strength check running: its own routine first (never one of your routines, never saved).
+    return check ? [{ id: CHECK_ROUTINE_ID, name: check.routine.name, steps: soloSteps(check.routine, () => true), today: false }, ...list] : list
+  }, [routines, cableIds, check])
   const soloRt = solo ? soloList.find(r => r.id === solo.routineId) || null : null
   /** Loads a step of the routine being run onto the screen (the slot's machine settings, or its reps). */
   const applyStep = run => {
@@ -1120,6 +1162,49 @@ function Trainer({ pass }) {
   }
   const soloRef = useRef(solo)
   soloRef.current = solo
+
+  // ---------------------------------------------------------------------------------------------
+  // The Strength check (owner, 2026-12-18; lib/strength-check.ts, docs/dev/vitruvian.md "Strength
+  // check"): a setup sheet, then its routine in Solo, set by set, each filed as always with the
+  // check's tag; when its last set is in, the result.
+
+  /** The checks so far: yours (history and the session running), or a roster client's kept sets. */
+  const checksFor = person => {
+    const S = useStore.getState().S
+    return person ? checksOf(cleanCoachLog(S.coachLog)[person.id] || []) : checksOf(S.workouts, S.active ? [S.active] : [])
+  }
+  const startCheck = cfg => {
+    cancelAuto()
+    const routine = checkRoutine(cfg.moves, { level: cfg.level, ecc: cfg.ecc, name: t('Strength check') })
+    setWay('solo')
+    writeWay('solo')
+    setCheckLoad(true)
+    setCheck({ id: newCheckId(), routine, moves: cfg.moves, level: cfg.level, ecc: cfg.ecc, notes: cfg.notes || {}, person: cfg.person || null })
+  }
+  const openCheckSetup = (person = null) => {
+    useUI.getState().openSheet(close => <StrengthCheckSetup setup={nextSetup(checksFor(person))} person={person} close={close}
+      onStart={cfg => startCheck({ ...cfg, person })} />)
+  }
+  /** Loaded once its routine is in the Solo list (the render after startCheck). */
+  const [checkLoad, setCheckLoad] = useState(false)
+  useEffect(() => {
+    if (!checkLoad || !check) return
+    setCheckLoad(false)
+    const rt = soloList.find(r => r.id === CHECK_ROUTINE_ID)
+    if (rt) pickSolo(rt)
+  }, [checkLoad, check])
+  /** The last set of the check is in: the result, then the check is over. */
+  useEffect(() => {
+    if (!check || !solo || solo.routineId !== CHECK_ROUTINE_ID || solo.shelf) return
+    if (!runFinished(solo, soloSteps(check.routine, () => true))) return
+    const { id, person } = check
+    setCheck(null)
+    setSolo(null)
+    const list = checksFor(person)
+    useUI.getState().openSheet(() => <div data-sc-result={id}>
+      <StrengthCheckCard checks={list} unit={myUnit} pickId={id} name={person?.name || ''} nameOf={x => shortName(exerciseNameText(exOr(String(x))))} />
+    </div>)
+  }, [solo, check])
   /** Next circuit of the class: before the start it just loads; during a group session the same people go on. */
   const nextCircuit = () => {
     if (!selClass || classSel.part + 1 >= selClass.parts.length) return
@@ -1204,6 +1289,8 @@ function Trainer({ pass }) {
   useEffect(() => {
     const h = takeHandoff()
     if (!h) return
+    // A Strength check (Progress, Home, a client's page): its setup sheet, nothing loads before Start.
+    if (h.strengthCheck) { openCheckSetup(h.person || null); return }
     const rt = (routines || []).find(r => r && String(r.id) === h.routineId)
     if (!rt) return
     const cls = classes.find(c => c.id === String(rt.id)) || null
@@ -2502,6 +2589,19 @@ function Trainer({ pass }) {
         {soloList.filter(r => r.today).map(r => <div key={`solo-${r.id}`} data-solo-routine={r.id}><Row icon="calendar" title={r.name} subtitle={t('Today')} onClick={manual(() => pickSolo(r))} accessory="chevron" /></div>)}
         <div data-solo-pick><Row icon="list" title={t('Run a routine…')} onClick={openSoloSheet} accessory="chevron" /></div>
       </Section>)}
+      {/* The Strength check (lib/strength-check.ts): where you are in its protocol, or the way in. */}
+      {shownWay === 'solo' && !rot && soloRt?.id === CHECK_ROUTINE_ID && checkStepOf(solo) && (() => {
+        const st = checkStepOf(solo)
+        const lvl = t(LEVEL_NAMES[st.vitruvian.echoLevel] || st.vitruvian.echoLevel)
+        return <div className="vt-pad" data-check-step={st.sc.role}>
+          <b>{st.sc.role === 'w' ? t('Warm-up {0} of {1}', solo.done + 1, st.sets) : t('Test: {0} all-out reps', TEST_REPS)}</b>
+          <span className="sub"> · {st.sc.role === 'w' ? t('Easy, about half effort. Echo {0}.', lvl) : t('As hard and fast as you can on the way up. Echo {0}, the same every check.', lvl)}</span>
+          {check?.person && <div className="sub" data-check-for>{t('For {0}: kept for them on your account.', check.person.name)}</div>}
+        </div>
+      })()}
+      {shownWay === 'solo' && !rot && !solo && <Section>
+        <div data-sc-open><Row icon="gauge" title={t('Strength check')} subtitle={t('About 10 minutes: a baseline to measure from.')} onClick={manual(() => openCheckSetup())} accessory="chevron" /></div>
+      </Section>}
       {(!rot || cur) && !stationsShown && <Section title={cur ? t('Set for {0}', cur.name) : t('Set')}>
         {!together && shownWay !== 'quick' && <Row icon="dumbbell" iconTint="var(--acc)" title={t('Exercise')} value={exName} accessory="chevron" onClick={manual(pickExercise)} className="vt-ex-row" />}
         {/* Quick is Just Lift (owner, 2026-12-11): your own set with the weight, mode and reps below

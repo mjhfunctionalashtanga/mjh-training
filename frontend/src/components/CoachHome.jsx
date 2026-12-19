@@ -33,6 +33,8 @@ import { assignRoutine, getMembers, getMember, trainerRoles, logWorkoutFor, exNa
 import { searchPeople, matchesName } from '../lib/people-search.js'
 import { fromCoachLog, fromProjection, mergeSessions, plannedDays, liftsOf, reachesPast, pageUntil } from '../lib/progress.js'
 import Progress from './Progress.jsx'
+import { trainerHere, goStrengthCheck } from './StrengthCheckCard.jsx'
+import { checksOf } from '../lib/strength-check.ts'
 import { startOrPreview } from './StartSheets.jsx'
 import { Button, Row, Section, Segmented, TextField, SearchField } from './ui.jsx'
 import { RoutineFinder, useCatalogue, WHERE_LABEL, tagLine } from './RoutineFinder.jsx'
@@ -500,6 +502,9 @@ function PersonSheet({ id, close, vitruvian = false }) {
     {p.kind === 'member' && <Section>
       <Row icon="chartLine" iconTint="var(--acc)" title={t('Progress')} subtitle={progressLine(kept.length, !!linked)} accessory="chevron"
         onClick={() => openProgress(p, linked)} />
+      {/* The Strength check on the Vitruvian, for them: their sets kept for them on your account. */}
+      {vitruvian && <Row icon="gauge" iconTint="var(--acc)" title={t('Strength check')} subtitle={t('Their baseline on the Vitruvian, about 10 minutes.')} accessory="chevron"
+        onClick={() => goStrengthCheck({ id: p.id, name: p.name })} />}
     </Section>}
     <Section title={t('Where')}>
       {/* Chips that wrap, never a segmented control: long words in some languages got squeezed. */}
@@ -587,6 +592,8 @@ function ProgressSheet({ person, linked }) {
   const kept = useMemo(() => fromCoachLog(cleanCoachLog(S.coachLog)[person.id] || [], unit), [S.coachLog, person.id, unit])
   const theirs = useMemo(() => (shared.has('workouts') ? fromProjection(d.workouts?.list) : []), [d])
   const sessions = useMemo(() => mergeSessions(theirs, kept), [theirs, kept])
+  // Their Strength checks: run with you (kept on your account) and any in what they share.
+  const checks = useMemo(() => checksOf(shared.has('workouts') ? d?.workouts?.list : [], cleanCoachLog(S.coachLog)[person.id] || []), [d, S.coachLog, person.id])
   const planned = (shared.has('plans') && plannedDays(d.plans?.week)) || plannedDays(person.days)
   return <div data-progress-sheet={person.id}>
     <h3 style={{ marginBottom: 12 }}>{person.name}</h3>
@@ -595,7 +602,8 @@ function ProgressSheet({ person, linked }) {
       bodyweight={shared.has('bodyweight') ? (d.bodyweight?.entries || []) : null}
       nameOf={id => exName(id, [...(d?.customEx || []), ...(S.customEx || [])])}
       onRange={linked ? widen : undefined} loading={loading} partial={!!d?.workouts?.next}
-      coach={user?.name || ''} note={kept.length ? t('Sets lifted as a guest are kept on your account.') : ''} />
+      coach={user?.name || ''} note={kept.length ? t('Sets lifted as a guest are kept on your account.') : ''}
+      checks={checks} onStartCheck={trainerHere() ? () => goStrengthCheck({ id: person.id, name: person.name }) : null} />
   </div>
 }
 export const openProgress = (person, linked = null) => ui().openSheet(() => <ProgressSheet person={person} linked={linked} />)

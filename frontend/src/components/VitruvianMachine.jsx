@@ -56,6 +56,8 @@ const GATE_RECHECK_MS = 30_000
 /** The release (protocol.ts releaseFrame): STOP's frame when there is no session to send it. */
 const RELEASE = Uint8Array.of(0x0a, 0x00, 0x00, 0x00)
 const COUNTDOWN_FROM = 3
+/** The most samples a set's trace keeps (a 3-minute set polled every 100 ms is 1,800). */
+const TRACE_MAX = 4000
 export const fmtKg = v => (Math.round(v * 10) / 10).toString()
 const pct = f => (typeof f === 'number' ? Math.round(f * 100) : null)
 
@@ -361,6 +363,11 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
   const sessionRef = useRef(adopted.current?.session ?? null)
   /** This screen's listeners on the session, taken off when it goes (the session stays). */
   const sessionOffs = useRef([])
+  // The set's trace (owner, 2026-12-18, the Strength check, lib/strength-check.ts): every sample the
+  // link already polls while a set runs, with the rep counts at that moment, handed to onFinished as
+  // its second argument. It only listens: nothing here reaches the session or the link, and a
+  // failure in it never gets in the way of a set. At most TRACE_MAX samples (a 3-minute set at 100 ms).
+  const traceRef = useRef({ list: [], warmup: 0, working: 0 })
   const countdownRef = useRef(null)
   const cb = useRef({})
   cb.current = { onRoleChange, onFinished, onCancelled, onStop }
@@ -575,14 +582,28 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
     } finally { setBusy(false) }
   }
 
+  /** One sample of the set running into its trace: time seen, both cables' position and load, the counts. */
+  const traceSample = smp => {
+    if (!smp || sessionRef.current?.state !== 'running') return
+    const tr = traceRef.current
+    if (tr.list.length >= TRACE_MAX) return
+    tr.list.push({ t: Date.now(), a: smp.positionA, b: smp.positionB, la: smp.loadA, lb: smp.loadB, wu: tr.warmup, w: tr.working })
+  }
+
   /** This screen's listeners on a session (a new one, or one kept from an earlier screen). */
   function attach(s) {
     for (const off of sessionOffs.current.splice(0)) off()
     const offs = sessionOffs.current
-    offs.push(s.on('state', setState))
+    offs.push(s.on('state', st => {
+      // A new set: its trace starts empty.
+      if (st === 'starting') traceRef.current = { list: [], warmup: 0, working: 0 }
+      setState(st)
+    }))
     offs.push(s.on('alarm', a => setAlarm(a)))
     offs.push(s.on('reps', r => {
         try { coachRef.current?.reps(r) } catch { /* a cue never gets in the way of a set */ }
+        traceRef.current.warmup = Number(r?.warmup) || 0
+        traceRef.current.working = Number(r?.working) || 0
         setCount(r); repCue(r)
         // The form check is over: the bars' band is frozen (the machine's own range, when it fits).
         if (r.range) cableTracker.current.machineRange(r.range.top, r.range.bottom)
@@ -590,10 +611,16 @@ export function useVitruvianMachine({ pass, onRoleChange, onFinished, onCancelle
     }))
     offs.push(s.on('sample', smp => {
       if (smp) tellCables(cableTracker.current.sample(smp.positionA, smp.positionB))
+      try { traceSample(smp) } catch { /* the trace never gets in the way of a set */ }
       try { coachSample(smp) } catch { /* a cue never gets in the way of a set */ }
     }))
     offs.push(s.on('live', l => { setLive(l); setLoadedKg(l.kgPerCable) }))
-    offs.push(s.on('finished', r => { coachRef.current = null; coachSaidAt.current = null; flash(null); finishCue(r); cb.current.onFinished?.(r) }))
+    offs.push(s.on('finished', r => {
+      coachRef.current = null; coachSaidAt.current = null; flash(null); finishCue(r)
+      const trace = traceRef.current.list
+      traceRef.current = { list: [], warmup: 0, working: 0 }
+      cb.current.onFinished?.(r, { trace })
+    }))
   }
 
   /** Disconnect (a tap): the release, then the link really closed (the plugin cancels the

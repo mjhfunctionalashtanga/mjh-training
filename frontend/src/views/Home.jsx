@@ -39,6 +39,8 @@ import RecoveryHint from '../components/RecoveryHint.jsx'
 import { FastingLine } from '../components/SisterApps.jsx'
 import { ChallengesCard } from '../components/Challenges.jsx'
 import { useKeptVitruvian } from '../lib/vitruvian-kept.js'
+import { goStrengthCheck } from '../components/StrengthCheckCard.jsx'
+import { suggestBaseline, dismissBaseline } from '../lib/strength-check.ts'
 import { isOn } from '../lib/modules.js'
 import { Arranged, CustomizeLink } from '../components/PageLayout.jsx'
 import { CoachHome, ModeSwitch, useAppMode, openSessionPreview } from '../components/CoachHome.jsx'
@@ -59,6 +61,9 @@ export default function Home() {
   const user = useStore(s => s.user)
   // The machine kept connected between screens (lib/vitruvian-kept.js): "Connected" on the card, one tap back.
   const vitKept = useKeptVitruvian()
+  // Someone new (2 workouts or fewer, no Strength check yet): a gentle "Set your baseline", never in
+  // the way; Not now hides it on this device (lib/strength-check.ts suggestBaseline).
+  const [baselineGone, setBaselineGone] = useState(false)
   // The banner switched off and the sync stuck: a dot on the gear (Settings → Show connection status).
   const trouble = useConnectionTrouble()
   const [weekOffset, setWeekOffset] = useState(0)
@@ -318,6 +323,18 @@ export default function Home() {
         <CardHead icon="dumbbell" tint="var(--acc)" title={t('Vitruvian trainer')} open={{ onClick: () => nav('/vitruvian') }}
           sub={vitKept ? <span data-vitruvian-kept><span className="vt-kept-dot" aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--green, #30d158)', marginInlineEnd: 6 }} />{t('Connected')}{vitKept.device ? ` · ${vitKept.device}` : ''}</span> : undefined}
           action={<Icon name="chevronRight" className="chev" />} />
+      </div>
+    )}
+
+    {/* Set your baseline (owner, 2026-12-18): a first Strength check on the Vitruvian, for someone new. */}
+    {vitruvianHere() && !baselineGone && suggestBaseline(S) && (
+      <div className="card sc-suggest" data-sc-suggest>
+        <CardHead icon="gauge" tint="var(--acc)" title={t('Set your baseline: a 10-minute strength check')} />
+        <p>{t('A few easy warm-up sets, then 3 all-out reps per side on the Vitruvian. It gives you numbers to measure your progress from.')}</p>
+        <div className="sc-suggest-a">
+          <Button variant="primary" icon="dumbbell" onClick={() => goStrengthCheck()} data-sc-suggest-start>{t('Start the check')}</Button>
+          <Button onClick={() => { dismissBaseline(); setBaselineGone(true) }} data-sc-suggest-dismiss>{t('Not now')}</Button>
+        </div>
       </div>
     )}
 

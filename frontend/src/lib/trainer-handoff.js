@@ -7,7 +7,13 @@
 // machine and never starts a set.
 let pending = null
 
+// A Strength check (owner, 2026-12-18; lib/strength-check.ts): { strengthCheck: true, person?: { id,
+// name } } opens the check's setup on the trainer (a roster person: their sets are kept for them).
 export function handToTrainer(h) {
+  if (h && h.strengthCheck === true) {
+    pending = { strengthCheck: true, ...(h.person?.id && h.person?.name ? { person: { id: String(h.person.id), name: String(h.person.name) } } : {}), at: Date.now() }
+    return
+  }
   pending = h && h.routineId != null ? { routineId: String(h.routineId), ...(h.person?.name ? { person: { name: String(h.person.name), ...(h.person.uid ? { uid: String(h.person.uid) } : {}) }, ...(h.withMe ? { withMe: true } : {}) } : {}), at: Date.now() } : null
 }
 

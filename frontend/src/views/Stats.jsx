@@ -34,6 +34,8 @@ import { muscleTargetsSheet } from '../components/WeeklySets.jsx'
 import { TARGET_MUSCLES, targetOf, statusOf } from '../lib/muscle-targets.js'
 import { BarRow, StackBar, ChartLegend } from '../components/StatBars.jsx'
 import { StrengthLevelsCard } from '../components/StrengthLevel.jsx'
+import StrengthCheckCard, { trainerHere, goStrengthCheck } from '../components/StrengthCheckCard.jsx'
+import { checksOf } from '../lib/strength-check.ts'
 import BodyMap, { BodyMapLegend } from '../components/BodyMap.jsx'
 import { loadOfWeeklyPlan, loadOfWorkouts, muscleBalanceWindow, rankOf, MUSCLES, MUSCLE_NAME, musclesOf } from '../lib/muscles.js'
 import { fatigueOf, strengthOf, STRENGTH_FLOOR, LB_TO_KG } from '../lib/recovery.js'
@@ -627,6 +629,8 @@ export default function Stats() {
   const bw30 = S.bodyweight.filter(b => weighInAt(b) > now - 30 * 86400000)
   const bwDelta30 = bw30.length > 1 ? bw30[bw30.length - 1].w - bw30[0].w : null
   const workouts = S.workouts
+  // The Vitruvian Strength checks in your history (lib/strength-check.ts), oldest first.
+  const checks = useMemo(() => checksOf(S.workouts), [S.workouts])
   const monthW = workouts.filter(w => workoutDay(w)?.slice(0, 7) === todayISO().slice(0, 7)).length
   const lifetime = lifetimeVolume(S)
   const totals = useMemo(() => lifetimeTotals(S), [S.workouts]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1089,6 +1093,8 @@ export default function Stats() {
       { id: 'muscles', node: (workouts.length > 0 || Object.keys(loadOfWeeklyPlan(S)).length > 0) && <MusclesCard S={S} planFocus={planFocus} /> },
       // Beginner to Elite for the main lifts (lib/strength-level.js); hidden without a weigh-in.
       { id: 'strength', node: workouts.length > 0 && on('strength') && <StrengthLevelsCard S={S} /> },
+      { id: 'strengthCheck', node: (checks.length > 0 || trainerHere()) && <StrengthCheckCard checks={checks} unit={S.unit === 'lb' ? 'lb' : 'kg'}
+        nameOf={id => (EXIDX[id] ? exerciseNameText(EXIDX[id]) : nameOf(id))} onStart={trainerHere() ? () => goStrengthCheck() : null} /> },
       { id: 'time', node: !effortOn && timeCard && <ExerciseTimeCard S={S} /> },
       { id: 'links', node: !bodyOn && statsLinks },
     ]} />

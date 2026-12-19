@@ -18,6 +18,7 @@ import { useUI } from '../store/useUI.js'
 import { Segmented, Button } from './ui.jsx'
 import LineChart from './LineChart.jsx'
 import Icon from './Icon.jsx'
+import StrengthCheckCard from './StrengthCheckCard.jsx'
 import './Progress.css'
 
 const RANGE_SHORT = { '4w': '4W', '12w': '12W', '6m': '6M' }
@@ -154,7 +155,7 @@ export function ProgressSkeleton() {
  * oldest workouts are not all here; `note` a quiet line at the foot (where the sets come from).
  */
 export default function Progress({ name, sessions, unit = 'kg', planned = null, streak, bodyweight = null, nameOf, ws = 1,
-  noWorkouts = false, onRange, partial = false, loading = false, note = '', coach = '', today = todayISO() }) {
+  noWorkouts = false, onRange, partial = false, loading = false, note = '', coach = '', today = todayISO(), checks = null, onStartCheck = null }) {
   const [range, setRange] = useState('12w')
   const m = useMemo(() => progressModel({ sessions, range, today, ws, planned, streak, bodyweight }), [sessions, range, today, ws, planned, streak, bodyweight])
   const pick = k => { setRange(k); onRange?.(k) }
@@ -201,6 +202,9 @@ export default function Progress({ name, sessions, unit = 'kg', planned = null, 
         <Button icon="share" onClick={share} data-pg-share>{t('Share')}</Button>
       </div>
     </>}
+    {/* The Vitruvian Strength check (lib/strength-check.ts): `checks` from the same source, shown even
+        before anything else is logged, so a first check can be started from here. */}
+    {checks && !(loading && !sessions.length) && (checks.length > 0 || onStartCheck) && <StrengthCheckCard checks={checks} unit={unit} nameOf={nameOf} name={name} onStart={onStartCheck} />}
     {(partial || note) && <p className="pg-foot">{[partial ? t('Older workouts are not all loaded.') : '', note].filter(Boolean).join(' ')}</p>}
   </div></div>
 }

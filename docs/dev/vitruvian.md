@@ -1577,6 +1577,84 @@ those; the card shows their plan line and meaning), handle or cable positions (n
 catalogue), and catalogue steps that name a side ("right foot forward") even when the trainer
 starts on the left.
 
+## Strength check (owner, 2026-12-18)
+
+Also called the Strength assessment. A fixed-protocol Echo test that gives objective force readings,
+used in coaching and offered to new members as their baseline. `frontend/src/lib/strength-check.ts`
+(pure, imports nothing from `lib/vitruvian`; tests beside it), the trainer runs it, the card shows it.
+
+**The protocol, the same every time** (so two checks compare):
+
+- 1 to 3 moves. Default: a one-leg press (catalogue 2611 "lever horizontal one leg press": the
+  catalogue has no cable leg press, it is done on the machine and logged under that id), a single-arm
+  row (0189) and a single-arm chest press (11764). Two-sided options: seated row, deadlift, squat,
+  bench press, shoulder press (both cables, compared cable against cable).
+- Per move: **2 warm-up sets of 5 reps at Echo Hard** (the easiest level), each side for a one-sided
+  move, then **the test: 3 all-out reps per side at one fixed Echo level** (default Harder) and
+  eccentric % (100). The machine always does its 3 Form check (calibration) reps first, so a test set
+  is 3 calibration + 3 test reps; only the 3 test reps are read.
+- Setup notes per move (seat, strap, stance) are kept with the check. The next check starts from the
+  last one's moves, level and notes (`nextSetup`); a level changed from last time is said in the sheet.
+- Real counts: the default three one-sided moves are **18 machine sets** (2 warm-ups + 1 test, × 2
+  sides, × 3 moves), each with its 3 Form check reps. That is more like 15 to 20 minutes than 10 with
+  rests; one move is 6 sets.
+
+**How it runs.** No new machine control and nothing in `lib/vitruvian` changed. The setup sheet
+(`components/StrengthCheckSetup.jsx`, from Solo's "Strength check" row or a hand-off) makes a routine
+(`checkRoutine`, never saved to the routines) that runs in **Solo** like any other: a warm-up slot
+(2 sets) and a test slot (1 set) per move, one-sided slots marked `side: true` so Solo does Left then
+Right. `start()` sends a check step exactly as its slot says (Echo, its reps, its level) whatever the
+controls show. The line under the run bar says "Warm-up 1 of 2 · Easy, about half effort" or "Test: 3
+all-out reps · As hard and fast as you can on the way up". When the last set is in, the result card
+opens.
+
+**The trace.** `components/VitruvianMachine.jsx` now keeps every sample the link already polls while a
+set runs (`{ t: time seen, a/b: positions, la/lb: loads kg, wu/w: warm-up and working counts }`, at
+most 4,000) and hands it to `onFinished(r, { trace })`. It only listens (try/catch, like the cues);
+the session, STOP and the link are untouched. The trainer reads it only for a check set and drops it
+after filing.
+
+**The numbers** (per side, over the lifting part of each test rep: lowest cable position to highest):
+
+| Figure | How |
+|---|---|
+| Peak | highest force, kg: both cables added (two-sided) or the working cable (one-sided: the cable that travelled more), best of the 3 reps |
+| Mean | average force over the lifting part, averaged over the reps |
+| Curve | force at 0, 5, … 100 % of that rep's own travel (21 points, interpolated, readings that go back down the way are skipped), averaged over the reps |
+| Range | cable travel in the machine's position units (UNVERIFIED as mm: the doc above notes a ~2.7 m pull read 141.5), averaged |
+| Top speed | fastest travel per second over two-reading spans (~10 readings a second, so coarse) |
+| Left v right | (stronger − weaker) / stronger by peak; 10 % or more is flagged. Two-sided: cable A as left, cable B as right, as the cable bars draw them |
+| v last check | the latest earlier check with the same move, sides, level and eccentric %: % change in peak and mean; otherwise "set up differently", no percentage |
+
+The card says it plainly: force readings for that movement and setup, not a clinic measure of joint
+torque; range and speed are the machine's own position readings, for comparing checks.
+
+**Where it is kept.** On the set rows themselves, as `sc` (`{ id, i, role: 'w' | 't', lvl, ecc, sd?,
+setup?, m?, cab? }`), so it rides every path a set already takes: your session workout (finishedRow
+keeps it), sync (whole workouts), a roster client's `S.coachLog` (`withSet` keeps set fields), "Move
+their sets to their account" and a coach logging for a member (`api/trainers/ops.js` logSet keeps a
+cleaned `sc`, `api/trainers/strength-check.js`), and a member's projection to their coach
+(`projections.js` cleanSet keeps it). Warm-up rows are also `phase: 'warmup'`, so Progress's lifts and
+records leave them out. Only summaries are stored, never the samples. `checksOf()` reads the checks
+back from any of those lists.
+
+**Where it shows.** The Strength check card (`components/StrengthCheckCard.jsx`): the latest check
+(or any, by date chip), per move the figures per side with the change since last time, L/R, the curve
+(SVG, left in the accent, right in teal), the setup notes, and every check side by side. In your own
+Stats (Lifts, a card in Customize), a member's Progress tab, and a roster client's Progress sheet.
+Start points: the card's "Start a strength check" (where the trainer can be reached), a roster
+client's page in Coach mode ("Strength check": their sets kept for them on your account), Solo's
+"Strength check" row, and on Home for someone new (2 workouts or fewer, no check yet) "Set your
+baseline: a 10-minute strength check", with Not now (kept on the device). The hand-off
+(`lib/trainer-handoff.js` `{ strengthCheck: true, person? }`) only opens the setup sheet: it never
+connects or starts a set.
+
+**Needs the machine (UNVERIFIED):** that the trace's loads during an all-out Echo rep are the force
+(peak and mean look right against the machine's own readout); the position unit (range, speed); that
+cable A is the lifter's left for a two-sided move; that a one-leg press and the two single-arm moves
+put the load on one cable, and which; that Echo Harder lets an all-out rep reach a true peak (or
+whether Hardest or Epic reads better), and how repeatable the peak is between two checks a day apart.
+
 ## Sources and licences
 
 - `protocol.ts` and the stall rule in `safety.ts` are ported from

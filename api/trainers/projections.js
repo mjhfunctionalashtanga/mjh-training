@@ -10,6 +10,7 @@
  * references, photo hashes, notes and heart rate are stripped from workouts unless their own
  * category is on. */
 import { effectiveRoutineId } from '../queue.js';
+import { cleanCheckRow } from './strength-check.js';
 import { excusedOn } from '../nudge.js';
 import { streakWalk, weekStartOf } from '../coach/core/streak.js';
 
@@ -143,6 +144,9 @@ function cleanSet(s, { hr = false } = {}) {
   const o = {};
   for (const k of SET_KEYS) if (s[k] !== undefined && (typeof s[k] !== 'object' || s[k] === null)) o[k] = s[k];
   if (hr) for (const k of ['hr', 'restHr']) { const x = cleanHr(s[k]); if (x) o[k] = x; }
+  // A Strength check's figures (strength-check.js): numbers only, so their coach sees the check.
+  const sc = cleanCheckRow(s.sc);
+  if (sc) o.sc = sc;
   if (s.sides && typeof s.sides === 'object') {
     o.sides = {};
     for (const side of ['L', 'R']) { const x = s.sides[side]; if (x && typeof x === 'object') o.sides[side] = { w: x.w, r: x.r, done: !!x.done }; }

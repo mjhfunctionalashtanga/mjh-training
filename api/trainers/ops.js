@@ -19,6 +19,7 @@ import crypto from 'node:crypto';
 import { stampEntry } from '../sync-stamps.js';
 import { cleanOrigin } from '../origin.js';
 import { remapProgramme } from './programme-shape.js';
+import { cleanCheckRow } from './strength-check.js';
 
 export class OpError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -124,6 +125,9 @@ function logSet(s, where) {
     if (!isMap(s.hr) || !finite(avg, 25, 250) || !finite(max, 25, 250) || max < avg) throw bad(`${where}.hr is { avg, max }, 25 to 250 beats a minute`);
     out.hr = { avg, max };
   }
+  // A Strength check's figures on the row (strength-check.js), kept as cleaned; anything else dropped.
+  const sc = cleanCheckRow(s.sc);
+  if (sc) out.sc = sc;
   return { ...out, ...opt('vitruvian', machineSettings(s.vitruvian, where)) };
 }
 /**
