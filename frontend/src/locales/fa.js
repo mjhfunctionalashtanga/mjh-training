@@ -6799,4 +6799,12 @@ export default {
   "A round every {0} · rest for what’s left": "هر {0} یک دور · باقی‌مانده را استراحت کن",
   "Run it on the clock": "با زمان‌سنج اجرا کن",
   "rest {0} between sets": "{0} استراحت بین ست‌ها",
+  "Share to the InTrain Community": "اشتراک در جامعهٔ InTrain",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "یک پست با لینک کپی می‌کند و «Shared workouts» را باز می‌کند. خودتان آن را می‌چسبانید و منتشر می‌کنید.",
+  "Post copied. Paste it in Shared workouts.": "پست کپی شد. آن را در «Shared workouts» بچسبانید.",
+  "+{0} more": "+{0} مورد دیگر",
+  "Paste a routine link": "چسباندن لینک روتین",
+  "From a friend or the InTrain Community.": "از یک دوست یا از جامعهٔ InTrain.",
+  "That isn’t a routine link.": "این لینک روتین نیست.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "لینکی از یک دوست یا از پستی در جامعهٔ InTrain. روتین را پیش از افزودن می‌بینید.",
 }

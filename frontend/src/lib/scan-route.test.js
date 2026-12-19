@@ -7,6 +7,9 @@ describe('routing a scanned code', () => {
     expect(routeScannedText('https://opengym.ch/r#1.j.e30')).toEqual({ kind: 'routine-link', payload: '1.j.e30' })
     expect(routeScannedText('  opengym.ch/r#1.d.abc  ')).toEqual({ kind: 'routine-link', payload: '1.d.abc' })
     expect(routeScannedText('opengym://r#1.j.e30')).toEqual({ kind: 'routine-link', payload: '1.j.e30' })
+    expect(routeScannedText('https://intrain.cc/r#1.j.e30')).toEqual({ kind: 'routine-link', payload: '1.j.e30' })
+    expect(routeScannedText(' intrain.cc/r#1.d.abc ')).toEqual({ kind: 'routine-link', payload: '1.d.abc' })
+    expect(routeScannedText('mjhtraining://r#1.j.e30')).toEqual({ kind: 'routine-link', payload: '1.j.e30' })
   })
 
   it('sends a library page to the library', () => {

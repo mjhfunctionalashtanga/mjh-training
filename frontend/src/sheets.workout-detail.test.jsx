@@ -250,8 +250,8 @@ describe('workout detail: one options row instead of a column of buttons', () =>
     const groups = [...menu.querySelectorAll('.menu-group')].map(g => [...g.querySelectorAll('.menu-item .tt')].map(e => e.textContent))
     expect(groups).toEqual([
       ['Change date & time', 'Change duration', 'Save as routine'],
-      // MJH Training hides "Share with a friend" (opengym.ch links, brand.js HIDDEN.routineLinks).
-      ['Share as image', 'Copy as text', 'Save as PDF', 'Export as .fit file'],
+      // InTrain shows "Share with a friend" again: its links are intrain.cc/r (brand.js HIDDEN.routineLinks).
+      ['Share with a friend', 'Share as image', 'Copy as text', 'Save as PDF', 'Export as .fit file'],
       ['Delete workout'],
     ])
     expect(menu.querySelector('.menu-item.danger .tt').textContent).toBe('Delete workout')

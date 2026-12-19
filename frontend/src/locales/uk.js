@@ -6830,4 +6830,12 @@ export default {
   "A round every {0} · rest for what’s left": "Раунд кожні {0} · відпочивай решту",
   "Run it on the clock": "Запусти за таймером",
   "rest {0} between sets": "відпочинок {0} між підходами",
+  "Share to the InTrain Community": "Поділитися у спільноті InTrain",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "Копіює допис із посиланням і відкриває «Shared workouts». Ви вставляєте і публікуєте його.",
+  "Post copied. Paste it in Shared workouts.": "Допис скопійовано. Вставте його в «Shared workouts».",
+  "+{0} more": "+ще {0}",
+  "Paste a routine link": "Вставити посилання на програму",
+  "From a friend or the InTrain Community.": "Від друга або зі спільноти InTrain.",
+  "That isn’t a routine link.": "Це не посилання на програму.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "Посилання від друга або з допису у спільноті InTrain. Ви побачите програму, перш ніж додати її.",
 }

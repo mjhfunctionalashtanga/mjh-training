@@ -6799,4 +6799,12 @@ export default {
   "A round every {0} · rest for what’s left": "Một vòng mỗi {0} · nghỉ phần còn lại",
   "Run it on the clock": "Chạy theo đồng hồ",
   "rest {0} between sets": "nghỉ {0} giữa các hiệp",
+  "Share to the InTrain Community": "Chia sẻ lên Cộng đồng InTrain",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "Sao chép một bài đăng kèm liên kết và mở “Shared workouts”. Bạn tự dán và đăng.",
+  "Post copied. Paste it in Shared workouts.": "Đã sao chép bài đăng. Dán vào “Shared workouts”.",
+  "+{0} more": "+{0} bài nữa",
+  "Paste a routine link": "Dán liên kết bài tập",
+  "From a friend or the InTrain Community.": "Từ bạn bè hoặc Cộng đồng InTrain.",
+  "That isn’t a routine link.": "Đó không phải liên kết bài tập.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "Liên kết từ bạn bè hoặc từ một bài đăng trong Cộng đồng InTrain. Bạn xem bài tập trước khi thêm.",
 };

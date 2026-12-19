@@ -1,17 +1,17 @@
 // What a scanned QR code is to openGym (Plan > Scan a QR code, components/ScanCode.jsx). Pure:
 // the text in, which handler it goes to out.
-//   { kind: 'routine-link', payload }  a friend's routine, https://opengym.ch/r#... (lib/routine-link.js)
+//   { kind: 'routine-link', payload }  a friend's routine, https://intrain.cc/r#... (or opengym.ch/r) (lib/routine-link.js)
 //   { kind: 'library', link }          a library routine's page, or another library page (lib/library-link.js)
 //   { kind: 'tag', url }               an NFC sticker link, opengym.ch/nfc?... (lib/nfc-tags.js)
 //   { kind: 'class', slug }            a class card of THIS server, <app>#/class/<slug> (lib/class-link.ts)
 //   { kind: 'unknown', text }          anything else, shown back as it was read
-import { routinePayloadFromUrl } from './routine-link.js'
+import { routinePayloadFromUrl, withScheme } from './routine-link.js'
 import { libraryLinkFromUrl } from './library-link.js'
 import { parseTagUrl } from './nfc-tags.js'
 import { classSlugFromUrl } from './class-link.ts'
 
-// A QR is often printed without the scheme ("opengym.ch/r#..."): read those as https.
-const withScheme = s => (/^(www\.)?opengym\.ch\//i.test(s) ? 'https://' + s : s)
+// A QR is often printed without the scheme ("intrain.cc/r#...", "opengym.ch/r#..."): read as https
+// (lib/routine-link.js withScheme).
 
 export function routeScannedText(raw, { indexAddress = null, loc } = {}) {
   const text = typeof raw === 'string' ? raw.trim() : ''

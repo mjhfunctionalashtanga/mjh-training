@@ -6836,4 +6836,12 @@ export default {
   "A round every {0} · rest for what’s left": "Egy kör {0} időközönként · pihenj a hátralévő ideig",
   "Run it on the clock": "Futtasd órára",
   "rest {0} between sets": "{0} pihenő a sorozatok között",
+  "Share to the InTrain Community": "Megosztás az InTrain közösségben",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "Kimásol egy bejegyzést a linkkel, és megnyitja a(z) „Shared workouts” részt. Te illeszted be és teszed közzé.",
+  "Post copied. Paste it in Shared workouts.": "Bejegyzés kimásolva. Illeszd be ide: „Shared workouts”.",
+  "+{0} more": "+{0} további",
+  "Paste a routine link": "Rutinlink beillesztése",
+  "From a friend or the InTrain Community.": "Egy baráttól vagy az InTrain közösségből.",
+  "That isn’t a routine link.": "Ez nem rutinlink.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "Link egy baráttól vagy egy bejegyzésből az InTrain közösségben. Látod a rutint, mielőtt hozzáadod.",
 }

@@ -6826,4 +6826,12 @@ export default {
   "A round every {0} · rest for what’s left": "每 {0} 一輪 · 剩下的時間休息",
   "Run it on the clock": "用計時器進行",
   "rest {0} between sets": "組間休息 {0}",
+  "Share to the InTrain Community": "分享到 InTrain 社群",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "複製一則附連結的貼文並開啟「Shared workouts」。由你貼上並發布。",
+  "Post copied. Paste it in Shared workouts.": "貼文已複製。貼到「Shared workouts」。",
+  "+{0} more": "+另外 {0} 個",
+  "Paste a routine link": "貼上訓練計畫連結",
+  "From a friend or the InTrain Community.": "來自朋友或 InTrain 社群。",
+  "That isn’t a routine link.": "這不是訓練計畫連結。",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "來自朋友或 InTrain 社群貼文的連結。加入前你會先看到這個訓練計畫。",
 }

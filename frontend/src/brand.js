@@ -8,6 +8,10 @@ export const APP_NAME = 'InTrain'
 export const WORDMARK = ['In', 'Train']
 // The app's website, printed on shared cards and printouts (not a server the app talks to).
 export const WEBSITE = 'intrain.cc'
+// The InTrain Community, and its space where people post routines ("Share to the InTrain
+// Community" in components/RoutineShare.jsx copies a post and opens this page).
+export const COMMUNITY_URL = 'https://intrain.cc/community'
+export const SHARED_WORKOUTS_URL = 'https://intrain.cc/community/space/shared-workouts/home'
 export const UPSTREAM_NAME = 'openGym'
 export const UPSTREAM_AUTHOR = 'Duarte Santos'
 // This app's own source (AGPL v3 asks that users of a modified version can get its source).
@@ -35,7 +39,9 @@ export const SUPPORT_URL = 'https://training.mjh.yoga/support/'
 // Training"): they lead back to openGym rather than to this app.
 // - appIcons: the alternate home-screen icons are openGym's mark in other colours.
 // - nfc: a sticker holds an opengym.ch link, so a tap opens openGym, not this app.
-// - routineLinks: "Share with a friend" links go through opengym.ch/r the same way.
+// - routineLinks: was hidden while "Share with a friend" links went through opengym.ch/r. Shown
+//   again (2026-12-19): links are https://intrain.cc/r#<routine> now (lib/routine-link.js, the page
+//   is website-intrain/r/index.html), and the same rule shows "Share to the InTrain Community".
 // - garmin: the Garmin link talks to openGym's own Connect IQ watch app.
 // - whatsNew: the "New in 1.4.6" card at start lists openGym's release notes, not this app's.
-export const HIDDEN = { appIcons: true, nfc: true, routineLinks: true, garmin: true, whatsNew: true }
+export const HIDDEN = { appIcons: true, nfc: true, routineLinks: false, garmin: true, whatsNew: true }

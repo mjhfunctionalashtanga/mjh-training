@@ -6833,4 +6833,12 @@ export default {
   "A round every {0} · rest for what’s left": "हर {0} एक राउंड · बचा समय आराम करें",
   "Run it on the clock": "टाइमर पर चलाएँ",
   "rest {0} between sets": "सेटों के बीच {0} आराम",
+  "Share to the InTrain Community": "InTrain समुदाय में शेयर करें",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "लिंक के साथ एक पोस्ट कॉपी करता है और “Shared workouts” खोलता है। आप उसे पेस्ट करके पोस्ट करते हैं।",
+  "Post copied. Paste it in Shared workouts.": "पोस्ट कॉपी हो गई। इसे “Shared workouts” में पेस्ट करें।",
+  "+{0} more": "+{0} और",
+  "Paste a routine link": "रूटीन लिंक पेस्ट करें",
+  "From a friend or the InTrain Community.": "किसी दोस्त से या InTrain समुदाय से।",
+  "That isn’t a routine link.": "यह रूटीन लिंक नहीं है।",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "किसी दोस्त का या InTrain समुदाय की किसी पोस्ट का लिंक। जोड़ने से पहले आप रूटीन देख लेंगे।",
 }

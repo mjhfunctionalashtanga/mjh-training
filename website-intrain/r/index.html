@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>A routine for you · InTrain</title>
+<meta name="description" content="Someone shared an InTrain routine with you. Open it in InTrain to add it to your own routines.">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F08A1C">
+<!-- Where a "Share with a friend" or "Share to the InTrain Community" link lands:
+     https://intrain.cc/r#<routine> (frontend/src/lib/routine-link.js). The routine rides in the
+     part after the #, which a browser never sends to a server, so this page only reads it right
+     here: it shows the routine and hands it on to the app as mjhtraining://r#<routine> or to the
+     web app as https://training.mjh.yoga/#/r/<routine>. Nothing here stores or sends it anywhere.
+     Plain HTML, CSS and one inline script, no outside files but the icon. -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --acc: #F08A1C; --acc-ink: #1f2933;
+    --bg: #faf8f5; --surface: #ffffff; --fg: #1f2933; --fg-2: #4b5563; --fg-3: #6b7280;
+    --hair: #e5e1da; --hair-soft: #efebe5; --acc-text: #a85600;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111315; --surface: #1b1e21; --fg: #f3f4f6; --fg-2: #c2c7ce; --fg-3: #9aa1a9;
+      --hair: #2c3136; --hair-soft: #24282c; --acc-text: #F08A1C;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: max(7vh, 28px) 18px 48px; }
+  .head { text-align: center; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; letter-spacing: -.01em; color: var(--fg); text-decoration: none; }
+  .brand img { width: 44px; height: 44px; border-radius: 22%; }
+  .brand b { color: var(--acc); font-weight: 800; }
+  .kicker { margin: 22px 0 4px; color: var(--fg-2); font-size: 15px; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 6px; overflow-wrap: anywhere; }
+  .sub { color: var(--fg-3); font-size: 14px; margin-bottom: 22px; }
+  .list { list-style: none; padding: 0; margin: 0 0 24px; border: 1px solid var(--hair); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .list li { padding: 11px 16px; border-top: 1px solid var(--hair-soft); }
+  .list li:first-child { border-top: 0; }
+  .list .n { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  .list .n::first-letter { text-transform: uppercase; }
+  .list .s { display: block; color: var(--fg-2); font-size: 14px; margin-top: 1px; }
+  .list .ss { display: block; color: var(--acc-text); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 2px; }
+  .list li.sg { border-left: 3px solid var(--acc); }
+  .list li.more { color: var(--fg-3); font-size: 14px; }
+  .actions { display: grid; gap: 10px; }
+  .btn { display: block; text-align: center; text-decoration: none; font-weight: 650; font-size: 16px; padding: 13px 16px; border-radius: 12px; border: 1px solid transparent; }
+  .btn.primary { background: var(--acc); color: var(--acc-ink); }
+  .btn.ghost { background: var(--surface); color: var(--fg); border-color: var(--hair); }
+  .btn.plain { color: var(--acc-text); padding: 8px; }
+  .err { text-align: center; color: var(--fg-2); margin: 10px 0 24px; }
+  small { display: block; margin-top: 26px; color: var(--fg-3); text-align: center; font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <a class="brand" href="https://intrain.cc/"><img src="/favicon.svg" alt="" width="44" height="44" onerror="this.hidden=true"><span>In<b>Train</b></span></a>
+    <p class="kicker" id="kicker">A routine for you</p>
+    <h1 id="name">Loading the routine…</h1>
+    <div class="sub" id="sub"></div>
+  </div>
+  <p class="err" id="err" hidden></p>
+  <ol class="list" id="list" hidden></ol>
+  <div class="actions">
+    <a class="btn primary" id="open" href="mjhtraining://r">Open in the InTrain app</a>
+    <a class="btn ghost" id="web" href="https://training.mjh.yoga/">Open in your browser</a>
+    <a class="btn plain" id="get" href="https://intrain.cc/">Get InTrain</a>
+  </div>
+  <small>InTrain is a free, open-source training app. The routine rides in the link itself, so this page never sent it anywhere.</small>
+</main>
+<script>
+/* decoder:start (kept in step with frontend/src/lib/routine-link.js decodePayload; the parity test
+   is frontend/src/lib/landing-decoder.test.js) */
+function decodeRoutinePayload(payload) {
+  var m = /^(\d{1,4})\.([a-z])\.([A-Za-z0-9_-]+)$/.exec(String(payload || ''))
+  if (!m || payload.length > 16000) return Promise.reject('bad')
+  if (Number(m[1]) > 1 || (m[2] !== 'd' && m[2] !== 'j')) return Promise.reject('new')
+  if (Number(m[1]) < 1) return Promise.reject('bad')
+  var bin, s = m[3]
+  try { bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)) } catch (e) { return Promise.reject('bad') }
+  var bytes = new Uint8Array(bin.length)
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  var inflate = function (b) {
+    if (typeof DecompressionStream !== 'function') return Promise.reject('old')
+    var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter()
+    w.write(b).catch(function () {}); w.close().catch(function () {})
+    var r = ds.readable.getReader(), parts = [], size = 0
+    var pump = function () {
+      return r.read().then(function (x) {
+        if (x.done) {
+          var out = new Uint8Array(size), at = 0
+          parts.forEach(function (p) { out.set(p, at); at += p.length })
+          return out
+        }
+        size += x.value.length
+        if (size > 262144) { r.cancel(); throw 'bad' }
+        parts.push(x.value)
+        return pump()
+      })
+    }
+    return pump()
+  }
+  return (m[2] === 'd' ? inflate(bytes) : Promise.resolve(bytes)).then(function (b) {
+    var data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b))
+    if (!data || typeof data !== 'object' || !data.opengym_plan || !Array.isArray(data.routines)) throw 'bad'
+    return data
+  }).catch(function (why) { throw why === 'old' ? 'old' : 'bad' })
+}
+/* decoder:end */
+
+(function () {
+  var $ = function (id) { return document.getElementById(id) }
+  var payload = location.hash.replace(/^#/, '')
+  var ok = /^\d{1,4}\.[a-z]\.[A-Za-z0-9_-]+$/.test(payload) && payload.length <= 16000
+
+  function fail(msg) {
+    $('name').textContent = 'Hmm, this link is off'
+    $('kicker').textContent = 'A routine link'
+    $('err').textContent = msg
+    $('err').hidden = false
+    $('open').hidden = true
+    $('web').hidden = true
+    $('get').className = 'btn primary'
+  }
+  if (!ok) { fail('It looks cut off. Ask for it again, or copy the whole link.'); return }
+
+  $('open').href = 'mjhtraining://r#' + payload
+  $('web').href = 'https://training.mjh.yoga/#/r/' + payload
+
+  var clock = function (s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
+  function line(e, unit) {
+    var sets = e.sets || 1, side = e.side ? ' / side' : '', w = e.weight > 0 ? ' · ' + e.weight + ' ' + unit : ''
+    if (e.mode === 'cardio') return (sets > 1 ? sets + ' × ' : '') + (e.min || 20) + ' min'
+    if (e.mode === 'time') return sets + ' × ' + clock(e.sec || 30) + side + w
+    if (Array.isArray(e.pyramid) && e.pyramid.length) return e.pyramid.map(function (r) { return r === 0 ? 'Max' : r }).join(' · ') + ' reps' + side + w
+    var reps = e.repsMin && e.reps && e.repsMin < e.reps ? e.repsMin + '–' + e.reps : (e.reps || 10)
+    return sets + ' × ' + reps + side + w
+  }
+  function show(data) {
+    var r = data.routines[0]
+    if (!r || !Array.isArray(r.ex) || !r.ex.length) throw 'bad'
+    var names = data.names || {}, custom = {}
+    ;(Array.isArray(data.customEx) ? data.customEx : []).forEach(function (c) { if (c && c.id) custom[c.id] = c.n })
+    var from = typeof data.from === 'string' ? data.from.slice(0, 40) : ''
+    var title = String(r.name || 'A routine').slice(0, 80)
+    document.title = title + ' · InTrain'
+    $('name').textContent = title
+    $('kicker').textContent = from ? from + ' shared a routine with you' : 'A routine shared with you'
+    $('sub').textContent = r.ex.length + (r.ex.length === 1 ? ' exercise' : ' exercises') + ' · Open it in InTrain to add it'
+    var list = $('list'), unit = data.unit === 'lb' ? 'lb' : 'kg', MAX = 40
+    r.ex.slice(0, MAX).forEach(function (e, i) {
+      var li = document.createElement('li')
+      var prev = r.ex[i - 1], next = r.ex[i + 1]
+      if (e.sg && ((prev && prev.sg === e.sg) || (next && next.sg === e.sg))) {
+        li.className = 'sg'
+        if (!(prev && prev.sg === e.sg)) {
+          var ss = document.createElement('span'); ss.className = 'ss'
+          ss.textContent = typeof e.sgName === 'string' && e.sgName ? e.sgName.slice(0, 40) : 'Superset'
+          li.appendChild(ss)
+        }
+      }
+      var n = document.createElement('span'); n.className = 'n'
+      n.textContent = String(custom[e.id] || names[e.id] || 'Exercise').slice(0, 100)
+      var s = document.createElement('span'); s.className = 's'
+      s.textContent = line(e, unit) + (e.restSec > 0 ? ' · rest ' + clock(e.restSec) : '')
+      li.appendChild(n); li.appendChild(s)
+      list.appendChild(li)
+    })
+    if (r.ex.length > MAX) {
+      var more = document.createElement('li'); more.className = 'more'
+      more.textContent = '+' + (r.ex.length - MAX) + ' more'
+      list.appendChild(more)
+    }
+    list.hidden = false
+  }
+  decodeRoutinePayload(payload).then(show).catch(function (why) {
+    if (why === 'new') { fail('This link is from a newer InTrain than this page knows. The app will still open it.'); $('open').hidden = false; $('get').className = 'btn plain' }
+    else if (why === 'old') { $('name').textContent = 'A routine for you'; $('err').textContent = 'This browser can’t show it, but InTrain can. Tap Open in the InTrain app.'; $('err').hidden = false }
+    else fail('It looks cut off. Ask for it again, or copy the whole link.')
+  })
+})()
+</script>
+</body>
+</html>

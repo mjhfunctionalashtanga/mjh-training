@@ -6837,4 +6837,12 @@ export default {
   "A round every {0} · rest for what’s left": "Раунд каждые {0} · отдыхай остаток",
   "Run it on the clock": "Запусти по таймеру",
   "rest {0} between sets": "отдых {0} между подходами",
+  "Share to the InTrain Community": "Поделиться в сообществе InTrain",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "Копирует пост со ссылкой и открывает «Shared workouts». Вы вставляете и публикуете его.",
+  "Post copied. Paste it in Shared workouts.": "Пост скопирован. Вставьте его в «Shared workouts».",
+  "+{0} more": "+ещё {0}",
+  "Paste a routine link": "Вставить ссылку на программу",
+  "From a friend or the InTrain Community.": "От друга или из сообщества InTrain.",
+  "That isn’t a routine link.": "Это не ссылка на программу.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "Ссылка от друга или из поста в сообществе InTrain. Вы увидите программу до того, как добавите её.",
 }

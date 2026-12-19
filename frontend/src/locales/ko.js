@@ -6833,4 +6833,12 @@ export default {
   "A round every {0} · rest for what’s left": "{0}마다 한 라운드 · 남은 시간 휴식",
   "Run it on the clock": "타이머로 진행",
   "rest {0} between sets": "세트 사이 {0} 휴식",
+  "Share to the InTrain Community": "InTrain 커뮤니티에 공유",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "링크가 담긴 글을 복사하고 “Shared workouts”을 열어요. 붙여 넣고 올리는 건 직접 해요.",
+  "Post copied. Paste it in Shared workouts.": "글을 복사했어요. “Shared workouts”에 붙여 넣으세요.",
+  "+{0} more": "+{0}개 더",
+  "Paste a routine link": "루틴 링크 붙여 넣기",
+  "From a friend or the InTrain Community.": "친구에게 받았거나 InTrain 커뮤니티에서 찾은 링크.",
+  "That isn’t a routine link.": "루틴 링크가 아니에요.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "친구가 보낸 링크나 InTrain 커뮤니티 글의 링크. 추가하기 전에 루틴을 볼 수 있어요.",
 }

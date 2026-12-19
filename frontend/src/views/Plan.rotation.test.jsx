@@ -355,12 +355,12 @@ describe('Plan — Schedule extras', () => {
     expect(host.querySelector('[data-calendar="plan"]')).toBeTruthy()
   })
 
-  it('one Plan menu holds share, print, import, the QR scanner, the starter plans and the programmes', () => {
+  it('one Plan menu holds share, print, import, a pasted routine link, the QR scanner, the starter plans and the programmes', () => {
     localStorage.setItem('gym_plan_view', 'plan')
     mount()
     click(byLabel('Plan options'))
     const items = menuSheet.mock.calls.at(-1)[0].items.filter(Boolean)
-    expect(items.map(i => i.label)).toEqual(['Export plan file', 'Print / Save as PDF', 'Import a plan file', 'Scan a QR code', 'Load starter plan', 'Routine from a past workout', 'Programmes'])
+    expect(items.map(i => i.label)).toEqual(['Export plan file', 'Print / Save as PDF', 'Import a plan file', 'Paste a routine link', 'Scan a QR code', 'Load starter plan', 'Routine from a past workout', 'Programmes'])
     // #1010: off until there is a workout to start from.
     expect(items.find(i => i.label === 'Routine from a past workout').disabled).toBe(!(mocks.S.workouts || []).length)
   })

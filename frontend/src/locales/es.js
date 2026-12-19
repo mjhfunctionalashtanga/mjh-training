@@ -6833,4 +6833,12 @@ export default {
   "A round every {0} · rest for what’s left": "Una ronda cada {0} · descansa lo que quede",
   "Run it on the clock": "Hazlo con el reloj",
   "rest {0} between sets": "{0} de descanso entre series",
+  "Share to the InTrain Community": "Compartir en la comunidad InTrain",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "Copia una publicación con el enlace y abre «Shared workouts». Tú la pegas y la publicas.",
+  "Post copied. Paste it in Shared workouts.": "Publicación copiada. Pégala en «Shared workouts».",
+  "+{0} more": "+{0} más",
+  "Paste a routine link": "Pegar un enlace de rutina",
+  "From a friend or the InTrain Community.": "De un amigo o de la comunidad InTrain.",
+  "That isn’t a routine link.": "Eso no es un enlace de rutina.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "Un enlace de un amigo o de una publicación en la comunidad InTrain. Ves la rutina antes de añadirla.",
 }

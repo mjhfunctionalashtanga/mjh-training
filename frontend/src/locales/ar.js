@@ -6888,4 +6888,12 @@ export default {
   "A round every {0} · rest for what’s left": "جولة كل {0} · استرح ما تبقى",
   "Run it on the clock": "شغّلها على المؤقت",
   "rest {0} between sets": "راحة {0} بين المجموعات",
+  "Share to the InTrain Community": "شارك في مجتمع InTrain",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "ينسخ منشورًا فيه الرابط ويفتح „Shared workouts“. أنت تلصقه وتنشره.",
+  "Post copied. Paste it in Shared workouts.": "نُسخ المنشور. الصقه في „Shared workouts“.",
+  "+{0} more": "+{0} أخرى",
+  "Paste a routine link": "الصق رابط روتين",
+  "From a friend or the InTrain Community.": "من صديق أو من مجتمع InTrain.",
+  "That isn’t a routine link.": "هذا ليس رابط روتين.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "رابط من صديق أو من منشور في مجتمع InTrain. سترى الروتين قبل أن تضيفه.",
 }

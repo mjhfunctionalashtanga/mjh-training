@@ -30,7 +30,7 @@ vi.mock('../store/useUI.js', () => {
 })
 vi.mock('../lib/nav.js', () => ({ nav: to => m.navs.push(to) }))
 
-import { shareRoutineSheet, openRoutinePayload, incomingLink, _resetRoutineLinksForTests } from './RoutineShare.jsx'
+import { shareRoutineSheet, openRoutinePayload, incomingLink, pasteRoutineLinkSheet, routinePost, _resetRoutineLinksForTests } from './RoutineShare.jsx'
 import { routinePayloadFromUrl, decodePayload, encodePayload, routineLinkBundle } from '../lib/routine-link.js'
 import { EXIDX } from '../lib/exercises.js'
 
@@ -69,8 +69,9 @@ describe('Share with a friend', () => {
     await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(1), { timeout: 5000 })
     const { url, text } = share.mock.calls[0][0]
     expect(text).toBe('Here’s my Push Day on InTrain 💪')
-    // The web app on a server links to that server's own hash route (#1337), not opengym.ch/r.
-    expect(url.startsWith(location.origin + '/#/r/1.'), url).toBe(true)
+    // InTrain: every link is intrain.cc/r, also from a web app on a server (its page opens the
+    // app or https://training.mjh.yoga/#/r/...).
+    expect(url.startsWith('https://intrain.cc/r#1.'), url).toBe(true)
     const data = await decodePayload(routinePayloadFromUrl(url))
     expect(data.routines[0].ex[0].weight).toBeUndefined()
     expect(data.from).toBeUndefined()
@@ -106,6 +107,85 @@ describe('Share with a friend', () => {
     expect(share).not.toHaveBeenCalled()
     expect(m.toasts.at(-1)).toMatch(/plan file/)
     clicks.mockRestore()
+  })
+})
+
+describe('Share to the InTrain Community', () => {
+  it('copies a ready post and opens Shared workouts', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const share = vi.fn()
+    navigator.share = share
+    shareRoutineSheet(push)
+    await openSheet()
+    const btn = button('Share to the InTrain Community')
+    expect(btn).toBeTruthy()
+    expect(button('Share link')).toBeTruthy()
+    await vi.waitFor(() => expect(button('Share to the InTrain Community').disabled).toBe(false), { timeout: 5000 })
+    await click(button('Share to the InTrain Community'))
+    await vi.waitFor(() => expect(m.toasts.at(-1)).toBe('Post copied. Paste it in Shared workouts.'), { timeout: 5000 })
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(open.mock.calls[0][0]).toBe('https://intrain.cc/community/space/shared-workouts/home')
+    expect(share).not.toHaveBeenCalled()
+    const post = writeText.mock.calls[0][0]
+    expect(post.startsWith('Push Day\n')).toBe(true)
+    expect(post).toContain('• Barbell Bench Press')
+    const link = post.split('\n').at(-1)
+    expect(link.startsWith('https://intrain.cc/r#1.')).toBe(true)
+    const data = await decodePayload(routinePayloadFromUrl(link))
+    expect(data.routines[0].ex[0].weight).toBeUndefined()
+    open.mockRestore()
+    delete navigator.clipboard
+  })
+
+  it('the post has the line on how the routine runs', () => {
+    const ss = { id: 'r3', name: 'Arms', ex: [{ id: BENCH, sets: 3, reps: 8, sg: 'a' }, { id: '0463', sets: 3, reps: 12, sg: 'a' }] }
+    const text = routinePost(m.S, ss, 'https://intrain.cc/r#1.j.e30')
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('Arms')
+    expect(lines[1]).toMatch(/^Supersets · \d+ min/)
+    expect(lines.at(-1)).toBe('https://intrain.cc/r#1.j.e30')
+  })
+})
+
+describe('Plan > Paste a routine link', () => {
+  it('opens the preview for a pasted intrain.cc link, and Add adds it', async () => {
+    const payload = await encodePayload(routineLinkBundle(m.S, push, { from: 'Robin' }))
+    pasteRoutineLinkSheet()
+    await openSheet()
+    const input = host.querySelector('input')
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    await act(async () => { set.call(input, 'Look at this: intrain.cc/r#' + payload); input.dispatchEvent(new Event('input', { bubbles: true })) })
+    await click(button('Open'))
+    await vi.waitFor(() => expect(m.sheets).toHaveLength(2), { timeout: 5000 })
+    await openSheet()
+    expect(host.textContent).toContain('From Robin')
+    await click(button('Add to my routines'))
+    expect(m.S.routines.at(-1).name).toBe('Push Day (from Robin)')
+  })
+
+  it('reads the older forms too, and says so when it is not a link', async () => {
+    const payload = await encodePayload(routineLinkBundle(m.S, push))
+    for (const text of ['https://opengym.ch/r#' + payload, 'mjhtraining://r#' + payload, 'https://training.mjh.yoga/#/r/' + payload]) {
+      m.sheets = []; _resetRoutineLinksForTests()
+      pasteRoutineLinkSheet()
+      await openSheet()
+      const input = host.querySelector('input')
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      await act(async () => { set.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })) })
+      await click(button('Open'))
+      await vi.waitFor(() => expect(m.sheets, text).toHaveLength(2), { timeout: 5000 })
+    }
+    m.sheets = []
+    pasteRoutineLinkSheet()
+    await openSheet()
+    const input = host.querySelector('input')
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    await act(async () => { set.call(input, 'https://example.com/hello'); input.dispatchEvent(new Event('input', { bubbles: true })) })
+    await click(button('Open'))
+    expect(m.toasts.at(-1)).toBe('That isn’t a routine link.')
+    expect(m.sheets).toHaveLength(1)
   })
 })
 
@@ -147,6 +227,8 @@ describe('an incoming routine link', () => {
 describe('links that open the app', () => {
   it('tells a friend’s routine from a whole library routine', () => {
     expect(incomingLink('https://opengym.ch/r#1.j.e30')).toEqual({ payload: '1.j.e30' })
+    expect(incomingLink('https://intrain.cc/r#1.j.e30')).toEqual({ payload: '1.j.e30' })
+    expect(incomingLink('mjhtraining://r#1.j.e30')).toEqual({ payload: '1.j.e30' })
     expect(incomingLink('https://opengym.ch/routines/bar-and-floor/')).toMatchObject({ link: { kind: 'routine', slug: 'bar-and-floor' } })
     expect(incomingLink('https://opengym.ch/routines/submit/')).toMatchObject({ link: { kind: 'page', browserUrl: 'https://opengym.ch/routines/submit/index.html' } })
     expect(incomingLink('https://lib.example/routines/a/')).toBe(null)

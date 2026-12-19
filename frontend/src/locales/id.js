@@ -6798,4 +6798,12 @@ export default {
   "A round every {0} · rest for what’s left": "Satu putaran setiap {0} · istirahat sisanya",
   "Run it on the clock": "Jalankan dengan pengatur waktu",
   "rest {0} between sets": "istirahat {0} antar set",
+  "Share to the InTrain Community": "Bagikan ke Komunitas InTrain",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "Menyalin postingan berisi tautan dan membuka “Shared workouts”. Kamu yang menempel dan mempostingnya.",
+  "Post copied. Paste it in Shared workouts.": "Postingan disalin. Tempel di “Shared workouts”.",
+  "+{0} more": "+{0} lagi",
+  "Paste a routine link": "Tempel tautan rutinitas",
+  "From a friend or the InTrain Community.": "Dari teman atau Komunitas InTrain.",
+  "That isn’t a routine link.": "Itu bukan tautan rutinitas.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "Tautan dari teman atau dari postingan di Komunitas InTrain. Kamu melihat rutinitasnya sebelum menambahkannya.",
 };

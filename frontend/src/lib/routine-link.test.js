@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import {
   routineLinkBundle, encodePayload, decodePayload, routineLink, routinePayloadFromUrl, readRoutineBundle,
   importRoutineLink, importedRoutineName, linkFor, ownServer, ownPayloadFromLocation, toBase64Url, fromBase64Url, cleanFrom, LINK_FMT, MAX_LINK,
+  routinePayloadFromText, withScheme, LINK_BASE,
 } from './routine-link.js'
 import { EXIDX, registerCustom } from './exercises.js'
 import { youtubeSearchUrl } from './youtube.js'
@@ -114,7 +115,7 @@ describe('routine links: size fallback', () => {
   it('a normal routine fits in a link', async () => {
     const link = await routineLink(state(), push, { weights: true })
     expect(link.tooLong).toBeUndefined()
-    expect(link.url.startsWith('https://opengym.ch/r#1.')).toBe(true)
+    expect(link.url.startsWith('https://intrain.cc/r#1.')).toBe(true)
     expect(link.length).toBeLessThanOrEqual(MAX_LINK)
   })
 
@@ -139,6 +140,10 @@ describe('routine links: reading a link', () => {
       'https://opengym.ch/r/index.html#' + P, 'opengym://r#' + P, 'opengym://r/#' + P, 'OPENGYM://r#' + P,
       'https://gym.example.org/#/r/' + P, 'http://192.168.1.10:8080/#/r/' + P, 'https://opengym.ch/demo/#/r/' + P,
       linkFor(P),
+      // InTrain's own forms
+      'https://intrain.cc/r#' + P, 'https://intrain.cc/r/#' + P, 'https://www.intrain.cc/r#' + P,
+      'https://intrain.cc/r/index.html#' + P, 'mjhtraining://r#' + P, 'mjhtraining://r/#' + P, 'MJHTRAINING://r#' + P,
+      'https://training.mjh.yoga/#/r/' + P,
     ]) expect(routinePayloadFromUrl(url), url).toBe(P)
   })
 
@@ -148,7 +153,34 @@ describe('routine links: reading a link', () => {
       'https://opengym.ch/rest#' + P, 'opengym://nfc?do=start', 'opengym://r/extra#' + P, 'opengym://x#' + P,
       'https://opengym.ch/r#hello', 'https://opengym.ch/r#1.d.<script>', 'javascript:alert(1)', '', null, 42,
       'https://opengym.ch/r#1.d.' + 'A'.repeat(17000),
+      'https://intrain.cc/rest#' + P, 'https://intrain.cc/community/space/shared-workouts/home#' + P, 'https://intrain.cc/#' + P,
+      'https://intrain.cc.evil.test/r#' + P, 'mjhtraining://start#' + P, 'mjhtraining://r/extra#' + P, 'mjhtraining-ciq://r#' + P,
     ]) expect(routinePayloadFromUrl(url), String(url).slice(0, 60)).toBeNull()
+  })
+})
+
+describe('routine links: InTrain links and pasted text', () => {
+  const P = '1.d.q1YqzkxRslIqS8wpTVWqBQA'
+  it('builds https://intrain.cc/r#<payload>', () => {
+    expect(LINK_BASE).toBe('https://intrain.cc/r')
+    expect(linkFor(P)).toBe('https://intrain.cc/r#' + P)
+  })
+  it('reads a link written without https://', () => {
+    expect(withScheme('intrain.cc/r#' + P)).toBe('https://intrain.cc/r#' + P)
+    expect(withScheme('www.opengym.ch/r#' + P)).toBe('https://www.opengym.ch/r#' + P)
+    expect(withScheme('example.com/r#' + P)).toBe('example.com/r#' + P)
+  })
+  it('finds the routine in whatever was pasted', () => {
+    for (const text of [
+      'https://intrain.cc/r#' + P, '  intrain.cc/r#' + P + '  ', 'opengym.ch/r#' + P, 'mjhtraining://r#' + P, 'opengym://r#' + P,
+      'https://training.mjh.yoga/#/r/' + P, P,
+      'Push Day\nSupersets · 45 min · Upper body\n\n• Bench press\n\nhttps://intrain.cc/r#' + P,
+      'Try this one (https://intrain.cc/r#' + P + ').',
+    ]) expect(routinePayloadFromText(text), text).toBe(P)
+  })
+  it('finds nothing in anything else', () => {
+    for (const text of ['', '   ', 'hello', 'https://intrain.cc/community', 'https://evil.test/r#' + P, null, 42, '1.d.<script>'])
+      expect(routinePayloadFromText(text), String(text)).toBeNull()
   })
 })
 
@@ -172,7 +204,7 @@ describe('routine links: a self-hosted server links to itself (#1337)', () => {
     const link = await routineLink(state(), push, { server: 'https://gym.example.com/sub/' })
     expect(link.url.startsWith('https://gym.example.com/sub/#/r/1.')).toBe(true)
     expect(routinePayloadFromUrl(link.url)).toBe(link.payload)
-    expect(linkFor(P)).toBe('https://opengym.ch/r#' + P)
+    expect(linkFor(P)).toBe('https://intrain.cc/r#' + P)
   })
   it('a hand-made <server>/r#P, sent to the root by the server, still opens', () => {
     expect(ownPayloadFromLocation('https://gym.example.com/#' + P)).toBe(P)

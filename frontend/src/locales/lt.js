@@ -6829,4 +6829,12 @@ export default {
   "A round every {0} · rest for what’s left": "Ratas kas {0} · likusį laiką ilsėkis",
   "Run it on the clock": "Daryk pagal laikmatį",
   "rest {0} between sets": "{0} poilsio tarp serijų",
+  "Share to the InTrain Community": "Bendrinti InTrain bendruomenėje",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "Nukopijuoja įrašą su nuoroda ir atidaro „Shared workouts“. Tu jį įklijuoji ir paskelbi.",
+  "Post copied. Paste it in Shared workouts.": "Įrašas nukopijuotas. Įklijuok jį į „Shared workouts“.",
+  "+{0} more": "+{0} daugiau",
+  "Paste a routine link": "Įklijuoti rutinos nuorodą",
+  "From a friend or the InTrain Community.": "Iš draugo arba iš InTrain bendruomenės.",
+  "That isn’t a routine link.": "Tai ne rutinos nuoroda.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "Nuoroda iš draugo arba iš įrašo InTrain bendruomenėje. Rutiną pamatysi prieš ją pridėdamas.",
 }

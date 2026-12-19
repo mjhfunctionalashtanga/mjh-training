@@ -6799,4 +6799,12 @@ export default {
   "A round every {0} · rest for what’s left": "Kolo každých {0} · zbytek odpočívej",
   "Run it on the clock": "Spusť to na hodinách",
   "rest {0} between sets": "pauza {0} mezi sériemi",
+  "Share to the InTrain Community": "Sdílet v komunitě InTrain",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "Zkopíruje příspěvek s odkazem a otevře „Shared workouts“. Vy ho vložíte a zveřejníte.",
+  "Post copied. Paste it in Shared workouts.": "Příspěvek zkopírován. Vložte ho do „Shared workouts“.",
+  "+{0} more": "+{0} další",
+  "Paste a routine link": "Vložit odkaz na rutinu",
+  "From a friend or the InTrain Community.": "Od přítele nebo z komunity InTrain.",
+  "That isn’t a routine link.": "Tohle není odkaz na rutinu.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "Odkaz od přítele nebo z příspěvku v komunitě InTrain. Rutinu uvidíte dřív, než ji přidáte.",
 }

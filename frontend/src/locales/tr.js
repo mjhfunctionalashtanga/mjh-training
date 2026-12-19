@@ -6833,4 +6833,12 @@ export default {
   "A round every {0} · rest for what’s left": "Her {0} bir tur · kalan sürede dinlen",
   "Run it on the clock": "Saatle yap",
   "rest {0} between sets": "setler arasında {0} dinlenme",
+  "Share to the InTrain Community": "InTrain Topluluğu’nda paylaş",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "Bağlantıyla bir gönderi kopyalar ve “Shared workouts” alanını açar. Sen yapıştırıp paylaşırsın.",
+  "Post copied. Paste it in Shared workouts.": "Gönderi kopyalandı. “Shared workouts” alanına yapıştır.",
+  "+{0} more": "+{0} tane daha",
+  "Paste a routine link": "Rutin bağlantısı yapıştır",
+  "From a friend or the InTrain Community.": "Bir arkadaştan ya da InTrain Topluluğu’ndan.",
+  "That isn’t a routine link.": "Bu bir rutin bağlantısı değil.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "Bir arkadaştan ya da InTrain Topluluğu’ndaki bir gönderiden bir bağlantı. Rutini eklemeden önce görürsün.",
 }

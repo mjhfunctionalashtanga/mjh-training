@@ -6833,4 +6833,12 @@ export default {
   "A round every {0} · rest for what’s left": "每 {0} 一轮 · 剩下的时间休息",
   "Run it on the clock": "用计时器进行",
   "rest {0} between sets": "组间休息 {0}",
+  "Share to the InTrain Community": "分享到 InTrain 社区",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "复制一条带链接的帖子并打开“Shared workouts”。由你粘贴并发布。",
+  "Post copied. Paste it in Shared workouts.": "帖子已复制。粘贴到“Shared workouts”。",
+  "+{0} more": "+另外 {0} 个",
+  "Paste a routine link": "粘贴训练计划链接",
+  "From a friend or the InTrain Community.": "来自朋友或 InTrain 社区。",
+  "That isn’t a routine link.": "这不是训练计划链接。",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "来自朋友或 InTrain 社区帖子的链接。添加前你会先看到这个训练计划。",
 }

@@ -6880,4 +6880,12 @@ export default {
   "A round every {0} · rest for what’s left": "En runda var {0} · vila resten",
   "Run it on the clock": "Kör det på klockan",
   "rest {0} between sets": "{0} vila mellan seten",
+  "Share to the InTrain Community": "Dela i InTrain-communityn",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "Kopierar ett inlägg med länken och öppnar ”Shared workouts”. Du klistrar in och publicerar det.",
+  "Post copied. Paste it in Shared workouts.": "Inlägget kopierat. Klistra in det i ”Shared workouts”.",
+  "+{0} more": "+{0} till",
+  "Paste a routine link": "Klistra in en rutinlänk",
+  "From a friend or the InTrain Community.": "Från en vän eller InTrain-communityn.",
+  "That isn’t a routine link.": "Det där är ingen rutinlänk.",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "En länk från en vän eller ett inlägg i InTrain-communityn. Du ser rutinen innan du lägger till den.",
 }

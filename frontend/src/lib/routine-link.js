@@ -1,4 +1,5 @@
-// "Share with a friend" (v1.4.4): one routine as a link, https://opengym.ch/r#<payload>.
+// "Share with a friend" (v1.4.4): one routine as a link, https://intrain.cc/r#<payload> in InTrain
+// (upstream's links are https://opengym.ch/r#<payload>, still read below).
 //
 // The payload is a plan file (lib/plan-share.js buildPlanBundle) holding just that routine, so it
 // carries the same `opengym_plan` format version and the receiving app reads it with the same
@@ -13,7 +14,12 @@
 // app as opengym://r#<payload>, Android's https://opengym.ch/r filter, or a web app at
 // <server>/#/r/<payload>.
 //
-// Which of those a link names (#1337): the phone apps and the demo link to opengym.ch/r, which
+// InTrain: every link this app builds is https://intrain.cc/r#<payload> (the page is
+// website-intrain/r/index.html), which opens mjhtraining://r#<payload> in the app or
+// https://training.mjh.yoga/#/r/<payload> in the browser. Upstream's opengym.ch/r and opengym://r
+// links, and any server's own hash route, are still read, so nothing already sent breaks.
+//
+// Upstream, which of those a link names (#1337): the phone apps and the demo link to opengym.ch/r, which
 // opens the app on the friend's phone and has a box for "I run my own server". The web app on a
 // self-hosted server links to itself, <server>/#/r/<payload>, so a friend on the same server
 // lands straight in it (and the hash route works on every server version, old ones included).
@@ -25,9 +31,14 @@ import { EXIDX, isCustomEx } from './exercises.js'
 import { buildPlanBundle, parsePlan, mergePlan } from './plan-share.js'
 import { t } from './i18n-core.js'
 import { appBase } from './app-base.js'
+import { APP_SCHEME, WEBSITE } from '../brand.js'
 
 export const LINK_FMT = 1
-export const LINK_BASE = 'https://opengym.ch/r'
+export const LINK_BASE = `https://${WEBSITE}/r`
+// The hosts whose /r page takes a routine link: this app's own site, and upstream's.
+const LINK_HOSTS = [WEBSITE, 'opengym.ch']
+// The app schemes that open one: this app's own, and upstream's (Android, openGym's own pages).
+const LINK_SCHEMES = [APP_SCHEME + ':', 'opengym:']
 // Past this a link starts breaking in chat apps and SMS: the share falls back to a plan file.
 export const MAX_LINK = 2000
 // What a link may hold at all, before and after inflating: far past any real routine.
@@ -161,7 +172,7 @@ export async function decodePayload(payload) {
   return data
 }
 
-/** A link for the payload: opengym.ch/r, or `server`'s own hash route when one is given. */
+/** A link for the payload: intrain.cc/r, or `server`'s own hash route when one is given. */
 export const linkFor = (payload, server = '') => (server ? `${server}#/r/${payload}` : `${LINK_BASE}#${payload}`)
 
 /**
@@ -197,8 +208,8 @@ const PAYLOAD_RE = /^\d{1,4}\.[a-z]\.[A-Za-z0-9_-]+$/
 
 /**
  * The payload of a routine link, or null for anything else. Never throws. Reads
- *   https://opengym.ch/r#P  https://opengym.ch/r/#P  (www. too)
- *   opengym://r#P  opengym://r/#P
+ *   https://intrain.cc/r#P  https://intrain.cc/r/#P  (and opengym.ch/r, www. too)
+ *   mjhtraining://r#P  mjhtraining://r/#P  (and opengym://r)
  *   any web app's  .../#/r/P  (the hash route the website's "Open in the web app" uses)
  */
 export function routinePayloadFromUrl(raw) {
@@ -212,15 +223,36 @@ export function routinePayloadFromUrl(raw) {
   if (route) return ok(route[1])
   if (proto === 'https:' || proto === 'http:') {
     const host = u.hostname.toLowerCase().replace(/^www\./, '')
-    if (host !== 'opengym.ch') return null
+    if (!LINK_HOSTS.includes(host)) return null
     if (u.pathname.replace(/\/index\.html$/, '').replace(/\/+$/, '') !== '/r') return null
     return ok(hash)
   }
-  if (proto !== 'opengym:') return null
+  if (!LINK_SCHEMES.includes(proto)) return null
   const host = (u.hostname || '').toLowerCase()
   const rest = u.pathname.replace(/^\/+/, '').replace(/\/+$/, '')
   if (host !== 'r' || rest) return null
   return ok(hash)
+}
+
+// A link written without its scheme ("intrain.cc/r#..."), as a QR code or a post often has it.
+const BARE_SITE = new RegExp('^(www\\.)?(' + LINK_HOSTS.map(h => h.replace(/\./g, '\\.')).join('|') + ')/', 'i')
+export const withScheme = s => (BARE_SITE.test(s) ? 'https://' + s : s)
+
+/**
+ * A routine link someone pasted (Plan > Paste a routine link): any form routinePayloadFromUrl
+ * reads, the same without its https://, a link inside a longer text (a whole post copied from
+ * the community), or the bare payload. The payload, or null.
+ */
+export function routinePayloadFromText(raw) {
+  if (typeof raw !== 'string') return null
+  const text = raw.trim()
+  if (!text || text.length > MAX_PAYLOAD + 4096) return null
+  if (PAYLOAD_RE.test(text)) return text.length <= MAX_PAYLOAD ? text : null
+  for (const word of [text, ...text.split(/\s+/)]) {
+    const p = routinePayloadFromUrl(withScheme(word.replace(/^[(<[]+/, '').replace(/[)\]>.,;]+$/, '')))
+    if (p) return p
+  }
+  return null
 }
 
 /**

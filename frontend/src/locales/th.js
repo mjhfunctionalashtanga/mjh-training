@@ -6844,4 +6844,12 @@ export default {
   "A round every {0} · rest for what’s left": "หนึ่งรอบทุก {0} · พักเวลาที่เหลือ",
   "Run it on the clock": "ทำตามนาฬิกา",
   "rest {0} between sets": "พัก {0} ระหว่างเซต",
+  "Share to the InTrain Community": "แชร์ไปที่ชุมชน InTrain",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "คัดลอกโพสต์พร้อมลิงก์และเปิด “Shared workouts” คุณวางแล้วโพสต์เอง",
+  "Post copied. Paste it in Shared workouts.": "คัดลอกโพสต์แล้ว วางใน “Shared workouts”",
+  "+{0} more": "+อีก {0}",
+  "Paste a routine link": "วางลิงก์รูทีน",
+  "From a friend or the InTrain Community.": "จากเพื่อนหรือจากชุมชน InTrain",
+  "That isn’t a routine link.": "นี่ไม่ใช่ลิงก์รูทีน",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "ลิงก์จากเพื่อนหรือจากโพสต์ในชุมชน InTrain คุณจะเห็นรูทีนก่อนเพิ่ม",
 }

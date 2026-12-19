@@ -6765,4 +6765,12 @@ export default {
   "A round every {0} · rest for what’s left": "{0}ごとに1ラウンド · 残り時間は休憩",
   "Run it on the clock": "タイマーで行う",
   "rest {0} between sets": "セット間の休憩{0}",
+  "Share to the InTrain Community": "InTrainコミュニティでシェア",
+  "Copies a post with the link and opens Shared workouts. You paste it and post it.": "リンク付きの投稿をコピーして「Shared workouts」を開きます。貼り付けて投稿するのはあなたです。",
+  "Post copied. Paste it in Shared workouts.": "投稿をコピーしました。「Shared workouts」に貼り付けてください。",
+  "+{0} more": "+ほか{0}件",
+  "Paste a routine link": "ルーティンのリンクを貼り付け",
+  "From a friend or the InTrain Community.": "友達から、またはInTrainコミュニティから。",
+  "That isn’t a routine link.": "これはルーティンのリンクではありません。",
+  "A link from a friend or a post in the InTrain Community. You see the routine before you add it.": "友達からのリンク、またはInTrainコミュニティの投稿のリンク。追加する前にルーティンを確認できます。",
 }

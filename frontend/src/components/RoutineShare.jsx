@@ -2,6 +2,9 @@
 // (lib/routine-link.js) through the phone's share sheet, and a link that comes back in opens a
 // preview with "Add to my routines". The routine rides in the link's fragment, so no server ever
 // sees it; a routine too big for a link goes as a plan file instead.
+// InTrain: links are https://intrain.cc/r#<routine> (lib/routine-link.js), the same sheet has
+// "Share to the InTrain Community" (a post copied, the Shared workouts space opened), and
+// Plan > Paste a routine link opens any routine link someone pasted.
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -12,14 +15,18 @@ import { exLine } from '../lib/history.js'
 import { speedUnitOf } from '../lib/speed.js'
 import { nav } from '../lib/nav.js'
 import { MOBILE, shareExport } from '../lib/mobile.js'
-import { DEMO } from '../lib/demo.js'
 import { copyText } from '../lib/clipboard.js'
 import { buildPlanBundle } from '../lib/plan-share.js'
-import { routineLink, routinePayloadFromUrl, ownPayloadFromLocation, ownServer, decodePayload, readRoutineBundle, importRoutineLink, FROM_MAX } from '../lib/routine-link.js'
+import { routineLink, routinePayloadFromUrl, routinePayloadFromText, ownPayloadFromLocation, decodePayload, readRoutineBundle, importRoutineLink, FROM_MAX } from '../lib/routine-link.js'
+import { communityPost } from '../lib/community-post.ts'
+import { formatsOf } from '../lib/routine-format.ts'
+import { routineTags } from '../lib/routine-tags.js'
+import { SHARED_WORKOUTS_URL } from '../brand.js'
 import { libraryLinkFromUrl } from '../lib/library-link.js'
 import { classSlugFromUrl, rememberClass, takePendingClass } from '../lib/class-link.ts'
-import { openLibraryLink, openClassLink } from './LibraryLink.jsx'
-import { Button, Switch } from './ui.jsx'
+import { openLibraryLink, openClassLink, openInBrowser } from './LibraryLink.jsx'
+import { tagLine, exInfoOf } from './RoutineFinder.jsx'
+import { Button, Switch, TextField } from './ui.jsx'
 import Icon from './Icon.jsx'
 
 const ui = () => useUI.getState()
@@ -61,10 +68,21 @@ function ShareRoutine({ routine, close }) {
   const [from, setFrom] = useState(user?.name || '')
   const [busy, setBusy] = useState(false)
   const name = routine.name || t('Routine')
+  // Every link is https://intrain.cc/r#... (that page opens the app or the browser), also from a
+  // web app on a server: built ahead, so a tap on the community button copies and opens at once,
+  // still inside the tap (a browser refuses both once an await has come in between).
+  const opts = () => ({ weights, from: named ? from : '' })
+  const [ready, setReady] = useState(null)
+  useEffect(() => {
+    let live = true
+    setReady(null)
+    routineLink(st, routine, opts()).then(l => { if (live) setReady(l) }, () => { if (live) setReady({ failed: true }) })
+    return () => { live = false }
+  }, [weights, named, from])
   const go = async () => {
     setBusy(true)
     try {
-      const link = await routineLink(st, routine, { weights, from: named ? from : '', server: ownServer(globalThis.location, { mobile: MOBILE, demo: DEMO }) })
+      const link = ready && !ready.failed ? ready : await routineLink(st, routine, opts())
       close()
       if (link.tooLong) {
         toast(t('That one’s too big for a link, so it goes as a plan file.'))
@@ -76,6 +94,20 @@ function ShareRoutine({ routine, close }) {
       setBusy(false)
       toast(t('Couldn’t make a link for this one.'))
     }
+  }
+  const toCommunity = async () => {
+    const link = ready && !ready.failed ? ready : await routineLink(st, routine, opts()).catch(() => ({ failed: true }))
+    if (link.failed) { toast(t('Couldn’t make a link for this one.')); return }
+    if (link.tooLong) {
+      close()
+      toast(t('That one’s too big for a link, so it goes as a plan file.'))
+      await shareAsPlanFile(st, routine)
+      return
+    }
+    const copied = copyText(routinePost(st, routine, link.url))
+    openInBrowser(SHARED_WORKOUTS_URL)
+    close()
+    toast(await copied ? t('Post copied. Paste it in Shared workouts.') : link.url)
   }
   return <>
     <h3>{t('Share with a friend')}</h3>
@@ -95,8 +127,21 @@ function ShareRoutine({ routine, close }) {
     <div style={{ height: 14 }} />
     <Button variant="primary" icon="share" disabled={busy} onClick={go}>{t('Share link')}</Button>
     <div style={{ height: 8 }} />
+    <Button variant="tinted" icon="chat" disabled={busy || !ready} onClick={toCommunity}>{t('Share to the InTrain Community')}</Button>
+    <div className="dim small" style={{ margin: '6px 2px 0', lineHeight: 1.4 }}>{t('Copies a post with the link and opens Shared workouts. You paste it and post it.')}</div>
+    <div style={{ height: 8 }} />
     <Button variant="ghost" className="dim" onClick={close}>{t('Cancel')}</Button>
   </>
+}
+
+/** The community post for a routine and its link (lib/community-post.ts): its name, how it runs
+ *  ("Supersets · 45 min · Upper body"), its exercises, the link. */
+export function routinePost(st, routine, url) {
+  const custom = new Map((st.customEx || []).map(c => [c.id, c]))
+  const nameOf = id => (custom.has(id) ? custom.get(id).n || id : exerciseNameText(EXIDX[id] || { id, n: id }))
+  let summary = ''
+  try { summary = tagLine(routineTags(routine, exInfoOf(st.customEx)), formatsOf(routine)) } catch { /* a routine the tags can't read: no line */ }
+  return communityPost({ name: routine.name || t('Routine'), summary, names: (routine.ex || []).map(e => nameOf(e.id)), url })
 }
 
 /** The share sheet for a routine ({ name, ex: [...] }, saved or built from a workout). */
@@ -151,6 +196,31 @@ const LINK_ERRORS = {
   empty: () => t('Nothing in this routine works here, sorry.'),
 }
 
+// Plan > Paste a routine link: an intrain.cc/r link, an older opengym.ch/r one, mjhtraining://r,
+// a server's own #/r/ link, or a whole community post with the link in it.
+function PasteRoutineLink({ close }) {
+  const [text, setText] = useState('')
+  const open = () => {
+    const payload = routinePayloadFromText(text)
+    if (!payload) { toast(t('That isn’t a routine link.')); return }
+    close()
+    openRoutinePayload(payload)
+  }
+  return <>
+    <h3>{t('Paste a routine link')}</h3>
+    <div className="dim small" style={{ marginBottom: 12, lineHeight: 1.4 }}>{t('A link from a friend or a post in the InTrain Community. You see the routine before you add it.')}</div>
+    <TextField value={text} onChange={e => setText(e.target.value)} placeholder="https://intrain.cc/r#…" aria-label={t('Paste a routine link')}
+      inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} onKeyDown={e => { if (e.key === 'Enter') open() }} />
+    <div style={{ height: 12 }} />
+    <Button variant="primary" icon="link" disabled={!text.trim()} onClick={open}>{t('Open')}</Button>
+    <div style={{ height: 8 }} />
+    <Button variant="ghost" className="dim" onClick={close}>{t('Cancel')}</Button>
+  </>
+}
+
+/** Plan > Paste a routine link. */
+export const pasteRoutineLinkSheet = () => ui().openSheet(close => <PasteRoutineLink close={close} />)
+
 let lastOpened = { payload: null, at: 0 }
 
 /** Opens the preview for a link's payload (or says why not). Resolves true when it opened. */
@@ -203,7 +273,8 @@ const openIncoming = item => (item.payload ? openRoutinePayload(item.payload) : 
 
 /**
  * Listens for routine links for the whole app: the one the web app opened with, a later
- * #/r/... in the address bar, and in the phone apps opengym://r#... and https://opengym.ch/r#...
+ * #/r/... in the address bar, and in the phone apps mjhtraining://r#..., https://intrain.cc/r#...
+ * and upstream's opengym://r#... and https://opengym.ch/r#...
  * plus a whole library routine, https://opengym.ch/routines/<slug>/ (lib/library-link.js).
  * One that arrives before the app is set up waits until it is.
  */
